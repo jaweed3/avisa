@@ -20,8 +20,6 @@ Catatan pilihan:
 - Axios satu instance dengan `withCredentials`, cookie session Better Auth ikut terkirim.
 - MySQL berarti deploy butuh instance MySQL dan `DATABASE_URL` di env. Lokal cukup docker compose satu service MySQL.
 
-Tidak dipakai: LangChain/LangGraph (loop agent pendek, tulis sendiri biar trace terkontrol), Redis/queue (poller baca state database cukup), Python (baru masuk kalau ada forecasting, optimasi OR-Tools, atau grading kesegaran pakai computer vision).
-
 ## Struktur codebase
 
 ```text
