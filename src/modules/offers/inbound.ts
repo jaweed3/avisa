@@ -15,6 +15,7 @@ import { normalizePhone } from "../../infra/whatsapp/phone";
 import { AppError } from "../../shared/errors";
 import type { RespondInput } from "../../shared/schemas";
 import { extractOfferCode, offerCode } from "./code";
+import { HELP_TEXT } from "./messages";
 import { offerOutcomeMessage } from "./outcome";
 import { parseReply, type ParsedReply } from "./reply";
 import { respondOffer } from "./service";
@@ -33,9 +34,6 @@ export interface InboundMessageResult {
   action?: string;
   reason?: string;
 }
-
-const HELP_TEXT =
-  "Balas YA / TOLAK / NEGO <harga>. Kalau ada beberapa penawaran, sebutkan kodenya.";
 
 async function replyToPartner(
   exec: Executor,
@@ -91,7 +89,13 @@ export async function handleInboundMessage(
   if (!offer) {
     const reason = `Ada ${active.length} penawaran aktif; sebutkan kode penawaran (#xxxxxx).`;
     await markInboundIgnored(db, id, reason);
-    await replyToPartner(db, partnerId, id, `Avisa: ${reason} ${HELP_TEXT}`);
+    await replyToPartner(
+      db,
+      partnerId,
+      id,
+      `Halo, saat ini ada ${active.length} penawaran aktif untuk Bapak/Ibu. ` +
+        `Supaya tidak tertukar, sebutkan kode penawarannya ya, misalnya #${offerCode(active[0]?.id ?? "")}. ${HELP_TEXT}`,
+    );
     return { status: "ignored", inboundId: id, partnerId, reason };
   }
 
@@ -107,7 +111,7 @@ export async function handleInboundMessage(
         db,
         partnerId,
         id,
-        `Avisa #${offerCode(offer.id)}: maaf, balasan tidak dikenali. ${HELP_TEXT}`,
+        `Maaf, maksud balasannya belum kami tangkap. ${HELP_TEXT} Kode penawarannya #${offerCode(offer.id)}.`,
       );
       return { status: "ignored", inboundId: id, partnerId, offerId: offer.id, reason };
     }
@@ -123,12 +127,17 @@ export async function handleInboundMessage(
       offerId: offer.id,
       action: parsed.action,
     });
-    await replyToPartner(
-      db,
-      partnerId,
-      id,
-      `Balasan Avisa #${offerCode(offer.id)}: ${offerOutcomeMessage(outcome)}`,
-    );
+    // Deal terkunci sudah mengirim konfirmasi di transaksi acceptOffer.
+    // Balasan inbound hanya untuk hasil yang belum punya notifikasi mitra,
+    // supaya konfirmasi yang sama tidak terkirim dua kali.
+    if (outcome.status !== "accepted") {
+      await replyToPartner(
+        db,
+        partnerId,
+        id,
+        `${offerOutcomeMessage(outcome)} (Kode penawaran #${offerCode(offer.id)})`,
+      );
+    }
     return {
       status: "handled",
       inboundId: id,
@@ -141,7 +150,12 @@ export async function handleInboundMessage(
     await markInboundFailed(db, id, reason);
     if (error instanceof AppError) {
       // Domain menolak (mis. sudah ada deal, atau nego butuh approval): beri tahu mitra, jangan diam.
-      await replyToPartner(db, partnerId, id, `Avisa #${offerCode(offer.id)}: ${reason}`);
+      await replyToPartner(
+        db,
+        partnerId,
+        id,
+        `Maaf, penawaran #${offerCode(offer.id)} belum bisa kami proses: ${reason}`,
+      );
     }
     return { status: "failed", inboundId: id, partnerId, offerId: offer.id, reason };
   }

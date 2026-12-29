@@ -11,12 +11,13 @@ import {
 import { findBatchesByIds, insertBatches, type NewBatchRow } from "../../infra/db/repo/batches";
 import { logEvent } from "../../infra/db/repo/events";
 import type { AllocationLineRecord, AllocationRecord } from "../../infra/db/repo/mappers";
-import { findPartners } from "../../infra/db/repo/partners";
+import { findPartners, lockPartnerRows } from "../../infra/db/repo/partners";
 import { ConflictError, NotFoundError } from "../../shared/errors";
 import { newId } from "../../shared/id";
 import type { OfferRecord } from "../../infra/db/repo/mappers";
 import type { BatchInput } from "../../shared/schemas";
 import { dispatchOffers } from "../offers/service";
+import { assertCapacityAvailable, usedPartnerCapacity } from "../partners/capacity";
 import { allocate, type AllocationLineDraft } from "./allocate";
 
 export interface AllocationPlan {
@@ -66,12 +67,15 @@ function toLineRow(allocationId: string, line: AllocationLineDraft): NewAllocati
 
 export async function planAllocation(batchIds: string[]): Promise<AllocationPlan> {
   return getDb().transaction(async (tx) => {
+    // Mutex kapasitas dulu: draft, offer aktif, dan deal hari ini ikut dihitung,
+    // bukan cuma baris di rencana ini.
+    await lockPartnerRows(tx);
     const batchRows = await findBatchesByIds(tx, batchIds);
     if (batchRows.length !== batchIds.length) {
       throw new NotFoundError("Ada batchId yang tidak ditemukan.");
     }
     const partnerList = await findPartners(tx);
-    const used = new Map<string, number>();
+    const used = await usedPartnerCapacity(tx);
     const lines = batchRows.flatMap((b) =>
       allocate({ id: b.id, species: b.species, kg: b.kg, grade: b.grade }, partnerList, used),
     );
@@ -102,6 +106,12 @@ export async function approveAllocation(id: string): Promise<AllocationApproval>
     if (alloc.status !== "draft") {
       throw new ConflictError(`Alokasi berstatus ${alloc.status}, tidak bisa approve.`);
     }
+    // Cek ulang di titik komitmen: kapasitas bisa berubah sejak draft disusun.
+    await lockPartnerRows(tx);
+    const partnerList = await findPartners(tx);
+    const lines = await findAllocationLines(tx, id);
+    const used = await usedPartnerCapacity(tx, { excludeAllocationId: id });
+    assertCapacityAvailable(partnerList, used, lines);
     await markAllocationApproved(tx, id, new Date());
     await logEvent(tx, "allocation.approved", id, {});
     const offers = await dispatchOffers(tx, id);

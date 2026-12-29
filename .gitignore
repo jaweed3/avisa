@@ -5,3 +5,4 @@ dist/
 .env.*
 !.env.example
 .wa-auth/
+.wa-auth-*/

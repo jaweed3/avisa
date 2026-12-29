@@ -28,7 +28,8 @@ export const offersTools: AnyTool[] = [
   }),
   defineTool({
     name: "offers.respond",
-    description: "Catat respons mitra: accept, reject, atau negotiate harga/kilo.",
+    description:
+      "Catat respons mitra. accept hanya untuk harga penawaran apa adanya; usul harga lain wajib negotiate. reject untuk menolak.",
     input: z.object({ offerId: z.string() }).merge(respondSchema),
     parameters: obj(
       {

@@ -75,7 +75,7 @@ describe.skipIf(!dbUp)("guardrail nego dan approval", () => {
     if (!offer) throw new Error("offer kurang");
     const outcome = await respondOffer(offer.id, { action: "negotiate", pricePerKg: 20000 });
     expect(outcome.status).toBe("negotiating");
-    expect(offerOutcomeMessage(outcome)).toContain("naik ke pelelang");
+    expect(offerOutcomeMessage(outcome)).toContain("perlu persetujuan pelelang");
     expect(await listDeals()).toHaveLength(0);
   });
 

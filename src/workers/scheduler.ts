@@ -1,6 +1,7 @@
 import { getDb } from "../infra/db/client";
+import { findBatch } from "../infra/db/repo/batches";
 import { findOffersDueSoon } from "../infra/db/repo/offers";
-import { offerCode } from "../modules/offers/code";
+import { reminderMessage } from "../modules/offers/messages";
 import { expireOffers } from "../modules/offers/service";
 import { flushOutbox } from "../modules/notifications/service";
 import { enqueueNotification } from "../modules/notifications/service";
@@ -47,11 +48,17 @@ export async function runSchedulerTick(
 
   const due = await findOffersDueSoon(db, now, reminderWindowMs(options.reminderMinutes));
   for (const offer of due) {
+    const batch = await findBatch(db, offer.batchId);
     await enqueueNotification(db, {
       partnerId: offer.partnerId,
-      text:
-        `Pengingat Avisa #${offerCode(offer.id)}: penawaran ${offer.kg} kg Rp${offer.pricePerKg}/kg ` +
-        `belum dijawab, batas waktu ${offer.deadlineAt.toISOString()}. Balas: YA / TOLAK / NEGO <harga>.`,
+      text: reminderMessage({
+        offerId: offer.id,
+        species: batch?.species,
+        grade: batch?.grade,
+        kg: offer.kg,
+        pricePerKg: offer.pricePerKg,
+        deadlineAt: offer.deadlineAt,
+      }),
       dedupeKey: `remind:${offer.id}`,
     });
   }

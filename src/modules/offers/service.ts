@@ -11,6 +11,7 @@ import {
   setOfferStatus,
   type NewOfferRow,
 } from "../../infra/db/repo/offers";
+import { findBatchesByIds } from "../../infra/db/repo/batches";
 import { findPartner } from "../../infra/db/repo/partners";
 import type { Executor } from "../../infra/db/types";
 import { enqueueNotification } from "../notifications/service";
@@ -20,7 +21,7 @@ import { newId } from "../../shared/id";
 import type { RespondInput } from "../../shared/schemas";
 import { negoFloor } from "../allocation/allocate";
 import { reserveStock } from "../deals/service";
-import { offerCode } from "./code";
+import { dealMessage, escalationMessage, offerMessage } from "./messages";
 import type { OfferOutcome } from "./outcome";
 import { redistributeInTx } from "./redistribute";
 import { assertTransition, OFFER_DEADLINE_MINUTES } from "./state";
@@ -50,10 +51,23 @@ export async function dispatchOffers(exec: Executor, allocationId: string): Prom
     deadlineAt: deadline,
   }));
   await insertOffers(exec, rows);
+  const batches = await findBatchesByIds(
+    exec,
+    rows.map((row) => row.batchId),
+  );
+  const batchById = new Map(batches.map((batch) => [batch.id, batch]));
   for (const row of rows) {
+    const batch = batchById.get(row.batchId);
     await enqueueNotification(exec, {
       partnerId: row.partnerId,
-      text: `Penawaran Avisa #${offerCode(row.id)}: ${row.kg} kg, Rp${row.pricePerKg}/kg, balas sebelum ${deadline.toISOString()}. Balas: YA / TOLAK / NEGO <harga>.`,
+      text: offerMessage({
+        offerId: row.id,
+        species: batch?.species,
+        grade: batch?.grade,
+        kg: row.kg,
+        pricePerKg: row.pricePerKg,
+        deadlineAt: deadline,
+      }),
       dedupeKey: `offer:${row.id}`,
     });
     await logEvent(exec, "offer.sent", row.id, row);
@@ -99,7 +113,7 @@ async function acceptOffer(
     await logEvent(tx, "deal.locked", created.id, created);
     await enqueueNotification(tx, {
       partnerId: offer.partnerId,
-      text: `Deal terkunci: ${kg} kg, Rp${pricePerKg}/kg, piutang Rp${created.receivable}.`,
+      text: dealMessage(created),
       dedupeKey: `deal:${created.id}`,
     });
     return created;
@@ -138,7 +152,13 @@ async function negotiateOffer(offer: OfferRecord, input: RespondInput): Promise<
     await logEvent(tx, "offer.negotiate_escalated", offer.id, { price, floor });
     await enqueueNotification(tx, {
       partnerId: PELELANG_ID,
-      text: `Butuh keputusan: ${partner?.name ?? offer.partnerId} nego Rp${price}/kg di bawah batas izin Rp${floor}/kg untuk offer #${offerCode(offer.id)}, ${offer.kg} kg.`,
+      text: escalationMessage({
+        partnerName: partner?.name ?? offer.partnerId,
+        offerId: offer.id,
+        kg,
+        pricePerKg: price,
+        floor,
+      }),
       dedupeKey: `escalate:${offer.id}:${price}`,
     });
   });
@@ -169,5 +189,13 @@ export async function respondOffer(
   // yang tersimpan di baris offer, bukan harga penawaran awal.
   const kg = input.kg ?? offer.negotiatedKg ?? offer.kg;
   const pricePerKg = offer.negotiatedPricePerKg ?? offer.pricePerKg;
+  // Accept tidak boleh menyelipkan harga baru: perubahan harga wajib lewat
+  // negotiate supaya batas izin dan approval pelelang tetap diperiksa.
+  if (input.pricePerKg !== undefined && input.pricePerKg !== pricePerKg) {
+    throw new ValidationError(
+      "Harga accept berbeda dari harga penawaran. Pakai action negotiate untuk usul harga baru.",
+    );
+  }
+  if (kg > offer.kg) throw new ValidationError("Kilo accept melebihi kilo penawaran.");
   return acceptOffer(offer, kg, pricePerKg, input.approvedByPelelang ? "pelelang" : "accept");
 }

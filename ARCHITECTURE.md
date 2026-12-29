@@ -40,7 +40,7 @@ src/
     deals/           service.ts (reservasi stok, settle)
     intake/          parse.ts, service.ts
     reporting/       service.ts
-    partners/        service.ts
+    partners/        service.ts, capacity.ts (kapasitas harian lintas alokasi)
     notifications/   service.ts (antrean pesan: enqueueNotification, flushOutbox + retry)
     agent-log/       service.ts (baca run dan trace)
   infra/             driver keluar
@@ -87,8 +87,10 @@ Lintas modul yang diizinkan, sengaja dan acyclic:
 
 ```text
 allocation/service  → offers/service        approve langsung menerbitkan penawaran
+allocation/service  → partners/capacity     sisa kapasitas harian mitra
 offers/service      → deals/service         accept memicu reservasi stok
 offers/service      → allocation/allocate   fungsi murni allocate dan negoFloor
+offers/redistribute → partners/capacity     alihan tidak melewati kapasitas mitra
 offers/*            → notifications/service notifikasi keluar lewat antrean outbox
 ```
 
@@ -102,6 +104,11 @@ Larangan yang harus dijaga: `offers → allocation/service` (bikin siklus), `inf
   (reject/nego/accept), `redistributeOffer`, `expireOffers` per offer, `settleDeal`.
 - Baris dikunci `SELECT ... FOR UPDATE` sebelum diputuskan: `batches`, `allocations`,
   `offers`, `deals`. Dua mitra accept bersamaan diputuskan database, bukan LLM.
+- Kapasitas mitra per hari (Asia/Jakarta) dihitung lintas alokasi: draft hari ini,
+  offer `sent`/`negotiating`, dan deal `locked`/`settled` hari ini mengikat kapasitas;
+  offer `rejected`/`expired` membebaskannya. `planAllocation`, `approveAllocation`, dan
+  redistribusi mengunci baris `partners` sebagai mutex kapasitas, lalu approve mengecek
+  ulang sisa kapasitas sebelum offer diterbitkan.
 - Baris outbox ditulis di transaksi yang sama dengan perubahan state yang memicunya, jadi
   keputusan tersimpan berarti pesan tidak hilang. `dedupe_key` unik bikin pengiriman ulang
   idempoten. `WA_MODE=simulated` (default) berhenti di tabel berstatus `simulated`;

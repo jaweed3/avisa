@@ -32,6 +32,8 @@ Tier gratis Groq kena rate limit 10 RPM / 8000 TPM dan kuota harian 100 request 
 model. Client menunggu dan mengulang otomatis saat 429, jadi demo bisa makan waktu
 beberapa menit. Kalau kuota harian satu model habis, ganti model lewat env tanpa ubah
 kode, misalnya `LLM_MODEL=openai/gpt-oss-120b bun run demo`.
+Kapasitas mitra dihitung per hari lintas alokasi: draft, offer aktif, dan deal hari ini
+mengikat kapasitas, jadi intake berikutnya tidak mengalokasikan mitra yang sudah penuh.
 WhatsApp: default `WA_MODE=simulated` (pesan cuma dicatat di tabel `outbox`). Untuk pengiriman
 nyata pakai Baileys, lihat bagian di bawah.
 Board React dan auth Better Auth bagian peran B, belum ada di repo ini.
@@ -50,6 +52,10 @@ WA_MODE=baileys bun run dev                # server + worker WhatsApp + schedule
 ```
 
 - Sesi disimpan di `.wa-auth/session.db` (SQLite, gitignored); perlakukan seperti kunci pribadi.
+- Test dua nomor: pairing nomor mitra ke folder terpisah dengan `WA_AUTH_DIR=.wa-auth-partner`,
+  lalu balas penawaran dari sesi itu memakai `scripts/wa-send-as.ts`.
+- Kalau egress wajib lewat proxy HTTP CONNECT, set `WA_PROXY_URL` atau `HTTPS_PROXY`;
+  Baileys memakainya untuk WebSocket dan fetch.
 - `WA_PELELANG_PHONE` menerima notifikasi "butuh keputusan" saat mitra nego di luar batas izin.
 - `SCHEDULER_INTERVAL_MS` (default 15000) mengatur irama kedaluwarsa, pengingat, dan kirim outbox;
   `WA_REMINDER_MINUTES` (default 15) jarak pengingat sebelum deadline; `WA_SEND_INTERVAL_MS` (default 1500) jeda antar pesan.

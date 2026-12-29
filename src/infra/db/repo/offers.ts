@@ -103,3 +103,12 @@ export async function setOfferStatus(
 ): Promise<void> {
   await exec.update(offers).set({ status }).where(eq(offers.id, id));
 }
+
+/** Offer yang masih mengikat kapasitas mitra: terkirim atau sedang nego. */
+export async function findActiveOffers(exec: Executor): Promise<OfferRecord[]> {
+  const rows = await exec
+    .select()
+    .from(offers)
+    .where(inArray(offers.status, ["sent", "negotiating"]));
+  return rows.map(toOffer);
+}

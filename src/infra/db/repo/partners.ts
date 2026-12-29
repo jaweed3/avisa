@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import type { Partner } from "../../../shared/schemas";
 import { toPartner } from "./mappers";
 import { partners } from "../schema";
@@ -38,4 +38,13 @@ export async function setPartnerPhone(
   phone: string | null,
 ): Promise<void> {
   await exec.update(partners).set({ phone }).where(eq(partners.id, partnerId));
+}
+
+/**
+ * Kunci semua baris mitra sebagai mutex keputusan kapasitas.
+ * Rencana, approve, dan redistribusi yang bersamaan antre di sini,
+ * jadi sisa kapasitas yang dibaca tidak dipakai dua komitmen sekaligus.
+ */
+export async function lockPartnerRows(exec: Executor): Promise<void> {
+  await exec.execute(sql`SELECT id FROM partners ORDER BY id FOR UPDATE`);
 }

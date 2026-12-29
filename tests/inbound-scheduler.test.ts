@@ -82,10 +82,10 @@ describe.skipIf(!dbUp)("inbound WhatsApp mitra", () => {
     expect(first.status).toBe("handled");
     expect(second.status).toBe("duplicate");
     expect(await listDeals()).toHaveLength(1);
-    const replies = (await getDb().select().from(outbox)).filter((r) =>
-      r.dedupeKey.startsWith("reply:"),
+    const confirmations = (await getDb().select().from(outbox)).filter((r) =>
+      r.dedupeKey.startsWith("deal:"),
     );
-    expect(replies).toHaveLength(1);
+    expect(confirmations).toHaveLength(1);
   });
 
   test("accept lewat WA mengunci deal dan membalas mitra", async () => {
@@ -100,11 +100,11 @@ describe.skipIf(!dbUp)("inbound WhatsApp mitra", () => {
     const deals = await listDeals();
     expect(deals).toHaveLength(1);
     expect(deals[0]?.status).toBe("locked");
-    const reply = (await getDb().select().from(outbox)).find((r) =>
-      r.dedupeKey.startsWith("reply:"),
-    );
-    expect(reply?.text).toContain("Diterima, deal terkunci.");
-    expect(reply?.status).toBe("simulated");
+    const rows = await getDb().select().from(outbox);
+    const confirmations = rows.filter((r) => r.text.includes("Siap, terima kasih."));
+    expect(confirmations).toHaveLength(1);
+    expect(confirmations[0]?.dedupeKey.startsWith("deal:")).toBe(true);
+    expect(rows.some((r) => r.dedupeKey.startsWith("reply:"))).toBe(false);
     const offer = (await listOffers()).find((o) => o.id === result.offerId);
     expect(offer?.status).toBe("accepted");
   });
@@ -125,9 +125,10 @@ describe.skipIf(!dbUp)("inbound WhatsApp mitra", () => {
     const rows = await getDb().select().from(outbox);
     const escalate = rows.find((r) => r.dedupeKey.startsWith("escalate:"));
     expect(escalate?.partnerId).toBe(PELELANG_ID);
-    expect(escalate?.text).toContain("Butuh keputusan");
+    expect(escalate?.text).toContain("perlu keputusan Bapak/Ibu pelelang");
     const reply = rows.find((r) => r.dedupeKey.startsWith("reply:"));
-    expect(reply?.text).toContain("naik ke pelelang");
+    expect(reply?.text).toContain("perlu persetujuan pelelang");
+    expect(reply?.text).not.toContain("26.775");
   });
 
   test("klaim izin pelelang lewat WA tercatat nego, bukan accept", async () => {
@@ -189,7 +190,7 @@ describe.skipIf(!dbUp)("scheduler: kedaluwarsa, pengingat, pengiriman", () => {
       (r) => r.dedupeKey === `remind:${offer.id}`,
     );
     expect(reminders).toHaveLength(1);
-    expect(reminders[0]?.text).toContain("Pengingat Avisa");
+    expect(reminders[0]?.text).toContain("mengingatkan penawaran tongkol");
 
     // Tick kedua tidak menggandakan pengingat karena dedupe_key unik.
     await runSchedulerTick({ now: new Date(), reminderMinutes: 15 });

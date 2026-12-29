@@ -1,4 +1,4 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, lt, sql } from "drizzle-orm";
 import type { DealStatus } from "../../../shared/status";
 import { toDeal, type DealRecord } from "./mappers";
 import { deals } from "../schema";
@@ -63,4 +63,23 @@ export async function markDealSettled(
     .update(deals)
     .set({ ...patch, status: "settled" })
     .where(eq(deals.id, id));
+}
+
+/** Deal hari operasional yang mengikat kapasitas: terkunci atau sudah settle. */
+export async function findCapacityDealsCreatedBetween(
+  exec: Executor,
+  start: Date,
+  end: Date,
+): Promise<DealRecord[]> {
+  const rows = await exec
+    .select()
+    .from(deals)
+    .where(
+      and(
+        inArray(deals.status, ["locked", "settled"]),
+        gte(deals.createdAt, start),
+        lt(deals.createdAt, end),
+      ),
+    );
+  return rows.map(toDeal);
 }

@@ -1,4 +1,4 @@
-import { eq, sql } from "drizzle-orm";
+import { and, eq, gte, lt, ne, sql } from "drizzle-orm";
 import type { AllocationStatus } from "../../../shared/status";
 import { toAllocation, type AllocationLineRecord, type AllocationRecord } from "./mappers";
 import { allocationLines, allocations } from "../schema";
@@ -63,4 +63,25 @@ export async function markAllocationApproved(
     .update(allocations)
     .set({ status: "approved", approvedAt })
     .where(eq(allocations.id, id));
+}
+
+/** Baris draft alokasi yang dibuat dalam rentang hari: reservasi tentatif kapasitas. */
+export async function findDraftAllocationLinesCreatedBetween(
+  exec: Executor,
+  start: Date,
+  end: Date,
+  excludeAllocationId?: string,
+): Promise<AllocationLineRecord[]> {
+  const conditions = [
+    eq(allocations.status, "draft"),
+    gte(allocations.createdAt, start),
+    lt(allocations.createdAt, end),
+  ];
+  if (excludeAllocationId) conditions.push(ne(allocations.id, excludeAllocationId));
+  const rows = await exec
+    .select({ line: allocationLines })
+    .from(allocationLines)
+    .innerJoin(allocations, eq(allocationLines.allocationId, allocations.id))
+    .where(and(...conditions));
+  return rows.map((row) => row.line);
 }

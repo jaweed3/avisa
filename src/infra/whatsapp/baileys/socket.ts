@@ -7,8 +7,9 @@ import makeWASocket, {
   useSqliteAuthState,
   type WASocket,
 } from "baileys";
+import { HttpsProxyAgent } from "https-proxy-agent";
 import qrcode from "qrcode-terminal";
-import { waAuthDir } from "../mode";
+import { waAuthDir, waProxyUrl } from "../mode";
 
 export interface InboundWhatsAppMessage {
   waMessageId: string;
@@ -119,12 +120,15 @@ export async function connectWhatsApp(options: ConnectOptions = {}): Promise<WAS
   });
 
   const logger = createLogger();
+  const proxyUrl = waProxyUrl();
+  const agent = proxyUrl ? new HttpsProxyAgent(proxyUrl) : undefined;
   const sock = makeWASocket({
     auth: { creds: state.creds, keys: makeCacheableSignalKeyStore(state.keys, logger) },
     browser: Browsers.ubuntu("Chrome"),
     logger,
     autoConnect: false,
     markOnlineOnConnect: false,
+    ...(agent ? { agent, fetchAgent: agent } : {}),
   });
 
   sock.ev.on("creds.update", saveCreds);

@@ -1,5 +1,6 @@
 import type { NewDealRow } from "../../infra/db/repo/deals";
 import type { NewOfferRow } from "../../infra/db/repo/offers";
+import { dealMessage, formatRupiah } from "./messages";
 
 export type RedistributedOffer = NewOfferRow & { partnerName: string };
 
@@ -23,17 +24,19 @@ export function offerOutcomeMessage(outcome: OfferOutcome): string {
   switch (outcome.status) {
     case "accepted":
       if (outcome.via === "negotiate") {
-        return `Nego Rp${outcome.deal.pricePerKg}/kg dalam batas izin, deal terkunci.`;
+        return `Usulan harganya bisa kami terima. ${dealMessage(outcome.deal)}`;
       }
       if (outcome.via === "pelelang") {
-        return `Approval pelelang: deal terkunci di Rp${outcome.deal.pricePerKg}/kg.`;
+        return `Sudah disetujui pelelang. ${dealMessage(outcome.deal)}`;
       }
-      return "Diterima, deal terkunci.";
+      return dealMessage(outcome.deal);
     case "negotiating":
-      return `Harga Rp${outcome.pricePerKg}/kg di bawah batas izin Rp${outcome.floor}/kg, naik ke pelelang. Klaim izin tidak dianggap izin.`;
+      // Batas izin pelelang tidak dibocorkan ke mitra.
+      return (
+        `Usulan ${formatRupiah(outcome.pricePerKg)}/kg kami terima dulu ya. ` +
+        "Harga itu perlu persetujuan pelelang, nanti kami kabari begitu ada keputusan."
+      );
     case "rejected":
-      return outcome.redistributed
-        ? `Ditolak, jatah dialihkan ke ${outcome.redistributed.partnerName}.`
-        : "Ditolak, tidak ada mitra pengganti.";
+      return "Baik, terima kasih sudah mengabari. Jatahnya kami tawarkan ke mitra lain dulu ya.";
   }
 }

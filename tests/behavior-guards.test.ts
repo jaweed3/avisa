@@ -14,7 +14,12 @@ import {
 import { settleDeal } from "../src/modules/deals/service";
 import { listOffers, respondOffer, sendOffers } from "../src/modules/offers/service";
 import { routes } from "../src/server/routes";
-import { ConflictError, ForbiddenError, NotFoundError } from "../src/shared/errors";
+import {
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+  ValidationError,
+} from "../src/shared/errors";
 
 const dbUp = await pingDb();
 
@@ -72,6 +77,25 @@ describe.skipIf(!dbUp)("batas transaksi dan idempotensi", () => {
     expect(again.map((o) => o.id).sort()).toEqual(first.offers.map((o) => o.id).sort());
     expect(await getDb().select().from(offers)).toHaveLength(first.offers.length);
     expect(await getDb().select().from(outbox)).toHaveLength(first.offers.length);
+  });
+
+  test("accept dengan harga lain ditolak, wajib lewat negotiate", async () => {
+    const plan = await plannedBatch();
+    await approveAllocation(plan.id);
+    const offer = (await listOffers()).find((o) => o.partnerId === "partner-pasar-segar");
+    if (!offer) throw new Error("offer kosong");
+
+    await expect(
+      respondOffer(offer.id, { action: "accept", pricePerKg: 27000 }),
+    ).rejects.toBeInstanceOf(ValidationError);
+    expect((await listOffers()).find((o) => o.id === offer.id)?.status).toBe("sent");
+
+    const negotiated = await respondOffer(offer.id, {
+      action: "negotiate",
+      pricePerKg: 27000,
+    });
+    if (negotiated.status !== "accepted") throw new Error("nego dalam batas harus jadi deal");
+    expect(negotiated.deal.pricePerKg).toBe(27000);
   });
 
   test("deal terkunci menulis outbox konfirmasi di transaksi yang sama", async () => {
@@ -190,7 +214,8 @@ describe.skipIf(!dbUp)("kontrak HTTP route", () => {
     };
     expect(body.offer).toEqual({ id: offer.id, status: "accepted" });
     expect(body.deal?.status).toBe("locked");
-    expect(body.next).toBe("Diterima, deal terkunci.");
+    expect(body.next).toContain("Siap, terima kasih.");
+    expect(body.next).toContain("sudah kami catat");
     expect(body.redistributed).toBeNull();
   });
 
@@ -242,7 +267,7 @@ describe.skipIf(!dbUp)("harga nego yang dieskalasi", () => {
     expect(approved.deal.pricePerKg).toBe(20000);
     expect(approved.deal.kg).toBe(6);
     expect(approved.deal.receivable).toBe(Math.round(6 * 20000));
-    expect(offerOutcomeMessage(approved)).toContain("Approval pelelang");
+    expect(offerOutcomeMessage(approved)).toContain("Sudah disetujui pelelang");
   });
 
   test("nego ulang saat negotiating memperbarui harga yang dipakai approval", async () => {

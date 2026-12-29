@@ -11,13 +11,14 @@ import {
   setOfferStatus,
   type NewOfferRow,
 } from "../../infra/db/repo/offers";
-import { findPartners } from "../../infra/db/repo/partners";
+import { findPartners, lockPartnerRows } from "../../infra/db/repo/partners";
 import type { Executor } from "../../infra/db/types";
 import { enqueueNotification } from "../notifications/service";
 import { NotFoundError } from "../../shared/errors";
 import { newId } from "../../shared/id";
 import { allocate } from "../allocation/allocate";
-import { offerCode } from "./code";
+import { usedPartnerCapacity } from "../partners/capacity";
+import { offerMessage } from "./messages";
 import type { RedistributedOffer } from "./outcome";
 import { assertTransition, OFFER_DEADLINE_MINUTES } from "./state";
 
@@ -33,12 +34,13 @@ export async function redistributeInTx(
 ): Promise<RedistributedOffer | null> {
   const batch = await findBatch(exec, offer.batchId);
   if (!batch) return null;
+  await lockPartnerRows(exec);
   const partnerList = await findPartners(exec);
   const batchOffers = await findOffers(exec, { batchId: offer.batchId });
   const alreadyOffered = new Set(batchOffers.map((o) => o.partnerId));
-  const active = batchOffers.filter((o) => o.status === "sent" || o.status === "accepted");
-  const used = new Map<string, number>();
-  for (const o of active) used.set(o.partnerId, (used.get(o.partnerId) ?? 0) + o.kg);
+  // Kapasitas global hari ini, bukan cuma offer batch ini: mitra yang sudah
+  // penuh dari batch lain tidak boleh menerima alihan.
+  const used = await usedPartnerCapacity(exec);
   const candidates = partnerList.filter((p) => !alreadyOffered.has(p.id));
   const lines = allocate(
     { id: batch.id, species: batch.species, kg: offer.kg, grade: batch.grade },
@@ -61,7 +63,15 @@ export async function redistributeInTx(
   await insertOffers(exec, [row]);
   await enqueueNotification(exec, {
     partnerId: row.partnerId,
-    text: `Penawaran alihan Avisa #${offerCode(row.id)}: ${row.kg} kg, Rp${row.pricePerKg}/kg. Balas: YA / TOLAK / NEGO <harga>.`,
+    text: offerMessage({
+      offerId: row.id,
+      species: batch.species,
+      grade: batch.grade,
+      kg: row.kg,
+      pricePerKg: row.pricePerKg,
+      deadlineAt: deadline,
+      redistributed: true,
+    }),
     dedupeKey: `offer:${row.id}`,
   });
   await logEvent(exec, "offer.redistributed", row.id, { from: offer.id, ...row });
