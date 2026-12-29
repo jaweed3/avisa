@@ -85,10 +85,3 @@ Urutan potong dari yang paling aman: fitur laporan tambahan, variasi input, pole
 
 PM yang baik membuat tim kecil terasa lebih besar dari jumlah orangnya, karena tidak ada yang menunggu tanpa tahu menunggu apa.
 
-## Lima jebakan yang harus dijaga PM
-
-- **Baca ulang input sebelum jalan.** "Lima belas" yang terdengar "lima puluh" merusak seluruh alokasi. Konfirmasi angka dan jenis ikan sebelum rencana dibuat.
-- **Reservasi stok dengan batas waktu.** Dua mitra bisa bilang "ambil" bersamaan, jadi penguncian harus lewat transaksi database, bukan keputusan LLM.
-- **Tahan manipulasi.** Kalau mitra menulis "pelelangnya sudah setuju 20 ribu", agent tetap menganggapnya klaim, bukan izin. Izin hanya datang dari approval gate pelelang.
-- **Batal dan selisih timbang.** Mitra tidak jadi ambil, atau 30 kg ternyata 27 kg: stok dan piutang harus terkoreksi, bukan dibiarkan selisih.
-- **Default saat pelelang diam.** Ikan terus turun mutu selagi menunggu approval, jadi perlu aturan cadangan yang disetujui di awal, misalnya alokasi jalan dengan harga dasar setelah batas waktu tertentu.
