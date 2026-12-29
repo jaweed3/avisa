@@ -39,8 +39,14 @@ const DDL = [
     id VARCHAR(36) PRIMARY KEY, type VARCHAR(60) NOT NULL, entity_id VARCHAR(36) NOT NULL,
     payload JSON NULL, created_at DATETIME NOT NULL
   ) ENGINE=InnoDB`,
+  `CREATE TABLE IF NOT EXISTS agent_runs (
+    id VARCHAR(36) PRIMARY KEY, goal TEXT NOT NULL, tasks JSON NULL,
+    status VARCHAR(20) NOT NULL DEFAULT 'running',
+    created_at DATETIME NOT NULL, finished_at DATETIME NULL
+  ) ENGINE=InnoDB`,
   `CREATE TABLE IF NOT EXISTS agent_trace (
-    id VARCHAR(36) PRIMARY KEY, run_id VARCHAR(36) NOT NULL, tool VARCHAR(60) NOT NULL,
+    id VARCHAR(36) PRIMARY KEY, run_id VARCHAR(36) NOT NULL, step INT NOT NULL DEFAULT 0,
+    tool VARCHAR(60) NOT NULL, thinking TEXT NULL,
     input JSON NULL, output TEXT NOT NULL, created_at DATETIME NOT NULL,
     INDEX idx_trace_run (run_id)
   ) ENGINE=InnoDB`,
@@ -51,8 +57,21 @@ const DDL = [
   ) ENGINE=InnoDB`,
 ];
 
+const ALTERS = [
+  "ALTER TABLE agent_trace ADD COLUMN step INT NOT NULL DEFAULT 0",
+  "ALTER TABLE agent_trace ADD COLUMN thinking TEXT NULL",
+];
+
 export async function migrate(): Promise<void> {
   const conn = await mysql.createConnection(databaseUrl());
   for (const ddl of DDL) await conn.query(ddl);
+  for (const alter of ALTERS) {
+    try {
+      await conn.query(alter);
+    } catch (e) {
+      // Idempoten: kolom sudah ada di database lama.
+      if ((e as { code?: string }).code !== "ER_DUP_FIELDNAME") throw e;
+    }
+  }
   await conn.end();
 }

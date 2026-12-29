@@ -5,6 +5,8 @@ import {
   dailyReport,
   expireOffers,
   listDeals,
+  listOffers,
+  listPartners,
   planAllocation,
   redistributeOffer,
   respondOffer,
@@ -68,7 +70,7 @@ export const tools: AnyTool[] = [
     idempotencyKey: (input) => `approve:${input.allocationId}`,
     handler: async (input) => {
       const result = await approveAllocation(input.allocationId);
-      return `Alokasi approved, ${result.offers.length} penawaran terkirim (outbox simulasi WhatsApp).`;
+      return `Alokasi ${result.id} approved, penawaran terkirim (outbox simulasi WhatsApp): ${result.offers.map((o) => `${o.partnerId} offerId=${o.id} ${o.kg}kg Rp${o.pricePerKg}`).join(", ")}.`;
     },
   }),
   defineTool({
@@ -92,8 +94,9 @@ export const tools: AnyTool[] = [
       {
         offerId: { type: "string" },
         action: { type: "string", enum: ["accept", "reject", "negotiate"] },
-        pricePerKg: { type: "number" },
-        kg: { type: "number" },
+        pricePerKg: { type: ["number", "null"] },
+        kg: { type: ["number", "null"] },
+        approvedByPelelang: { type: "boolean" },
       },
       ["offerId", "action"],
     ),
@@ -102,10 +105,16 @@ export const tools: AnyTool[] = [
     handler: async (input, ctx) => {
       const result = await respondOffer(
         input.offerId,
-        input,
+        {
+          action: input.action,
+          pricePerKg: input.pricePerKg ?? undefined,
+          kg: input.kg ?? undefined,
+          note: input.note ?? undefined,
+          approvedByPelelang: input.approvedByPelelang,
+        },
         ctx.role === "mitra" ? ctx.actorId : undefined,
       );
-      return result.next;
+      return `Offer ${input.offerId}: ${result.next}`;
     },
   }),
   defineTool({
@@ -132,7 +141,34 @@ export const tools: AnyTool[] = [
     sideEffect: "write",
     handler: async () => {
       const results = await expireOffers();
-      return `${results.length} penawaran kedaluwarsa diproses.`;
+      return results.length
+        ? results
+            .map(
+              (r) =>
+                `Offer ${r.expired} expired${r.redistributed ? `, dialihkan ke ${r.redistributed.partnerName} offerId=${r.redistributed.id} ${r.redistributed.kg}kg` : ", tanpa pengganti"}.`,
+            )
+            .join(" ")
+        : "Tidak ada penawaran kedaluwarsa.";
+    },
+  }),
+  defineTool({
+    name: "offers.list",
+    description: "Daftar penawaran beserta id, mitra, kilo, harga, dan statusnya.",
+    input: z.object({}),
+    parameters: obj({}, []),
+    permission: "pelelang",
+    sideEffect: "read",
+    handler: async () => {
+      const [rows, partnerRows] = await Promise.all([listOffers(), listPartners()]);
+      const name = (id: string) => partnerRows.find((p) => p.id === id)?.name ?? id;
+      return rows.length
+        ? rows
+            .map(
+              (o) =>
+                `${name(o.partnerId)} offerId=${o.id} ${o.kg}kg Rp${o.pricePerKg} status=${o.status}`,
+            )
+            .join("; ")
+        : "Belum ada penawaran.";
     },
   }),
   defineTool({

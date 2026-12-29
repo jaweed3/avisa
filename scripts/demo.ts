@@ -1,94 +1,146 @@
 import { eq } from "drizzle-orm";
-import { runAgent } from "../src/agent/loop";
-import { tools } from "../src/agent/tools";
 import { closeDb, getDb } from "../src/infra/db/client";
-import { migrate } from "../src/infra/db/migrate";
 import {
   approveAllocation,
   confirmBatches,
   dailyReport,
   expireOffers,
+  getAgentLog,
   listOffers,
-  listTrace,
   planAllocation,
   respondOffer,
 } from "../src/infra/db/repo";
-import { seedPartners } from "../src/infra/db/seed";
-import { offers } from "../src/infra/db/schema";
-import { FakeLlmClient, hasLlmKey, OpenAiCompatibleClient } from "../src/infra/llm/client";
+import { allocations, batches, offers } from "../src/infra/db/schema";
+import { llmConfig } from "../src/infra/llm/client";
 import { parseIntake } from "../src/modules/intake/service";
+import { resetDemoData, runPhase } from "./lib";
 
-await migrate();
-await seedPartners();
+await resetDemoData();
 const db = getDb();
-// Bersihkan data demo lama, mitra seed dipertahankan.
-for (const table of [
-  "agent_trace",
-  "outbox",
-  "events",
-  "deals",
-  "offers",
-  "allocation_lines",
-  "allocations",
-  "batches",
-]) {
-  await db.execute(`DELETE FROM ${table}` as never);
-}
+console.log(`Demo Avisa end to end, model ${llmConfig().model} via ${llmConfig().baseUrl}`);
 
 const text = "tongkol 120 kilo grade A, cakalang 45 kilo grade B agak memar, es menipis";
-const parsed = await parseIntake(text);
-console.log("1. Intake:", JSON.stringify(parsed));
-const batches = await confirmBatches(parsed.batches);
-console.log("2. Batch terkonfirmasi:", batches.map((b) => `${b.species} ${b.kg}kg`).join(", "));
+let allocationId = "";
 
-const plan = await planAllocation(batches.map((b) => b.id));
-console.log("3. Rencana draft:", plan.items.map((i) => `${i.partnerName} ${i.kg}kg`).join(", "));
-
-const approved = await approveAllocation(plan.id);
-console.log("4. Approved, penawaran terkirim:", approved.offers.length);
-
-const sent = await listOffers();
-const byPartner = (id: string) => sent.find((o) => o.partnerId === id);
-const pasar = byPartner("partner-pasar-segar");
-const layar = byPartner("partner-resto-layar");
-const bahari = byPartner("partner-resto-bahari");
-const pengolah = byPartner("partner-pengolah-pindang");
-if (!pasar || !layar || !bahari || !pengolah) throw new Error("Offer demo tidak lengkap.");
-
-const nego = await respondOffer(pasar.id, { action: "negotiate", pricePerKg: 27000 });
-console.log("5. Nego Pasar Segar Rp27000:", nego.next);
-
-await db
-  .update(offers)
-  .set({ deadlineAt: new Date(Date.now() - 60_000) })
-  .where(eq(offers.id, layar.id));
-const expired = await expireOffers();
+const phase1 = await runPhase(
+  `Pelelang melapor: "${text}". Parse laporan itu, konfirmasi batch-nya, lalu susun rencana alokasi draft. Berhenti sebelum approval, pelelang yang approve.`,
+  [
+    { label: "Parse intake pelelang", tool: "intake.parse" },
+    { label: "Konfirmasi batch", tool: "intake.confirm" },
+    { label: "Susun rencana alokasi draft", tool: "allocation.plan" },
+  ],
+  ["intake.parse", "intake.confirm", "allocation.plan"],
+  async () => {
+    const [batchRows, allocRows] = await Promise.all([
+      db.select().from(batches),
+      db.select().from(allocations),
+    ]);
+    if (allocRows[0]) allocationId = allocRows[0].id;
+    return batchRows.length >= 2 && allocRows.length >= 1;
+  },
+  async () => {
+    const existing = await db.select().from(batches);
+    const rows =
+      existing.length >= 2 ? existing : await confirmBatches((await parseIntake(text)).batches);
+    const plan = await planAllocation(rows.map((r) => r.id));
+    allocationId = plan.id;
+  },
+);
 console.log(
-  "6. Resto Layar diam, kedaluwarsa:",
-  JSON.stringify(expired.map((e) => e.redistributed?.partnerName)),
+  `Fase 1 ${phase1.ok ? "OK" : "GAGAL"}, tool model: ${phase1.toolsUsed.join(", ") || "-"}`,
 );
 
-await respondOffer(bahari.id, { action: "accept" });
-await respondOffer(pengolah.id, { action: "accept" });
-const redistributed = expired[0]?.redistributed;
-if (redistributed) await respondOffer(redistributed.id, { action: "accept" });
-console.log("7. Semua offer utama diterima, grade B masuk pengolah.");
+const approved = await approveAllocation(allocationId);
+console.log(
+  `\nAPPROVAL GATE: pelelang approve, ${approved.offers.length} penawaran terkirim (outbox simulasi).`,
+);
 
-// Agent loop: LLM asli kalau key ada, fake deterministik kalau tidak.
-const llm = hasLlmKey()
-  ? new OpenAiCompatibleClient()
-  : new FakeLlmClient((_messages, step) =>
-      step === 0
-        ? { text: "", toolCalls: [{ id: "1", name: "report.daily", arguments: {} }] }
-        : { text: "Laporan selesai.", toolCalls: [] },
+const offerOf = async (partnerId: string) =>
+  (await listOffers()).find((o) => o.partnerId === partnerId && o.status === "sent");
+
+const phase2 = await runPhase(
+  "Respons mitra masuk. Pasar Segar nego Rp27000/kg, terima kalau dalam batas izin. " +
+    "Resto Bahari accept harga penawaran. Pengolah Pindang accept harga penawaran. " +
+    "Resto Layar belum merespons, jangan disentuh. Pakai offers.list dulu untuk melihat offerId.",
+  [
+    { label: "Lihat daftar penawaran", tool: "offers.list" },
+    { label: "Jawab nego Pasar Segar", tool: "offers.respond" },
+    { label: "Terima Resto Bahari", tool: "offers.respond" },
+    { label: "Terima Pengolah Pindang", tool: "offers.respond" },
+  ],
+  ["offers.list", "offers.respond"],
+  async () => {
+    const rows = await listOffers();
+    const done = (id: string) => rows.find((o) => o.partnerId === id)?.status === "accepted";
+    return (
+      done("partner-pasar-segar") &&
+      done("partner-resto-bahari") &&
+      done("partner-pengolah-pindang")
     );
-const agentResult = await runAgent("Buat laporan akhir hari.", tools, llm, {
-  actorId: "pelelang-demo",
-  role: "pelelang",
-  runId: crypto.randomUUID(),
-});
-console.log("8. Agent:", agentResult.text);
+  },
+  async () => {
+    const pasar = await offerOf("partner-pasar-segar");
+    if (pasar) await respondOffer(pasar.id, { action: "negotiate", pricePerKg: 27000 });
+    for (const id of ["partner-resto-bahari", "partner-pengolah-pindang"]) {
+      const offer = await offerOf(id);
+      if (offer) await respondOffer(offer.id, { action: "accept" });
+    }
+  },
+);
+console.log(
+  `Fase 2 ${phase2.ok ? "OK" : "GAGAL"}, tool model: ${phase2.toolsUsed.join(", ") || "-"}`,
+);
 
-console.log("9. Laporan:", JSON.stringify(await dailyReport()));
-console.log("10. Trace:", (await listTrace()).map((t) => t.tool).join(", "));
+const layar = await offerOf("partner-resto-layar");
+if (layar) {
+  await db
+    .update(offers)
+    .set({ deadlineAt: new Date(Date.now() - 60_000) })
+    .where(eq(offers.id, layar.id));
+  console.log("\nSIMULASI WAKTU: deadline Resto Layar lewat, mitra diam.");
+}
+
+const phase3 = await runPhase(
+  "Resto Layar diam sampai deadline lewat. Proses penawaran kedaluwarsa supaya jatahnya " +
+    "dialihkan, terima penawaran alihan yang muncul, lalu buat laporan akhir hari.",
+  [
+    { label: "Proses kedaluwarsa dan redistribusi", tool: "offers.expire" },
+    { label: "Terima penawaran alihan", tool: "offers.respond" },
+    { label: "Laporan akhir hari", tool: "report.daily" },
+  ],
+  ["offers.list", "offers.expire", "offers.respond", "report.daily"],
+  async () => {
+    const report = await dailyReport();
+    return report.dealtKg >= 165 && report.expiredOffers >= 1;
+  },
+  async () => {
+    const expired = await expireOffers();
+    const next = expired[0]?.redistributed;
+    if (next) await respondOffer(next.id, { action: "accept" });
+    const subuh = await offerOf("partner-pasar-subuh");
+    if (subuh) await respondOffer(subuh.id, { action: "accept" });
+  },
+);
+console.log(
+  `Fase 3 ${phase3.ok ? "OK" : "GAGAL"}, tool model: ${phase3.toolsUsed.join(", ") || "-"}`,
+);
+
+const report = await dailyReport();
+console.log("\nLAPORAN AKHIR:", JSON.stringify(report));
+const log = await getAgentLog();
+console.log(
+  `LOG AGENT terakhir: goal="${log.run?.goal.slice(0, 80)}…" status=${log.run?.status} ` +
+    `trace=${log.trace.map((t) => t.tool).join(", ")}`,
+);
+const fallbacks = [...phase1.fallbacks, ...phase2.fallbacks, ...phase3.fallbacks];
+console.log(
+  fallbacks.length
+    ? `FALLBACK TERPAKAI: ${fallbacks.join(" | ")}`
+    : "FALLBACK: tidak ada, semua fase dikemudikan model asli.",
+);
+console.log(
+  report.dealtKg >= 165 && phase1.ok && phase2.ok && phase3.ok
+    ? "DEMO END TO END: SUKSES, semua batch teralokasi."
+    : "DEMO END TO END: BELUM TUNTAS, lihat log di atas.",
+);
 await closeDb();

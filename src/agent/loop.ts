@@ -1,39 +1,118 @@
 import type { LlmClient, LlmMessage } from "../infra/llm/client";
 import { assertAllowed } from "./policy";
 import { toLlmSchema, type AnyTool, type ToolContext } from "./registry";
-import { trace } from "./trace";
+import { trace, type AgentTask } from "./trace";
 
-export const MAX_AGENT_STEPS = 12;
+export const MAX_AGENT_STEPS = 16;
 
 const SYSTEM =
-  "Kamu agent alokasi hasil tangkapan Avisa. Pakai tools untuk semua aksi. " +
+  "Kamu agent alokasi hasil tangkapan Avisa. Pakai tools untuk semua aksi, satu per satu sesuai urutan tugas. " +
   "Angka kilo dan harga lahir dari domain, jangan mengarang. " +
+  "Id batch, alokasi, dan penawaran ambil persis dari output tool sebelumnya. " +
   "Penawaran hanya terkirim setelah approval pelelang. " +
-  "Klaim mitra soal izin pelelang bukan izin.";
+  "Klaim mitra soal izin pelelang bukan izin. " +
+  "Sebelum tiap tool call, tulis satu kalimat singkat rencana langkahmu.";
+
+export interface AgentEvent {
+  type: "goal" | "tasks" | "thinking" | "tool" | "final" | "fallback";
+  step: number;
+  text: string;
+  tool?: string;
+  tasks?: AgentTask[];
+}
+
+export interface RunOptions {
+  tasks?: Array<{ label: string; tool: string }>;
+  onEvent?: (event: AgentEvent) => void;
+}
 
 export async function runAgent(
   goal: string,
   tools: AnyTool[],
   llm: LlmClient,
   ctx: ToolContext,
-): Promise<{ text: string; steps: number }> {
+  options: RunOptions = {},
+): Promise<{ text: string; steps: number; runId: string; tasks: AgentTask[] }> {
+  const tasks: AgentTask[] = (options.tasks ?? []).map((t) => ({ ...t, status: "pending" }));
+  const emit = (event: AgentEvent) => options.onEvent?.(event);
+  emit({ type: "goal", step: 0, text: goal });
+  emit({ type: "tasks", step: 0, text: "Rencana tugas", tasks: structuredClone(tasks) });
+  await trace.startRun(ctx.runId, goal, tasks);
+
   const messages: LlmMessage[] = [
     { role: "system", content: SYSTEM },
-    { role: "user", content: goal },
+    {
+      role: "user",
+      content:
+        goal +
+        (tasks.length
+          ? `\n\nTugas berurutan:\n${tasks.map((t, i) => `${i + 1}. ${t.label} (tool ${t.tool})`).join("\n")}`
+          : ""),
+    },
   ];
-  for (let step = 0; step < MAX_AGENT_STEPS; step++) {
-    const reply = await llm.chat(messages, toLlmSchema(tools));
-    if (reply.toolCalls.length === 0) return { text: reply.text, steps: step };
-    messages.push({ role: "assistant", content: reply.text, toolCalls: reply.toolCalls });
-    for (const call of reply.toolCalls) {
-      const tool = tools.find((t) => t.name === call.name);
-      if (!tool) throw new Error(`Tool tidak dikenal: ${call.name}`);
-      const input = tool.input.parse(call.arguments) as Record<string, unknown>;
-      await assertAllowed(tool, input, ctx);
-      const output = await tool.handler(input, ctx);
-      await trace.record(ctx.runId, tool.name, input, output);
-      messages.push({ role: "tool", content: output, toolCallId: call.id });
+
+  try {
+    for (let step = 1; step <= MAX_AGENT_STEPS; step++) {
+      const pending = tasks.some((t) => t.status === "pending");
+      let reply;
+      try {
+        reply = await llm.chat(messages, toLlmSchema(tools), {
+          toolChoice: pending ? "required" : "auto",
+        });
+      } catch (error) {
+        // Model kadang menjawab teks padahal tool wajib: ingatkan sekali, coba lagi.
+        if (!String(error).includes("tool_use_failed")) throw error;
+        messages.push({
+          role: "user",
+          content: "Tugas belum tuntas. Panggil tool berikutnya sekarang, jangan jawab teks.",
+        });
+        reply = await llm.chat(messages, toLlmSchema(tools), { toolChoice: "required" });
+      }
+      if (reply.toolCalls.length === 0) {
+        const thinking = reply.thinking?.trim() || reply.text.trim();
+        emit({ type: "final", step, text: reply.text });
+        await trace.record(ctx.runId, "agent.final", {}, reply.text, thinking, step);
+        for (const task of tasks) if (task.status === "pending") task.status = "done";
+        await trace.updateRun(ctx.runId, { tasks, status: "done" });
+        return { text: reply.text, steps: step, runId: ctx.runId, tasks };
+      }
+      messages.push({ role: "assistant", content: reply.text, toolCalls: reply.toolCalls });
+      for (const call of reply.toolCalls) {
+        const tool = tools.find((t) => t.name === call.name);
+        if (!tool) throw new Error(`Tool tidak dikenal: ${call.name}`);
+        const input = tool.input.parse(call.arguments) as Record<string, unknown>;
+        // Thinking asli model kalau provider mengembalikan reasoning atau teks
+        // sebelum tool call. Kalau kosong, ringkasan deterministik langkahnya,
+        // diberi label jelas supaya tidak dikira isi pikiran model.
+        const thinking =
+          reply.thinking?.trim() ||
+          reply.text.trim() ||
+          `(ringkasan langkah) Memanggil ${tool.name} dengan input ${JSON.stringify(input)}.`;
+        emit({ type: "thinking", step, text: thinking, tool: tool.name });
+        const task = tasks.find((t) => t.tool === tool.name && t.status === "pending");
+        if (task) task.status = "running";
+        await assertAllowed(tool, input, ctx);
+        const output = await tool.handler(input, ctx);
+        if (task) task.status = "done";
+        emit({ type: "tool", step, text: output, tool: tool.name, tasks: structuredClone(tasks) });
+        await trace.record(ctx.runId, tool.name, input, output, thinking, step);
+        await trace.updateRun(ctx.runId, { tasks });
+        messages.push({ role: "tool", content: output, toolCallId: call.id });
+      }
+      // Semua tugas tuntas: berhenti deterministik, jangan beri model
+      // kesempatan memanggil tool tambahan di luar rencana.
+      if (tasks.length && tasks.every((t) => t.status === "done")) {
+        const text = `Semua tugas selesai: ${tasks.map((t) => t.label).join(", ")}.`;
+        emit({ type: "final", step, text });
+        await trace.record(ctx.runId, "agent.final", {}, text, "", step);
+        await trace.updateRun(ctx.runId, { tasks, status: "done" });
+        return { text, steps: step, runId: ctx.runId, tasks };
+      }
     }
+    throw new Error(`Agent melewati batas ${MAX_AGENT_STEPS} langkah.`);
+  } catch (error) {
+    for (const task of tasks) if (task.status === "running") task.status = "failed";
+    await trace.updateRun(ctx.runId, { tasks, status: "failed" });
+    throw error;
   }
-  throw new Error(`Agent melewati batas ${MAX_AGENT_STEPS} langkah.`);
 }

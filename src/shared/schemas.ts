@@ -16,13 +16,23 @@ export type BatchInput = z.output<typeof batchInputSchema>;
 export const intakeSchema = z.object({ text: z.string().min(1) });
 export const confirmBatchesSchema = z.object({ batches: z.array(batchInputSchema).min(1) });
 export const planSchema = z.object({ batchIds: z.array(z.string().min(1)).min(1) });
+const optionalPositive = z
+  .number()
+  .positive()
+  .nullish()
+  .transform((v) => v ?? undefined);
 export const respondSchema = z.object({
   action: z.enum(["accept", "reject", "negotiate"]),
-  pricePerKg: z.number().positive().optional(),
-  kg: z.number().positive().optional(),
-  note: z.string().optional(),
+  pricePerKg: optionalPositive,
+  kg: optionalPositive,
+  note: z
+    .string()
+    .nullish()
+    .transform((v) => v ?? undefined),
+  /** Hanya true kalau pelelang sendiri yang approve nego yang sudah naik. */
+  approvedByPelelang: z.boolean().optional(),
 });
-export type RespondInput = z.infer<typeof respondSchema>;
+export type RespondInput = z.output<typeof respondSchema>;
 export const settleSchema = z.object({
   actualKg: z.number().nonnegative(),
   paidAmount: z.number().nonnegative().default(0),

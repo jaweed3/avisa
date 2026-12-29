@@ -5,6 +5,7 @@ import type { BatchInput, Grade, Partner, RespondInput } from "../../shared/sche
 import { enqueueSimulated } from "../whatsapp/simulated";
 import { getDb } from "./client";
 import {
+  agentRuns,
   agentTrace,
   allocationLines,
   allocations,
@@ -238,6 +239,13 @@ export async function respondOffer(offerId: string, input: RespondInput, actorPa
     return acceptOffer(offer, kg, price, `Nego Rp${price}/kg dalam batas izin, deal terkunci.`);
   }
 
+  // Guardrail: offer yang sedang nego di luar batas tidak boleh diterima
+  // agent/mitra sendiri. Hanya approval eksplisit pelelang yang membuka.
+  if (status === "negotiating" && !input.approvedByPelelang) {
+    throw new Error(
+      "Offer sedang nego di luar batas izin, butuh approval eksplisit pelelang sebelum diterima.",
+    );
+  }
   return acceptOffer(offer, input.kg ?? offer.kg, offer.pricePerKg, "Diterima, deal terkunci.");
 }
 
@@ -370,13 +378,63 @@ export async function dailyReport() {
   };
 }
 
-export async function recordTrace(runId: string, tool: string, input: unknown, output: string) {
-  await getDb().insert(agentTrace).values({ id: uuid(), runId, tool, input, output });
+export interface AgentTask {
+  label: string;
+  tool: string;
+  status: "pending" | "running" | "done" | "failed";
+}
+
+export async function createAgentRun(runId: string, goal: string, tasks: AgentTask[]) {
+  await getDb().insert(agentRuns).values({ id: runId, goal, tasks, status: "running" });
+}
+
+export async function updateAgentRun(
+  runId: string,
+  patch: { tasks?: AgentTask[]; status?: string },
+) {
+  await getDb()
+    .update(agentRuns)
+    .set({
+      ...(patch.tasks ? { tasks: patch.tasks } : {}),
+      ...(patch.status ? { status: patch.status } : {}),
+      ...(patch.status && patch.status !== "running" ? { finishedAt: new Date() } : {}),
+    })
+    .where(eq(agentRuns.id, runId));
+}
+
+export async function recordTrace(
+  runId: string,
+  tool: string,
+  input: unknown,
+  output: string,
+  thinking = "",
+  step = 0,
+) {
+  await getDb()
+    .insert(agentTrace)
+    .values({ id: uuid(), runId, step, tool, thinking, input, output });
 }
 
 export async function listTrace(allocationId?: string) {
   const rows = await getDb().select().from(agentTrace);
-  return allocationId
+  const filtered = allocationId
     ? rows.filter((r) => JSON.stringify(r.input ?? {}).includes(allocationId))
     : rows;
+  return filtered.sort(
+    (a, b) =>
+      a.step - b.step ||
+      Number(a.tool === "agent.final") - Number(b.tool === "agent.final") ||
+      a.createdAt.getTime() - b.createdAt.getTime(),
+  );
+}
+
+/** Log lengkap satu run: goal, task list, thinking dan tool call per langkah. */
+export async function getAgentLog(runId?: string) {
+  const runs = await getDb().select().from(agentRuns);
+  const run = runId
+    ? runs.find((r) => r.id === runId)
+    : runs.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())[0];
+  if (!run) return { run: null, trace: [] };
+  const trace = (await listTrace()).filter((t) => t.runId === run.id);
+  return { run, trace };
 }

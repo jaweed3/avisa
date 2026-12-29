@@ -7,6 +7,7 @@ import {
   confirmBatches,
   dailyReport,
   expireOffers,
+  getAgentLog,
   listDeals,
   listOffers,
   listPartners,
@@ -73,9 +74,10 @@ export const routes = new Elysia()
     return settleDeal(params.id, input.actualKg, input.paidAmount);
   })
   .get("/api/reports/daily", () => dailyReport())
-  .get("/api/agent/trace", ({ query }) =>
-    listTrace(typeof query.allocationId === "string" ? query.allocationId : undefined),
-  )
+  .get("/api/agent/trace", async ({ query }) => {
+    if (typeof query.allocationId === "string") return listTrace(query.allocationId);
+    return getAgentLog(typeof query.runId === "string" ? query.runId : undefined);
+  })
   .post("/api/agent/run", async ({ body, headers }) => {
     const goal = String((body as { goal?: string }).goal ?? "");
     if (!goal) throw new Error("Field goal wajib ada.");
@@ -86,5 +88,8 @@ export const routes = new Elysia()
           text: "LLM_API_KEY kosong, agent jalan lewat fallback deterministik di endpoint intake/nego.",
           toolCalls: [],
         }));
-    return runAgent(goal, tools, llm, { ...a, runId: crypto.randomUUID() });
+    const tasks = Array.isArray((body as { tasks?: unknown }).tasks)
+      ? ((body as { tasks: Array<{ label: string; tool: string }> }).tasks ?? [])
+      : undefined;
+    return runAgent(goal, tools, llm, { ...a, runId: crypto.randomUUID() }, { tasks });
   });

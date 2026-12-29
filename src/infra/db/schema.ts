@@ -84,10 +84,21 @@ export const events = mysqlTable("events", {
   createdAt: createdAt(),
 });
 
+export const agentRuns = mysqlTable("agent_runs", {
+  id: id(),
+  goal: text("goal").notNull(),
+  tasks: json("tasks"),
+  status: varchar("status", { length: 20 }).notNull().default("running"),
+  createdAt: createdAt(),
+  finishedAt: datetime("finished_at"),
+});
+
 export const agentTrace = mysqlTable("agent_trace", {
   id: id(),
   runId: varchar("run_id", { length: 36 }).notNull(),
+  step: int("step").notNull().default(0),
   tool: varchar("tool", { length: 60 }).notNull(),
+  thinking: text("thinking"),
   input: json("input"),
   output: text("output").notNull(),
   createdAt: createdAt(),
