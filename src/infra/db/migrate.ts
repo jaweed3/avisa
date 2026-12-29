@@ -1,0 +1,58 @@
+import mysql from "mysql2/promise";
+import { databaseUrl } from "./client";
+
+const DDL = [
+  `CREATE TABLE IF NOT EXISTS partners (
+    id VARCHAR(36) PRIMARY KEY, name VARCHAR(120) NOT NULL, kind VARCHAR(20) NOT NULL,
+    capacity_kg DOUBLE NOT NULL, grades VARCHAR(10) NOT NULL, base_price INT NOT NULL,
+    yesterday_price INT NOT NULL, tengkulak_price INT NOT NULL, created_at DATETIME NOT NULL
+  ) ENGINE=InnoDB`,
+  `CREATE TABLE IF NOT EXISTS batches (
+    id VARCHAR(36) PRIMARY KEY, species VARCHAR(60) NOT NULL, kg DOUBLE NOT NULL,
+    grade VARCHAR(1) NOT NULL, ice VARCHAR(10) NOT NULL, status VARCHAR(20) NOT NULL DEFAULT 'confirmed',
+    landed_at DATETIME NOT NULL, created_at DATETIME NOT NULL
+  ) ENGINE=InnoDB`,
+  `CREATE TABLE IF NOT EXISTS allocations (
+    id VARCHAR(36) PRIMARY KEY, status VARCHAR(20) NOT NULL DEFAULT 'draft',
+    created_at DATETIME NOT NULL, approved_at DATETIME NULL
+  ) ENGINE=InnoDB`,
+  `CREATE TABLE IF NOT EXISTS allocation_lines (
+    id VARCHAR(36) PRIMARY KEY, allocation_id VARCHAR(36) NOT NULL, batch_id VARCHAR(36) NOT NULL,
+    partner_id VARCHAR(36) NOT NULL, kg DOUBLE NOT NULL, price_per_kg INT NOT NULL,
+    yesterday_price INT NOT NULL, tengkulak_price INT NOT NULL, reason TEXT NOT NULL,
+    INDEX idx_line_alloc (allocation_id)
+  ) ENGINE=InnoDB`,
+  `CREATE TABLE IF NOT EXISTS offers (
+    id VARCHAR(36) PRIMARY KEY, allocation_id VARCHAR(36) NOT NULL, batch_id VARCHAR(36) NOT NULL,
+    partner_id VARCHAR(36) NOT NULL, kg DOUBLE NOT NULL, price_per_kg INT NOT NULL,
+    status VARCHAR(20) NOT NULL DEFAULT 'sent', deadline_at DATETIME NOT NULL, created_at DATETIME NOT NULL,
+    INDEX idx_offer_partner (partner_id), INDEX idx_offer_status (status)
+  ) ENGINE=InnoDB`,
+  `CREATE TABLE IF NOT EXISTS deals (
+    id VARCHAR(36) PRIMARY KEY, offer_id VARCHAR(36) NOT NULL, batch_id VARCHAR(36) NOT NULL,
+    partner_id VARCHAR(36) NOT NULL, kg DOUBLE NOT NULL, actual_kg DOUBLE NULL,
+    price_per_kg INT NOT NULL, receivable INT NOT NULL, paid_amount INT NOT NULL DEFAULT 0,
+    status VARCHAR(20) NOT NULL DEFAULT 'locked', created_at DATETIME NOT NULL,
+    INDEX idx_deal_batch (batch_id)
+  ) ENGINE=InnoDB`,
+  `CREATE TABLE IF NOT EXISTS events (
+    id VARCHAR(36) PRIMARY KEY, type VARCHAR(60) NOT NULL, entity_id VARCHAR(36) NOT NULL,
+    payload JSON NULL, created_at DATETIME NOT NULL
+  ) ENGINE=InnoDB`,
+  `CREATE TABLE IF NOT EXISTS agent_trace (
+    id VARCHAR(36) PRIMARY KEY, run_id VARCHAR(36) NOT NULL, tool VARCHAR(60) NOT NULL,
+    input JSON NULL, output TEXT NOT NULL, created_at DATETIME NOT NULL,
+    INDEX idx_trace_run (run_id)
+  ) ENGINE=InnoDB`,
+  `CREATE TABLE IF NOT EXISTS outbox (
+    id VARCHAR(36) PRIMARY KEY, partner_id VARCHAR(36) NOT NULL, channel VARCHAR(20) NOT NULL DEFAULT 'whatsapp',
+    text TEXT NOT NULL, dedupe_key VARCHAR(160) NOT NULL UNIQUE,
+    status VARCHAR(20) NOT NULL DEFAULT 'simulated', created_at DATETIME NOT NULL
+  ) ENGINE=InnoDB`,
+];
+
+export async function migrate(): Promise<void> {
+  const conn = await mysql.createConnection(databaseUrl());
+  for (const ddl of DDL) await conn.query(ddl);
+  await conn.end();
+}
