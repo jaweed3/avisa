@@ -23,3 +23,11 @@ variables:
     value: ""
     enabled: true
     description: Dari respons accept atau GET /api/deals
+  - name: demoEmail
+    value: pelelang@avisa.demo
+    enabled: true
+    description: Akun demo seed pelelang
+  - name: demoPassword
+    value: demo1234
+    enabled: true
+    description: Kata sandi akun demo seed, data sintetis

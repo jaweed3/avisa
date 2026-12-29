@@ -26,7 +26,7 @@ Tidak ada skenario kedua sebelum yang ini mulus.
 
 ### Rabu 30 Desember: fondasi
 - A: domain allocation dan freshness plus test-nya, tanpa LLM dulu.
-- B: skeleton monolith, schema SQLite enam tabel, seed mitra dan kapasitas, route health dan partners jalan.
+- B: skeleton monolith sesuai struktur di ARCHITECTURE.md, schema Drizzle MySQL enam tabel domain plus tabel Better Auth, seed mitra dan kapasitas, route health dan partners jalan.
 - C: kunci keputusan di atas, pecah plan ini jadi task ber-owner, storyboard video dan draft poster.
 - Selesai kalau: repo bisa di-clone dan dijalankan semua anggota, test domain hijau.
 
