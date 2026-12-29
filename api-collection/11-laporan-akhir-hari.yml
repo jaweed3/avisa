@@ -1,0 +1,12 @@
+info:
+  name: Laporan akhir hari
+  type: http
+  seq: 11
+
+http:
+  method: GET
+  url: "{{baseUrl}}/api/reports/daily"
+
+docs: |-
+  Kg terselamatkan dari susut, nilai total lawan harga tengkulak, piutang belum lunas, batch gagal beserta alasannya.
+  Respons: {date, allocatedKg, rescuedKg, totalValue, outstanding, failed: []}.

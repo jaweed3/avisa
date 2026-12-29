@@ -1,0 +1,23 @@
+info:
+  name: Approve alokasi
+  type: http
+  seq: 6
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/allocations/{{allocationId}}/approve"
+
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "items": []
+      }
+
+docs: |-
+  Approval gate pelelang. items kosong berarti setuju apa adanya; isi items untuk edit jatah atau harga sebelum jalan.
+  Setelah approve: stok tereservasi lewat transaksi database dan penawaran terkirim ke mitra.
+  Respons: {allocation: {id, status: approved}, offers: [{id, partnerId, kg, pricePerKg, respondBy}]}.

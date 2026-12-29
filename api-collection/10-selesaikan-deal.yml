@@ -1,0 +1,24 @@
+info:
+  name: Selesaikan deal
+  type: http
+  seq: 10
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/deals/{{dealId}}/settle"
+
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "actualKg": 117,
+        "paidAmount": 2106000
+      }
+
+docs: |-
+  Tutup deal dengan kilo timbang sebenarnya dan pembayaran. Selisih timbang mengoreksi stok dan piutang.
+  Batal ambil: actualKg 0, stok kembali dan agent redistribusi kalau masih dalam jendela kesegaran.
+  Respons: {deal: {id, status: settled, actualKg, total, paidAmount}}.

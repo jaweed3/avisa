@@ -1,0 +1,27 @@
+info:
+  name: Respons mitra
+  type: http
+  seq: 8
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/offers/{{offerId}}/respond"
+
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "action": "negotiate",
+        "pricePerKg": 18000,
+        "kg": 40
+      }
+
+docs: |-
+  action: accept, reject, atau negotiate (isi pricePerKg dan/atau kg).
+  accept: deal terkunci, stok dan piutang tercatat. reject atau lewat batas waktu: agent redistribusi ke mitra berikutnya.
+  negotiate: agent hitung ulang; di dalam batas izin pelelang langsung dijawab, di luar batas naik ke approval gate.
+  Klaim mitra soal izin pelelang tidak pernah dianggap izin.
+  Respons: {offer: {id, status}, deal: {id, status: locked} atau null, next: string}.

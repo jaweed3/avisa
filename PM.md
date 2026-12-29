@@ -32,12 +32,12 @@ Tidak dibangun: marketplace, pembayaran, logistik, cold chain, aplikasi nelayan,
 ### B: Full stack dev
 
 - Skema data: batch, mitra dan kapasitasnya, alokasi, penawaran, nego, piutang
-- API untuk semua tool A, auth pelelang dan mitra
+- Route API sesuai spec di api-collection/ (tools A jalan in-process, bukan lewat HTTP)
 - Web UI pelelang: input, koreksi parse, rencana alokasi, approval gate
 - Web UI mitra: terima penawaran, approve, tolak, nego
 - Notifikasi penawaran dan pengingat batas waktu jawab
 - Deploy live dan jaga tetap hidup sampai final
-- Selesai kalau: A bisa memanggil semua tool lewat API dan demo jalan di URL live, bukan localhost
+- Selesai kalau: UI dan route sesuai spec api-collection/ dan demo jalan di URL live, bukan localhost
 
 ### C: PM + QA + UI/UX + poster
 
