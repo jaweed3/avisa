@@ -1,10 +1,8 @@
 import { getDb } from "../../infra/db/client";
 import { findAllocationForUpdate, findAllocationLines } from "../../infra/db/repo/allocations";
-import { findBatch } from "../../infra/db/repo/batches";
 import { logEvent } from "../../infra/db/repo/events";
 import type { OfferRecord } from "../../infra/db/repo/mappers";
 import {
-  findExpirableOffers,
   findOffer,
   findOfferForUpdate,
   findOffers,
@@ -12,19 +10,22 @@ import {
   setOfferStatus,
   type NewOfferRow,
 } from "../../infra/db/repo/offers";
-import { findPartner, findPartners } from "../../infra/db/repo/partners";
+import { findPartner } from "../../infra/db/repo/partners";
 import type { Executor } from "../../infra/db/types";
 import { enqueueSimulated } from "../../infra/whatsapp/simulated";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../../shared/errors";
 import { newId } from "../../shared/id";
 import type { RespondInput } from "../../shared/schemas";
-import { allocate, negoFloor } from "../allocation/allocate";
+import { negoFloor } from "../allocation/allocate";
 import { reserveStock } from "../deals/service";
-import { assertTransition } from "./state";
+import type { OfferOutcome } from "./outcome";
+import { redistributeInTx } from "./redistribute";
+import { assertTransition, OFFER_DEADLINE_MINUTES } from "./state";
 
-export const OFFER_DEADLINE_MINUTES = 30;
-
-export type RedistributedOffer = NewOfferRow & { partnerName: string };
+export type { OfferOutcome, RedistributedOffer } from "./outcome";
+export type { ExpiredOfferResult } from "./redistribute";
+export { expireOffers, redistributeOffer } from "./redistribute";
+export { OFFER_DEADLINE_MINUTES } from "./state";
 
 /**
  * Terbitkan offer untuk satu alokasi di dalam transaksi pemanggil. Idempoten:
@@ -80,8 +81,13 @@ export async function getOffer(id: string): Promise<OfferRecord | null> {
   return findOffer(getDb(), id);
 }
 
-/** Kunci deal di dalam transaksi pemanggil: reservasi stok lalu state offer jadi accepted. */
-async function acceptOffer(offer: OfferRecord, kg: number, pricePerKg: number, next: string) {
+/** Kunci deal di dalam transaksi: reservasi stok lalu state offer jadi accepted. */
+async function acceptOffer(
+  offer: OfferRecord,
+  kg: number,
+  pricePerKg: number,
+  via: "accept" | "negotiate",
+): Promise<OfferOutcome> {
   const deal = await getDb().transaction(async (tx) => {
     const fresh = await findOfferForUpdate(tx, offer.id);
     if (!fresh) throw new NotFoundError("Penawaran tidak ditemukan.");
@@ -97,60 +103,54 @@ async function acceptOffer(offer: OfferRecord, kg: number, pricePerKg: number, n
     );
     return created;
   });
-  return { offer: { id: offer.id, status: "accepted" as const }, deal, next, redistributed: null };
+  return { status: "accepted", offerId: offer.id, deal, via };
 }
 
-export async function respondOffer(offerId: string, input: RespondInput, actorPartnerId?: string) {
+/** Tolak offer lalu alihkan jatahnya ke mitra berikutnya, satu transaksi. */
+async function rejectOffer(offer: OfferRecord, input: RespondInput): Promise<OfferOutcome> {
+  const redistributed = await getDb().transaction(async (tx) => {
+    const fresh = await findOfferForUpdate(tx, offer.id);
+    if (!fresh) throw new NotFoundError("Penawaran tidak ditemukan.");
+    assertTransition(fresh.status, "rejected");
+    await setOfferStatus(tx, offer.id, "rejected");
+    await logEvent(tx, "offer.rejected", offer.id, input);
+    return redistributeInTx(tx, fresh);
+  });
+  return { status: "rejected", offerId: offer.id, redistributed };
+}
+
+/** Nego di dalam batas izin langsung jadi deal; di bawah batas naik ke approval pelelang. */
+async function negotiateOffer(offer: OfferRecord, input: RespondInput): Promise<OfferOutcome> {
   const db = getDb();
-  const offer = await findOffer(db, offerId);
+  const price = input.pricePerKg ?? offer.pricePerKg;
+  const kg = input.kg ?? offer.kg;
+  if (kg > offer.kg) throw new ValidationError("Kilo nego melebihi kilo penawaran.");
+  const partner = await findPartner(db, offer.partnerId);
+  const floor = negoFloor(offer.pricePerKg, partner?.tengkulakPrice ?? 0);
+  if (price >= floor) return acceptOffer(offer, kg, price, "negotiate");
+
+  await db.transaction(async (tx) => {
+    const fresh = await findOfferForUpdate(tx, offer.id);
+    if (!fresh) throw new NotFoundError("Penawaran tidak ditemukan.");
+    assertTransition(fresh.status, "negotiating");
+    await setOfferStatus(tx, offer.id, "negotiating");
+    await logEvent(tx, "offer.negotiate_escalated", offer.id, { price, floor });
+  });
+  return { status: "negotiating", offerId: offer.id, pricePerKg: price, floor };
+}
+
+export async function respondOffer(
+  offerId: string,
+  input: RespondInput,
+  actorPartnerId?: string,
+): Promise<OfferOutcome> {
+  const offer = await findOffer(getDb(), offerId);
   if (!offer) throw new NotFoundError("Penawaran tidak ditemukan.");
   if (actorPartnerId && actorPartnerId !== offer.partnerId) {
     throw new ForbiddenError("Mitra hanya bisa merespons penawarannya sendiri.");
   }
-
-  if (input.action === "reject") {
-    const redistributed = await db.transaction(async (tx) => {
-      const fresh = await findOfferForUpdate(tx, offerId);
-      if (!fresh) throw new NotFoundError("Penawaran tidak ditemukan.");
-      assertTransition(fresh.status, "rejected");
-      await setOfferStatus(tx, offerId, "rejected");
-      await logEvent(tx, "offer.rejected", offerId, input);
-      return redistributeInTx(tx, fresh);
-    });
-    return {
-      offer: { id: offerId, status: "rejected" as const },
-      deal: null,
-      next: redistributed
-        ? `Ditolak, jatah dialihkan ke ${redistributed.partnerName}.`
-        : "Ditolak, tidak ada mitra pengganti.",
-      redistributed,
-    };
-  }
-
-  if (input.action === "negotiate") {
-    const price = input.pricePerKg ?? offer.pricePerKg;
-    const kg = input.kg ?? offer.kg;
-    if (kg > offer.kg) throw new ValidationError("Kilo nego melebihi kilo penawaran.");
-    const partner = await findPartner(db, offer.partnerId);
-    const floor = negoFloor(offer.pricePerKg, partner?.tengkulakPrice ?? 0);
-    if (price < floor) {
-      await db.transaction(async (tx) => {
-        const fresh = await findOfferForUpdate(tx, offerId);
-        if (!fresh) throw new NotFoundError("Penawaran tidak ditemukan.");
-        assertTransition(fresh.status, "negotiating");
-        await setOfferStatus(tx, offerId, "negotiating");
-        await logEvent(tx, "offer.negotiate_escalated", offerId, { price, floor });
-      });
-      return {
-        offer: { id: offerId, status: "negotiating" as const },
-        deal: null,
-        next: `Harga Rp${price}/kg di bawah batas izin Rp${floor}/kg, naik ke pelelang. Klaim izin tidak dianggap izin.`,
-        redistributed: null,
-      };
-    }
-    // Dalam batas izin: agent jawab sendiri, deal terkunci di harga nego.
-    return acceptOffer(offer, kg, price, `Nego Rp${price}/kg dalam batas izin, deal terkunci.`);
-  }
+  if (input.action === "reject") return rejectOffer(offer, input);
+  if (input.action === "negotiate") return negotiateOffer(offer, input);
 
   // Guardrail: offer yang sedang nego di luar batas tidak boleh diterima
   // agent/mitra sendiri. Hanya approval eksplisit pelelang yang membuka.
@@ -159,75 +159,5 @@ export async function respondOffer(offerId: string, input: RespondInput, actorPa
       "Offer sedang nego di luar batas izin, butuh approval eksplisit pelelang sebelum diterima.",
     );
   }
-  return acceptOffer(offer, input.kg ?? offer.kg, offer.pricePerKg, "Diterima, deal terkunci.");
-}
-
-/** Alihkan jatah offer yang ditolak/kedaluwarsa ke mitra berikutnya yang cocok. */
-async function redistributeInTx(
-  exec: Executor,
-  offer: OfferRecord,
-): Promise<RedistributedOffer | null> {
-  const batch = await findBatch(exec, offer.batchId);
-  if (!batch) return null;
-  const partnerList = await findPartners(exec);
-  const batchOffers = await findOffers(exec, { batchId: offer.batchId });
-  const alreadyOffered = new Set(batchOffers.map((o) => o.partnerId));
-  const active = batchOffers.filter((o) => o.status === "sent" || o.status === "accepted");
-  const used = new Map<string, number>();
-  for (const o of active) used.set(o.partnerId, (used.get(o.partnerId) ?? 0) + o.kg);
-  const candidates = partnerList.filter((p) => !alreadyOffered.has(p.id));
-  const lines = allocate(
-    { id: batch.id, species: batch.species, kg: offer.kg, grade: batch.grade },
-    candidates,
-    used,
-  );
-  const line = lines[0];
-  if (!line) return null;
-  const deadline = new Date(Date.now() + OFFER_DEADLINE_MINUTES * 60_000);
-  const row: NewOfferRow = {
-    id: newId(),
-    allocationId: offer.allocationId,
-    batchId: offer.batchId,
-    partnerId: line.partnerId,
-    kg: line.kg,
-    pricePerKg: line.pricePerKg,
-    status: "sent",
-    deadlineAt: deadline,
-  };
-  await insertOffers(exec, [row]);
-  await enqueueSimulated(
-    exec,
-    row.partnerId,
-    `Penawaran alihan Avisa: ${row.kg} kg, Rp${row.pricePerKg}/kg.`,
-    `offer:${row.id}`,
-  );
-  await logEvent(exec, "offer.redistributed", row.id, { from: offer.id, ...row });
-  return { ...row, partnerName: line.partnerName };
-}
-
-export async function redistributeOffer(offerId: string): Promise<RedistributedOffer | null> {
-  return getDb().transaction(async (tx) => {
-    const offer = await findOffer(tx, offerId);
-    if (!offer) throw new NotFoundError("Penawaran tidak ditemukan.");
-    return redistributeInTx(tx, offer);
-  });
-}
-
-/** Poller kedaluwarsa: offer lewat deadline jadi expired lalu redistribusi. */
-export async function expireOffers(now = new Date()) {
-  const db = getDb();
-  const stale = await findExpirableOffers(db, now);
-  const results: Array<{ expired: string; redistributed: RedistributedOffer | null }> = [];
-  for (const offer of stale) {
-    const result = await db.transaction(async (tx) => {
-      const fresh = await findOfferForUpdate(tx, offer.id);
-      if (!fresh) return null;
-      assertTransition(fresh.status, "expired");
-      await setOfferStatus(tx, offer.id, "expired");
-      await logEvent(tx, "offer.expired", offer.id, {});
-      return { expired: offer.id, redistributed: await redistributeInTx(tx, fresh) };
-    });
-    if (result) results.push(result);
-  }
-  return results;
+  return acceptOffer(offer, input.kg ?? offer.kg, offer.pricePerKg, "accept");
 }

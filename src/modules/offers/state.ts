@@ -3,6 +3,9 @@ import type { OfferStatus } from "../../shared/status";
 
 export type { OfferStatus };
 
+/** Batas waktu mitra menjawab penawaran, dipakai saat offer diterbitkan dan dialihkan. */
+export const OFFER_DEADLINE_MINUTES = 30;
+
 export const OFFER_TRANSITIONS: Record<OfferStatus, OfferStatus[]> = {
   sent: ["accepted", "rejected", "negotiating", "expired"],
   negotiating: ["accepted", "rejected", "expired"],

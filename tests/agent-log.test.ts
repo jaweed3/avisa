@@ -10,6 +10,7 @@ import {
   planAllocation,
 } from "../src/modules/allocation/service";
 import { listDeals } from "../src/modules/deals/service";
+import { offerOutcomeMessage } from "../src/modules/offers/outcome";
 import { listOffers, respondOffer, sendOffers } from "../src/modules/offers/service";
 import { seedPartners } from "../src/infra/db/seed";
 import { FakeLlmClient } from "../src/infra/llm/client";
@@ -72,9 +73,9 @@ describe.skipIf(!dbUp)("guardrail nego dan approval", () => {
     await approveAllocation(plan.id);
     const offer = (await listOffers()).find((o) => o.partnerId === "partner-pasar-segar");
     if (!offer) throw new Error("offer kurang");
-    const result = await respondOffer(offer.id, { action: "negotiate", pricePerKg: 20000 });
-    expect(result.offer.status).toBe("negotiating");
-    expect(result.next).toContain("naik ke pelelang");
+    const outcome = await respondOffer(offer.id, { action: "negotiate", pricePerKg: 20000 });
+    expect(outcome.status).toBe("negotiating");
+    expect(offerOutcomeMessage(outcome)).toContain("naik ke pelelang");
     expect(await listDeals()).toHaveLength(0);
   });
 
@@ -93,7 +94,7 @@ describe.skipIf(!dbUp)("guardrail nego dan approval", () => {
       action: "accept",
       approvedByPelelang: true,
     });
-    expect(approved.offer.status).toBe("accepted");
+    expect(approved.status).toBe("accepted");
   });
 
   test("penawaran tidak bisa dikirim sebelum approval pelelang", async () => {

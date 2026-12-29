@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { offerOutcomeMessage } from "../../modules/offers/outcome";
 import {
   expireOffers,
   listOffers,
@@ -42,7 +43,7 @@ export const offersTools: AnyTool[] = [
     permission: "partner_own_offer",
     sideEffect: "write",
     handler: async (input, ctx) => {
-      const result = await respondOffer(
+      const outcome = await respondOffer(
         input.offerId,
         {
           action: input.action,
@@ -53,7 +54,7 @@ export const offersTools: AnyTool[] = [
         },
         ctx.role === "mitra" ? ctx.actorId : undefined,
       );
-      return `Offer ${input.offerId}: ${result.next}`;
+      return `Offer ${input.offerId}: ${offerOutcomeMessage(outcome)}`;
     },
   }),
   defineTool({

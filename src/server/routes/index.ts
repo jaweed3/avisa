@@ -12,6 +12,7 @@ import {
 } from "../../modules/allocation/service";
 import { listDeals, settleDeal } from "../../modules/deals/service";
 import { parseIntake } from "../../modules/intake/service";
+import { offerOutcomeMessage } from "../../modules/offers/outcome";
 import { expireOffers, listOffers, respondOffer } from "../../modules/offers/service";
 import { listPartners } from "../../modules/partners/service";
 import { dailyReport } from "../../modules/reporting/service";
@@ -56,13 +57,19 @@ export const routes = new Elysia()
   .get("/api/offers", ({ query }) =>
     listOffers(typeof query.partnerId === "string" ? query.partnerId : undefined),
   )
-  .post("/api/offers/:id/respond", ({ params, body, headers }) => {
+  .post("/api/offers/:id/respond", async ({ params, body, headers }) => {
     const a = actor(headers);
-    return respondOffer(
+    const outcome = await respondOffer(
       params.id,
       respondSchema.parse(body),
       a.role === "mitra" ? a.actorId : undefined,
     );
+    return {
+      offer: { id: outcome.offerId, status: outcome.status },
+      deal: outcome.status === "accepted" ? outcome.deal : null,
+      next: offerOutcomeMessage(outcome),
+      redistributed: outcome.status === "rejected" ? outcome.redistributed : null,
+    };
   })
   .post("/api/offers/expire", () => expireOffers())
   .get("/api/deals", () => listDeals())

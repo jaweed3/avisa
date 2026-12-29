@@ -12,6 +12,7 @@ import {
 } from "../src/modules/allocation/service";
 import { settleDeal } from "../src/modules/deals/service";
 import { listOffers, respondOffer, sendOffers } from "../src/modules/offers/service";
+import { routes } from "../src/server/routes";
 import { ConflictError, ForbiddenError, NotFoundError } from "../src/shared/errors";
 
 const dbUp = await pingDb();
@@ -78,7 +79,7 @@ describe.skipIf(!dbUp)("batas transaksi dan idempotensi", () => {
     const offer = (await listOffers())[0];
     if (!offer) throw new Error("offer kosong");
     const accepted = await respondOffer(offer.id, { action: "accept" });
-    if (!accepted.deal) throw new Error("deal tidak terbentuk");
+    if (accepted.status !== "accepted") throw new Error("deal tidak terbentuk");
     const keys = (await getDb().select().from(outbox)).map((row) => row.dedupeKey);
     expect(keys).toContain(`deal:${accepted.deal.id}`);
   });
@@ -113,8 +114,8 @@ describe.skipIf(!dbUp)("error domain punya makna HTTP", () => {
     const offer = (await listOffers())[0];
     if (!offer) throw new Error("offer kosong");
     const accepted = await respondOffer(offer.id, { action: "accept" });
+    if (accepted.status !== "accepted") throw new Error("deal tidak terbentuk");
     const deal = accepted.deal;
-    if (!deal) throw new Error("deal tidak terbentuk");
 
     const settled = await settleDeal(deal.id, 27, 300000);
     expect(settled.status).toBe("settled");
@@ -161,5 +162,59 @@ describe.skipIf(!dbUp)("filter trace di database", () => {
     expect(onlyA[0]?.allocationId).toBe("alloc-a");
     expect(await listTrace()).toHaveLength(3);
     await closeDb();
+  });
+});
+
+describe.skipIf(!dbUp)("kontrak HTTP route", () => {
+  beforeEach(reset);
+
+  test("respond menjaga bentuk {offer, deal, next, redistributed}", async () => {
+    const plan = await plannedBatch();
+    await approveAllocation(plan.id);
+    const offer = (await listOffers())[0];
+    if (!offer) throw new Error("offer kosong");
+    const response = await routes.handle(
+      new Request(`http://localhost/api/offers/${offer.id}/respond`, {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-role": "pelelang" },
+        body: JSON.stringify({ action: "accept" }),
+      }),
+    );
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as {
+      offer: { id: string; status: string };
+      deal: { status: string } | null;
+      next: string;
+      redistributed: unknown;
+    };
+    expect(body.offer).toEqual({ id: offer.id, status: "accepted" });
+    expect(body.deal?.status).toBe("locked");
+    expect(body.next).toBe("Diterima, deal terkunci.");
+    expect(body.redistributed).toBeNull();
+  });
+
+  test("error domain dipetakan ke status HTTP, bukan 400 semua", async () => {
+    const notFound = await routes.handle(
+      new Request("http://localhost/api/offers/tidak-ada/respond", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ action: "accept" }),
+      }),
+    );
+    expect(notFound.status).toBe(404);
+
+    const plan = await plannedBatch();
+    const allocationNotFound = await routes.handle(
+      new Request("http://localhost/api/allocations/alokasi-tidak-ada/approve", {
+        method: "POST",
+      }),
+    );
+    expect(allocationNotFound.status).toBe(404);
+
+    await approveAllocation(plan.id);
+    const doubleApprove = await routes.handle(
+      new Request(`http://localhost/api/allocations/${plan.id}/approve`, { method: "POST" }),
+    );
+    expect(doubleApprove.status).toBe(409);
   });
 });

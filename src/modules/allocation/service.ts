@@ -10,12 +10,28 @@ import {
 } from "../../infra/db/repo/allocations";
 import { findBatchesByIds, insertBatches, type NewBatchRow } from "../../infra/db/repo/batches";
 import { logEvent } from "../../infra/db/repo/events";
+import type { AllocationLineRecord, AllocationRecord } from "../../infra/db/repo/mappers";
 import { findPartners } from "../../infra/db/repo/partners";
 import { ConflictError, NotFoundError } from "../../shared/errors";
 import { newId } from "../../shared/id";
+import type { OfferRecord } from "../../infra/db/repo/mappers";
 import type { BatchInput } from "../../shared/schemas";
 import { dispatchOffers } from "../offers/service";
 import { allocate, type AllocationLineDraft } from "./allocate";
+
+export interface AllocationPlan {
+  id: string;
+  status: "draft";
+  items: AllocationLineDraft[];
+}
+
+export type AllocationDetail = AllocationRecord & { items: AllocationLineRecord[] };
+
+export interface AllocationApproval {
+  id: string;
+  status: "approved";
+  offers: OfferRecord[];
+}
 
 export async function confirmBatches(inputs: BatchInput[]): Promise<NewBatchRow[]> {
   const rows: NewBatchRow[] = inputs.map((b) => ({
@@ -48,7 +64,7 @@ function toLineRow(allocationId: string, line: AllocationLineDraft): NewAllocati
   };
 }
 
-export async function planAllocation(batchIds: string[]) {
+export async function planAllocation(batchIds: string[]): Promise<AllocationPlan> {
   return getDb().transaction(async (tx) => {
     const batchRows = await findBatchesByIds(tx, batchIds);
     if (batchRows.length !== batchIds.length) {
@@ -70,7 +86,7 @@ export async function planAllocation(batchIds: string[]) {
   });
 }
 
-export async function getAllocation(id: string) {
+export async function getAllocation(id: string): Promise<AllocationDetail | null> {
   const db = getDb();
   const alloc = await findAllocation(db, id);
   if (!alloc) return null;
@@ -79,7 +95,7 @@ export async function getAllocation(id: string) {
 }
 
 /** Approve rencana lalu terbitkan penawaran, satu transaksi: tidak ada alokasi approved tanpa offer. */
-export async function approveAllocation(id: string) {
+export async function approveAllocation(id: string): Promise<AllocationApproval> {
   return getDb().transaction(async (tx) => {
     const alloc = await findAllocationForUpdate(tx, id);
     if (!alloc) throw new NotFoundError("Alokasi tidak ditemukan.");

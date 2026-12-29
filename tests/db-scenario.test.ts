@@ -48,7 +48,8 @@ describe.skipIf(!dbUp)("skenario emas lawan database", () => {
     if (!pasar || !layar || !bahari || !pengolah) throw new Error("offer kurang");
 
     const nego = await respondOffer(pasar.id, { action: "negotiate", pricePerKg: 27000 });
-    expect(nego.deal?.status).toBe("locked");
+    if (nego.status !== "accepted") throw new Error("nego dalam batas izin harus jadi deal");
+    expect(nego.deal.status).toBe("locked");
 
     await db
       .update(offers)

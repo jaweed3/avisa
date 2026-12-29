@@ -7,7 +7,7 @@ import {
   markDealSettled,
   type NewDealRow,
 } from "../../infra/db/repo/deals";
-import type { OfferRecord } from "../../infra/db/repo/mappers";
+import type { DealRecord, OfferRecord } from "../../infra/db/repo/mappers";
 import { findBatch, lockBatchRow } from "../../infra/db/repo/batches";
 import { logEvent } from "../../infra/db/repo/events";
 import type { Executor } from "../../infra/db/types";
@@ -16,6 +16,14 @@ import { newId } from "../../shared/id";
 
 /** Toleransi pembulatan kilo floating point sebelum stok dianggap kurang. */
 const STOCK_EPSILON = 1e-9;
+
+export type SettledDeal = Omit<DealRecord, "actualKg" | "status"> & {
+  actualKg: number;
+  receivable: number;
+  paidAmount: number;
+  status: "settled";
+  outstanding: number;
+};
 
 export interface ReserveStockInput {
   offer: OfferRecord;
@@ -52,11 +60,15 @@ export async function reserveStock(exec: Executor, input: ReserveStockInput): Pr
   });
 }
 
-export async function listDeals() {
+export async function listDeals(): Promise<DealRecord[]> {
   return findDeals(getDb());
 }
 
-export async function settleDeal(dealId: string, actualKg: number, paidAmount: number) {
+export async function settleDeal(
+  dealId: string,
+  actualKg: number,
+  paidAmount: number,
+): Promise<SettledDeal> {
   return getDb().transaction(async (tx) => {
     const deal = await findDealForUpdate(tx, dealId);
     if (!deal) throw new NotFoundError("Deal tidak ditemukan.");
