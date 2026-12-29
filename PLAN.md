@@ -51,14 +51,15 @@ Tidak ada skenario kedua sebelum yang ini mulus.
 
 ### Minggu 3 Januari: tutup loop dan deploy
 - A: settle selisih timbang dan batal, laporan akhir hari.
-- B: deploy live di domain final, seed data demo rapi, polish UI sesuai style web yang sudah ada.
-- C: draft proposal Avisa memakai struktur proposal SigapBalita, tabel pembanding Aruna, Laut Nusantara, e-PIT, tengkulak.
+- B: deploy live di domain final dan jaga tetap hidup sampai 19 Januari 2027 sesuai rule, seed data demo sintetis rapi, polish UI sesuai style web yang sudah ada.
+- C: draft proposal Avisa memakai struktur dan format proposal SigapBalita (cover panitia, A-I, nama file SoftDev_Nama Tim_Nama Ketua_Proposal), tabel pembanding Aruna, Laut Nusantara, e-PIT, tengkulak, deklarasi penggunaan AI dan bagian mana yang baru dibangun selama kompetisi.
 - Selesai kalau: demo jalan di URL live, bukan localhost.
 
 ### Senin 4 Januari: freeze dan berkas
 - Pendaftaran tim beres hari ini, tidak boleh lewat.
 - Freeze fitur 23.59. Setelah ini hanya bugfix.
-- C: poster 4:5 final, proposal final, surat orisinalitas.
+- C: poster 4:5 1080x1350 final, proposal final, surat orisinalitas template panitia.
+- Repo dibuka publik setelah scan secret dan credential, sesuai rule submission.
 - A dan B: QA skenario demo di URL live, perbaiki yang menghalangi demo saja.
 
 ### Selasa 5 Januari: video dan submit awal
