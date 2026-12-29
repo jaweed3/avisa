@@ -9,7 +9,12 @@ export type RedistributedOffer = NewOfferRow & { partnerName: string };
  * berubah tanpa menyentuh aturan state, harga, atau stok.
  */
 export type OfferOutcome =
-  | { status: "accepted"; offerId: string; deal: NewDealRow; via: "accept" | "negotiate" }
+  | {
+      status: "accepted";
+      offerId: string;
+      deal: NewDealRow;
+      via: "accept" | "negotiate" | "pelelang";
+    }
   | { status: "negotiating"; offerId: string; pricePerKg: number; floor: number }
   | { status: "rejected"; offerId: string; redistributed: RedistributedOffer | null };
 
@@ -17,9 +22,13 @@ export type OfferOutcome =
 export function offerOutcomeMessage(outcome: OfferOutcome): string {
   switch (outcome.status) {
     case "accepted":
-      return outcome.via === "negotiate"
-        ? `Nego Rp${outcome.deal.pricePerKg}/kg dalam batas izin, deal terkunci.`
-        : "Diterima, deal terkunci.";
+      if (outcome.via === "negotiate") {
+        return `Nego Rp${outcome.deal.pricePerKg}/kg dalam batas izin, deal terkunci.`;
+      }
+      if (outcome.via === "pelelang") {
+        return `Approval pelelang: deal terkunci di Rp${outcome.deal.pricePerKg}/kg.`;
+      }
+      return "Diterima, deal terkunci.";
     case "negotiating":
       return `Harga Rp${outcome.pricePerKg}/kg di bawah batas izin Rp${outcome.floor}/kg, naik ke pelelang. Klaim izin tidak dianggap izin.`;
     case "rejected":

@@ -12,3 +12,9 @@ export type AllocationStatus = z.infer<typeof allocationStatusSchema>;
 
 export const batchStatusSchema = z.enum(["draft", "confirmed", "allocated", "expired"]);
 export type BatchStatus = z.infer<typeof batchStatusSchema>;
+
+export const outboxStatusSchema = z.enum(["simulated", "pending", "sent", "failed"]);
+export type OutboxStatus = z.infer<typeof outboxStatusSchema>;
+
+export const inboundStatusSchema = z.enum(["received", "handled", "ignored", "failed"]);
+export type InboundStatus = z.infer<typeof inboundStatusSchema>;

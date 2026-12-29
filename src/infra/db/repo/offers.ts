@@ -1,4 +1,4 @@
-import { and, eq, inArray, lt, sql } from "drizzle-orm";
+import { and, eq, gt, inArray, lte, lt, sql } from "drizzle-orm";
 import type { OfferStatus } from "../../../shared/status";
 import { toOffer, type OfferRecord } from "./mappers";
 import { offers } from "../schema";
@@ -58,6 +58,42 @@ export async function findExpirableOffers(exec: Executor, now: Date): Promise<Of
     .from(offers)
     .where(and(inArray(offers.status, ["sent", "negotiating"]), lt(offers.deadlineAt, now)));
   return rows.map(toOffer);
+}
+
+/** Offer aktif yang deadline-nya dalam `windowMs` ke depan: bahan pengingat sebelum kedaluwarsa. */
+export async function findOffersDueSoon(
+  exec: Executor,
+  now: Date,
+  windowMs: number,
+): Promise<OfferRecord[]> {
+  const until = new Date(now.getTime() + windowMs);
+  const rows = await exec
+    .select()
+    .from(offers)
+    .where(
+      and(
+        inArray(offers.status, ["sent", "negotiating"]),
+        gt(offers.deadlineAt, now),
+        lte(offers.deadlineAt, until),
+      ),
+    );
+  return rows.map(toOffer);
+}
+
+/** Catat nego mitra yang butuh keputusan pelelang: harga dan kilo nego ikut disimpan. */
+export async function markOfferNegotiating(
+  exec: Executor,
+  id: string,
+  negotiated: { pricePerKg: number; kg: number },
+): Promise<void> {
+  await exec
+    .update(offers)
+    .set({
+      status: "negotiating",
+      negotiatedPricePerKg: negotiated.pricePerKg,
+      negotiatedKg: negotiated.kg,
+    })
+    .where(eq(offers.id, id));
 }
 
 export async function setOfferStatus(

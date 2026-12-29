@@ -13,10 +13,11 @@ import {
 } from "../../infra/db/repo/offers";
 import { findPartners } from "../../infra/db/repo/partners";
 import type { Executor } from "../../infra/db/types";
-import { enqueueSimulated } from "../../infra/whatsapp/simulated";
+import { enqueueNotification } from "../notifications/service";
 import { NotFoundError } from "../../shared/errors";
 import { newId } from "../../shared/id";
 import { allocate } from "../allocation/allocate";
+import { offerCode } from "./code";
 import type { RedistributedOffer } from "./outcome";
 import { assertTransition, OFFER_DEADLINE_MINUTES } from "./state";
 
@@ -58,12 +59,11 @@ export async function redistributeInTx(
     deadlineAt: deadline,
   };
   await insertOffers(exec, [row]);
-  await enqueueSimulated(
-    exec,
-    row.partnerId,
-    `Penawaran alihan Avisa: ${row.kg} kg, Rp${row.pricePerKg}/kg.`,
-    `offer:${row.id}`,
-  );
+  await enqueueNotification(exec, {
+    partnerId: row.partnerId,
+    text: `Penawaran alihan Avisa #${offerCode(row.id)}: ${row.kg} kg, Rp${row.pricePerKg}/kg. Balas: YA / TOLAK / NEGO <harga>.`,
+    dedupeKey: `offer:${row.id}`,
+  });
   await logEvent(exec, "offer.redistributed", row.id, { from: offer.id, ...row });
   return { ...row, partnerName: line.partnerName };
 }

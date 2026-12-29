@@ -5,7 +5,9 @@ const DDL = [
   `CREATE TABLE IF NOT EXISTS partners (
     id VARCHAR(36) PRIMARY KEY, name VARCHAR(120) NOT NULL, kind VARCHAR(20) NOT NULL,
     capacity_kg DOUBLE NOT NULL, grades VARCHAR(10) NOT NULL, base_price INT NOT NULL,
-    yesterday_price INT NOT NULL, tengkulak_price INT NOT NULL, created_at DATETIME NOT NULL
+    yesterday_price INT NOT NULL, tengkulak_price INT NOT NULL, phone VARCHAR(20) NULL,
+    created_at DATETIME NOT NULL,
+    UNIQUE KEY idx_partner_phone (phone)
   ) ENGINE=InnoDB`,
   `CREATE TABLE IF NOT EXISTS batches (
     id VARCHAR(36) PRIMARY KEY, species VARCHAR(60) NOT NULL, kg DOUBLE NOT NULL,
@@ -25,6 +27,7 @@ const DDL = [
   `CREATE TABLE IF NOT EXISTS offers (
     id VARCHAR(36) PRIMARY KEY, allocation_id VARCHAR(36) NOT NULL, batch_id VARCHAR(36) NOT NULL,
     partner_id VARCHAR(36) NOT NULL, kg DOUBLE NOT NULL, price_per_kg INT NOT NULL,
+    negotiated_price_per_kg INT NULL, negotiated_kg DOUBLE NULL,
     status VARCHAR(20) NOT NULL DEFAULT 'sent', deadline_at DATETIME NOT NULL, created_at DATETIME NOT NULL,
     INDEX idx_offer_partner (partner_id), INDEX idx_offer_status (status), INDEX idx_offer_deadline (deadline_at)
   ) ENGINE=InnoDB`,
@@ -53,7 +56,16 @@ const DDL = [
   `CREATE TABLE IF NOT EXISTS outbox (
     id VARCHAR(36) PRIMARY KEY, partner_id VARCHAR(36) NOT NULL, channel VARCHAR(20) NOT NULL DEFAULT 'whatsapp',
     text TEXT NOT NULL, dedupe_key VARCHAR(160) NOT NULL UNIQUE,
-    status VARCHAR(20) NOT NULL DEFAULT 'simulated', created_at DATETIME NOT NULL
+    status VARCHAR(20) NOT NULL DEFAULT 'simulated', attempts INT NOT NULL DEFAULT 0,
+    sent_at DATETIME NULL, error TEXT NULL, created_at DATETIME NOT NULL,
+    INDEX idx_outbox_status_created (status, created_at)
+  ) ENGINE=InnoDB`,
+  `CREATE TABLE IF NOT EXISTS inbound_messages (
+    id VARCHAR(36) PRIMARY KEY, wa_message_id VARCHAR(120) NOT NULL, from_phone VARCHAR(20) NOT NULL,
+    text TEXT NOT NULL, partner_id VARCHAR(36) NULL, offer_id VARCHAR(36) NULL, action VARCHAR(20) NULL,
+    status VARCHAR(20) NOT NULL DEFAULT 'received', error TEXT NULL,
+    received_at DATETIME NOT NULL, created_at DATETIME NOT NULL,
+    UNIQUE KEY idx_inbound_wa_message (wa_message_id), INDEX idx_inbound_from_phone (from_phone)
   ) ENGINE=InnoDB`,
 ];
 
@@ -63,6 +75,14 @@ const ALTERS = [
   "ALTER TABLE agent_trace ADD COLUMN allocation_id VARCHAR(36) NULL",
   "ALTER TABLE agent_trace ADD INDEX idx_trace_alloc (allocation_id)",
   "ALTER TABLE offers ADD INDEX idx_offer_deadline (deadline_at)",
+  "ALTER TABLE offers ADD COLUMN negotiated_price_per_kg INT NULL",
+  "ALTER TABLE offers ADD COLUMN negotiated_kg DOUBLE NULL",
+  "ALTER TABLE partners ADD COLUMN phone VARCHAR(20) NULL",
+  "ALTER TABLE partners ADD UNIQUE KEY idx_partner_phone (phone)",
+  "ALTER TABLE outbox ADD COLUMN attempts INT NOT NULL DEFAULT 0",
+  "ALTER TABLE outbox ADD COLUMN sent_at DATETIME NULL",
+  "ALTER TABLE outbox ADD COLUMN error TEXT NULL",
+  "ALTER TABLE outbox ADD INDEX idx_outbox_status_created (status, created_at)",
 ];
 
 /** Kolom atau index yang sudah ada di database lama bukan error. */

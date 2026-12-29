@@ -13,3 +13,29 @@ export async function findPartner(exec: Executor, id: string): Promise<Partner |
   const [row] = await exec.select().from(partners).where(eq(partners.id, id));
   return row ? toPartner(row) : null;
 }
+
+/** Nomor pengirim WhatsApp -> id mitra. Dipakai inbound untuk mengenali siapa yang membalas. */
+export async function findPartnerIdByPhone(exec: Executor, phone: string): Promise<string | null> {
+  const [row] = await exec
+    .select({ id: partners.id })
+    .from(partners)
+    .where(eq(partners.phone, phone));
+  return row?.id ?? null;
+}
+
+/** Id mitra -> nomor WhatsApp tujuan kirim. */
+export async function findPartnerPhone(exec: Executor, partnerId: string): Promise<string | null> {
+  const [row] = await exec
+    .select({ phone: partners.phone })
+    .from(partners)
+    .where(eq(partners.id, partnerId));
+  return row?.phone ?? null;
+}
+
+export async function setPartnerPhone(
+  exec: Executor,
+  partnerId: string,
+  phone: string | null,
+): Promise<void> {
+  await exec.update(partners).set({ phone }).where(eq(partners.id, partnerId));
+}

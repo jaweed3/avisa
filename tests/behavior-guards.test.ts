@@ -5,6 +5,7 @@ import { insertTrace } from "../src/infra/db/repo/agent";
 import { allocations, outbox, offers } from "../src/infra/db/schema";
 import { seedPartners } from "../src/infra/db/seed";
 import { listTrace } from "../src/modules/agent-log/service";
+import { offerOutcomeMessage } from "../src/modules/offers/outcome";
 import {
   approveAllocation,
   confirmBatches,
@@ -216,5 +217,64 @@ describe.skipIf(!dbUp)("kontrak HTTP route", () => {
       new Request(`http://localhost/api/allocations/${plan.id}/approve`, { method: "POST" }),
     );
     expect(doubleApprove.status).toBe(409);
+  });
+});
+
+describe.skipIf(!dbUp)("harga nego yang dieskalasi", () => {
+  beforeEach(reset);
+
+  test("approval pelelang mengunci deal di harga dan kilo nego, bukan harga penawaran", async () => {
+    const plan = await plannedBatch();
+    await approveAllocation(plan.id);
+    const offer = (await listOffers()).find((o) => o.partnerId === "partner-pasar-segar");
+    if (!offer) throw new Error("offer pasar-segar tidak terbentuk");
+    expect(offer.pricePerKg).toBe(29000);
+
+    // Rp20.000 di bawah batas izin Rp26.775: naik ke pelelang, harga & kilo nego disimpan.
+    const nego = await respondOffer(offer.id, { action: "negotiate", pricePerKg: 20000, kg: 6 });
+    expect(nego.status).toBe("negotiating");
+
+    const approved = await respondOffer(offer.id, {
+      action: "accept",
+      approvedByPelelang: true,
+    });
+    if (approved.status !== "accepted") throw new Error("approval pelelang harus mengunci deal");
+    expect(approved.deal.pricePerKg).toBe(20000);
+    expect(approved.deal.kg).toBe(6);
+    expect(approved.deal.receivable).toBe(Math.round(6 * 20000));
+    expect(offerOutcomeMessage(approved)).toContain("Approval pelelang");
+  });
+
+  test("nego ulang saat negotiating memperbarui harga yang dipakai approval", async () => {
+    const plan = await plannedBatch();
+    await approveAllocation(plan.id);
+    const offer = (await listOffers()).find((o) => o.partnerId === "partner-pasar-segar");
+    if (!offer) throw new Error("offer pasar-segar tidak terbentuk");
+
+    const first = await respondOffer(offer.id, { action: "negotiate", pricePerKg: 20000 });
+    expect(first.status).toBe("negotiating");
+    const second = await respondOffer(offer.id, { action: "negotiate", pricePerKg: 21000 });
+    expect(second.status).toBe("negotiating");
+    const row = (await listOffers()).find((o) => o.id === offer.id);
+    expect(row?.negotiatedPricePerKg).toBe(21000);
+
+    const approved = await respondOffer(offer.id, {
+      action: "accept",
+      approvedByPelelang: true,
+    });
+    if (approved.status !== "accepted") throw new Error("approval harus mengunci deal");
+    expect(approved.deal.pricePerKg).toBe(21000);
+  });
+
+  test("nego dalam batas izin tetap memakai harga nego", async () => {
+    const plan = await plannedBatch();
+    await approveAllocation(plan.id);
+    const offer = (await listOffers()).find((o) => o.partnerId === "partner-pasar-segar");
+    if (!offer) throw new Error("offer pasar-segar tidak terbentuk");
+
+    const outcome = await respondOffer(offer.id, { action: "negotiate", pricePerKg: 27000 });
+    if (outcome.status !== "accepted") throw new Error("nego dalam batas harus jadi deal");
+    expect(outcome.deal.pricePerKg).toBe(27000);
+    await closeDb();
   });
 });

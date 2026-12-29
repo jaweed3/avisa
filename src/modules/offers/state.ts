@@ -8,7 +8,8 @@ export const OFFER_DEADLINE_MINUTES = 30;
 
 export const OFFER_TRANSITIONS: Record<OfferStatus, OfferStatus[]> = {
   sent: ["accepted", "rejected", "negotiating", "expired"],
-  negotiating: ["accepted", "rejected", "expired"],
+  // negotiating -> negotiating: mitra boleh memperbaiki angka nego selama belum diputus pelelang.
+  negotiating: ["accepted", "rejected", "expired", "negotiating"],
   accepted: [],
   rejected: [],
   expired: [],

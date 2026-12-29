@@ -15,6 +15,8 @@ export const partners = mysqlTable("partners", {
   basePrice: int("base_price").notNull(),
   yesterdayPrice: int("yesterday_price").notNull(),
   tengkulakPrice: int("tengkulak_price").notNull(),
+  /** Nomor WhatsApp E.164 tanpa tanda plus, dipakai untuk mengirim dan mengenali pengirim. */
+  phone: varchar("phone", { length: 20 }),
   createdAt: createdAt(),
 });
 
@@ -57,6 +59,9 @@ export const offers = mysqlTable("offers", {
   partnerId: varchar("partner_id", { length: 36 }).notNull(),
   kg: double("kg").notNull(),
   pricePerKg: int("price_per_kg").notNull(),
+  /** Hasil nego mitra yang menunggu keputusan pelelang; null kalau belum nego. */
+  negotiatedPricePerKg: int("negotiated_price_per_kg"),
+  negotiatedKg: double("negotiated_kg"),
   status: varchar("status", { length: 20 }).notNull().default("sent"),
   deadlineAt: datetime("deadline_at").notNull(),
   createdAt: createdAt(),
@@ -113,5 +118,24 @@ export const outbox = mysqlTable("outbox", {
   text: text("text").notNull(),
   dedupeKey: varchar("dedupe_key", { length: 160 }).notNull().unique(),
   status: varchar("status", { length: 20 }).notNull().default("simulated"),
+  attempts: int("attempts").notNull().default(0),
+  sentAt: datetime("sent_at"),
+  error: text("error"),
+  createdAt: createdAt(),
+});
+
+export const inboundMessages = mysqlTable("inbound_messages", {
+  id: id(),
+  waMessageId: varchar("wa_message_id", { length: 120 }).notNull().unique(),
+  fromPhone: varchar("from_phone", { length: 20 }).notNull(),
+  text: text("text").notNull(),
+  partnerId: varchar("partner_id", { length: 36 }),
+  offerId: varchar("offer_id", { length: 36 }),
+  action: varchar("action", { length: 20 }),
+  status: varchar("status", { length: 20 }).notNull().default("received"),
+  error: text("error"),
+  receivedAt: datetime("received_at")
+    .notNull()
+    .$defaultFn(() => new Date()),
   createdAt: createdAt(),
 });

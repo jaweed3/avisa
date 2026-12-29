@@ -7,17 +7,20 @@ import {
   findOfferForUpdate,
   findOffers,
   insertOffers,
+  markOfferNegotiating,
   setOfferStatus,
   type NewOfferRow,
 } from "../../infra/db/repo/offers";
 import { findPartner } from "../../infra/db/repo/partners";
 import type { Executor } from "../../infra/db/types";
-import { enqueueSimulated } from "../../infra/whatsapp/simulated";
+import { enqueueNotification } from "../notifications/service";
+import { PELELANG_ID } from "../../infra/whatsapp/mode";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../../shared/errors";
 import { newId } from "../../shared/id";
 import type { RespondInput } from "../../shared/schemas";
 import { negoFloor } from "../allocation/allocate";
 import { reserveStock } from "../deals/service";
+import { offerCode } from "./code";
 import type { OfferOutcome } from "./outcome";
 import { redistributeInTx } from "./redistribute";
 import { assertTransition, OFFER_DEADLINE_MINUTES } from "./state";
@@ -48,12 +51,11 @@ export async function dispatchOffers(exec: Executor, allocationId: string): Prom
   }));
   await insertOffers(exec, rows);
   for (const row of rows) {
-    await enqueueSimulated(
-      exec,
-      row.partnerId,
-      `Penawaran Avisa: ${row.kg} kg, Rp${row.pricePerKg}/kg, balas sebelum ${deadline.toISOString()}.`,
-      `offer:${row.id}`,
-    );
+    await enqueueNotification(exec, {
+      partnerId: row.partnerId,
+      text: `Penawaran Avisa #${offerCode(row.id)}: ${row.kg} kg, Rp${row.pricePerKg}/kg, balas sebelum ${deadline.toISOString()}. Balas: YA / TOLAK / NEGO <harga>.`,
+      dedupeKey: `offer:${row.id}`,
+    });
     await logEvent(exec, "offer.sent", row.id, row);
   }
   return findOffers(exec, { allocationId });
@@ -86,7 +88,7 @@ async function acceptOffer(
   offer: OfferRecord,
   kg: number,
   pricePerKg: number,
-  via: "accept" | "negotiate",
+  via: "accept" | "negotiate" | "pelelang",
 ): Promise<OfferOutcome> {
   const deal = await getDb().transaction(async (tx) => {
     const fresh = await findOfferForUpdate(tx, offer.id);
@@ -95,12 +97,11 @@ async function acceptOffer(
     const created = await reserveStock(tx, { offer: fresh, kg, pricePerKg });
     await setOfferStatus(tx, offer.id, "accepted");
     await logEvent(tx, "deal.locked", created.id, created);
-    await enqueueSimulated(
-      tx,
-      offer.partnerId,
-      `Deal terkunci: ${kg} kg, Rp${pricePerKg}/kg, piutang Rp${created.receivable}.`,
-      `deal:${created.id}`,
-    );
+    await enqueueNotification(tx, {
+      partnerId: offer.partnerId,
+      text: `Deal terkunci: ${kg} kg, Rp${pricePerKg}/kg, piutang Rp${created.receivable}.`,
+      dedupeKey: `deal:${created.id}`,
+    });
     return created;
   });
   return { status: "accepted", offerId: offer.id, deal, via };
@@ -133,8 +134,13 @@ async function negotiateOffer(offer: OfferRecord, input: RespondInput): Promise<
     const fresh = await findOfferForUpdate(tx, offer.id);
     if (!fresh) throw new NotFoundError("Penawaran tidak ditemukan.");
     assertTransition(fresh.status, "negotiating");
-    await setOfferStatus(tx, offer.id, "negotiating");
+    await markOfferNegotiating(tx, offer.id, { pricePerKg: price, kg });
     await logEvent(tx, "offer.negotiate_escalated", offer.id, { price, floor });
+    await enqueueNotification(tx, {
+      partnerId: PELELANG_ID,
+      text: `Butuh keputusan: ${partner?.name ?? offer.partnerId} nego Rp${price}/kg di bawah batas izin Rp${floor}/kg untuk offer #${offerCode(offer.id)}, ${offer.kg} kg.`,
+      dedupeKey: `escalate:${offer.id}:${price}`,
+    });
   });
   return { status: "negotiating", offerId: offer.id, pricePerKg: price, floor };
 }
@@ -159,5 +165,9 @@ export async function respondOffer(
       "Offer sedang nego di luar batas izin, butuh approval eksplisit pelelang sebelum diterima.",
     );
   }
-  return acceptOffer(offer, input.kg ?? offer.kg, offer.pricePerKg, "accept");
+  // Offer yang sudah nego di luar batas: deal memakai harga dan kilo hasil nego
+  // yang tersimpan di baris offer, bukan harga penawaran awal.
+  const kg = input.kg ?? offer.negotiatedKg ?? offer.kg;
+  const pricePerKg = offer.negotiatedPricePerKg ?? offer.pricePerKg;
+  return acceptOffer(offer, kg, pricePerKg, input.approvedByPelelang ? "pelelang" : "accept");
 }
