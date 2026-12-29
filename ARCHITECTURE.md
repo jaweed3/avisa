@@ -41,6 +41,7 @@ src/
     intake/          parse.ts, service.ts
     reporting/       service.ts
     partners/        service.ts
+    notifications/   service.ts (antrean pesan: enqueueNotification, flushOutbox + retry)
     agent-log/       service.ts (baca run dan trace)
   infra/             driver keluar
     db/
@@ -52,7 +53,12 @@ src/
       repo/          satu file per agregat: partners, batches, allocations, offers,
                      deals, events, agent, report, outbox, plus mappers
     llm/             client OpenAI-compatible dan STT Groq
-    whatsapp/        simulated.ts, NotifyPort simulasi: menulis baris outbox
+    whatsapp/        driver WhatsApp saja: mode.ts (simulated|baileys), phone.ts,
+                     transport.ts (port TextSender), baileys/ (socket.ts: pairing/QR/
+                     messages.upsert -> callback, sender.ts: kirim teks)
+  workers/           composition root proses latar, boleh impor modules + infra
+    scheduler.ts     interval: expireOffers, pengingat deadline, flush outbox
+    whatsapp.ts      socket Baileys -> handleInboundMessage, scheduler + sender
   shared/            kontrak daun, cuma impor zod
     schemas.ts       schema Zod dan tipe bersama route, tool agent, dan frontend
     status.ts        status inti (offer, deal, allocation, batch)
@@ -74,14 +80,16 @@ Arah impor hanya satu arah: `server`/`agent` → `modules` → `infra` → `shar
 | `infra` | `shared`, drizzle, schema sendiri | `modules`, `agent`, `server` |
 | `modules` | `infra/db/repo`, `shared`, modul lain sesuai daftar di bawah | `agent`, `server` |
 | `agent` | `modules`, `shared`, `infra/db/repo/agent` untuk trace | aturan bisnis baru; agent cuma adaptor |
+| `workers` | `modules`, `infra` (driver, repo, port) | aturan harga/stok sendiri; semua lewat service modul |
 | `server` | `modules`, `shared`, `infra` untuk health dan LLM | memanggil repo langsung untuk use case |
 
 Lintas modul yang diizinkan, sengaja dan acyclic:
 
 ```text
-allocation/service → offers/service        approve langsung menerbitkan penawaran
-offers/service     → deals/service         accept memicu reservasi stok
-offers/service     → allocation/allocate   fungsi murni allocate dan negoFloor
+allocation/service  → offers/service        approve langsung menerbitkan penawaran
+offers/service      → deals/service         accept memicu reservasi stok
+offers/service      → allocation/allocate   fungsi murni allocate dan negoFloor
+offers/*            → notifications/service notifikasi keluar lewat antrean outbox
 ```
 
 Larangan yang harus dijaga: `offers → allocation/service` (bikin siklus), `infra → modules`
@@ -96,8 +104,15 @@ Larangan yang harus dijaga: `offers → allocation/service` (bikin siklus), `inf
   `offers`, `deals`. Dua mitra accept bersamaan diputuskan database, bukan LLM.
 - Baris outbox ditulis di transaksi yang sama dengan perubahan state yang memicunya, jadi
   keputusan tersimpan berarti pesan tidak hilang. `dedupe_key` unik bikin pengiriman ulang
-  idempoten. Dispatcher yang benar-benar mengirim pesan belum ada; untuk sekarang baris
-  outbox berstatus `simulated` dan dibaca dari tabel.
+  idempoten. `WA_MODE=simulated` (default) berhenti di tabel berstatus `simulated`;
+  `WA_MODE=baileys` membuat baris `pending` yang diklaim dispatcher (`FOR UPDATE SKIP LOCKED`),
+  dikirim, lalu jadi `sent`/`failed` (maks 3 percobaan) dengan `attempts`, `sent_at`, `error` tercatat.
+- Pesan masuk mitra lewat WhatsApp masuk `inbound_messages` (unik per `wa_message_id`),
+  dipetakan ke mitra lewat `partners.phone`, dicocokkan ke offer aktif (kode pendek `#xxxxxx`
+  = 6 karakter awal id offer), lalu diproses `respondOffer` tanpa `approvedByPelelang`.
+  Klaim izin pelelang di teks tidak pernah jadi izin; nego di luar batas naik ke approval pelelang.
+- Nego di luar batas menyimpan `offers.negotiated_price_per_kg` dan `offers.negotiated_kg`;
+  approval pelelang mengunci deal di harga dan kilo nego itu, bukan harga penawaran awal.
 - Error domain dari `shared/errors.ts` dipetakan sekali di `onError` route: `NotFoundError`
   404, `ConflictError` 409, `ForbiddenError` 403, `ValidationError` 400, sisanya 400.
 
@@ -105,7 +120,7 @@ Larangan yang harus dijaga: `offers → allocation/service` (bikin siklus), `inf
 
 1. **LLM tidak pernah sentuh database.** LLM parse input, memahami nego, dan memilih di antara opsi valid. Semua aksi lewat tools, yaitu fungsi TypeScript bertipe yang memanggil domain langsung in-process, bukan lewat route HTTP.
 2. **Angka lahir dari domain, bukan LLM.** Alokasi kilo, harga, jam kesegaran, dan batas izin dihitung deterministik di `src/modules`. LLM boleh mengusulkan, domain yang memutuskan valid atau tidak.
-3. **State machine di database.** Status batch, alokasi, penawaran, dan deal tersimpan di MySQL, jadi loop adapt (mitra diam, menolak, mutu turun) tetap jalan walau server restart. `expireOffers` sudah ada dan idempoten; poller otomatis yang memanggilnya berkala belum dipasang, sekarang masih lewat endpoint dan tool agent.
+3. **State machine di database.** Status batch, alokasi, penawaran, dan deal tersimpan di MySQL, jadi loop adapt (mitra diam, menolak, mutu turun) tetap jalan walau server restart. `src/workers/scheduler.ts` memanggil `expireOffers`, mengirim pengingat 15 menit sebelum deadline (sekali lewat `dedupe_key`), dan flush outbox berkala saat server hidup (`SCHEDULER=0` mematikannya).
 4. **Reservasi stok lewat transaksi MySQL.** Dua mitra bilang "ambil" bersamaan tidak boleh dapat batch yang sama: transaksi InnoDB dengan `SELECT ... FOR UPDATE` pada baris batch. Ini keputusan database, bukan LLM.
 5. **Approval gate dan auth di server.** Tidak ada penawaran terkirim dan stok terkunci sebelum pelelang approve. Auth Better Auth belum terpasang: sekarang role demo dibaca dari header `x-role` dan `x-actor-id` di satu fungsi `actor()` pada `routes/index.ts`, nanti diganti session cookie. Klaim mitra soal izin pelelang tidak pernah dianggap izin.
 6. **Semua tool call tercatat** di tabel `agent_trace` (goal, task, thinking, input, output), biar demo dan juri bisa lihat agent benar-benar kerja, bukan sulap. Run yang gagal tetap tercatat di `agent_runs` dengan status `failed`.
@@ -114,13 +129,14 @@ Larangan yang harus dijaga: `offers → allocation/service` (bikin siklus), `inf
 
 Tabel domain di `src/infra/db/schema.ts`:
 
-- `partners` mitra dan kapasitas
+- `partners` mitra, kapasitas, dan `phone` (nomor WhatsApp tujuan/pengirim)
 - `batches` batch masuk dan statusnya
 - `allocations`, `allocation_lines` rencana alokasi dan barisnya
-- `offers` penawaran ke mitra, status, deadline
+- `offers` penawaran ke mitra, status, deadline, harga/kilo hasil nego (`negotiated_*`)
 - `deals` deal terkunci, piutang, pembayaran
 - `events` jejak audit perubahan state
-- `outbox` pesan keluar simulasi (status `simulated`, `dedupe_key` unik)
+- `outbox` pesan keluar: `simulated | pending | sent | failed`, `attempts`, `sent_at`, `error`, `dedupe_key` unik
+- `inbound_messages` pesan mitra masuk dari WhatsApp (unik per `wa_message_id`) beserta hasil prosesnya
 - `agent_runs`, `agent_trace` log goal, task, thinking, tool call
 
 Belum ada: tabel auth bawaan Better Auth (`user`, `session`, `account`, `verification`) dengan tambahan field `role` dan `partnerId` di `user`.

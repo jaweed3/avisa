@@ -32,8 +32,32 @@ Tier gratis Groq kena rate limit 10 RPM / 8000 TPM dan kuota harian 100 request 
 model. Client menunggu dan mengulang otomatis saat 429, jadi demo bisa makan waktu
 beberapa menit. Kalau kuota harian satu model habis, ganti model lewat env tanpa ubah
 kode, misalnya `LLM_MODEL=openai/gpt-oss-120b bun run demo`.
-WhatsApp masih outbox simulasi (status `simulated`), belum Baileys asli.
+WhatsApp: default `WA_MODE=simulated` (pesan cuma dicatat di tabel `outbox`). Untuk pengiriman
+nyata pakai Baileys, lihat bagian di bawah.
 Board React dan auth Better Auth bagian peran B, belum ada di repo ini.
 Test database di `bun test` di-skip kalau MySQL/MariaDB tidak hidup, jadi pastikan
 `bun run db:migrate` dan DB jalan sebelum percaya hasil test.
 API spec lengkap di [api-collection/](api-collection/), urutan request mengikuti skenario demo.
+
+## WhatsApp asli (Baileys)
+
+Default-nya simulasi supaya test dan demo darurat tidak butuh nomor hidup. Untuk mode nyata:
+
+```bash
+bun scripts/wa-pair.ts 62812xxxxxxx        # pairing sekali, kode 8 karakter (atau QR tanpa argumen)
+bun scripts/wa-set-phone.ts partner-pasar-segar 6285143396221   # bind nomor mitra
+WA_MODE=baileys bun run dev                # server + worker WhatsApp + scheduler
+```
+
+- Sesi disimpan di `.wa-auth/session.db` (SQLite, gitignored); perlakukan seperti kunci pribadi.
+- `WA_PELELANG_PHONE` menerima notifikasi "butuh keputusan" saat mitra nego di luar batas izin.
+- `SCHEDULER_INTERVAL_MS` (default 15000) mengatur irama kedaluwarsa, pengingat, dan kirim outbox;
+  `WA_REMINDER_MINUTES` (default 15) jarak pengingat sebelum deadline; `WA_SEND_INTERVAL_MS` (default 1500) jeda antar pesan.
+- Pesan mitra masuk diproses lewat `handleInboundMessage`: balasan bebas bahasanya dipahami LLM
+  (fallback deterministik kalau LLM mati). Format yang disarankan tercantum di pesan penawaran:
+  `YA / TOLAK / NEGO <harga>`, tambahkan `#kode` kalau ada lebih dari satu penawaran aktif.
+- Script bantu: `bun scripts/wa-send-test.ts partner-pasar-segar "teks"` (uji kirim),
+  `bun scripts/wa-listen.ts 120 --no-llm` (dengar pesan masuk tanpa scheduler),
+  `bun scripts/wa-simulate-inbound.ts 6285143396221 "ya saya ambil #a3f9c1"` (uji inbound tanpa WhatsApp).
+- Batasan saat ini: `getMessage` belum diisi (balasan retry receipt setelah restart bisa
+  "Waiting for this message"), dan `WA_SEND_INTERVAL_MS` belum membatasi laju per nomor secara ketat.

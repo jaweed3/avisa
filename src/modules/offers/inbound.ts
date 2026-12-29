@@ -1,0 +1,148 @@
+import { getDb } from "../../infra/db/client";
+import type { OfferRecord } from "../../infra/db/repo/mappers";
+import {
+  insertInboundMessage,
+  markInboundFailed,
+  markInboundHandled,
+  markInboundIgnored,
+} from "../../infra/db/repo/inbound";
+import { findOffers } from "../../infra/db/repo/offers";
+import { findPartnerIdByPhone } from "../../infra/db/repo/partners";
+import type { Executor } from "../../infra/db/types";
+import type { LlmClient } from "../../infra/llm/client";
+import { enqueueNotification } from "../notifications/service";
+import { normalizePhone } from "../../infra/whatsapp/phone";
+import { AppError } from "../../shared/errors";
+import type { RespondInput } from "../../shared/schemas";
+import { extractOfferCode, offerCode } from "./code";
+import { offerOutcomeMessage } from "./outcome";
+import { parseReply, type ParsedReply } from "./reply";
+import { respondOffer } from "./service";
+
+export interface InboundMessageInput {
+  waMessageId: string;
+  fromPhone: string;
+  text: string;
+}
+
+export interface InboundMessageResult {
+  status: "handled" | "ignored" | "duplicate" | "failed";
+  inboundId: string;
+  partnerId?: string;
+  offerId?: string;
+  action?: string;
+  reason?: string;
+}
+
+const HELP_TEXT =
+  "Balas YA / TOLAK / NEGO <harga>. Kalau ada beberapa penawaran, sebutkan kodenya.";
+
+async function replyToPartner(
+  exec: Executor,
+  partnerId: string,
+  inboundId: string,
+  text: string,
+): Promise<void> {
+  await enqueueNotification(exec, { partnerId, text, dedupeKey: `reply:${inboundId}` });
+}
+
+function pickOffer(active: OfferRecord[], text: string): OfferRecord | null {
+  const code = extractOfferCode(text);
+  if (code) return active.find((offer) => offerCode(offer.id) === code) ?? null;
+  return active.length === 1 ? (active[0] ?? null) : null;
+}
+
+/**
+ * Proses satu pesan masuk dari mitra lewat WhatsApp.
+ *
+ * Idempoten lewat waMessageId. Nomor pengirim harus terdaftar di partners.phone.
+ * Approval pelelang TIDAK PERNAH diisi dari jalur ini: klaim mitra bukan izin.
+ */
+export async function handleInboundMessage(
+  input: InboundMessageInput,
+  deps: { llm?: LlmClient | null } = {},
+): Promise<InboundMessageResult> {
+  const db = getDb();
+  const fromPhone = normalizePhone(input.fromPhone);
+  const { inserted, id } = await insertInboundMessage(db, {
+    waMessageId: input.waMessageId,
+    fromPhone,
+    text: input.text,
+  });
+  if (!inserted) return { status: "duplicate", inboundId: id };
+
+  const partnerId = await findPartnerIdByPhone(db, fromPhone);
+  if (!partnerId) {
+    const reason = `Nomor ${fromPhone} belum terdaftar sebagai mitra.`;
+    await markInboundIgnored(db, id, reason);
+    return { status: "ignored", inboundId: id, reason };
+  }
+
+  const active = (await findOffers(db, { partnerId }))
+    .filter((offer) => offer.status === "sent" || offer.status === "negotiating")
+    .sort((a, b) => a.deadlineAt.getTime() - b.deadlineAt.getTime());
+  if (active.length === 0) {
+    const reason = "Tidak ada penawaran aktif untuk mitra ini.";
+    await markInboundIgnored(db, id, reason);
+    return { status: "ignored", inboundId: id, partnerId, reason };
+  }
+
+  const offer = pickOffer(active, input.text);
+  if (!offer) {
+    const reason = `Ada ${active.length} penawaran aktif; sebutkan kode penawaran (#xxxxxx).`;
+    await markInboundIgnored(db, id, reason);
+    await replyToPartner(db, partnerId, id, `Avisa: ${reason} ${HELP_TEXT}`);
+    return { status: "ignored", inboundId: id, partnerId, reason };
+  }
+
+  try {
+    const parsed: ParsedReply | null = await parseReply(input.text, {
+      llm: deps.llm === undefined ? undefined : deps.llm,
+      referencePricePerKg: offer.pricePerKg,
+    });
+    if (!parsed) {
+      const reason = "Balasan tidak dikenali.";
+      await markInboundIgnored(db, id, reason);
+      await replyToPartner(
+        db,
+        partnerId,
+        id,
+        `Avisa #${offerCode(offer.id)}: maaf, balasan tidak dikenali. ${HELP_TEXT}`,
+      );
+      return { status: "ignored", inboundId: id, partnerId, offerId: offer.id, reason };
+    }
+
+    const respondInput: RespondInput = {
+      action: parsed.action,
+      pricePerKg: parsed.pricePerKg,
+      kg: parsed.kg,
+    };
+    const outcome = await respondOffer(offer.id, respondInput, partnerId);
+    await markInboundHandled(db, id, {
+      partnerId,
+      offerId: offer.id,
+      action: parsed.action,
+    });
+    await replyToPartner(
+      db,
+      partnerId,
+      id,
+      `Balasan Avisa #${offerCode(offer.id)}: ${offerOutcomeMessage(outcome)}`,
+    );
+    return {
+      status: "handled",
+      inboundId: id,
+      partnerId,
+      offerId: offer.id,
+      action: parsed.action,
+    };
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    await markInboundFailed(db, id, reason);
+    if (error instanceof AppError) {
+      // Domain menolak (mis. sudah ada deal, atau nego butuh approval): beri tahu mitra, jangan diam.
+      await replyToPartner(db, partnerId, id, `Avisa #${offerCode(offer.id)}: ${reason}`);
+    }
+    return { status: "failed", inboundId: id, partnerId, offerId: offer.id, reason };
+  }
+}
