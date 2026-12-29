@@ -96,6 +96,8 @@ export const agentRuns = mysqlTable("agent_runs", {
 export const agentTrace = mysqlTable("agent_trace", {
   id: id(),
   runId: varchar("run_id", { length: 36 }).notNull(),
+  /** Allocation yang dirujuk input tool, diisi saat trace dicatat. */
+  allocationId: varchar("allocation_id", { length: 36 }),
   step: int("step").notNull().default(0),
   tool: varchar("tool", { length: 60 }).notNull(),
   thinking: text("thinking"),

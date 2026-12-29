@@ -3,12 +3,10 @@ import { closeDb, getDb } from "../src/infra/db/client";
 import {
   approveAllocation,
   confirmBatches,
-  expireOffers,
-  listDeals,
-  listOffers,
   planAllocation,
-  respondOffer,
-} from "../src/infra/db/repo";
+} from "../src/modules/allocation/service";
+import { listDeals } from "../src/modules/deals/service";
+import { expireOffers, listOffers, respondOffer } from "../src/modules/offers/service";
 import { allocationLines, batches, offers } from "../src/infra/db/schema";
 import { llmConfig } from "../src/infra/llm/client";
 import { parseIntake } from "../src/modules/intake/service";

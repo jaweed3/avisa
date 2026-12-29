@@ -5,12 +5,10 @@ import { migrate } from "../src/infra/db/migrate";
 import {
   approveAllocation,
   confirmBatches,
-  dailyReport,
-  expireOffers,
-  listOffers,
   planAllocation,
-  respondOffer,
-} from "../src/infra/db/repo";
+} from "../src/modules/allocation/service";
+import { expireOffers, listOffers, respondOffer } from "../src/modules/offers/service";
+import { dailyReport } from "../src/modules/reporting/service";
 import { offers } from "../src/infra/db/schema";
 import { seedPartners } from "../src/infra/db/seed";
 

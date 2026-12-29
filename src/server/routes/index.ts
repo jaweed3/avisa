@@ -2,23 +2,20 @@ import { Elysia } from "elysia";
 import { runAgent } from "../../agent/loop";
 import { tools } from "../../agent/tools";
 import { pingDb } from "../../infra/db/client";
+import { FakeLlmClient, hasLlmKey, OpenAiCompatibleClient } from "../../infra/llm/client";
+import { GroqStt } from "../../infra/llm/stt";
+import { getAgentLog, listTrace } from "../../modules/agent-log/service";
 import {
   approveAllocation,
   confirmBatches,
-  dailyReport,
-  expireOffers,
-  getAgentLog,
-  listDeals,
-  listOffers,
-  listPartners,
-  listTrace,
   planAllocation,
-  respondOffer,
-  settleDeal,
-} from "../../infra/db/repo";
-import { FakeLlmClient, hasLlmKey, OpenAiCompatibleClient } from "../../infra/llm/client";
-import { GroqStt } from "../../infra/llm/stt";
+} from "../../modules/allocation/service";
+import { listDeals, settleDeal } from "../../modules/deals/service";
 import { parseIntake } from "../../modules/intake/service";
+import { expireOffers, listOffers, respondOffer } from "../../modules/offers/service";
+import { listPartners } from "../../modules/partners/service";
+import { dailyReport } from "../../modules/reporting/service";
+import { AppError } from "../../shared/errors";
 import {
   confirmBatchesSchema,
   intakeSchema,
@@ -37,7 +34,7 @@ function actor(headers: Record<string, string | undefined>) {
 
 export const routes = new Elysia()
   .onError(({ error, set }) => {
-    set.status = 400;
+    set.status = error instanceof AppError ? error.httpStatus : 400;
     return { error: error instanceof Error ? error.message : String(error) };
   })
   .get("/api/health", async () => ({ ok: true, db: await pingDb(), llm: hasLlmKey() }))

@@ -1,0 +1,66 @@
+import { and, eq, sql } from "drizzle-orm";
+import type { DealStatus } from "../../../shared/status";
+import { toDeal, type DealRecord } from "./mappers";
+import { deals } from "../schema";
+import type { Executor } from "../types";
+
+export interface NewDealRow {
+  id: string;
+  offerId: string;
+  batchId: string;
+  partnerId: string;
+  kg: number;
+  pricePerKg: number;
+  receivable: number;
+  paidAmount: number;
+  status: DealStatus;
+}
+
+export interface SettlePatch {
+  actualKg: number;
+  receivable: number;
+  paidAmount: number;
+}
+
+export async function insertDeal(exec: Executor, row: NewDealRow): Promise<NewDealRow> {
+  await exec.insert(deals).values(row);
+  return row;
+}
+
+export async function findDeals(exec: Executor): Promise<DealRecord[]> {
+  const rows = await exec.select().from(deals);
+  return rows.map(toDeal);
+}
+
+export async function findDeal(exec: Executor, id: string): Promise<DealRecord | null> {
+  const [row] = await exec.select().from(deals).where(eq(deals.id, id));
+  return row ? toDeal(row) : null;
+}
+
+export async function findDealForUpdate(exec: Executor, id: string): Promise<DealRecord | null> {
+  await exec.execute(sql`SELECT id FROM deals WHERE id = ${id} FOR UPDATE`);
+  return findDeal(exec, id);
+}
+
+/** Kilo yang sudah terkunci di satu batch: dasar perhitungan reservasi stok. */
+export async function findLockedDealsByBatch(
+  exec: Executor,
+  batchId: string,
+): Promise<DealRecord[]> {
+  const rows = await exec
+    .select()
+    .from(deals)
+    .where(and(eq(deals.batchId, batchId), eq(deals.status, "locked")));
+  return rows.map(toDeal);
+}
+
+export async function markDealSettled(
+  exec: Executor,
+  id: string,
+  patch: SettlePatch,
+): Promise<void> {
+  await exec
+    .update(deals)
+    .set({ ...patch, status: "settled" })
+    .where(eq(deals.id, id));
+}

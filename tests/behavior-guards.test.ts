@@ -1,0 +1,165 @@
+import { beforeEach, describe, expect, test } from "bun:test";
+import { closeDb, getDb, pingDb } from "../src/infra/db/client";
+import { migrate } from "../src/infra/db/migrate";
+import { insertTrace } from "../src/infra/db/repo/agent";
+import { allocations, outbox, offers } from "../src/infra/db/schema";
+import { seedPartners } from "../src/infra/db/seed";
+import { listTrace } from "../src/modules/agent-log/service";
+import {
+  approveAllocation,
+  confirmBatches,
+  planAllocation,
+} from "../src/modules/allocation/service";
+import { settleDeal } from "../src/modules/deals/service";
+import { listOffers, respondOffer, sendOffers } from "../src/modules/offers/service";
+import { ConflictError, ForbiddenError, NotFoundError } from "../src/shared/errors";
+
+const dbUp = await pingDb();
+
+async function reset() {
+  await migrate();
+  await seedPartners();
+  const db = getDb();
+  for (const table of [
+    "agent_trace",
+    "agent_runs",
+    "outbox",
+    "events",
+    "deals",
+    "offers",
+    "allocation_lines",
+    "allocations",
+    "batches",
+  ]) {
+    await db.execute(`DELETE FROM ${table}` as never);
+  }
+}
+
+/** Satu batch 120 kg, rencana draft, siap di-approve. */
+async function plannedBatch() {
+  const rows = await confirmBatches([{ species: "tongkol", kg: 120, grade: "A", ice: "aman" }]);
+  return planAllocation(rows.map((r) => r.id));
+}
+
+describe.skipIf(!dbUp)("batas transaksi dan idempotensi", () => {
+  beforeEach(reset);
+
+  test("planAllocation gagal tidak meninggalkan alokasi yatim", async () => {
+    const rows = await confirmBatches([{ species: "tongkol", kg: 60, grade: "A", ice: "aman" }]);
+    const before = await getDb().select().from(allocations);
+    const batchId = rows[0]?.id;
+    if (!batchId) throw new Error("batch kosong");
+
+    await expect(planAllocation([batchId, "batch-yang-tidak-ada"])).rejects.toBeInstanceOf(
+      NotFoundError,
+    );
+    const after = await getDb().select().from(allocations);
+    expect(after.length).toBe(before.length);
+  });
+
+  test("approve: offer dan outbox ditulis sekali, approve kedua ditolak", async () => {
+    const plan = await plannedBatch();
+    const first = await approveAllocation(plan.id);
+    expect(first.offers.length).toBeGreaterThan(0);
+    // Satu baris outbox per offer: gate approve yang mengirim, bukan panggilan terpisah.
+    expect(await getDb().select().from(outbox)).toHaveLength(first.offers.length);
+
+    await expect(approveAllocation(plan.id)).rejects.toBeInstanceOf(ConflictError);
+    // Idempoten: kirim ulang alokasi approved mengembalikan offer yang sama, bukan dobel.
+    const again = await sendOffers(plan.id);
+    expect(again.map((o) => o.id).sort()).toEqual(first.offers.map((o) => o.id).sort());
+    expect(await getDb().select().from(offers)).toHaveLength(first.offers.length);
+    expect(await getDb().select().from(outbox)).toHaveLength(first.offers.length);
+  });
+
+  test("deal terkunci menulis outbox konfirmasi di transaksi yang sama", async () => {
+    const plan = await plannedBatch();
+    await approveAllocation(plan.id);
+    const offer = (await listOffers())[0];
+    if (!offer) throw new Error("offer kosong");
+    const accepted = await respondOffer(offer.id, { action: "accept" });
+    if (!accepted.deal) throw new Error("deal tidak terbentuk");
+    const keys = (await getDb().select().from(outbox)).map((row) => row.dedupeKey);
+    expect(keys).toContain(`deal:${accepted.deal.id}`);
+  });
+});
+
+describe.skipIf(!dbUp)("error domain punya makna HTTP", () => {
+  beforeEach(reset);
+
+  test("offer tidak ada, bukan milik mitra, dan accept kedua", async () => {
+    await expect(respondOffer("tidak-ada", { action: "accept" })).rejects.toBeInstanceOf(
+      NotFoundError,
+    );
+
+    const plan = await plannedBatch();
+    await approveAllocation(plan.id);
+    const offer = (await listOffers())[0];
+    if (!offer) throw new Error("offer kosong");
+
+    await expect(
+      respondOffer(offer.id, { action: "accept" }, "partner-bukan-pemilik"),
+    ).rejects.toBeInstanceOf(ForbiddenError);
+
+    await respondOffer(offer.id, { action: "accept" });
+    await expect(respondOffer(offer.id, { action: "accept" })).rejects.toBeInstanceOf(
+      ConflictError,
+    );
+  });
+
+  test("settle hanya untuk deal locked, selisih timbang mengoreksi piutang", async () => {
+    const plan = await plannedBatch();
+    await approveAllocation(plan.id);
+    const offer = (await listOffers())[0];
+    if (!offer) throw new Error("offer kosong");
+    const accepted = await respondOffer(offer.id, { action: "accept" });
+    const deal = accepted.deal;
+    if (!deal) throw new Error("deal tidak terbentuk");
+
+    const settled = await settleDeal(deal.id, 27, 300000);
+    expect(settled.status).toBe("settled");
+    expect(settled.receivable).toBe(Math.round(27 * deal.pricePerKg));
+    expect(settled.outstanding).toBe(settled.receivable - 300000);
+
+    await expect(settleDeal(deal.id, 27, 0)).rejects.toBeInstanceOf(ConflictError);
+    await expect(settleDeal("deal-tidak-ada", 27, 0)).rejects.toBeInstanceOf(NotFoundError);
+  });
+});
+
+describe.skipIf(!dbUp)("filter trace di database", () => {
+  beforeEach(reset);
+
+  test("listTrace(allocationId) hanya mengembalikan trace alokasi itu", async () => {
+    const db = getDb();
+    await insertTrace(db, {
+      runId: "run-a",
+      step: 1,
+      tool: "allocation.approve",
+      thinking: "",
+      input: { allocationId: "alloc-a" },
+      output: "ok",
+    });
+    await insertTrace(db, {
+      runId: "run-a",
+      step: 2,
+      tool: "allocation.approve",
+      thinking: "",
+      input: { allocationId: "alloc-b" },
+      output: "ok",
+    });
+    await insertTrace(db, {
+      runId: "run-a",
+      step: 3,
+      tool: "report.daily",
+      thinking: "",
+      input: {},
+      output: "ok",
+    });
+
+    const onlyA = await listTrace("alloc-a");
+    expect(onlyA).toHaveLength(1);
+    expect(onlyA[0]?.allocationId).toBe("alloc-a");
+    expect(await listTrace()).toHaveLength(3);
+    await closeDb();
+  });
+});

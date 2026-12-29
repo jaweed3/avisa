@@ -38,7 +38,8 @@ export const settleSchema = z.object({
   paidAmount: z.number().nonnegative().default(0),
 });
 
-export type PartnerKind = "resto" | "pasar" | "pengolah";
+export const partnerKindSchema = z.enum(["resto", "pasar", "pengolah"]);
+export type PartnerKind = z.infer<typeof partnerKindSchema>;
 export interface Partner {
   id: string;
   name: string;

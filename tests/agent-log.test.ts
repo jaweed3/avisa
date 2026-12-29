@@ -3,16 +3,14 @@ import { runAgent } from "../src/agent/loop";
 import { tools } from "../src/agent/tools";
 import { closeDb, getDb, pingDb } from "../src/infra/db/client";
 import { migrate } from "../src/infra/db/migrate";
+import { getAgentLog } from "../src/modules/agent-log/service";
 import {
   approveAllocation,
   confirmBatches,
-  getAgentLog,
-  listDeals,
-  listOffers,
   planAllocation,
-  respondOffer,
-  sendOffers,
-} from "../src/infra/db/repo";
+} from "../src/modules/allocation/service";
+import { listDeals } from "../src/modules/deals/service";
+import { listOffers, respondOffer, sendOffers } from "../src/modules/offers/service";
 import { seedPartners } from "../src/infra/db/seed";
 import { FakeLlmClient } from "../src/infra/llm/client";
 

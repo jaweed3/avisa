@@ -26,7 +26,7 @@ const DDL = [
     id VARCHAR(36) PRIMARY KEY, allocation_id VARCHAR(36) NOT NULL, batch_id VARCHAR(36) NOT NULL,
     partner_id VARCHAR(36) NOT NULL, kg DOUBLE NOT NULL, price_per_kg INT NOT NULL,
     status VARCHAR(20) NOT NULL DEFAULT 'sent', deadline_at DATETIME NOT NULL, created_at DATETIME NOT NULL,
-    INDEX idx_offer_partner (partner_id), INDEX idx_offer_status (status)
+    INDEX idx_offer_partner (partner_id), INDEX idx_offer_status (status), INDEX idx_offer_deadline (deadline_at)
   ) ENGINE=InnoDB`,
   `CREATE TABLE IF NOT EXISTS deals (
     id VARCHAR(36) PRIMARY KEY, offer_id VARCHAR(36) NOT NULL, batch_id VARCHAR(36) NOT NULL,
@@ -45,10 +45,10 @@ const DDL = [
     created_at DATETIME NOT NULL, finished_at DATETIME NULL
   ) ENGINE=InnoDB`,
   `CREATE TABLE IF NOT EXISTS agent_trace (
-    id VARCHAR(36) PRIMARY KEY, run_id VARCHAR(36) NOT NULL, step INT NOT NULL DEFAULT 0,
-    tool VARCHAR(60) NOT NULL, thinking TEXT NULL,
+    id VARCHAR(36) PRIMARY KEY, run_id VARCHAR(36) NOT NULL, allocation_id VARCHAR(36) NULL,
+    step INT NOT NULL DEFAULT 0, tool VARCHAR(60) NOT NULL, thinking TEXT NULL,
     input JSON NULL, output TEXT NOT NULL, created_at DATETIME NOT NULL,
-    INDEX idx_trace_run (run_id)
+    INDEX idx_trace_run (run_id), INDEX idx_trace_alloc (allocation_id)
   ) ENGINE=InnoDB`,
   `CREATE TABLE IF NOT EXISTS outbox (
     id VARCHAR(36) PRIMARY KEY, partner_id VARCHAR(36) NOT NULL, channel VARCHAR(20) NOT NULL DEFAULT 'whatsapp',
@@ -60,7 +60,13 @@ const DDL = [
 const ALTERS = [
   "ALTER TABLE agent_trace ADD COLUMN step INT NOT NULL DEFAULT 0",
   "ALTER TABLE agent_trace ADD COLUMN thinking TEXT NULL",
+  "ALTER TABLE agent_trace ADD COLUMN allocation_id VARCHAR(36) NULL",
+  "ALTER TABLE agent_trace ADD INDEX idx_trace_alloc (allocation_id)",
+  "ALTER TABLE offers ADD INDEX idx_offer_deadline (deadline_at)",
 ];
+
+/** Kolom atau index yang sudah ada di database lama bukan error. */
+const ALREADY_EXISTS = new Set(["ER_DUP_FIELDNAME", "ER_DUP_KEYNAME"]);
 
 export async function migrate(): Promise<void> {
   const conn = await mysql.createConnection(databaseUrl());
@@ -69,8 +75,8 @@ export async function migrate(): Promise<void> {
     try {
       await conn.query(alter);
     } catch (e) {
-      // Idempoten: kolom sudah ada di database lama.
-      if ((e as { code?: string }).code !== "ER_DUP_FIELDNAME") throw e;
+      const code = (e as { code?: string }).code;
+      if (!code || !ALREADY_EXISTS.has(code)) throw e;
     }
   }
   await conn.end();

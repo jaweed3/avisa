@@ -1,6 +1,94 @@
-export {
-  approveAllocation,
-  confirmBatches,
-  getAllocation,
-  planAllocation,
-} from "../../infra/db/repo";
+import { getDb } from "../../infra/db/client";
+import {
+  findAllocation,
+  findAllocationForUpdate,
+  findAllocationLines,
+  insertAllocation,
+  insertAllocationLines,
+  markAllocationApproved,
+  type NewAllocationLineRow,
+} from "../../infra/db/repo/allocations";
+import { findBatchesByIds, insertBatches, type NewBatchRow } from "../../infra/db/repo/batches";
+import { logEvent } from "../../infra/db/repo/events";
+import { findPartners } from "../../infra/db/repo/partners";
+import { ConflictError, NotFoundError } from "../../shared/errors";
+import { newId } from "../../shared/id";
+import type { BatchInput } from "../../shared/schemas";
+import { dispatchOffers } from "../offers/service";
+import { allocate, type AllocationLineDraft } from "./allocate";
+
+export async function confirmBatches(inputs: BatchInput[]): Promise<NewBatchRow[]> {
+  const rows: NewBatchRow[] = inputs.map((b) => ({
+    id: newId(),
+    species: b.species,
+    kg: b.kg,
+    grade: b.grade,
+    ice: b.ice,
+    status: "confirmed",
+    landedAt: new Date(),
+  }));
+  return getDb().transaction(async (tx) => {
+    await insertBatches(tx, rows);
+    for (const row of rows) await logEvent(tx, "batch.confirmed", row.id, row);
+    return rows;
+  });
+}
+
+function toLineRow(allocationId: string, line: AllocationLineDraft): NewAllocationLineRow {
+  return {
+    id: newId(),
+    allocationId,
+    batchId: line.batchId,
+    partnerId: line.partnerId,
+    kg: line.kg,
+    pricePerKg: line.pricePerKg,
+    yesterdayPrice: line.yesterdayPrice,
+    tengkulakPrice: line.tengkulakPrice,
+    reason: line.reason,
+  };
+}
+
+export async function planAllocation(batchIds: string[]) {
+  return getDb().transaction(async (tx) => {
+    const batchRows = await findBatchesByIds(tx, batchIds);
+    if (batchRows.length !== batchIds.length) {
+      throw new NotFoundError("Ada batchId yang tidak ditemukan.");
+    }
+    const partnerList = await findPartners(tx);
+    const used = new Map<string, number>();
+    const lines = batchRows.flatMap((b) =>
+      allocate({ id: b.id, species: b.species, kg: b.kg, grade: b.grade }, partnerList, used),
+    );
+    const allocationId = newId();
+    await insertAllocation(tx, { id: allocationId, status: "draft" });
+    await insertAllocationLines(
+      tx,
+      lines.map((line) => toLineRow(allocationId, line)),
+    );
+    await logEvent(tx, "allocation.planned", allocationId, { lines });
+    return { id: allocationId, status: "draft" as const, items: lines };
+  });
+}
+
+export async function getAllocation(id: string) {
+  const db = getDb();
+  const alloc = await findAllocation(db, id);
+  if (!alloc) return null;
+  const lines = await findAllocationLines(db, id);
+  return { ...alloc, items: lines };
+}
+
+/** Approve rencana lalu terbitkan penawaran, satu transaksi: tidak ada alokasi approved tanpa offer. */
+export async function approveAllocation(id: string) {
+  return getDb().transaction(async (tx) => {
+    const alloc = await findAllocationForUpdate(tx, id);
+    if (!alloc) throw new NotFoundError("Alokasi tidak ditemukan.");
+    if (alloc.status !== "draft") {
+      throw new ConflictError(`Alokasi berstatus ${alloc.status}, tidak bisa approve.`);
+    }
+    await markAllocationApproved(tx, id, new Date());
+    await logEvent(tx, "allocation.approved", id, {});
+    const offers = await dispatchOffers(tx, id);
+    return { id, status: "approved" as const, offers };
+  });
+}

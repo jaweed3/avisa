@@ -1,15 +1,13 @@
 import { eq } from "drizzle-orm";
 import { closeDb, getDb } from "../src/infra/db/client";
+import { getAgentLog } from "../src/modules/agent-log/service";
 import {
   approveAllocation,
   confirmBatches,
-  dailyReport,
-  expireOffers,
-  getAgentLog,
-  listOffers,
   planAllocation,
-  respondOffer,
-} from "../src/infra/db/repo";
+} from "../src/modules/allocation/service";
+import { expireOffers, listOffers, respondOffer } from "../src/modules/offers/service";
+import { dailyReport } from "../src/modules/reporting/service";
 import { allocations, batches, offers } from "../src/infra/db/schema";
 import { llmConfig } from "../src/infra/llm/client";
 import { parseIntake } from "../src/modules/intake/service";
