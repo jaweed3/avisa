@@ -3,10 +3,10 @@ import { Cpu, Lock, ShieldCheck } from "lucide-react";
 export function HeroHarborArtwork() {
   return (
     <svg
-      className="pointer-events-none absolute inset-x-0 bottom-0 z-0 h-[320px] w-full sm:h-[400px] lg:h-[490px]"
-      viewBox="0 0 1440 480"
+      className="pointer-events-none absolute inset-x-0 bottom-0 z-0 h-[320px] w-full overflow-visible sm:h-[420px] lg:h-[520px]"
+      viewBox="0 -30 1440 510"
       fill="none"
-      preserveAspectRatio="xMaxYMax slice"
+      preserveAspectRatio="xMaxYMax meet"
       aria-hidden="true"
     >
       <defs>
@@ -148,13 +148,21 @@ export function HeroHarborArtwork() {
         <rect x="982" y="373" width="8" height="10" rx="1" fill="#062C56" />
       </g>
 
-      {/* Back Wave Layer */}
-      <path
-        className="avisa-wave-drift"
-        d="M-40 412 C190 386 390 426 620 402 C840 380 1080 422 1280 398 C1365 390 1425 398 1490 392 L1490 485 L-40 485 Z"
-        fill="#2A8FD1"
-        fillOpacity="0.72"
-      />
+      {/* Back Rolling Wave Layer + soft seafoam */}
+      <g className="avisa-wave-drift">
+        <path
+          d="M-1200 412 C-960 376 -720 428 -480 398 C-240 370 0 424 240 398 C480 372 720 424 960 396 C1200 370 1440 422 1680 396 C1920 372 2160 418 2440 398 L2440 520 L-1200 520 Z"
+          fill="#2A8FD1"
+          fillOpacity="0.78"
+        />
+        <path
+          d="M-1200 412 C-960 376 -720 428 -480 398 C-240 370 0 424 240 398 C480 372 720 424 960 396 C1200 370 1440 422 1680 396 C1920 372 2160 418 2440 398"
+          stroke="#E2F3FC"
+          strokeOpacity="0.52"
+          strokeWidth="3"
+          strokeLinecap="round"
+        />
+      </g>
 
       {/* Docked Fishing Boats (bersandar di dermaga kanan bawah) */}
       <g transform="translate(792, 340)">
@@ -195,15 +203,15 @@ export function HeroHarborArtwork() {
 
       {/* Animated Fishing Boat Sailing LEFT <-> RIGHT (GSAP timeline) */}
       <g data-boat="patrol">
-        <g transform="translate(0, 344)">
+        <g transform="translate(0, 358)">
           <g data-boat="bob">
             <g data-boat="flip">
               {/* Wake ripples */}
-              <path d="M-48 66 Q-22 60 2 64 Q-16 68 -42 72 Z" fill="#FFFFFF" opacity="0.62" />
-              <path d="M-84 70 Q-48 65 -18 69 Q-42 73 -76 75 Z" fill="#E2F3FC" opacity="0.46" />
+              <path d="M-48 66 Q-22 60 2 64 Q-16 68 -42 72 Z" fill="#FFFFFF" opacity="0.68" />
+              <path d="M-84 70 Q-48 65 -18 69 Q-42 73 -76 75 Z" fill="#E2F3FC" opacity="0.5" />
               {/* Mast, sails & pennant */}
               <rect x="52" y="0" width="4" height="50" fill="#062C56" />
-              <polygon points="56,6 56,42 94,42" fill="#FFFFFF" opacity="0.94" />
+              <polygon points="56,6 56,42 94,42" fill="#FFFFFF" opacity="0.95" />
               <polygon points="52,12 52,42 20,42" fill="#B9E2F5" opacity="0.92" />
               <polygon points="56,2 74,7 56,12" fill="#EA5D4A" />
               {/* Cabin */}
@@ -218,16 +226,36 @@ export function HeroHarborArtwork() {
         </g>
       </g>
 
-      {/* Mid & Front Wave Layers */}
-      <path
-        className="avisa-wave-reverse"
-        d="M-40 426 C220 448 440 404 700 424 C940 446 1180 406 1490 430 L1490 485 L-40 485 Z"
-        fill="#1674B8"
-      />
-      <path
-        d="M0 444 C260 426 540 462 840 440 C1080 424 1280 452 1440 438 L1440 485 L0 485 Z"
-        fill="#1063A6"
-      />
+      {/* Mid Rolling Wave Layer + seafoam */}
+      <g className="avisa-wave-reverse">
+        <path
+          d="M-1200 426 C-960 456 -720 392 -480 426 C-240 456 0 394 240 424 C480 454 720 392 960 424 C1200 454 1440 396 1680 424 C1920 452 2160 400 2440 428 L2440 520 L-1200 520 Z"
+          fill="#1674B8"
+          fillOpacity="0.92"
+        />
+        <path
+          d="M-1200 426 C-960 456 -720 392 -480 426 C-240 456 0 394 240 424 C480 454 720 392 960 424 C1200 454 1440 396 1680 424 C1920 452 2160 400 2440 428"
+          stroke="#FFFFFF"
+          strokeOpacity="0.45"
+          strokeWidth="3.5"
+          strokeLinecap="round"
+        />
+      </g>
+
+      {/* Front Rolling Wave Layer + bright crest highlight */}
+      <g className="avisa-wave-front">
+        <path
+          d="M-1200 448 C-960 424 -720 468 -480 442 C-240 420 0 466 240 440 C480 420 720 466 960 442 C1200 422 1440 464 1680 442 C1920 424 2160 464 2440 444 L2440 520 L-1200 520 Z"
+          fill="#1063A6"
+        />
+        <path
+          d="M-1200 448 C-960 424 -720 468 -480 442 C-240 420 0 466 240 440 C480 420 720 466 960 442 C1200 422 1440 464 1680 442 C1920 424 2160 464 2440 444"
+          stroke="#B9E2F5"
+          strokeOpacity="0.5"
+          strokeWidth="2.5"
+          strokeLinecap="round"
+        />
+      </g>
     </svg>
   );
 }

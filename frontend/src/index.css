@@ -89,19 +89,37 @@ body {
 
 @keyframes avisaWaveDrift {
   0% {
-    transform: translateX(0);
+    transform: translateX(-90px) translateY(2px);
+  }
+  50% {
+    transform: translateX(0px) translateY(-6px);
   }
   100% {
-    transform: translateX(-24px);
+    transform: translateX(90px) translateY(3px);
   }
 }
 
 @keyframes avisaWaveReverse {
   0% {
-    transform: translateX(-14px);
+    transform: translateX(110px) translateY(3px);
+  }
+  50% {
+    transform: translateX(-10px) translateY(-5px);
   }
   100% {
-    transform: translateX(14px);
+    transform: translateX(-110px) translateY(2px);
+  }
+}
+
+@keyframes avisaWaveFront {
+  0% {
+    transform: translateX(-75px) translateY(4px);
+  }
+  50% {
+    transform: translateX(15px) translateY(-4px);
+  }
+  100% {
+    transform: translateX(85px) translateY(3px);
   }
 }
 
@@ -200,11 +218,15 @@ body {
 }
 
 .avisa-wave-drift {
-  animation: avisaWaveDrift 11s ease-in-out infinite alternate;
+  animation: avisaWaveDrift 8.2s ease-in-out infinite alternate;
 }
 
 .avisa-wave-reverse {
-  animation: avisaWaveReverse 14s ease-in-out infinite alternate;
+  animation: avisaWaveReverse 6.4s ease-in-out infinite alternate;
+}
+
+.avisa-wave-front {
+  animation: avisaWaveFront 4.8s ease-in-out infinite alternate;
 }
 
 .avisa-cloud-drift {
@@ -240,6 +262,7 @@ body {
   .avisa-float-slow,
   .avisa-wave-drift,
   .avisa-wave-reverse,
+  .avisa-wave-front,
   .avisa-docked-bob,
   .avisa-docked-bob-slow,
   .avisa-docked-bob-fast,

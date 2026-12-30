@@ -18,7 +18,7 @@ export function HeroSection({ isAuthenticated, primaryCtaTo, primaryCtaLabel }: 
       const mm = gsap.matchMedia();
 
       mm.add("(prefers-reduced-motion: reduce)", () => {
-        gsap.set('[data-boat="patrol"]', { x: 420 });
+        gsap.set('[data-boat="patrol"]', { x: 640 });
         gsap.set('[data-boat="flip"]', { scaleX: 1 });
       });
 
@@ -75,7 +75,7 @@ export function HeroSection({ isAuthenticated, primaryCtaTo, primaryCtaLabel }: 
           scrollTrigger: parallaxBase,
         });
 
-        // Harbor patrol boat timeline: enter left -> slow & dock ~4s -> turn -> exit left -> turn off-screen
+        // Harbor patrol boat timeline: enter off-screen left -> pull right beside pier -> dock ~4.2s -> turn -> exit off-screen left -> reset
         const boatPatrol = heroRef.current?.querySelector('[data-boat="patrol"]');
         const boatFlip = heroRef.current?.querySelector('[data-boat="flip"]');
         const boatBob = heroRef.current?.querySelector('[data-boat="bob"]');
@@ -84,19 +84,21 @@ export function HeroSection({ isAuthenticated, primaryCtaTo, primaryCtaLabel }: 
           const boatTl = gsap.timeline({ repeat: -1 });
           boatTl
             .set(boatFlip, { scaleX: 1, transformOrigin: "50% 100%" })
-            .fromTo(boatPatrol, { x: -160 }, { x: 585, duration: 8, ease: "power1.out" })
-            .to(boatPatrol, { duration: 4 })
+            .fromTo(boatPatrol, { x: -180 }, { x: 685, duration: 8.5, ease: "power1.out" })
+            .to(boatPatrol, { duration: 4.2 })
             .to(boatFlip, { scaleX: -1, duration: 0.45, ease: "power2.inOut" })
-            .to(boatPatrol, { x: -160, duration: 8.5, ease: "power1.in" })
+            .to(boatPatrol, { x: -180, duration: 8.8, ease: "power1.in" })
             .set(boatFlip, { scaleX: 1 })
             .to(boatPatrol, { duration: 1.5 });
-          boatTl.time(5.2);
+          boatTl.time(6.2);
         }
 
         if (boatBob) {
           gsap.to(boatBob, {
-            y: -4,
-            duration: 2.2,
+            y: -5,
+            rotation: 1.2,
+            transformOrigin: "50% 100%",
+            duration: 2.0,
             ease: "sine.inOut",
             repeat: -1,
             yoyo: true,
