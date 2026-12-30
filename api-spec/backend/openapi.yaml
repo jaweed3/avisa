@@ -1333,7 +1333,7 @@ paths:
     post:
       operationId: post_api_offers_id_respond
       summary: "Respons Penawaran (Accept / Reject / Negotiate) [SYNC_REQUIRED]"
-      description: "Menegakkan seluruh aturan transaksi & anti-spoof: bila role `mitra` mengirim `approved_by_pelelang: true`, server **selalu memaksa `false`**.\n\n- **Status Kontrak:** `SYNC_REQUIRED`\n- **Autentikasi / Akses:** Cookie Session (`pelelang | mitra owner`)\n- **Referensi Proposal:** Fitur #4, Guardrail #3 (§D.3), Gambar 2 & I.5"
+      description: "Menegakkan seluruh aturan transaksi & anti-spoof. Field `approved_by_pelelang` **tidak lagi diterima** di endpoint ini: schema strict menolaknya `400 VALIDATION_ERROR`. Nego di luar batas izin (status `negotiating`) tidak bisa di-accept lewat `/respond` (`409 ESCALATED_NEGOTIATION_LOCKED`) — keputusannya hanya lewat `POST /api/offers/{id}/approve-negotiation` dengan `confirm: true`.\n\n- **Status Kontrak:** `SYNC_REQUIRED`\n- **Autentikasi / Akses:** Cookie Session (`pelelang | mitra owner`)\n- **Referensi Proposal:** Fitur #4, Guardrail #3 (§D.3), Gambar 2 & I.5"
       tags:
         - 06-offers
       responses:
@@ -1647,7 +1647,7 @@ paths:
     post:
       operationId: post_api_offers_id_approve_negotiation
       summary: "Keputusan Pelelang atas Nego yang Dieskalasi [SYNC_REQUIRED]"
-      description: "Nego yang turun di bawah batas izin disimpan berstatus `negotiating` dan hanya bisa diputuskan lewat endpoint ini oleh session pelelang dengan `confirm: true`. Agent tidak punya tool untuk memanggilnya; `approved_by_pelelang` pada `/respond` hanya jalur kompatibilitas UI. `accept` mengunci deal di harga & kilo nego yang tersimpan, `reject` menolak lalu mengalihkan stok.\n\n- **Status Kontrak:** `SYNC_REQUIRED`\n- **Autentikasi / Akses:** Cookie Session (`pelelang`)\n- **Referensi Proposal:** Guardrail #3 (keputusan manusia), Fitur #4"
+      description: "Nego yang turun di bawah batas izin disimpan berstatus `negotiating` dan hanya bisa diputuskan lewat endpoint ini oleh session pelelang dengan `confirm: true`. Agent tidak punya tool untuk memanggilnya; `/respond` sudah menolak field `approved_by_pelelang` sehingga ini satu-satunya jalur approval. `accept` mengunci deal di harga & kilo nego yang tersimpan, `reject` menolak lalu mengalihkan stok.\n\n- **Status Kontrak:** `SYNC_REQUIRED`\n- **Autentikasi / Akses:** Cookie Session (`pelelang`)\n- **Referensi Proposal:** Guardrail #3 (keputusan manusia), Fitur #4"
       tags:
         - 06-offers
       responses:

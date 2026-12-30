@@ -1267,7 +1267,7 @@ export const backendSpec: ServiceSpec = {
       proposalRef: "Fitur #4, Guardrail #3 (§D.3), Gambar 2 & I.5",
       summary: "Terima, tolak (+ redistribusi), atau negosiasi harga/kg",
       description:
-        "Menegakkan seluruh aturan transaksi & anti-spoof: bila role `mitra` mengirim `approved_by_pelelang: true`, server **selalu memaksa `false`**.",
+        "Menegakkan seluruh aturan transaksi & anti-spoof. Field `approved_by_pelelang` **tidak lagi diterima** di endpoint ini: schema strict menolaknya `400 VALIDATION_ERROR`. Nego di luar batas izin (status `negotiating`) tidak bisa di-accept lewat `/respond` (`409 ESCALATED_NEGOTIATION_LOCKED`) — keputusannya hanya lewat `POST /api/offers/{id}/approve-negotiation` dengan `confirm: true`.",
       tags: ["06-offers"],
       requestBody: {
         action: "negotiate",
@@ -1542,7 +1542,7 @@ export const backendSpec: ServiceSpec = {
       proposalRef: "Guardrail #3 (keputusan manusia), Fitur #4",
       summary: "Setujui atau tolak nego di luar batas izin; keputusan manusia, bukan tool agent",
       description:
-        "Nego yang turun di bawah batas izin disimpan berstatus `negotiating` dan hanya bisa diputuskan lewat endpoint ini oleh session pelelang dengan `confirm: true`. Agent tidak punya tool untuk memanggilnya; `approved_by_pelelang` pada `/respond` hanya jalur kompatibilitas UI. `accept` mengunci deal di harga & kilo nego yang tersimpan, `reject` menolak lalu mengalihkan stok.",
+        "Nego yang turun di bawah batas izin disimpan berstatus `negotiating` dan hanya bisa diputuskan lewat endpoint ini oleh session pelelang dengan `confirm: true`. Agent tidak punya tool untuk memanggilnya; `/respond` sudah menolak field `approved_by_pelelang` sehingga ini satu-satunya jalur approval. `accept` mengunci deal di harga & kilo nego yang tersimpan, `reject` menolak lalu mengalihkan stok.",
       tags: ["06-offers"],
       requestBody: { decision: "accept", confirm: true },
       assertions: [

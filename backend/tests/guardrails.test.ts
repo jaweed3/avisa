@@ -355,6 +355,42 @@ describe.skipIf(!dbUp)("guardrail runtime backend", () => {
     expect(rows[0]?.actorRole).toBe("pelelang");
   });
 
+  test("respond menolak approved_by_pelelang dan tidak bisa accept nego eskalasi", async () => {
+    const pelelangCookie = await loginCookie(app, "pelelang@avisa.demo");
+    const [batch] = await confirmBatches([
+      { species: "tongkol", kg: 200, grade: "A", ice: "aman" },
+    ]);
+    if (!batch) throw new Error("batch kosong");
+    const plan = await planAllocation([batch.id]);
+    await approveAllocation(plan.id);
+    const offer = (await listOffers()).find((o) => o.partnerId === "partner-pasar-segar");
+    if (!offer) throw new Error("offer pasar segar tidak terbentuk");
+    const nego = await respondOffer(offer.id, { action: "negotiate", pricePerKg: 20000 });
+    expect(nego.status).toBe("negotiating");
+
+    const withFlag = await app.handle(
+      new Request(`http://localhost/api/offers/${offer.id}/respond`, {
+        method: "POST",
+        headers: { "content-type": "application/json", cookie: pelelangCookie },
+        body: JSON.stringify({ action: "accept", approved_by_pelelang: true }),
+      }),
+    );
+    expect(withFlag.status).toBe(400);
+    expect(((await withFlag.json()) as { code: string }).code).toBe("VALIDATION_ERROR");
+
+    const plainAccept = await app.handle(
+      new Request(`http://localhost/api/offers/${offer.id}/respond`, {
+        method: "POST",
+        headers: { "content-type": "application/json", cookie: pelelangCookie },
+        body: JSON.stringify({ action: "accept" }),
+      }),
+    );
+    expect(plainAccept.status).toBe(409);
+    expect(((await plainAccept.json()) as { code: string }).code).toBe(
+      "ESCALATED_NEGOTIATION_LOCKED",
+    );
+  });
+
   test("payload dengan field tak dikenal ditolak schema strict", async () => {
     const pelelangCookie = await loginCookie(app, "pelelang@avisa.demo");
     const res = await app.handle(

@@ -31,7 +31,7 @@ Keamanan **tidak** bergantung pada prompt LLM; seluruh pengaman ditegakkan deter
 2. **Approval Gate**: Pengiriman dan pengalihan penawaran wajib ditolak bila alokasi belum berstatus `approved` → `409 APPROVAL_GATE_LOCKED`. Target KPI Proposal §F: **0 penawaran terkirim tanpa persetujuan pelelang**.
 3. **Kepemilikan Offer, Anti-Spoof, & Idempotensi**:
    - Mitra hanya dapat membaca (`GET /api/offers` dipaksa filter server ke `session.user.partner_id`) dan merespons penawarannya sendiri (`403 FORBIDDEN_OFFER_OWNER`).
-   - Klaim verbal di pesan WhatsApp maupun pengiriman field `approved_by_pelelang: true` dari session `mitra` **selalu dipaksa `false` di server** (`409 ESCALATED_NEGOTIATION_LOCKED`).
+   - Klaim verbal di pesan WhatsApp bukan izin. Field `approved_by_pelelang` sudah **dihapus dari schema `/offers/{id}/respond`** (`400 VALIDATION_ERROR` bila dikirim); approve nego eskalasi hanya lewat `POST /api/offers/{id}/approve-negotiation` (`confirm: true`, pelelang), dan `/respond` pada offer `negotiating` ditolak `409 ESCALATED_NEGOTIATION_LOCKED`.
    - Kunci unik `dedupe_key` (`outbox`) dan `wa_message_id` (`inbound_messages`) mencegah pesan/proses ganda.
 
 ---

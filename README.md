@@ -86,8 +86,8 @@ API spec lengkap di [api-spec/](api-spec/): `bun run api-spec/scripts/generate.t
   bukan dari LLM.
 - Approval gate di kode server: `POST /api/allocations/:id/approve` (pelelang) dan
   `POST /api/allocations/:id/offers/send` menolak alokasi `draft` dengan `409 APPROVAL_GATE_LOCKED`.
-- Klaim mitra soal izin pelelang tidak pernah jadi izin: `approved_by_pelelang` dari mitra
-  dipaksa `false` di server, dan tool `offers.respond` tidak punya input itu lagi.
+- Klaim mitra soal izin pelelang tidak pernah jadi izin: field `approved_by_pelelang` sudah
+  dihapus dari `/api/offers/:id/respond` (ditolak `400`), dan tool `offers.respond` tidak punya input itu.
 - Nego di luar batas izin menyimpan harga/kilo nego dan naik ke pelelang; keputusan manusia
   lewat `POST /api/offers/:id/approve-negotiation` (`{decision, confirm:true}`) yang mengunci deal
   di harga nego. Agent hanya punya 12 tool operasional; 4 keputusan manusia

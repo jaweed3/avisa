@@ -239,7 +239,7 @@ docs: |-
   - **Autentikasi / Akses:** Cookie Session (`pelelang`)
   - **Referensi Proposal:** Guardrail #3 (keputusan manusia), Fitur #4
   
-  Nego yang turun di bawah batas izin disimpan berstatus `negotiating` dan hanya bisa diputuskan lewat endpoint ini oleh session pelelang dengan `confirm: true`. Agent tidak punya tool untuk memanggilnya; `approved_by_pelelang` pada `/respond` hanya jalur kompatibilitas UI. `accept` mengunci deal di harga & kilo nego yang tersimpan, `reject` menolak lalu mengalihkan stok.
+  Nego yang turun di bawah batas izin disimpan berstatus `negotiating` dan hanya bisa diputuskan lewat endpoint ini oleh session pelelang dengan `confirm: true`. Agent tidak punya tool untuk memanggilnya; `/respond` sudah menolak field `approved_by_pelelang` sehingga ini satu-satunya jalur approval. `accept` mengunci deal di harga & kilo nego yang tersimpan, `reject` menolak lalu mengalihkan stok.
   
   ### Daftar Kode Response
   | HTTP | Kode (`code`) | Keterangan |

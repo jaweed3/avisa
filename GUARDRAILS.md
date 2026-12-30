@@ -10,7 +10,7 @@ menjadi penjaga akhir), keputusan uang/stok/approval tetap manusia.
 |---|---|---|
 | Auth | Better Auth cookie HttpOnly, `role`/`partner_id` input:false, sign-up publik 404 | `backend/src/lib/auth.ts` |
 | Otorisasi | `requireRole` per endpoint; mitra di-scope ke `partner_id` | `backend/src/lib/auth-guard.ts` |
-| Anti-spoof | `sanitizeOfferRespondInput` paksa `approved_by_pelelang=false` untuk mitra; parser balasan menahan klaim izin + plausibilitas harga [0.5×, 2×] | `auth-guard.ts`, `modules/offers/reply.ts` |
+| Anti-spoof | `/offers/{id}/respond` strict: field `approved_by_pelelang` ditolak `400`; offer `negotiating` tak bisa di-accept lewat `/respond` (`409 ESCALATED_NEGOTIATION_LOCKED`); `sanitizeOfferRespondInput` tetap paksa `false`; parser balasan menahan klaim izin + plausibilitas harga [0.5×, 2×] | `auth-guard.ts`, `lib/http-schemas.ts`, `modules/offers/reply.ts` |
 | Approval gate | Alokasi non-`approved` → `409 APPROVAL_GATE_LOCKED` (send/redistribute); approve cek ulang kapasitas; pre-check ai-service `GET /allocations/{id}` | `offers/redistribute.ts`, `allocation/service.ts`, `agent/policy.ts` |
 | Keputusan manusia | Tool `authority: "human"`: `allocation.approve`, `batch.downgrade`, `deals.settle`, `deals.cancel` — tidak dikirim ke LLM, ditolak loop dan katalog backend (`AGENT_TOOL_NAMES` 12 tool) | `ai-service/src/agent/registry.ts`, `backend/src/shared/agent-tools.ts` |
 | Approval nego eskalasi | `POST /api/offers/{id}/approve-negotiation` `{decision, confirm:true}` khusus pelelang; agent tak punya jalan | `routes/offers.routes.ts`, `offers/service.ts` |

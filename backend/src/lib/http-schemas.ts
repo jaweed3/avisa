@@ -127,7 +127,6 @@ export const httpRespondSchema = z
     price_per_kg: optionalPositive,
     kg: optionalKg,
     note: z.preprocess(nullToUndefined, z.string().max(300).optional()),
-    approved_by_pelelang: z.boolean().optional(),
   })
   .strict();
 
@@ -137,7 +136,9 @@ export function toRespondInput(row: z.output<typeof httpRespondSchema>): Respond
     pricePerKg: row.price_per_kg,
     kg: row.kg,
     note: row.note,
-    approvedByPelelang: row.approved_by_pelelang,
+    // Keputusan nego eskalasi TIDAK lewat sini: hanya endpoint approve-negotiation
+    // (dengan confirm:true) yang boleh menyetel flag ini.
+    approvedByPelelang: false,
   };
 }
 
