@@ -1,5 +1,6 @@
 import {
   findAgentRun,
+  findAgentRuns,
   findAllTrace,
   findLatestAgentRun,
   findTraceByAllocation,
@@ -15,6 +16,10 @@ export type { AgentTask };
 export interface AgentLog {
   run: AgentRunRecord | null;
   trace: AgentTraceRecord[];
+}
+
+export async function listAgentRuns(): Promise<AgentRunRecord[]> {
+  return findAgentRuns(getDb());
 }
 
 export async function listTrace(allocationId?: string): Promise<AgentTraceRecord[]> {

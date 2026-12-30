@@ -81,6 +81,20 @@ export async function markAllocationApproved(
     .where(eq(allocations.id, id));
 }
 
+export async function updateAllocationLine(
+  exec: Executor,
+  lineId: string,
+  patch: { kg?: number; pricePerKg?: number },
+): Promise<void> {
+  await exec
+    .update(allocationLines)
+    .set({
+      ...(patch.kg !== undefined ? { kg: patch.kg } : {}),
+      ...(patch.pricePerKg !== undefined ? { pricePerKg: patch.pricePerKg } : {}),
+    })
+    .where(eq(allocationLines.id, lineId));
+}
+
 /** Baris draft alokasi yang dibuat dalam rentang hari: reservasi tentatif kapasitas. */
 export async function findDraftAllocationLinesCreatedBetween(
   exec: Executor,

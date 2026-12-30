@@ -9,7 +9,12 @@ import {
   serializeRedistributedOffer,
 } from "../lib/serializers";
 import { offerOutcomeMessage } from "../modules/offers/outcome";
-import { expireOffers, listOffers, respondOffer } from "../modules/offers/service";
+import {
+  expireOffers,
+  listOffers,
+  redistributeOffer,
+  respondOffer,
+} from "../modules/offers/service";
 import { offerStatusSchema } from "../shared/status";
 
 export const offersRoutes = new Elysia()
@@ -63,4 +68,14 @@ export const offersRoutes = new Elysia()
     return ok("Proses kedaluwarsa penawaran selesai.", {
       items: results.map(serializeExpiredResult),
     });
+  })
+  .post("/offers/:id/redistribute", async ({ request, params }) => {
+    await requireRole(request.headers, ["pelelang"]);
+    const redistributed = await redistributeOffer(params.id);
+    return ok(
+      redistributed
+        ? "Stok berhasil dialihkan ke mitra alternatif."
+        : "Belum ada mitra alternatif yang memenuhi kapasitas.",
+      { redistributed: serializeRedistributedOffer(redistributed) },
+    );
   });

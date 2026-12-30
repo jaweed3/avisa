@@ -1,10 +1,10 @@
 import { getDb } from "../../db/client";
+import { findAllocationForUpdate } from "../../db/repo/allocations";
 import { findBatch } from "../../db/repo/batches";
 import { logEvent } from "../../db/repo/events";
 import type { OfferRecord } from "../../db/repo/mappers";
 import {
   findExpirableOffers,
-  findOffer,
   findOfferForUpdate,
   findOffers,
   insertOffers,
@@ -14,7 +14,7 @@ import {
 import { lockPartnerRows } from "../../db/repo/partners";
 import type { Executor } from "../../db/types";
 import { enqueueNotification } from "../notifications/service";
-import { NotFoundError } from "../../shared/errors";
+import { ConflictError, NotFoundError } from "../../shared/errors";
 import { newId } from "../../shared/id";
 import { allocate } from "../allocation/allocate";
 import { buildCandidates, supplyBatchOf } from "../demand/service";
@@ -84,8 +84,22 @@ export async function redistributeInTx(
 
 export async function redistributeOffer(offerId: string): Promise<RedistributedOffer | null> {
   return getDb().transaction(async (tx) => {
-    const offer = await findOffer(tx, offerId);
-    if (!offer) throw new NotFoundError("Penawaran tidak ditemukan.");
+    const offer = await findOfferForUpdate(tx, offerId);
+    if (!offer) throw new NotFoundError("Penawaran tidak ditemukan.", "OFFER_NOT_FOUND");
+    // Guardrail #2: redistribusi ditolak bila alokasi induk belum disetujui pelelang.
+    const alloc = await findAllocationForUpdate(tx, offer.allocationId);
+    if (!alloc || alloc.status !== "approved") {
+      throw new ConflictError(
+        "Approval gate: alokasi belum disetujui pelelang.",
+        "APPROVAL_GATE_LOCKED",
+      );
+    }
+    if (offer.status !== "rejected" && offer.status !== "expired") {
+      throw new ConflictError(
+        `Penawaran berstatus ${offer.status}, hanya offer rejected/expired yang bisa dialihkan ulang.`,
+        "INVALID_STATE_TRANSITION",
+      );
+    }
     return redistributeInTx(tx, offer);
   });
 }

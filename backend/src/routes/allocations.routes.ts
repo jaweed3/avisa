@@ -1,6 +1,6 @@
 import { Elysia } from "elysia";
 import { requireRole } from "../lib/auth-guard";
-import { httpPlanSchema } from "../lib/http-schemas";
+import { httpPlanSchema, httpReviseLinesSchema } from "../lib/http-schemas";
 import { ok } from "../lib/response";
 import {
   serializeAllocationApproval,
@@ -12,6 +12,7 @@ import {
   getAllocation,
   listAllocations,
   planAllocation,
+  reviseAllocationLines,
 } from "../modules/allocation/service";
 import { NotFoundError } from "../shared/errors";
 
@@ -37,6 +38,21 @@ export const allocationsRoutes = new Elysia()
     set.status = 201;
     return ok("Rencana alokasi draft berhasil disusun.", {
       allocation: serializeAllocationPlan(plan),
+    });
+  })
+  .patch("/allocations/:id/lines", async ({ request, params, body }) => {
+    await requireRole(request.headers, ["pelelang"]);
+    const parsed = httpReviseLinesSchema.parse(body);
+    const updated = await reviseAllocationLines(
+      params.id,
+      parsed.items.map((item) => ({
+        lineId: item.line_id,
+        kg: item.kg,
+        pricePerKg: item.price_per_kg,
+      })),
+    );
+    return ok("Revisi rencana alokasi berhasil disimpan.", {
+      allocation: serializeAllocationDetail(updated),
     });
   })
   .post("/allocations/:id/approve", async ({ request, params }) => {

@@ -113,3 +113,7 @@ export async function findLatestAgentRun(exec: Executor): Promise<AgentRunRecord
   const [row] = await exec.select().from(agentRuns).orderBy(desc(agentRuns.createdAt)).limit(1);
   return row ?? null;
 }
+
+export async function findAgentRuns(exec: Executor, limit = 50): Promise<AgentRunRecord[]> {
+  return exec.select().from(agentRuns).orderBy(desc(agentRuns.createdAt)).limit(limit);
+}

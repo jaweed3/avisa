@@ -9,6 +9,7 @@ import {
   insertAllocationLines,
   markAllocationApproved,
   sumAllocatedKgByBatch,
+  updateAllocationLine,
   type NewAllocationLineRow,
 } from "../../db/repo/allocations";
 import {
@@ -20,7 +21,7 @@ import {
 import { logEvent } from "../../db/repo/events";
 import type { AllocationLineRecord, AllocationRecord, BatchRecord } from "../../db/repo/mappers";
 import { findPartners, lockPartnerRows } from "../../db/repo/partners";
-import { ConflictError, NotFoundError } from "../../shared/errors";
+import { ConflictError, NotFoundError, ValidationError } from "../../shared/errors";
 import { newId } from "../../shared/id";
 import type { OfferRecord } from "../../db/repo/mappers";
 import type { BatchInput } from "../../shared/schemas";
@@ -188,6 +189,69 @@ export async function getAllocation(id: string): Promise<AllocationDetail | null
   if (!alloc) return null;
   const lines = await findAllocationLines(db, id);
   return { ...alloc, items: await enrichAllocationLines(db, lines) };
+}
+
+export interface AllocationLineRevision {
+  lineId: string;
+  kg?: number;
+  pricePerKg?: number;
+}
+
+/** Revisi kg/harga pada draft alokasi sebelum Approval Gate dibuka (panah revisi Gambar 2). */
+export async function reviseAllocationLines(
+  allocationId: string,
+  edits: AllocationLineRevision[],
+): Promise<AllocationDetail> {
+  await getDb().transaction(async (tx) => {
+    const alloc = await findAllocationForUpdate(tx, allocationId);
+    if (!alloc) throw new NotFoundError("Alokasi tidak ditemukan.", "ALLOCATION_NOT_FOUND");
+    if (alloc.status !== "draft") {
+      throw new ConflictError(
+        `Alokasi berstatus ${alloc.status}, tidak bisa direvisi.`,
+        "INVALID_STATE_TRANSITION",
+      );
+    }
+    await lockPartnerRows(tx);
+    const partnerList = await findPartners(tx);
+    const currentLines = await findAllocationLines(tx, allocationId);
+    const lineById = new Map(currentLines.map((line) => [line.id, line]));
+    const editById = new Map<string, AllocationLineRevision>();
+
+    for (const edit of edits) {
+      if (!lineById.has(edit.lineId)) {
+        throw new ValidationError(
+          `Baris alokasi ${edit.lineId} tidak ditemukan pada alokasi ini.`,
+          "VALIDATION_ERROR",
+          [{ field: "line_id", message: "Baris alokasi tidak ditemukan pada alokasi ini." }],
+        );
+      }
+      editById.set(edit.lineId, edit);
+    }
+
+    const proposed = currentLines.map((line) => {
+      const edit = editById.get(line.id);
+      return {
+        partnerId: line.partnerId,
+        kg: edit?.kg ?? line.kg,
+      };
+    });
+    const used = await usedPartnerCapacity(tx, { excludeAllocationId: allocationId });
+    assertCapacityAvailable(partnerList, used, proposed);
+
+    for (const edit of edits) {
+      if (edit.kg !== undefined || edit.pricePerKg !== undefined) {
+        await updateAllocationLine(tx, edit.lineId, {
+          kg: edit.kg,
+          pricePerKg: edit.pricePerKg,
+        });
+      }
+    }
+    await logEvent(tx, "allocation.revised", allocationId, { edits });
+  });
+
+  const detail = await getAllocation(allocationId);
+  if (!detail) throw new NotFoundError("Alokasi tidak ditemukan.", "ALLOCATION_NOT_FOUND");
+  return detail;
 }
 
 /** Approve rencana lalu terbitkan penawaran, satu transaksi: tidak ada alokasi approved tanpa offer. */
