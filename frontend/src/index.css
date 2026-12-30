@@ -120,54 +120,57 @@ body {
 
 @keyframes avisaBoatPatrol {
   0% {
-    transform: translateX(235px) translateY(0px);
+    transform: translateX(-160px) translateY(0px);
   }
-  11% {
-    transform: translateX(322px) translateY(-4px);
+  9% {
+    transform: translateX(40px) translateY(-4px);
   }
-  22% {
-    transform: translateX(410px) translateY(2px);
+  18% {
+    transform: translateX(245px) translateY(2px);
   }
-  33% {
-    transform: translateX(498px) translateY(-3px);
+  27% {
+    transform: translateX(455px) translateY(-3px);
   }
-  42% {
+  34% {
     transform: translateX(585px) translateY(0px);
   }
+  42% {
+    transform: translateX(585px) translateY(-2.5px);
+  }
   50% {
-    transform: translateX(585px) translateY(-2px);
+    transform: translateX(585px) translateY(0px);
   }
-  61% {
-    transform: translateX(498px) translateY(2px);
+  54% {
+    transform: translateX(585px) translateY(-1.5px);
   }
-  72% {
-    transform: translateX(410px) translateY(-4px);
+  64% {
+    transform: translateX(410px) translateY(2px);
   }
-  83% {
-    transform: translateX(322px) translateY(2px);
+  74% {
+    transform: translateX(210px) translateY(-4px);
+  }
+  84% {
+    transform: translateX(10px) translateY(2px);
   }
   92% {
-    transform: translateX(235px) translateY(-1px);
+    transform: translateX(-160px) translateY(0px);
   }
   100% {
-    transform: translateX(235px) translateY(0px);
+    transform: translateX(-160px) translateY(0px);
   }
 }
 
 @keyframes avisaBoatFlip {
   0%,
-  44% {
+  50% {
     transform: scaleX(1) rotate(-0.8deg);
   }
-  46% {
-    transform: scaleX(0.15) rotate(0deg);
+  52% {
+    transform: scaleX(0.12) rotate(0deg);
   }
-  48%,
-  94% {
+  54%,
+  95% {
     transform: scaleX(-1) rotate(0.8deg);
-  }
-  96% {
-    transform: scaleX(0.15) rotate(0deg);
   }
   98%,
   100% {
@@ -196,11 +199,11 @@ body {
 }
 
 .avisa-boat-patrol {
-  animation: avisaBoatPatrol 20s ease-in-out infinite;
+  animation: avisaBoatPatrol 24s linear -5s infinite;
 }
 
 .avisa-boat-flip {
-  animation: avisaBoatFlip 20s ease-in-out infinite;
+  animation: avisaBoatFlip 24s ease-in-out -5s infinite;
   transform-box: fill-box;
   transform-origin: center bottom;
 }
