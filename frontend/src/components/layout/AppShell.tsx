@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { Link, NavLink, Outlet, useNavigate } from "react-router";
 import { useAuthStore } from "../../stores/auth.store";
+import { BrandLogo } from "../ui/BrandLogo";
 
 const PELELANG_NAV = [
   { to: "/dashboard", label: "Papan Operasi", icon: LayoutDashboard, end: true },
@@ -33,11 +34,11 @@ export function AppShell() {
       <div className="min-h-screen bg-slate-50">
         <header className="sticky top-0 z-10 border-b border-ocean-100 bg-white/95 backdrop-blur-sm">
           <div className="mx-auto flex max-w-lg items-center justify-between px-4 py-3">
-            <Link to="/" className="flex items-center gap-2.5">
+            <Link to="/" className="group flex items-center gap-2.5">
               <img
-                src="/assets/brand/favicon.svg"
+                src="/assets/logos/png/logo-avisa-primary.png"
                 alt="Logo Avisa"
-                className="h-8 w-8 rounded-lg shadow-sm"
+                className="h-6 w-auto shrink-0 object-contain transition-transform group-hover:scale-105"
               />
               <div>
                 <p className="text-sm font-bold leading-none text-ocean-800">Avisa Mitra</p>
@@ -66,20 +67,10 @@ export function AppShell() {
       <aside className="hidden w-64 shrink-0 flex-col border-r border-ocean-100 bg-white md:flex">
         <Link
           to="/"
-          className="flex items-center gap-2.5 border-b border-ocean-100 px-5 py-4 transition hover:bg-ocean-50/50"
+          className="group flex items-center border-b border-ocean-100 px-5 py-4 transition hover:bg-ocean-50/50"
           title="Kembali ke beranda Avisa"
         >
-          <img
-            src="/assets/brand/favicon.svg"
-            alt="Logo Avisa"
-            className="h-9 w-9 rounded-xl shadow-sm"
-          />
-          <div>
-            <p className="text-base font-black leading-none tracking-tight text-ocean-600">AVISA</p>
-            <p className="mt-0.5 text-[11px] font-semibold text-lagoon-teal">
-              Alokasi TPI &amp; Koperasi
-            </p>
-          </div>
+          <BrandLogo variant="primary" size="md" subtitle="Alokasi TPI & Koperasi" />
         </Link>
         <nav className="flex-1 space-y-1 p-3">
           {PELELANG_NAV.map((item) => {
@@ -120,13 +111,8 @@ export function AppShell() {
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="border-b border-ocean-100 bg-white px-4 py-3 md:hidden">
           <div className="flex items-center justify-between">
-            <Link to="/" className="flex items-center gap-2">
-              <img
-                src="/assets/brand/favicon.svg"
-                alt="Logo Avisa"
-                className="h-7 w-7 rounded-lg"
-              />
-              <span className="font-black tracking-tight text-ocean-600">AVISA</span>
+            <Link to="/" className="group flex items-center">
+              <BrandLogo variant="primary" size="sm" />
             </Link>
             <button
               type="button"

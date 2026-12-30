@@ -1,5 +1,3 @@
-import { Waves } from "lucide-react";
-
 interface BubbleSpec {
   left: string;
   size: string;
@@ -68,8 +66,12 @@ export function LandingFooter() {
   return (
     <footer className="border-t border-ocean-200/15 bg-[#03142B] py-5 text-xs text-ocean-200/80">
       <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-2 px-4 sm:flex-row sm:px-6 lg:px-8">
-        <div className="flex items-center gap-2 font-bold text-ocean-50">
-          <Waves className="h-4 w-4 text-teal-bright" />
+        <div className="flex items-center gap-2.5 font-bold text-ocean-50">
+          <img
+            src="/assets/logos/png/logo-avisa-white.png"
+            alt="Logo Avisa"
+            className="h-5 w-auto shrink-0 object-contain"
+          />
           <span>AVISA — AI Agent Alokasi &amp; Distribusi TPI</span>
         </div>
         <div>Distribute · Communicate · Lock Deal · Adapt</div>
