@@ -1,4 +1,4 @@
-import { ShieldCheck } from "lucide-react";
+import { Pencil, ShieldCheck, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { AlertBanner } from "../components/ui/AlertBanner";
 import { EmptyState } from "../components/ui/EmptyState";
@@ -11,6 +11,10 @@ import { useBoardStore } from "../stores/board.store";
 export function AllocationsPage() {
   const { allocations, supply, error, loadAllocations, clearError } = useBoardStore();
   const [selectedBatchIds, setSelectedBatchIds] = useState<string[]>([]);
+  const [editingAllocId, setEditingAllocId] = useState<string | null>(null);
+  const [lineEdits, setLineEdits] = useState<Record<string, { kg: string; price_per_kg: string }>>(
+    {},
+  );
   const [busyId, setBusyId] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ tone: "success" | "error"; message: string } | null>(null);
 
@@ -18,7 +22,7 @@ export function AllocationsPage() {
     void loadAllocations();
   }, [loadAllocations]);
 
-  const unallocated = supply.filter((item) => item.remainingKg > 0);
+  const unallocated = supply.filter((item) => item.remaining_kg > 0);
 
   const toggleBatch = (batchId: string) => {
     setSelectedBatchIds((prev) =>
@@ -31,12 +35,48 @@ export function AllocationsPage() {
     setBusyId("plan");
     setNotice(null);
     try {
-      await api.post("/api/allocations/plan", { batchIds: selectedBatchIds });
+      await api.post("/api/allocations/plan", { batch_ids: selectedBatchIds });
       setSelectedBatchIds([]);
       setNotice({
         tone: "success",
-        message: "Rencana alokasi draft disusun. Tinjau pembanding harga lalu setujui.",
+        message: "Rencana alokasi draft disusun. Tinjau, revisi bila perlu, lalu setujui.",
       });
+      await loadAllocations();
+    } catch (err) {
+      setNotice({ tone: "error", message: extractApiError(err) });
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const startEdit = (allocationId: string) => {
+    const alloc = allocations.find((a) => a.id === allocationId);
+    if (!alloc) return;
+    const initial: Record<string, { kg: string; price_per_kg: string }> = {};
+    for (const line of alloc.items) {
+      initial[line.id] = { kg: String(line.kg), price_per_kg: String(line.price_per_kg) };
+    }
+    setLineEdits(initial);
+    setEditingAllocId(allocationId);
+  };
+
+  const handleSaveRevision = async (allocationId: string) => {
+    const alloc = allocations.find((a) => a.id === allocationId);
+    if (!alloc) return;
+    setBusyId(`revise:${allocationId}`);
+    setNotice(null);
+    try {
+      const items = alloc.items.map((line) => {
+        const draft = lineEdits[line.id];
+        return {
+          line_id: line.id,
+          kg: Number(draft?.kg ?? line.kg),
+          price_per_kg: Math.round(Number(draft?.price_per_kg ?? line.price_per_kg)),
+        };
+      });
+      await api.patch(`/api/allocations/${allocationId}/lines`, { items });
+      setEditingAllocId(null);
+      setNotice({ tone: "success", message: "Revisi draft rencana alokasi berhasil disimpan." });
       await loadAllocations();
     } catch (err) {
       setNotice({ tone: "error", message: extractApiError(err) });
@@ -66,7 +106,7 @@ export function AllocationsPage() {
     <div>
       <PageHeader
         title="Rencana Alokasi & Approval Gate"
-        description="Bandingkan harga penawaran dengan harga kemarin dan harga tengkulak sebelum menyetujui pengiriman penawaran."
+        description="Bandingkan harga penawaran dengan harga kemarin dan harga tengkulak, revisi draft bila perlu, lalu setujui pengiriman penawaran."
       />
 
       {error && <AlertBanner tone="error" message={error} onClose={clearError} />}
@@ -116,7 +156,8 @@ export function AllocationsPage() {
                         {item.batch.species} · Grade {item.batch.grade}
                       </p>
                       <p className="text-xs text-slate-500">
-                        Sisa {formatKg(item.remainingKg)} · Es {item.batch.ice}
+                        Sisa {formatKg(item.remaining_kg)} · Es {item.batch.ice} ·{" "}
+                        {item.freshness_minutes_left} mnt
                       </p>
                     </div>
                   </div>
@@ -138,76 +179,154 @@ export function AllocationsPage() {
             description="Pilih batch di atas untuk menyusun rencana pembagian otomatis."
           />
         ) : (
-          allocations.map((allocation) => (
-            <div
-              key={allocation.id}
-              className="overflow-hidden rounded-xl border border-slate-200 bg-white"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-slate-50 px-5 py-3">
-                <div className="flex items-center gap-3">
-                  <span className="font-mono text-sm font-semibold text-slate-800">
-                    {shortCode(allocation.id)}
-                  </span>
-                  <StatusBadge value={allocation.status} />
-                  <span className="text-xs text-slate-500">
-                    {formatDateTimeWib(allocation.createdAt)}
-                  </span>
+          allocations.map((allocation) => {
+            const isEditing = editingAllocId === allocation.id;
+            return (
+              <div
+                key={allocation.id}
+                className="overflow-hidden rounded-xl border border-slate-200 bg-white"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-slate-50 px-5 py-3">
+                  <div className="flex items-center gap-3">
+                    <span className="font-mono text-sm font-semibold text-slate-800">
+                      {shortCode(allocation.id)}
+                    </span>
+                    <StatusBadge value={allocation.status} />
+                    <span className="text-xs text-slate-500">
+                      {formatDateTimeWib(allocation.created_at)}
+                    </span>
+                  </div>
+                  {allocation.status === "draft" ? (
+                    <div className="flex flex-wrap items-center gap-2">
+                      {isEditing ? (
+                        <>
+                          <button
+                            type="button"
+                            disabled={busyId === `revise:${allocation.id}`}
+                            onClick={() => void handleSaveRevision(allocation.id)}
+                            className="rounded-lg bg-ocean-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-ocean-700 disabled:opacity-60"
+                          >
+                            Simpan Revisi
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setEditingAllocId(null)}
+                            className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700"
+                          >
+                            <X className="h-3.5 w-3.5" />
+                            Batal
+                          </button>
+                        </>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => startEdit(allocation.id)}
+                          className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                          Revisi Draft
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        disabled={busyId === allocation.id || isEditing}
+                        onClick={() => void handleApprove(allocation.id)}
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-1.5 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
+                      >
+                        <ShieldCheck className="h-4 w-4" />
+                        {busyId === allocation.id ? "Menyetujui..." : "Setujui & Kirim Penawaran"}
+                      </button>
+                    </div>
+                  ) : (
+                    <span className="text-xs font-medium text-emerald-700">
+                      Disetujui{" "}
+                      {allocation.approved_at ? formatDateTimeWib(allocation.approved_at) : ""}
+                    </span>
+                  )}
                 </div>
-                {allocation.status === "draft" ? (
-                  <button
-                    type="button"
-                    disabled={busyId === allocation.id}
-                    onClick={() => void handleApprove(allocation.id)}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-1.5 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
-                  >
-                    <ShieldCheck className="h-4 w-4" />
-                    {busyId === allocation.id ? "Menyetujui..." : "Setujui & Kirim Penawaran"}
-                  </button>
-                ) : (
-                  <span className="text-xs font-medium text-emerald-700">
-                    Disetujui{" "}
-                    {allocation.approvedAt ? formatDateTimeWib(allocation.approvedAt) : ""}
-                  </span>
-                )}
-              </div>
 
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[720px] text-left text-sm">
-                  <thead className="border-b border-slate-100 text-xs uppercase tracking-wide text-slate-500">
-                    <tr>
-                      <th className="px-5 py-2.5">Mitra</th>
-                      <th className="px-5 py-2.5">Ikan</th>
-                      <th className="px-5 py-2.5">Berat</th>
-                      <th className="px-5 py-2.5">Harga Tawaran</th>
-                      <th className="px-5 py-2.5">Harga Kemarin</th>
-                      <th className="px-5 py-2.5">Harga Tengkulak</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {allocation.items.map((line) => (
-                      <tr key={line.id}>
-                        <td className="px-5 py-3 font-medium text-slate-900">{line.partnerName}</td>
-                        <td className="px-5 py-3 capitalize text-slate-700">
-                          {line.species ?? shortCode(line.batchId)}
-                          {line.grade ? ` (Grade ${line.grade})` : ""}
-                        </td>
-                        <td className="px-5 py-3">{formatKg(line.kg)}</td>
-                        <td className="px-5 py-3 font-semibold text-ocean-800">
-                          {formatRupiah(line.pricePerKg)}
-                        </td>
-                        <td className="px-5 py-3 text-slate-600">
-                          {formatRupiah(line.yesterdayPrice)}
-                        </td>
-                        <td className="px-5 py-3 text-slate-600">
-                          {formatRupiah(line.tengkulakPrice)}
-                        </td>
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[720px] text-left text-sm">
+                    <thead className="border-b border-slate-100 text-xs uppercase tracking-wide text-slate-500">
+                      <tr>
+                        <th className="px-5 py-2.5">Mitra</th>
+                        <th className="px-5 py-2.5">Ikan</th>
+                        <th className="px-5 py-2.5">Berat</th>
+                        <th className="px-5 py-2.5">Harga Tawaran</th>
+                        <th className="px-5 py-2.5">Harga Kemarin</th>
+                        <th className="px-5 py-2.5">Harga Tengkulak</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {allocation.items.map((line) => (
+                        <tr key={line.id}>
+                          <td className="px-5 py-3 font-medium text-slate-900">
+                            {line.partner_name}
+                          </td>
+                          <td className="px-5 py-3 capitalize text-slate-700">
+                            {line.species ?? shortCode(line.batch_id)}
+                            {line.grade ? ` (Grade ${line.grade})` : ""}
+                          </td>
+                          <td className="px-5 py-3">
+                            {isEditing ? (
+                              <input
+                                type="number"
+                                step="0.5"
+                                min={0.5}
+                                value={lineEdits[line.id]?.kg ?? String(line.kg)}
+                                onChange={(e) =>
+                                  setLineEdits((prev) => ({
+                                    ...prev,
+                                    [line.id]: {
+                                      kg: e.target.value,
+                                      price_per_kg:
+                                        prev[line.id]?.price_per_kg ?? String(line.price_per_kg),
+                                    },
+                                  }))
+                                }
+                                className="w-24 rounded-md border border-slate-300 px-2 py-1 text-sm"
+                              />
+                            ) : (
+                              formatKg(line.kg)
+                            )}
+                          </td>
+                          <td className="px-5 py-3 font-semibold text-ocean-800">
+                            {isEditing ? (
+                              <input
+                                type="number"
+                                min={1000}
+                                value={
+                                  lineEdits[line.id]?.price_per_kg ?? String(line.price_per_kg)
+                                }
+                                onChange={(e) =>
+                                  setLineEdits((prev) => ({
+                                    ...prev,
+                                    [line.id]: {
+                                      kg: prev[line.id]?.kg ?? String(line.kg),
+                                      price_per_kg: e.target.value,
+                                    },
+                                  }))
+                                }
+                                className="w-28 rounded-md border border-slate-300 px-2 py-1 text-sm"
+                              />
+                            ) : (
+                              formatRupiah(line.price_per_kg)
+                            )}
+                          </td>
+                          <td className="px-5 py-3 text-slate-600">
+                            {formatRupiah(line.yesterday_price)}
+                          </td>
+                          <td className="px-5 py-3 text-slate-600">
+                            {formatRupiah(line.tengkulak_price)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               </div>
-            </div>
-          ))
+            );
+          })
         )}
       </section>
     </div>

@@ -1,8 +1,3 @@
-import type { Grade, Ice } from "../types/api";
-
-const WINDOW_MINUTES: Record<Grade, number> = { A: 6 * 60, B: 4 * 60 };
-const ICE_PENALTY: Record<Ice, number> = { aman: 0, menipis: 30, habis: 90 };
-
 export function formatRupiah(value: number): string {
   return new Intl.NumberFormat("id-ID", {
     style: "currency",
@@ -23,22 +18,6 @@ export function formatDateTimeWib(iso: string): string {
     hour: "2-digit",
     minute: "2-digit",
   });
-}
-
-export function remainingFreshnessMinutes(
-  grade: Grade,
-  ice: Ice,
-  landedAtIso: string,
-  nowMs = Date.now(),
-): number {
-  const elapsed = (nowMs - new Date(landedAtIso).getTime()) / 60_000;
-  return Math.max(0, Math.round(WINDOW_MINUTES[grade] - elapsed - ICE_PENALTY[ice]));
-}
-
-export function freshnessUrgency(minutesLeft: number): "kritis" | "segera" | "aman" {
-  if (minutesLeft <= 60) return "kritis";
-  if (minutesLeft <= 180) return "segera";
-  return "aman";
 }
 
 export function formatCountdown(deadlineIso: string, nowMs: number): string {

@@ -3,9 +3,10 @@ import { useEffect, useState } from "react";
 import { AlertBanner } from "../components/ui/AlertBanner";
 import { EmptyState } from "../components/ui/EmptyState";
 import { StatusBadge } from "../components/ui/StatusBadge";
-import { api, extractApiError } from "../lib/api";
+import { api, extractApiError, unwrap } from "../lib/api";
 import { formatCountdown, formatKg, formatRupiah, shortCode } from "../lib/format";
 import { useBoardStore } from "../stores/board.store";
+import type { ApiEnvelope, OfferRespondData } from "../types/api";
 
 export function PartnerOffersPage() {
   const { offers, demands, loading, error, loadMitraBoard, clearError } = useBoardStore();
@@ -27,13 +28,16 @@ export function PartnerOffersPage() {
 
   const respond = async (
     offerId: string,
-    payload: { action: "accept" | "reject" | "negotiate"; pricePerKg?: number; kg?: number },
+    payload: { action: "accept" | "reject" | "negotiate"; price_per_kg?: number; kg?: number },
   ) => {
     setBusyId(offerId);
     setNotice(null);
     try {
-      const { data } = await api.post<{ next: string }>(`/api/offers/${offerId}/respond`, payload);
-      setNotice({ tone: "success", message: data.next });
+      const res = await api.post<ApiEnvelope<OfferRespondData>>(
+        `/api/offers/${offerId}/respond`,
+        payload,
+      );
+      setNotice({ tone: "success", message: unwrap(res).next });
       setNegoOfferId(null);
       await loadMitraBoard();
     } catch (err) {
@@ -74,7 +78,7 @@ export function PartnerOffersPage() {
             {demands
               .map(
                 (row) =>
-                  `${row.demand.species ?? "Semua"} (Grade ${row.demand.grade}): ${formatKg(row.remainingDemandKg)}`,
+                  `${row.demand.species ?? "Semua"} (Grade ${row.demand.grade}): ${formatKg(row.remaining_demand_kg)}`,
               )
               .join(" · ")}
           </p>
@@ -100,22 +104,23 @@ export function PartnerOffersPage() {
                 </div>
 
                 <p className="mt-2 text-lg font-semibold text-slate-900">
-                  {formatKg(offer.kg)} · {formatRupiah(offer.pricePerKg)}/kg
+                  {formatKg(offer.kg)} · {formatRupiah(offer.price_per_kg)}/kg
                 </p>
                 <p className="text-xs text-slate-600">
-                  Estimasi nilai: {formatRupiah(Math.round(offer.kg * offer.pricePerKg))}
+                  Estimasi nilai: {formatRupiah(Math.round(offer.kg * offer.price_per_kg))}
                 </p>
 
                 {(offer.status === "sent" || offer.status === "negotiating") && (
                   <p className="mt-1 font-mono text-xs text-amber-800">
-                    Sisa waktu: {formatCountdown(offer.deadlineAt, nowMs)}
+                    Sisa waktu: {formatCountdown(offer.deadline_at, nowMs)}
                   </p>
                 )}
 
-                {offer.status === "negotiating" && offer.negotiatedPricePerKg && (
+                {offer.status === "negotiating" && offer.negotiated_price_per_kg && (
                   <p className="mt-2 rounded-lg bg-amber-50 p-2.5 text-xs text-amber-900">
-                    Usulan nego {formatKg(offer.negotiatedKg ?? offer.kg)} @{" "}
-                    {formatRupiah(offer.negotiatedPricePerKg)} sedang menunggu keputusan pelelang.
+                    Usulan nego {formatKg(offer.negotiated_kg ?? offer.kg)} @{" "}
+                    {formatRupiah(offer.negotiated_price_per_kg)} sedang menunggu keputusan
+                    pelelang.
                   </p>
                 )}
 
@@ -141,7 +146,7 @@ export function PartnerOffersPage() {
                         disabled={busyId === offer.id}
                         onClick={() => {
                           setNegoOfferId(negoOfferId === offer.id ? null : offer.id);
-                          setNegoPrice(String(offer.pricePerKg));
+                          setNegoPrice(String(offer.price_per_kg));
                           setNegoKg(String(offer.kg));
                         }}
                         className="rounded-lg border border-ocean-600 bg-ocean-50 px-3 py-2 text-xs font-semibold text-ocean-800"
@@ -189,7 +194,7 @@ export function PartnerOffersPage() {
                           onClick={() =>
                             void respond(offer.id, {
                               action: "negotiate",
-                              pricePerKg: Number(negoPrice),
+                              price_per_kg: Number(negoPrice),
                               kg: Number(negoKg),
                             })
                           }

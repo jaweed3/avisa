@@ -1,4 +1,5 @@
-import axios, { AxiosError } from "axios";
+import axios, { AxiosError, type AxiosResponse } from "axios";
+import type { ApiEnvelope, ApiErrorBody } from "../types/api";
 
 const baseURL = import.meta.env.VITE_API_BASE_URL ?? "";
 
@@ -11,10 +12,16 @@ export const api = axios.create({
   },
 });
 
+export function unwrap<T>(response: AxiosResponse<ApiEnvelope<T>>): T {
+  return response.data.data;
+}
+
 export function extractApiError(error: unknown): string {
   if (error instanceof AxiosError) {
-    const data = error.response?.data as { error?: string; message?: string } | undefined;
-    return data?.error ?? data?.message ?? error.message;
+    const data = error.response?.data as Partial<ApiErrorBody & { error?: string }> | undefined;
+    if (data?.message) return data.message;
+    if (data?.error) return data.error;
+    return error.message;
   }
   return error instanceof Error ? error.message : "Terjadi kesalahan yang tidak diketahui.";
 }

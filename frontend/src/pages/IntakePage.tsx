@@ -4,8 +4,8 @@ import { useNavigate } from "react-router";
 import { AlertBanner } from "../components/ui/AlertBanner";
 import { PageHeader } from "../components/ui/PageHeader";
 import { StatusBadge } from "../components/ui/StatusBadge";
-import { api, extractApiError } from "../lib/api";
-import type { BatchInput, Grade, Ice, IntakeResponse } from "../types/api";
+import { api, extractApiError, unwrap } from "../lib/api";
+import type { ApiEnvelope, BatchInput, Grade, Ice, IntakeData } from "../types/api";
 
 const DEMO_PROMPT = "tongkol 120 kilo grade A, cakalang 45 kilo grade B, es aman";
 
@@ -24,7 +24,8 @@ export function IntakePage() {
     setError(null);
     setSuccess(null);
     try {
-      const { data } = await api.post<IntakeResponse>("/api/batches/intake", { text });
+      const res = await api.post<ApiEnvelope<IntakeData>>("/api/batches/intake", { text });
+      const data = unwrap(res);
       setDrafts(data.batches);
       setSource(data.source);
       setWarnings(data.warnings);
@@ -44,9 +45,10 @@ export function IntakePage() {
     try {
       const formData = new FormData();
       formData.append("file", file);
-      const { data } = await api.post<IntakeResponse>("/api/batches/intake-audio", formData, {
+      const res = await api.post<ApiEnvelope<IntakeData>>("/api/batches/intake-audio", formData, {
         headers: { "Content-Type": "multipart/form-data" },
       });
+      const data = unwrap(res);
       if (data.text) setText(data.text);
       setDrafts(data.batches);
       setSource(data.source);
@@ -73,7 +75,7 @@ export function IntakePage() {
         kg: Number(item.kg),
         grade: item.grade,
         ice: item.ice,
-        ...(item.askPricePerKg ? { askPricePerKg: Number(item.askPricePerKg) } : {}),
+        ...(item.ask_price_per_kg ? { ask_price_per_kg: Number(item.ask_price_per_kg) } : {}),
       }));
       await api.post("/api/batches", { batches: cleaned });
       setSuccess(`${cleaned.length} batch berhasil dikonfirmasi dan masuk papan stok.`);
@@ -215,11 +217,11 @@ export function IntakePage() {
                       type="number"
                       min={0}
                       placeholder="Opsional"
-                      value={item.askPricePerKg ?? ""}
+                      value={item.ask_price_per_kg ?? ""}
                       onChange={(e) =>
                         updateDraft(
                           idx,
-                          "askPricePerKg",
+                          "ask_price_per_kg",
                           e.target.value ? Number(e.target.value) : undefined,
                         )
                       }

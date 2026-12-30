@@ -25,9 +25,9 @@ export function DealsPage() {
     setBusyId(dealId);
     setNotice(null);
     try {
-      const actualKg = Number(actualInputs[dealId] ?? fallbackKg);
-      const paidAmount = Number(paidInputs[dealId] ?? Math.round(actualKg * fallbackPrice));
-      await api.post(`/api/deals/${dealId}/settle`, { actualKg, paidAmount });
+      const actual_kg = Number(actualInputs[dealId] ?? fallbackKg);
+      const paid_amount = Number(paidInputs[dealId] ?? Math.round(actual_kg * fallbackPrice));
+      await api.post(`/api/deals/${dealId}/settle`, { actual_kg, paid_amount });
       setNotice({ tone: "success", message: `Transaksi ${shortCode(dealId)} berhasil dilunasi.` });
       await loadDeals();
     } catch (err) {
@@ -57,7 +57,7 @@ export function DealsPage() {
       ) : (
         <div className="space-y-3">
           {deals.map((deal) => {
-            const outstanding = Math.max(0, deal.receivable - deal.paidAmount);
+            const outstanding = Math.max(0, deal.receivable - deal.paid_amount);
             return (
               <div key={deal.id} className="rounded-xl border border-slate-200 bg-white p-5">
                 <div className="flex flex-wrap items-center justify-between gap-3">
@@ -69,10 +69,10 @@ export function DealsPage() {
                       <StatusBadge value={deal.status} />
                     </div>
                     <p className="mt-1 text-base font-semibold text-slate-900">
-                      {partnerName(deal.partnerId)}
+                      {partnerName(deal.partner_id)}
                     </p>
                     <p className="text-sm text-slate-600">
-                      Deal {formatKg(deal.kg)} @ {formatRupiah(deal.pricePerKg)} · Piutang{" "}
+                      Deal {formatKg(deal.kg)} @ {formatRupiah(deal.price_per_kg)} · Piutang{" "}
                       {formatRupiah(deal.receivable)} · Sisa {formatRupiah(outstanding)}
                     </p>
                   </div>
@@ -107,7 +107,7 @@ export function DealsPage() {
                       <button
                         type="button"
                         disabled={busyId === deal.id}
-                        onClick={() => void handleSettle(deal.id, deal.kg, deal.pricePerKg)}
+                        onClick={() => void handleSettle(deal.id, deal.kg, deal.price_per_kg)}
                         className="rounded-lg bg-emerald-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-60"
                       >
                         {busyId === deal.id ? "Menyimpan..." : "Settle"}
@@ -115,8 +115,8 @@ export function DealsPage() {
                     </div>
                   ) : (
                     <div className="text-right text-xs text-slate-600">
-                      <p>Aktual: {deal.actualKg !== null ? formatKg(deal.actualKg) : "—"}</p>
-                      <p>Dibayar: {formatRupiah(deal.paidAmount)}</p>
+                      <p>Aktual: {deal.actual_kg !== null ? formatKg(deal.actual_kg) : "—"}</p>
+                      <p>Dibayar: {formatRupiah(deal.paid_amount)}</p>
                     </div>
                   )}
                 </div>

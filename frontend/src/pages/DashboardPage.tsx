@@ -6,7 +6,7 @@ import { EmptyState } from "../components/ui/EmptyState";
 import { PageHeader } from "../components/ui/PageHeader";
 import { StatCard } from "../components/ui/StatCard";
 import { StatusBadge } from "../components/ui/StatusBadge";
-import { formatKg, formatRupiah, freshnessUrgency, remainingFreshnessMinutes } from "../lib/format";
+import { formatKg, formatRupiah } from "../lib/format";
 import { useBoardStore } from "../stores/board.store";
 
 export function DashboardPage() {
@@ -29,8 +29,8 @@ export function DashboardPage() {
   }, [loadHealth, loadPelelangOverview]);
 
   const totalSupplyKg = supply.reduce((sum, item) => sum + item.batch.kg, 0);
-  const remainingSupplyKg = supply.reduce((sum, item) => sum + item.remainingKg, 0);
-  const totalCapacityKg = partners.reduce((sum, p) => sum + p.capacityKg, 0);
+  const remainingSupplyKg = supply.reduce((sum, item) => sum + item.remaining_kg, 0);
+  const totalCapacityKg = partners.reduce((sum, p) => sum + p.capacity_kg, 0);
   const activeOffers = offers.filter((o) => o.status === "sent" || o.status === "negotiating");
   const escalatedCount = offers.filter((o) => o.status === "negotiating").length;
 
@@ -38,7 +38,7 @@ export function DashboardPage() {
     <div>
       <PageHeader
         title="Papan Operasional Pelelang"
-        description="Ringkasan stok ikan masuk hari ini, sisa kesegaran, dan kapasitas harian mitra."
+        description="Ringkasan stok ikan masuk hari ini, sisa kesegaran dari domain server, dan kapasitas harian mitra."
         actions={
           <>
             <Link
@@ -61,13 +61,13 @@ export function DashboardPage() {
 
       {error && <AlertBanner tone="error" message={error} onClose={clearError} />}
 
-      {health && !health.aiService && (
+      {health && !health.ai_service && (
         <AlertBanner
           tone="warning"
           message="AI service terpisah (port 3001) belum berjalan. Fitur ekstraksi suara/teks dan agent membutuhkan ai-service aktif."
         />
       )}
-      {health && health.aiService && !health.llm && (
+      {health && health.ai_service && !health.llm && (
         <AlertBanner
           tone="info"
           message="AI service aktif pada mode fallback deterministik (LLM_API_KEY kosong di ai-service)."
@@ -135,37 +135,32 @@ export function DashboardPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {supply.map((item) => {
-                  const minsLeft = remainingFreshnessMinutes(
-                    item.batch.grade,
-                    item.batch.ice,
-                    item.batch.landedAt,
-                  );
-                  const urgency = freshnessUrgency(minsLeft);
-                  return (
-                    <tr key={item.batch.id} className="hover:bg-slate-50">
-                      <td className="px-4 py-3 font-medium capitalize text-slate-900">
-                        {item.batch.species}
-                      </td>
-                      <td className="px-4 py-3">Grade {item.batch.grade}</td>
-                      <td className="px-4 py-3">
-                        <StatusBadge value={item.batch.ice} />
-                      </td>
-                      <td className="px-4 py-3">
-                        {formatKg(item.batch.kg)}{" "}
-                        <span className="text-slate-500">/ sisa {formatKg(item.remainingKg)}</span>
-                      </td>
-                      <td className="px-4 py-3">
-                        {item.batch.askPricePerKg
-                          ? formatRupiah(item.batch.askPricePerKg)
-                          : "Harga dasar mitra"}
-                      </td>
-                      <td className="px-4 py-3">
-                        <StatusBadge value={urgency} label={`${minsLeft} mnt (${urgency})`} />
-                      </td>
-                    </tr>
-                  );
-                })}
+                {supply.map((item) => (
+                  <tr key={item.batch.id} className="hover:bg-slate-50">
+                    <td className="px-4 py-3 font-medium capitalize text-slate-900">
+                      {item.batch.species}
+                    </td>
+                    <td className="px-4 py-3">Grade {item.batch.grade}</td>
+                    <td className="px-4 py-3">
+                      <StatusBadge value={item.batch.ice} />
+                    </td>
+                    <td className="px-4 py-3">
+                      {formatKg(item.batch.kg)}{" "}
+                      <span className="text-slate-500">/ sisa {formatKg(item.remaining_kg)}</span>
+                    </td>
+                    <td className="px-4 py-3">
+                      {item.batch.ask_price_per_kg
+                        ? formatRupiah(item.batch.ask_price_per_kg)
+                        : "Harga dasar mitra"}
+                    </td>
+                    <td className="px-4 py-3">
+                      <StatusBadge
+                        value={item.urgency}
+                        label={`${item.freshness_minutes_left} mnt (${item.urgency})`}
+                      />
+                    </td>
+                  </tr>
+                ))}
               </tbody>
             </table>
           </div>
@@ -190,20 +185,20 @@ export function DashboardPage() {
             </thead>
             <tbody className="divide-y divide-slate-100">
               {partners.map((partner) => {
-                const partnerDemands = demands.filter((d) => d.demand.partnerId === partner.id);
-                const freeKg = partnerDemands[0]?.capacityFreeKg ?? partner.capacityKg;
+                const partnerDemands = demands.filter((d) => d.demand.partner_id === partner.id);
+                const freeKg = partnerDemands[0]?.capacity_free_kg ?? partner.capacity_kg;
                 return (
                   <tr key={partner.id} className="hover:bg-slate-50">
                     <td className="px-4 py-3 font-medium text-slate-900">{partner.name}</td>
                     <td className="px-4 py-3 capitalize text-slate-600">{partner.kind}</td>
                     <td className="px-4 py-3">{partner.grades.join(", ")}</td>
                     <td className="px-4 py-3">
-                      {formatKg(partner.capacityKg)}{" "}
+                      {formatKg(partner.capacity_kg)}{" "}
                       <span className="text-slate-500">(bebas {formatKg(freeKg)})</span>
                     </td>
                     <td className="px-4 py-3 text-xs text-slate-700">
-                      {formatRupiah(partner.basePrice)} / {formatRupiah(partner.yesterdayPrice)} /{" "}
-                      {formatRupiah(partner.tengkulakPrice)}
+                      {formatRupiah(partner.base_price)} / {formatRupiah(partner.yesterday_price)} /{" "}
+                      {formatRupiah(partner.tengkulak_price)}
                     </td>
                     <td className="px-4 py-3 text-xs text-slate-600">
                       {partnerDemands.length === 0
@@ -211,7 +206,7 @@ export function DashboardPage() {
                         : partnerDemands
                             .map(
                               (row) =>
-                                `${row.demand.species ?? "Semua"} (${row.demand.grade}): ${formatKg(row.remainingDemandKg)}`,
+                                `${row.demand.species ?? "Semua"} (${row.demand.grade}): ${formatKg(row.remaining_demand_kg)}`,
                             )
                             .join(" • ")}
                     </td>

@@ -1,12 +1,27 @@
 export type UserRole = "pelelang" | "mitra";
 export type Grade = "A" | "B";
 export type Ice = "aman" | "menipis" | "habis";
+export type FreshnessUrgency = "kritis" | "segera" | "aman";
 export type PartnerKind = "resto" | "pasar" | "pengolah" | "umkm";
 export type BatchStatus = "draft" | "confirmed" | "allocated" | "expired";
 export type AllocationStatus = "draft" | "approved" | "done";
 export type OfferStatus = "sent" | "accepted" | "rejected" | "negotiating" | "expired";
 export type DealStatus = "locked" | "settled" | "cancelled";
 
+export interface ApiEnvelope<T> {
+  success: true;
+  message: string;
+  data: T;
+}
+
+export interface ApiErrorBody {
+  success: false;
+  message: string;
+  code: string;
+  errors?: Array<{ field: string; message: string }>;
+}
+
+/** Better Auth native user payload (/api/auth/*). */
 export interface AuthUser {
   id: string;
   name: string;
@@ -15,10 +30,9 @@ export interface AuthUser {
   partnerId?: string | null;
 }
 
-export interface HealthResponse {
-  ok: boolean;
+export interface HealthData {
   db: boolean;
-  aiService: boolean;
+  ai_service: boolean;
   llm: boolean;
 }
 
@@ -26,28 +40,28 @@ export interface Partner {
   id: string;
   name: string;
   kind: PartnerKind;
-  capacityKg: number;
+  capacity_kg: number;
   grades: Grade[];
-  basePrice: number;
-  yesterdayPrice: number;
-  tengkulakPrice: number;
+  base_price: number;
+  yesterday_price: number;
+  tengkulak_price: number;
 }
 
 export interface PartnerDemand {
   id: string;
-  partnerId: string;
+  partner_id: string;
   species: string | null;
   grade: Grade;
-  kgPerDay: number;
-  maxPricePerKg: number;
+  kg_per_day: number;
+  max_price_per_kg: number;
   active: boolean;
 }
 
 export interface DemandBoardRow {
   demand: PartnerDemand;
-  partnerName: string;
-  capacityFreeKg: number;
-  remainingDemandKg: number;
+  partner_name: string;
+  capacity_free_kg: number;
+  remaining_demand_kg: number;
 }
 
 export interface BatchInput {
@@ -55,7 +69,7 @@ export interface BatchInput {
   kg: number;
   grade: Grade;
   ice: Ice;
-  askPricePerKg?: number;
+  ask_price_per_kg?: number;
 }
 
 export interface BatchRecord {
@@ -65,18 +79,20 @@ export interface BatchRecord {
   grade: Grade;
   ice: Ice;
   status: BatchStatus;
-  askPricePerKg: number | null;
-  landedAt: string;
-  createdAt: string;
+  ask_price_per_kg: number | null;
+  landed_at: string;
+  created_at: string;
 }
 
 export interface SupplyItem {
   batch: BatchRecord;
-  allocatedKg: number;
-  remainingKg: number;
+  allocated_kg: number;
+  remaining_kg: number;
+  freshness_minutes_left: number;
+  urgency: FreshnessUrgency;
 }
 
-export interface IntakeResponse {
+export interface IntakeData {
   text?: string;
   batches: BatchInput[];
   warnings: string[];
@@ -85,81 +101,90 @@ export interface IntakeResponse {
 
 export interface AllocationLineDetail {
   id: string;
-  allocationId: string;
-  batchId: string;
-  partnerId: string;
-  partnerName: string;
+  allocation_id: string;
+  batch_id: string;
+  partner_id: string;
+  partner_name: string;
   species: string | null;
   grade: Grade | null;
-  batchKg: number | null;
+  batch_kg: number | null;
   kg: number;
-  pricePerKg: number;
-  yesterdayPrice: number;
-  tengkulakPrice: number;
+  price_per_kg: number;
+  yesterday_price: number;
+  tengkulak_price: number;
   reason: string;
 }
 
 export interface AllocationDetail {
   id: string;
   status: AllocationStatus;
-  createdAt: string;
-  approvedAt: string | null;
+  created_at: string;
+  approved_at: string | null;
   items: AllocationLineDetail[];
 }
 
 export interface OfferRecord {
   id: string;
-  allocationId: string;
-  batchId: string;
-  partnerId: string;
+  allocation_id: string;
+  batch_id: string;
+  partner_id: string;
   kg: number;
-  pricePerKg: number;
-  negotiatedPricePerKg: number | null;
-  negotiatedKg: number | null;
+  price_per_kg: number;
+  negotiated_price_per_kg: number | null;
+  negotiated_kg: number | null;
   status: OfferStatus;
-  deadlineAt: string;
-  createdAt: string;
+  deadline_at: string;
+  created_at: string;
+}
+
+export interface RedistributedOffer {
+  id: string;
+  allocation_id: string;
+  batch_id: string;
+  partner_id: string;
+  partner_name: string;
+  kg: number;
+  price_per_kg: number;
+  status: OfferStatus;
+  deadline_at: string;
 }
 
 export interface DealRecord {
   id: string;
-  offerId: string;
-  batchId: string;
-  partnerId: string;
+  offer_id: string;
+  batch_id: string;
+  partner_id: string;
   kg: number;
-  actualKg: number | null;
-  pricePerKg: number;
+  actual_kg: number | null;
+  price_per_kg: number;
   receivable: number;
-  paidAmount: number;
+  paid_amount: number;
   status: DealStatus;
-  createdAt: string;
+  created_at: string;
 }
 
-export interface OfferRespondPayload {
-  action: "accept" | "reject" | "negotiate";
-  pricePerKg?: number;
-  kg?: number;
-  note?: string;
-  approvedByPelelang?: boolean;
-}
-
-export interface OfferRespondResponse {
+export interface OfferRespondData {
   offer: { id: string; status: OfferStatus };
   deal: DealRecord | null;
   next: string;
-  redistributed: (OfferRecord & { partnerName: string }) | null;
+  redistributed: RedistributedOffer | null;
 }
 
 export interface DailyReport {
   batches: number;
-  totalKg: number;
-  dealtKg: number;
-  unallocatedKg: number;
-  totalValue: number;
-  outstandingReceivable: number;
+  total_kg: number;
+  dealt_kg: number;
+  unallocated_kg: number;
+  total_value: number;
+  outstanding_receivable: number;
   deals: number;
-  expiredOffers: number;
-  rejectedOffers: number;
+  expired_offers: number;
+  rejected_offers: number;
+  allocation_speed_minutes: number;
+  absorption_rate_pct: number;
+  avg_diff_vs_yesterday: number;
+  avg_diff_vs_tengkulak: number;
+  unapproved_offers_sent: number;
 }
 
 export interface AgentTask {
@@ -171,25 +196,25 @@ export interface AgentTask {
 export interface AgentRunRecord {
   id: string;
   goal: string;
-  tasks: AgentTask[] | null;
+  tasks: AgentTask[];
   status: string;
-  createdAt: string;
-  finishedAt: string | null;
+  created_at: string;
+  finished_at: string | null;
 }
 
 export interface AgentTraceRecord {
   id: string;
-  runId: string;
-  allocationId: string | null;
+  run_id: string;
+  allocation_id: string | null;
   step: number;
   tool: string;
   thinking: string | null;
   input: unknown;
   output: string;
-  createdAt: string;
+  created_at: string;
 }
 
-export interface AgentLogResponse {
+export interface AgentLogData {
   run: AgentRunRecord | null;
   trace: AgentTraceRecord[];
 }
