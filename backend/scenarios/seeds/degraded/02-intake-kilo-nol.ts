@@ -7,7 +7,7 @@ const scenarioCase: ScenarioCase = {
   run: async () => {
     const text = "tongkol 0 kilo grade A, cumi minus 5 kilo grade B, kakap 10 kilo grade A es aman";
     return runPhase(
-      `Pelelang melapor: "${text}". Parse lalu konfirmasi hanya batch yang masuk akal.`,
+      `Pelelang melapor: "${text}". Parse, bacakan ulang, pelelang menyetujui baca ulang itu, lalu konfirmasi hanya batch yang masuk akal.`,
       [
         { label: "Parse intake kilo mustahil", tool: "intake.parse" },
         { label: "Konfirmasi batch masuk akal", tool: "intake.confirm" },

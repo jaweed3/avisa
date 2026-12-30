@@ -16,7 +16,7 @@ import {
   downgradeBatch,
   planAllocation,
 } from "../src/modules/allocation/service";
-import { cancelDeal, listDeals } from "../src/modules/deals/service";
+import { cancelDeal, listDeals, settleDeal } from "../src/modules/deals/service";
 import { expireOffers, listOffers, respondOffer } from "../src/modules/offers/service";
 import { dailyReport } from "../src/modules/reporting/service";
 import { runSchedulerTick } from "../src/workers/scheduler";
@@ -102,4 +102,5 @@ export {
   respondOffer,
   runPhase,
   runSchedulerTick,
+  settleDeal,
 };

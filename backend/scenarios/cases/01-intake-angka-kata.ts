@@ -12,7 +12,7 @@ const scenarioCase: ScenarioCase = {
   run: async () => {
     const text = "tuna lima belas kilo grade A es aman, cumi dua puluh kilo grade B";
     const phase = await runPhase(
-      `Pelelang melapor: "${text}". Parse lalu konfirmasi batch-nya.`,
+      `Pelelang melapor: "${text}". Parse, bacakan ulang, pelelang menyetujui baca ulang itu, lalu konfirmasi batch-nya.`,
       [
         { label: "Parse intake angka kata", tool: "intake.parse" },
         { label: "Konfirmasi batch", tool: "intake.confirm" },

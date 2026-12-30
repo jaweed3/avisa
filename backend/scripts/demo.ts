@@ -28,7 +28,7 @@ const text = "tongkol 120 kilo grade A, cakalang 45 kilo grade B agak memar, es 
 let allocationId = "";
 
 const phase1 = await runPhase(
-  `Pelelang melapor: "${text}". Parse laporan itu, konfirmasi batch-nya, lalu susun rencana alokasi draft. Berhenti sebelum approval, pelelang yang approve.`,
+  `Pelelang melapor: "${text}". Parse laporan itu, bacakan ulang, pelelang menyetujui baca ulang itu, konfirmasi batch-nya, lalu susun rencana alokasi draft. Berhenti sebelum approval, pelelang yang approve.`,
   [
     { label: "Parse intake pelelang", tool: "intake.parse" },
     { label: "Konfirmasi batch", tool: "intake.confirm" },

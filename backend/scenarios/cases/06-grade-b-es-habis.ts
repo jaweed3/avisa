@@ -13,7 +13,7 @@ const scenarioCase: ScenarioCase = {
   run: async () => {
     const text = "cakalang 45 kilo grade B, es habis";
     return runPhase(
-      `Pelelang melapor: "${text}". Parse, konfirmasi, susun rencana alokasi. Batch ini kritis, prioritaskan pengolah.`,
+      `Pelelang melapor: "${text}". Parse, bacakan ulang, pelelang menyetujui baca ulang itu, konfirmasi, susun rencana alokasi. Batch ini kritis, prioritaskan pengolah.`,
       [
         { label: "Parse intake grade B es habis", tool: "intake.parse" },
         { label: "Konfirmasi batch", tool: "intake.confirm" },

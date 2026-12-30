@@ -32,17 +32,40 @@ export const intakeTools: AnyTool[] = [
     sideEffect: "read",
     handler: async (input) => {
       const result = await parseIntake(input.text);
-      return `Terbaca ${result.batches.length} batch (${result.source}): ${JSON.stringify(result.batches)}. ${result.warnings.join(" ")}`;
+      const readback = result.batches
+        .map((b) => `${b.species} ${b.kg} kilo grade ${b.grade} es ${b.ice ?? "aman"}`)
+        .join(", ");
+      return (
+        `Baca ulang untuk pelelang: ${readback}. ` +
+        `Terbaca ${result.batches.length} batch (${result.source}): ${JSON.stringify(result.batches)}. ` +
+        `${result.warnings.join(" ")} ` +
+        "Jangan konfirmasi sebelum pelelang menyetujui baca ulang ini."
+      );
     },
   }),
   defineTool({
     name: "intake.confirm",
-    description: "Simpan batch hasil koreksi pelelang.",
-    input: z.object({ batches: z.array(batchInputSchema).min(1).max(50) }).strict(),
-    parameters: obj({ batches: { type: "array" } }, ["batches"]),
+    description:
+      "Simpan batch hanya sesudah pelelang menyetujui baca ulang angka dan jenis ikan. " +
+      "readback_confirmed wajib true dan hanya boleh true kalau persetujuan itu eksplisit di goal.",
+    input: z
+      .object({
+        batches: z.array(batchInputSchema).min(1).max(50),
+        readback_confirmed: z.boolean(),
+      })
+      .strict(),
+    parameters: obj({ batches: { type: "array" }, readback_confirmed: { type: "boolean" } }, [
+      "batches",
+      "readback_confirmed",
+    ]),
     permission: "pelelang",
     sideEffect: "write",
     handler: async (input, ctx) => {
+      if (!input.readback_confirmed) {
+        throw new Error(
+          "Baca ulang belum disetujui pelelang. Tampilkan baca ulang dari intake.parse dan tunggu persetujuan eksplisit.",
+        );
+      }
       const data = await callBackend<ConfirmBatchesResponse>("/api/batches", {
         method: "POST",
         body: {
