@@ -192,7 +192,7 @@ export function HeroSection({ isAuthenticated, primaryCtaTo, primaryCtaLabel }: 
           <div className="max-w-xl xl:max-w-2xl">
             <h1
               data-hero-intro
-              className="text-3xl font-black leading-[1.05] tracking-tight text-ocean-800 sm:text-5xl lg:text-[3.25rem]"
+              className="text-3xl font-extrabold leading-[1.07] tracking-[-0.025em] text-ocean-800 sm:text-5xl lg:text-[3.25rem]"
             >
               Jangan Biarkan Tangkapan Pagi Turun Mutu Karena Koordinasi Lambat.
             </h1>

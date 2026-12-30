@@ -35,7 +35,7 @@ export function DailyReportStats({ report }: DailyReportStatsProps) {
       </div>
 
       <section className="mt-6">
-        <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-600">
+        <h2 className="mb-3 font-sans text-sm font-semibold uppercase tracking-wide text-slate-600">
           Indikator Dampak &amp; Kepatuhan (Proposal §F)
         </h2>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

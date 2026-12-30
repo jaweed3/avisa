@@ -16,7 +16,7 @@ export function LoginBrandPanel() {
         <BrandLogo variant="white" size="lg" subtitle="TPI Allocation Agent" />
 
         <div className="hidden md:block">
-          <h1 className="mt-8 text-2xl font-black leading-tight tracking-tight lg:text-3xl">
+          <h1 className="mt-8 text-2xl font-extrabold leading-tight tracking-[-0.02em] lg:text-3xl">
             Alokasi tangkapan cepat, kendali tetap di tangan pelelang.
           </h1>
           <p className="mt-3 text-sm leading-relaxed text-ocean-100">

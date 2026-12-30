@@ -38,7 +38,7 @@ export function BrandLogo({ variant = "primary", size = "md", subtitle }: BrandL
       />
       <span className="flex flex-col leading-none">
         <span
-          className={`font-black tracking-tight transition-colors ${scale.title} ${
+          className={`font-display font-extrabold tracking-[-0.025em] transition-colors ${scale.title} ${
             variant === "white" ? "text-white" : "text-ocean-600"
           }`}
         >

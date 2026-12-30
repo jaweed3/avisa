@@ -48,11 +48,11 @@ export function SupplyFreshnessTable({ supply }: SupplyFreshnessTableProps) {
                   <td className="px-4 py-3">
                     <StatusBadge value={item.batch.ice} />
                   </td>
-                  <td className="px-4 py-3">
+                  <td className="px-4 py-3 tabular-nums">
                     {formatKg(item.batch.kg)}{" "}
                     <span className="text-slate-500">/ sisa {formatKg(item.remaining_kg)}</span>
                   </td>
-                  <td className="px-4 py-3">
+                  <td className="px-4 py-3 tabular-nums">
                     {item.batch.ask_price_per_kg
                       ? formatRupiah(item.batch.ask_price_per_kg)
                       : "Harga dasar mitra"}

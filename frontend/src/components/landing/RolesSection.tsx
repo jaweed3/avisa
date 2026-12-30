@@ -9,7 +9,7 @@ export function RolesSection() {
           <span className="inline-block rounded-full border border-ocean-200/30 bg-ocean-900/75 px-4 py-1 text-xs font-extrabold uppercase tracking-wider text-ocean-100">
             Dua Tampilan Sesuai Peran
           </span>
-          <h2 className="mt-3 text-2xl font-black tracking-tight text-white sm:text-4xl">
+          <h2 className="mt-3 text-2xl font-extrabold tracking-[-0.02em] text-white sm:text-4xl">
             Papan Desktop Pelelang &amp; Portal Mobile Mitra
           </h2>
         </div>
@@ -23,7 +23,9 @@ export function RolesSection() {
               </span>
               <span className="font-mono text-xs text-ocean-200">/dashboard</span>
             </div>
-            <h3 className="mt-4 text-xl font-black text-white">Pelelang / Koperasi TPI</h3>
+            <h3 className="mt-4 text-xl font-extrabold tracking-[-0.02em] text-white">
+              Pelelang / Koperasi TPI
+            </h3>
             <p className="mt-2 text-xs leading-relaxed text-ocean-100/90 sm:text-sm">
               Enam modul terintegrasi dengan autentikasi berbasis role di server untuk mengawal
               seluruh siklus tangkapan harian.
@@ -48,7 +50,7 @@ export function RolesSection() {
               </span>
               <span className="font-mono text-xs text-ocean-200">/mitra</span>
             </div>
-            <h3 className="mt-4 text-xl font-black text-white">
+            <h3 className="mt-4 text-xl font-extrabold tracking-[-0.02em] text-white">
               Mitra Pembeli (Resto · Pasar · Pengolah)
             </h3>
             <p className="mt-2 text-xs leading-relaxed text-ocean-100/90 sm:text-sm">

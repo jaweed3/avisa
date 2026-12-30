@@ -43,10 +43,10 @@ export function OffersTable({
               <td className="px-4 py-3 font-medium text-slate-900">
                 {getPartnerName(offer.partner_id)}
               </td>
-              <td className="px-4 py-3">
+              <td className="px-4 py-3 tabular-nums">
                 {formatKg(offer.kg)} · {formatRupiah(offer.price_per_kg)}
               </td>
-              <td className="px-4 py-3 text-slate-700">
+              <td className="px-4 py-3 tabular-nums text-slate-700">
                 {offer.negotiated_price_per_kg
                   ? `${formatKg(offer.negotiated_kg ?? offer.kg)} @ ${formatRupiah(offer.negotiated_price_per_kg)}`
                   : "—"}

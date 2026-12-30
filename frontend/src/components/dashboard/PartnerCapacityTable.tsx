@@ -33,11 +33,11 @@ export function PartnerCapacityTable({ partners, demands }: PartnerCapacityTable
                   <td className="px-4 py-3 font-medium text-slate-900">{partner.name}</td>
                   <td className="px-4 py-3 capitalize text-slate-600">{partner.kind}</td>
                   <td className="px-4 py-3">{partner.grades.join(", ")}</td>
-                  <td className="px-4 py-3">
+                  <td className="px-4 py-3 tabular-nums">
                     {formatKg(partner.capacity_kg)}{" "}
                     <span className="text-slate-500">(bebas {formatKg(freeKg)})</span>
                   </td>
-                  <td className="px-4 py-3 text-xs text-slate-700">
+                  <td className="px-4 py-3 text-xs tabular-nums text-slate-700">
                     {formatRupiah(partner.base_price)} / {formatRupiah(partner.yesterday_price)} /{" "}
                     {formatRupiah(partner.tengkulak_price)}
                   </td>

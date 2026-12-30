@@ -292,14 +292,18 @@ export function ApprovalGateSimulator({ primaryCtaTo }: ApprovalGateSimulatorPro
               <p className="text-[11px] font-semibold uppercase tracking-wide text-emerald-200/85">
                 Total Terkunci
               </p>
-              <p className="mt-0.5 text-xl font-black text-white">{formatKg(totalActiveKg)}</p>
+              <p className="mt-0.5 font-display text-xl font-extrabold tracking-tight tabular-nums text-white">
+                {formatKg(totalActiveKg)}
+              </p>
               <p className="text-[11px] text-emerald-100/80">Nol alokasi ganda (atomik DB)</p>
             </div>
             <div>
               <p className="text-[11px] font-semibold uppercase tracking-wide text-emerald-200/85">
                 Estimasi Nilai Deal
               </p>
-              <p className="mt-0.5 text-xl font-black text-white">{formatRupiah(dealValue)}</p>
+              <p className="mt-0.5 font-display text-xl font-extrabold tracking-tight tabular-nums text-white">
+                {formatRupiah(dealValue)}
+              </p>
               <p className="text-[11px] text-emerald-100/80">
                 Pembanding tengkulak: {formatRupiah(tengkulakValue)}
               </p>
@@ -308,7 +312,7 @@ export function ApprovalGateSimulator({ primaryCtaTo }: ApprovalGateSimulatorPro
               <p className="text-[11px] font-semibold uppercase tracking-wide text-emerald-200/85">
                 Selisih vs Tengkulak
               </p>
-              <p className="mt-0.5 flex items-center gap-1.5 text-xl font-black text-emerald-300">
+              <p className="mt-0.5 flex items-center gap-1.5 font-display text-xl font-extrabold tracking-tight tabular-nums text-emerald-300">
                 <CheckCircle2 className="h-5 w-5 shrink-0" />+{formatRupiah(deltaVsTengkulak)}
               </p>
               <p className="text-[11px] text-emerald-100/80">Berdasarkan angka seed demo</p>

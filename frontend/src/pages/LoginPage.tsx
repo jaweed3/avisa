@@ -45,7 +45,9 @@ export function LoginPage() {
         <LoginBrandPanel />
 
         <div className="flex flex-col justify-center p-8 md:col-span-6 lg:p-10">
-          <h2 className="text-xl font-black tracking-tight text-ocean-800">Masuk ke Avisa</h2>
+          <h2 className="text-xl font-extrabold tracking-[-0.02em] text-ocean-800">
+            Masuk ke Avisa
+          </h2>
           <p className="mt-1 text-sm text-slate-600">
             Gunakan akun pelelang TPI atau mitra koperasi untuk membuka papan kerja.
           </p>
