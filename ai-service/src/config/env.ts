@@ -14,9 +14,22 @@ const envSchema = z.object({
     ),
   /** Opsional: bila diisi, semua request selain /health wajib membawa header x-internal-key. */
   AI_SERVICE_KEY: z.string().default(""),
-  LLM_BASE_URL: z.string().url().default("https://api.groq.com/openai/v1"),
+  /** Provider chat: opencode-go (default) | groq | openrouter | custom. */
+  LLM_PROVIDER: z.enum(["opencode-go", "groq", "openrouter", "custom"]).default("opencode-go"),
+  /** Kosong = pakai base URL preset provider; wajib diisi untuk provider custom. */
+  LLM_BASE_URL: z.string().optional(),
   LLM_API_KEY: z.string().default(""),
-  LLM_MODEL: z.string().min(1).default("openai/gpt-oss-20b"),
+  OPENCODE_GO_API_KEY: z.string().default(""),
+  GROQ_API_KEY: z.string().default(""),
+  OPENROUTER_API_KEY: z.string().default(""),
+  /** Kosong = model default preset (opencode-go: hy4-flash). */
+  LLM_MODEL: z.string().optional(),
+  /** Daftar model cadangan dipisah koma saat model utama kena rate limit / gagal. */
+  LLM_FALLBACK_MODELS: z.string().optional(),
+  LLM_TIMEOUT_MS: z.coerce.number().int().positive().default(60_000),
+  /** STT punya kredensial sendiri (Groq Whisper), terpisah dari provider chat. */
+  STT_BASE_URL: z.string().url().default("https://api.groq.com/openai/v1"),
+  STT_API_KEY: z.string().default(""),
   STT_MODEL: z.string().min(1).default("whisper-large-v3-turbo"),
 });
 

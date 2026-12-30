@@ -14,7 +14,7 @@ settings:
   maxRedirects: 5
 examples:
   - name: 200 OK (LLM Aktif)
-    description: AI Service aktif dengan Groq LLM_API_KEY terkonfigurasi.
+    description: AI Service aktif dengan kredensial provider chat terkonfigurasi.
     request:
       url: "{{baseUrl}}/health"
       method: GET
@@ -33,12 +33,18 @@ examples:
             "data": {
               "service": "ai-service",
               "llm_available": true,
-              "model": "openai/gpt-oss-20b",
+              "provider": "opencode-go",
+              "model": "hy4-flash",
+              "fallback_models": [
+                "glm-5.3-flash",
+                "beam-contributor",
+                "iceman-contributor-free"
+              ],
               "stt_model": "whisper-large-v3-turbo"
             }
           }
   - name: 200 OK (Mode Fallback)
-    description: AI Service aktif tanpa LLM_API_KEY; parser berjalan deterministik.
+    description: AI Service aktif tanpa kredensial LLM; parser berjalan deterministik.
     request:
       url: "{{baseUrl}}/health"
       method: GET
@@ -57,7 +63,13 @@ examples:
             "data": {
               "service": "ai-service",
               "llm_available": false,
-              "model": "openai/gpt-oss-20b",
+              "provider": "opencode-go",
+              "model": "hy4-flash",
+              "fallback_models": [
+                "glm-5.3-flash",
+                "beam-contributor",
+                "iceman-contributor-free"
+              ],
               "stt_model": "whisper-large-v3-turbo"
             }
           }
@@ -101,6 +113,6 @@ docs: |-
   ### Daftar Kode Response
   | HTTP | Kode (`code`) | Keterangan |
   |---|---|---|
-  | `200` | — | AI Service aktif dengan Groq LLM_API_KEY terkonfigurasi. |
-  | `200` | — | AI Service aktif tanpa LLM_API_KEY; parser berjalan deterministik. |
+  | `200` | — | AI Service aktif dengan kredensial provider chat terkonfigurasi. |
+  | `200` | — | AI Service aktif tanpa kredensial LLM; parser berjalan deterministik. |
   | `500` | `INTERNAL_ERROR` | Kesalahan internal tak terduga pada ai-service. |

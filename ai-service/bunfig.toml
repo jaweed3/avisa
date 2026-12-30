@@ -1,0 +1,4 @@
+[test]
+# Test tidak boleh memakai kredensial asli dari .env lokal: preload menghapus
+# semua kunci LLM/STT supaya semua jalur diuji deterministik.
+preload = ["./tests/setup-env.ts"]

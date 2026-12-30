@@ -23,31 +23,41 @@ paths:
         - 01-health
       responses:
         "200":
-          description: AI Service aktif dengan Groq LLM_API_KEY terkonfigurasi.
+          description: AI Service aktif dengan kredensial provider chat terkonfigurasi.
           content:
             application/json:
               examples:
                 200_ok_llm_aktif:
                   summary: 200 OK (LLM Aktif)
-                  description: AI Service aktif dengan Groq LLM_API_KEY terkonfigurasi.
+                  description: AI Service aktif dengan kredensial provider chat terkonfigurasi.
                   value:
                     success: true
                     message: AI service aktif.
                     data:
                       service: ai-service
                       llm_available: true
-                      model: openai/gpt-oss-20b
+                      provider: opencode-go
+                      model: hy4-flash
+                      fallback_models:
+                        - glm-5.3-flash
+                        - beam-contributor
+                        - iceman-contributor-free
                       stt_model: whisper-large-v3-turbo
                 200_ok_mode_fallback:
                   summary: 200 OK (Mode Fallback)
-                  description: AI Service aktif tanpa LLM_API_KEY; parser berjalan deterministik.
+                  description: AI Service aktif tanpa kredensial LLM; parser berjalan deterministik.
                   value:
                     success: true
                     message: AI service aktif dalam mode cadangan deterministik.
                     data:
                       service: ai-service
                       llm_available: false
-                      model: openai/gpt-oss-20b
+                      provider: opencode-go
+                      model: hy4-flash
+                      fallback_models:
+                        - glm-5.3-flash
+                        - beam-contributor
+                        - iceman-contributor-free
                       stt_model: whisper-large-v3-turbo
         "500":
           description: Kesalahan internal tak terduga pada ai-service.

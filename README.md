@@ -32,7 +32,7 @@ bun run dev                   # http://localhost:3000
 
 # 2. ai-service (terminal lain)
 cd ai-service
-cp .env.example .env          # isi LLM_API_KEY kalau mau LLM asli (Groq default)
+cp .env.example .env          # isi OPENCODE_GO_API_KEY (default) atau provider lain; lihat tabel di ai-service/README.md
 bun install
 bun run dev                   # http://localhost:3001
 
@@ -52,16 +52,18 @@ bun run scenarios             # enam skenario agent lawan LLM asli
 bun run check                 # oxlint, prettier, tsc, bun test
 ```
 
-Tanpa `LLM_API_KEY`, parse intake, balasan mitra, dan demo jalan lewat fallback deterministik dan
-menulis jujur titik fallback-nya. Dengan key Groq di `ai-service/.env`
-(`LLM_BASE_URL=https://api.groq.com/openai/v1`, `LLM_MODEL=openai/gpt-oss-20b`), agent memilih
+Tanpa kredensial LLM, parse intake, balasan mitra, dan demo jalan lewat fallback deterministik dan
+menulis jujur titik fallback-nya. Provider chat dipilih lewat `LLM_PROVIDER` di `ai-service/.env`:
+default `opencode-go` (`OPENCODE_GO_API_KEY`, model `hy4-flash`, cadangan `glm-5.3-flash` dan model
+gratis `beam-contributor` / `iceman-contributor-free`), atau `groq` / `openrouter` / `custom`
+(lihat tabel di `ai-service/README.md`). Dengan kredensial terisi, agent memilih
 dan memanggil tool sendiri. Log goal, task list, thinking, dan tool call tiap run tersimpan di
 tabel `agent_runs`/`agent_trace` milik backend dan bisa dibaca lewat
 `GET /api/agent/trace` atau `GET /api/agent/trace?run_id=<id>`.
 
-Tier gratis Groq kena rate limit 10 RPM / 8000 TPM dan kuota harian 100 request per model. Client
-menunggu dan mengulang otomatis saat 429; kalau kuota satu model habis, ganti model lewat env
-tanpa ubah kode, misalnya `LLM_MODEL=openai/gpt-oss-120b bun run demo`.
+Client mencoba model utama lalu `LLM_FALLBACK_MODELS` saat kena 429/error/timeout, dan mengulang
+sekali setelah jeda kalau semua model kena rate limit; ganti provider/model cukup lewat env tanpa
+ubah kode (mis. `LLM_PROVIDER=groq GROQ_API_KEY=... bun run demo`).
 
 Test database di `bun test` (backend) di-skip kalau MySQL/MariaDB tidak hidup, jadi pastikan
 DB jalan sebelum percaya hasil test. `ai-service` tidak butuh DB untuk test.

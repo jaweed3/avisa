@@ -28,12 +28,85 @@ export interface LlmClient {
   ): Promise<LlmReply>;
 }
 
+export type LlmProvider = "opencode-go" | "groq" | "openrouter" | "custom";
+
+export interface LlmProviderPreset {
+  label: string;
+  baseUrl: string;
+  defaultModel: string;
+  /** Urutan env yang dibaca untuk API key; LLM_API_KEY selalu jadi cadangan terakhir. */
+  envKeys: string[];
+  /** Model murah/gratis yang dicoba kalau model utama gagal atau kena rate limit. */
+  fallbackModels: string[];
+}
+
+export const LLM_PRESETS: Record<LlmProvider, LlmProviderPreset> = {
+  "opencode-go": {
+    label: "OpenCode Go",
+    baseUrl: "https://opencode.ai/inference/go/openai/v1",
+    defaultModel: "hy4-flash",
+    envKeys: ["OPENCODE_GO_API_KEY"],
+    fallbackModels: ["glm-5.3-flash", "beam-contributor", "iceman-contributor-free"],
+  },
+  groq: {
+    label: "Groq",
+    baseUrl: "https://api.groq.com/openai/v1",
+    defaultModel: "openai/gpt-oss-20b",
+    envKeys: ["GROQ_API_KEY"],
+    fallbackModels: [],
+  },
+  openrouter: {
+    label: "OpenRouter",
+    baseUrl: "https://openrouter.ai/api/v1",
+    defaultModel: "google/gemini-2.0-flash-exp:free",
+    envKeys: ["OPENROUTER_API_KEY"],
+    fallbackModels: [],
+  },
+  custom: {
+    label: "OpenAI-compatible custom",
+    baseUrl: "",
+    defaultModel: "",
+    envKeys: [],
+    fallbackModels: [],
+  },
+};
+
+function parseProvider(raw: string | undefined): LlmProvider {
+  const value = (raw ?? "opencode-go").trim().toLowerCase();
+  return value in LLM_PRESETS ? (value as LlmProvider) : "custom";
+}
+
+function firstEnv(keys: string[]): string {
+  for (const key of keys) {
+    const value = process.env[key];
+    if (value) return value;
+  }
+  return "";
+}
+
 export function llmConfig() {
+  const provider = parseProvider(process.env.LLM_PROVIDER);
+  const preset = LLM_PRESETS[provider];
   const timeoutRaw = Number(process.env.LLM_TIMEOUT_MS ?? 60_000);
+  const baseUrl = (
+    process.env.LLM_BASE_URL ?? (provider === "custom" ? "" : preset.baseUrl)
+  ).replace(/\/$/, "");
+  const apiKey = firstEnv([...preset.envKeys, "LLM_API_KEY"]);
+  const primary = process.env.LLM_MODEL ?? (provider === "custom" ? "" : preset.defaultModel);
+  const fallbackRaw = process.env.LLM_FALLBACK_MODELS ?? preset.fallbackModels.join(",");
+  const fallbacks = fallbackRaw
+    .split(",")
+    .map((model) => model.trim())
+    .filter(Boolean)
+    .filter((model) => model !== primary);
+  const models = [primary, ...fallbacks].filter(Boolean);
   return {
-    baseUrl: (process.env.LLM_BASE_URL ?? "https://api.groq.com/openai/v1").replace(/\/$/, ""),
-    apiKey: process.env.LLM_API_KEY ?? "",
-    model: process.env.LLM_MODEL ?? "openai/gpt-oss-20b",
+    provider,
+    label: preset.label,
+    baseUrl,
+    apiKey,
+    model: models[0] ?? "",
+    models,
     sttModel: process.env.STT_MODEL ?? "whisper-large-v3-turbo",
     /** Batas waktu satu panggilan chat: provider hang tidak boleh menggantung run. */
     timeoutMs: Number.isFinite(timeoutRaw) && timeoutRaw > 0 ? timeoutRaw : 60_000,
@@ -41,13 +114,18 @@ export function llmConfig() {
 }
 
 export function hasLlmKey(): boolean {
-  return llmConfig().apiKey.length > 0;
+  const cfg = llmConfig();
+  return cfg.apiKey.length > 0 && cfg.baseUrl.length > 0 && cfg.models.length > 0;
 }
 
-/** Adapter OpenAI-compatible (Groq default). Provider ganti lewat env, code tidak berubah. */
+/** Adapter OpenAI-compatible: provider + model ganti lewat env, kode tidak berubah. */
 export class OpenAiCompatibleClient implements LlmClient {
+  /** opencode-go butuh header x-opencode-session supaya request bisa di-route. */
+  private readonly sessionId = crypto.randomUUID();
+
   private async post(
     cfg: ReturnType<typeof llmConfig>,
+    model: string,
     messages: LlmMessage[],
     tools: LlmToolSchema[],
     options: { toolChoice?: "auto" | "required" },
@@ -57,12 +135,13 @@ export class OpenAiCompatibleClient implements LlmClient {
       headers: {
         "Content-Type": "application/json",
         Authorization: `Bearer ${cfg.apiKey}`,
-        // Groq menolak request tanpa User-Agent browser-like dengan 403.
+        ...(cfg.provider === "opencode-go" ? { "x-opencode-session": this.sessionId } : {}),
+        // Sebagian provider menolak request tanpa User-Agent browser-like.
         "User-Agent":
           "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36",
       },
       body: JSON.stringify({
-        model: cfg.model,
+        model,
         messages: messages.map((m) => {
           if (m.role === "tool")
             return { role: "tool", tool_call_id: m.toolCallId, content: m.content };
@@ -91,32 +170,16 @@ export class OpenAiCompatibleClient implements LlmClient {
     });
   }
 
-  async chat(
-    messages: LlmMessage[],
-    tools: LlmToolSchema[],
-    options: { toolChoice?: "auto" | "required" } = {},
-  ): Promise<LlmReply> {
-    const cfg = llmConfig();
-    if (!cfg.apiKey) throw new Error("LLM_API_KEY kosong, pakai fallback deterministik.");
-    let res = await this.post(cfg, messages, tools, options);
-    // Rate limit provider gratis itu nyata (Groq tier ini 10 RPM / 8000 TPM):
-    // tunggu lalu ulangi, jangan langsung menyerah ke fallback.
-    for (let attempt = 0; res.status === 429 && attempt < 3; attempt++) {
-      await res.text();
-      await new Promise((r) => setTimeout(r, 20_000 * (attempt + 1)));
-      res = await this.post(cfg, messages, tools, options);
-    }
-    if (!res.ok) throw new Error(`LLM HTTP ${res.status}: ${(await res.text()).slice(0, 300)}`);
-    const data = (await res.json()) as {
-      choices?: Array<{
-        message?: {
-          content?: string | null;
-          reasoning?: string | null;
-          reasoning_content?: string | null;
-          tool_calls?: Array<{ id: string; function: { name: string; arguments: string } }>;
-        };
-      }>;
-    };
+  private parse(data: {
+    choices?: Array<{
+      message?: {
+        content?: string | null;
+        reasoning?: string | null;
+        reasoning_content?: string | null;
+        tool_calls?: Array<{ id: string; function: { name: string; arguments: string } }>;
+      };
+    }>;
+  }): LlmReply {
     const msg = data.choices?.[0]?.message;
     return {
       text: msg?.content ?? "",
@@ -127,6 +190,49 @@ export class OpenAiCompatibleClient implements LlmClient {
         arguments: JSON.parse(c.function.arguments || "{}") as Record<string, unknown>,
       })),
     };
+  }
+
+  async chat(
+    messages: LlmMessage[],
+    tools: LlmToolSchema[],
+    options: { toolChoice?: "auto" | "required" } = {},
+  ): Promise<LlmReply> {
+    const cfg = llmConfig();
+    if (!cfg.apiKey) throw new Error("LLM_API_KEY kosong, pakai fallback deterministik.");
+    if (!cfg.baseUrl) throw new Error("LLM_BASE_URL kosong untuk provider custom.");
+    if (cfg.models.length === 0) throw new Error("LLM_MODEL kosong.");
+
+    let lastError = "LLM gagal: tidak ada model yang menjawab.";
+    let rateLimited = false;
+    // Kalau model utama kena rate limit atau error, coba model cadangan (murah/gratis)
+    // sebelum menyerah ke fallback deterministik.
+    for (let round = 0; round < 2; round++) {
+      for (const model of cfg.models) {
+        let res: Response;
+        try {
+          res = await this.post(cfg, model, messages, tools, options);
+        } catch (error) {
+          lastError = `LLM ${model} gagal: ${error instanceof Error ? error.message : String(error)}`;
+          continue;
+        }
+        if (res.ok) {
+          return this.parse((await res.json()) as Parameters<OpenAiCompatibleClient["parse"]>[0]);
+        }
+        const detail = (await res.text()).slice(0, 300);
+        if (res.status === 429) {
+          rateLimited = true;
+          lastError = `LLM ${model} kena rate limit (429): ${detail}`;
+          continue;
+        }
+        lastError = `LLM ${model} HTTP ${res.status}: ${detail}`;
+        // Kredensial salah: percuma lanjut ke model lain.
+        if (res.status === 401 || res.status === 403) break;
+      }
+      if (!rateLimited) break;
+      // Semua model kena 429: tunggu sebentar lalu coba sekali lagi.
+      await new Promise((resolve) => setTimeout(resolve, 5_000 * (round + 1)));
+    }
+    throw new Error(lastError);
   }
 }
 

@@ -14,7 +14,7 @@ Keputusan terkunci: **tiga komponen, satu bahasa (TypeScript), satu repo, satu d
 
 - **Runtime**: Bun
 - **Backend**: Elysia, Zod, Drizzle ORM (MySQL), Better Auth (email+password, cookie session, role `pelelang`/`mitra`), oxlint, prettier, `tsc --noEmit`
-- **AI Service**: Elysia, Zod, fetch ke endpoint OpenAI-compatible (LLM) dan Groq Whisper (STT), oxlint, prettier, `tsc --noEmit` — tanpa DB
+- **AI Service**: Elysia, Zod, adapter OpenAI-compatible yang provider-nya bisa digonta-ganti lewat env (`LLM_PROVIDER`: opencode-go default / groq / openrouter / custom, plus `LLM_FALLBACK_MODELS`), Groq Whisper untuk STT (kredensial sendiri), oxlint, prettier, `tsc --noEmit` — tanpa DB
 - **Frontend**: React 19, Vite, React Router, Zustand, Axios, Tailwind CSS
 - **Database**: MySQL/MariaDB; migrasi lewat DDL idempoten di `backend/src/db/migrate.ts` (`CREATE TABLE IF NOT EXISTS` + `ALTER` toleran kolom/index yang sudah ada), `schema/` dan `migrate.ts` diubah bersamaan
 
@@ -46,7 +46,7 @@ ai-service/
     app.ts                  createApp: /health, /intake/*, /reply/parse, /agent/tools, /agent/run
     intake/                 parse.ts (murni, fallback deterministik), service.ts
     reply/                  parse.ts (paham balasan mitra, tahan klaim izin), code.ts
-    llm/                    client.ts (OpenAI-compatible + retry 429), stt.ts (Groq Whisper)
+    llm/                    client.ts (adapter OpenAI-compatible: preset provider, rantai model cadangan, retry 429, timeout), stt.ts (Groq Whisper, kredensial sendiri)
     agent/                  loop.ts, policy.ts, registry.ts, trace.ts (in-memory), tool-specs.ts,
                             backend-client.ts (HTTP ke backend), tools/ satu file per domain
     config/env.ts, lib/response.ts, shared/ (schemas, errors, agent)

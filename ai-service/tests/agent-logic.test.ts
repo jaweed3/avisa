@@ -5,7 +5,7 @@ import { assertAllowed } from "../src/agent/policy";
 import { defineTool, type AnyTool } from "../src/agent/registry";
 import { trace } from "../src/agent/trace";
 import { env } from "../src/config/env";
-import { FakeLlmClient, OpenAiCompatibleClient } from "../src/llm/client";
+import { FakeLlmClient, hasLlmKey, llmConfig, OpenAiCompatibleClient } from "../src/llm/client";
 import { ConflictError, ForbiddenError } from "../src/shared/errors";
 
 const ctx = (over: Partial<{ role: "pelelang" | "mitra" | "agent"; cookie: string }> = {}) => ({
@@ -187,6 +187,85 @@ describe("timeout LLM", () => {
       new OpenAiCompatibleClient().chat([{ role: "user", content: "halo" }], []),
     ).rejects.toThrow();
     expect(Date.now() - started).toBeLessThan(2000);
+  });
+});
+
+describe("preset provider LLM bisa digonta-ganti", () => {
+  const keys = [
+    "LLM_PROVIDER",
+    "LLM_BASE_URL",
+    "LLM_API_KEY",
+    "OPENCODE_GO_API_KEY",
+    "LLM_MODEL",
+    "LLM_FALLBACK_MODELS",
+  ];
+  const saved = new Map<string, string | undefined>();
+
+  function setEnv(values: Record<string, string | undefined>): void {
+    for (const key of keys) {
+      if (!saved.has(key)) saved.set(key, process.env[key]);
+      const value = values[key];
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
+
+  afterEach(() => {
+    for (const [key, value] of saved) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+    saved.clear();
+  });
+
+  test("opencode-go: baseUrl & model default hy4-flash, key dari OPENCODE_GO_API_KEY", () => {
+    setEnv({ LLM_PROVIDER: "opencode-go", OPENCODE_GO_API_KEY: "k-test" });
+    const cfg = llmConfig();
+    expect(cfg.baseUrl).toBe("https://opencode.ai/inference/go/openai/v1");
+    expect(cfg.model).toBe("hy4-flash");
+    expect(cfg.models).toContain("beam-contributor");
+    expect(hasLlmKey()).toBe(true);
+  });
+
+  test("ganti provider ke groq lewat env tanpa ubah kode", () => {
+    setEnv({ LLM_PROVIDER: "groq", LLM_API_KEY: "g-test" });
+    const cfg = llmConfig();
+    expect(cfg.baseUrl).toBe("https://api.groq.com/openai/v1");
+    expect(cfg.model).toBe("openai/gpt-oss-20b");
+  });
+
+  test("model utama gagal → otomatis pindah ke model cadangan", async () => {
+    const seen: string[] = [];
+    const server = Bun.serve({
+      port: 0,
+      async fetch(request) {
+        const body = (await request.json()) as { model: string };
+        seen.push(body.model);
+        if (body.model === "primary-model") {
+          return new Response("upstream error", { status: 500 });
+        }
+        return Response.json({
+          choices: [{ message: { content: "dari model cadangan" } }],
+        });
+      },
+    });
+    try {
+      setEnv({
+        LLM_PROVIDER: "custom",
+        LLM_BASE_URL: `http://localhost:${server.port}`,
+        LLM_API_KEY: "k-test",
+        LLM_MODEL: "primary-model",
+        LLM_FALLBACK_MODELS: "secondary-model,free-model",
+      });
+      const reply = await new OpenAiCompatibleClient().chat(
+        [{ role: "user", content: "halo" }],
+        [],
+      );
+      expect(reply.text).toBe("dari model cadangan");
+      expect(seen).toEqual(["primary-model", "secondary-model"]);
+    } finally {
+      server.stop(true);
+    }
   });
 });
 

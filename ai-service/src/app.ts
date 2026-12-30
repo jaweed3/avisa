@@ -8,8 +8,8 @@ import { tools as agentTools } from "./agent/tools";
 import { env } from "./config/env";
 import { parseIntake } from "./intake/service";
 import { fail, ok } from "./lib/response";
-import { FakeLlmClient, hasLlmKey, OpenAiCompatibleClient } from "./llm/client";
-import { GroqStt } from "./llm/stt";
+import { FakeLlmClient, hasLlmKey, llmConfig, OpenAiCompatibleClient } from "./llm/client";
+import { GroqStt, sttConfig } from "./llm/stt";
 import { parseReply } from "./reply/parse";
 import {
   AppError,
@@ -63,13 +63,16 @@ export function createApp() {
     })
     .get("/health", () => {
       const llmAvailable = hasLlmKey();
+      const cfg = llmConfig();
       return ok(
         llmAvailable ? "AI service aktif." : "AI service aktif dalam mode cadangan deterministik.",
         {
           service: "ai-service",
           llm_available: llmAvailable,
-          model: env.LLM_MODEL,
-          stt_model: env.STT_MODEL,
+          provider: cfg.provider,
+          model: cfg.model,
+          fallback_models: cfg.models.slice(1),
+          stt_model: sttConfig().model,
         },
       );
     })
