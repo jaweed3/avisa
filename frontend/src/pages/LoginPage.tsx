@@ -2,6 +2,7 @@ import { ArrowLeft } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router";
 import { DemoAccountPicker } from "../components/auth/DemoAccountPicker";
+import { LoginBackdrop } from "../components/auth/LoginBackdrop";
 import { LoginBrandPanel } from "../components/auth/LoginBrandPanel";
 import { AlertBanner } from "../components/ui/AlertBanner";
 import { useAuthStore } from "../stores/auth.store";
@@ -27,18 +28,20 @@ export function LoginPage() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-gradient-to-br from-ocean-50 via-white to-ocean-100/70 px-4 py-8">
-      <div className="mb-4 w-full max-w-5xl">
+    <div className="relative flex min-h-screen flex-col items-center justify-center overflow-x-clip bg-ocean-900 px-4 py-8">
+      <LoginBackdrop />
+
+      <div className="relative z-10 mb-4 w-full max-w-5xl">
         <Link
           to="/"
-          className="inline-flex items-center gap-1.5 rounded-full border border-ocean-200 bg-white/85 px-3.5 py-1.5 text-xs font-semibold text-ocean-600 shadow-sm transition hover:bg-ocean-50"
+          className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/15 px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm backdrop-blur-md transition hover:bg-white/25"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
           Kembali ke beranda
         </Link>
       </div>
 
-      <div className="grid w-full max-w-5xl overflow-hidden rounded-3xl border border-ocean-200/80 bg-white shadow-xl md:grid-cols-12">
+      <div className="relative z-10 grid w-full max-w-5xl overflow-hidden rounded-3xl border border-white/20 bg-white shadow-2xl shadow-black/40 md:grid-cols-12">
         <LoginBrandPanel />
 
         <div className="flex flex-col justify-center p-8 md:col-span-6 lg:p-10">
