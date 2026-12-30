@@ -9,43 +9,43 @@ interface BubbleSpec {
   alpha: string;
 }
 
-const BUBBLES: readonly BubbleSpec[] = [
-  { left: "3%", size: "12px", dur: "19s", delay: "-3s", sway: "14px", alpha: "0.45" },
-  { left: "6%", size: "7px", dur: "15s", delay: "-11s", sway: "-10px", alpha: "0.38" },
-  { left: "10%", size: "18px", dur: "24s", delay: "-6s", sway: "20px", alpha: "0.34" },
-  { left: "14%", size: "9px", dur: "17s", delay: "-14s", sway: "-12px", alpha: "0.42" },
-  { left: "18%", size: "14px", dur: "21s", delay: "-2s", sway: "16px", alpha: "0.36" },
-  { left: "22%", size: "6px", dur: "14s", delay: "-9s", sway: "-8px", alpha: "0.46" },
-  { left: "26%", size: "20px", dur: "26s", delay: "-18s", sway: "22px", alpha: "0.28" },
-  { left: "30%", size: "10px", dur: "16s", delay: "-4s", sway: "-14px", alpha: "0.42" },
-  { left: "34%", size: "15px", dur: "22s", delay: "-13s", sway: "18px", alpha: "0.32" },
-  { left: "38%", size: "8px", dur: "15s", delay: "-7s", sway: "-10px", alpha: "0.44" },
-  { left: "42%", size: "13px", dur: "20s", delay: "-16s", sway: "15px", alpha: "0.35" },
-  { left: "46%", size: "22px", dur: "28s", delay: "-5s", sway: "-20px", alpha: "0.24" },
-  { left: "50%", size: "9px", dur: "16s", delay: "-12s", sway: "12px", alpha: "0.4" },
-  { left: "54%", size: "16px", dur: "23s", delay: "-1s", sway: "-18px", alpha: "0.32" },
-  { left: "58%", size: "7px", dur: "14s", delay: "-10s", sway: "10px", alpha: "0.45" },
-  { left: "62%", size: "12px", dur: "18s", delay: "-15s", sway: "-14px", alpha: "0.38" },
-  { left: "66%", size: "19px", dur: "25s", delay: "-8s", sway: "18px", alpha: "0.28" },
-  { left: "70%", size: "10px", dur: "17s", delay: "-19s", sway: "-12px", alpha: "0.42" },
-  { left: "74%", size: "15px", dur: "22s", delay: "-3s", sway: "16px", alpha: "0.34" },
-  { left: "78%", size: "8px", dur: "15s", delay: "-11s", sway: "-10px", alpha: "0.46" },
-  { left: "82%", size: "21px", dur: "27s", delay: "-6s", sway: "22px", alpha: "0.26" },
-  { left: "86%", size: "11px", dur: "18s", delay: "-14s", sway: "-14px", alpha: "0.4" },
-  { left: "90%", size: "16px", dur: "21s", delay: "-2s", sway: "16px", alpha: "0.34" },
-  { left: "94%", size: "9px", dur: "16s", delay: "-9s", sway: "-12px", alpha: "0.44" },
-  { left: "97%", size: "13px", dur: "20s", delay: "-17s", sway: "-14px", alpha: "0.36" },
-  { left: "12%", size: "11px", dur: "19s", delay: "-21s", sway: "12px", alpha: "0.38" },
-  { left: "48%", size: "11px", dur: "21s", delay: "-23s", sway: "-15px", alpha: "0.36" },
-  { left: "84%", size: "7px", dur: "14s", delay: "-20s", sway: "10px", alpha: "0.45" },
-];
+const BUBBLE_COUNT = 64;
+
+// Generator deterministik agar 64 gelembung tersebar merata dari dasar sampai puncak <main>
+const BUBBLES: readonly BubbleSpec[] = Array.from({ length: BUBBLE_COUNT }, (_, i) => {
+  // Sebar merata dengan aksen tambahan di tepi kiri & kanan agar jelas terlihat di samping kartu
+  const isLeftEdge = i % 8 === 0;
+  const isRightEdge = i % 8 === 4;
+  const leftPct = isLeftEdge
+    ? 0.8 + ((i * 1.3) % 4.2)
+    : isRightEdge
+      ? 95 + ((i * 1.1) % 4)
+      : 4 + ((i * 37.3) % 92);
+
+  const sizePx = 8 + ((i * 7) % 21); // 8px..28px
+  const durSec = 14 + ((i * 5) % 15); // 14s..28s
+  // Offset delay proporsional terhadap durasi agar semua ketinggian (0%–100%) terisi sejak load awal
+  const progress = (i + 0.35) / BUBBLE_COUNT;
+  const delaySec = -(progress * durSec);
+  const swayPx = (i % 2 === 0 ? 1 : -1) * (10 + ((i * 3) % 16));
+  const alpha = sizePx >= 20 ? 0.44 : sizePx >= 14 ? 0.58 : 0.72;
+
+  return {
+    left: `${leftPct.toFixed(1)}%`,
+    size: `${sizePx}px`,
+    dur: `${durSec}s`,
+    delay: `${delaySec.toFixed(2)}s`,
+    sway: `${swayPx}px`,
+    alpha: alpha.toFixed(2),
+  };
+});
 
 export function OceanBubbles() {
   return (
     <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
       {BUBBLES.map((bubble, idx) => (
         <span
-          key={`${bubble.left}-${idx}`}
+          key={idx}
           className="avisa-bubble"
           style={
             {
