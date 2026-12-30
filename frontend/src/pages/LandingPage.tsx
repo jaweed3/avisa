@@ -103,9 +103,9 @@ export function LandingPage() {
 
   useEffect(() => {
     const updateHeaderTheme = () => {
-      const hero = document.getElementById("hero");
-      if (hero) {
-        setIsOverOcean(hero.getBoundingClientRect().bottom <= 68);
+      const oceanEdge = document.getElementById("hero-ocean-edge");
+      if (oceanEdge) {
+        setIsOverOcean(oceanEdge.getBoundingClientRect().top <= 64);
       } else {
         setIsOverOcean(window.scrollY > 560);
       }
@@ -429,7 +429,7 @@ export function LandingPage() {
             />
           </svg>
 
-          <div className="border-t border-ocean-200/15 bg-[#1063A6] py-4">
+          <div id="hero-ocean-edge" className="border-t border-ocean-200/15 bg-[#1063A6] py-4">
             <div className="mx-auto grid max-w-7xl grid-cols-1 gap-3 px-4 sm:grid-cols-3 sm:px-6 lg:px-8">
               <div className="flex items-center gap-3 rounded-2xl border border-ocean-200/25 bg-ocean-600/80 px-4 py-3">
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-ocean-bright text-white">
