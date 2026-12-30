@@ -43,7 +43,9 @@ export async function buildCandidates(
   options: BuildCandidatesOptions,
 ): Promise<DemandCandidate[]> {
   const partnerList = await findPartners(exec);
-  const demands = await findDemands(exec, { activeOnly: true });
+  // Semua baris demand, bukan hanya aktif: mitra yang demand-nya dimatikan
+  // harus terdeteksi punya baris nonaktif, bukan dianggap belum pernah set demand.
+  const demands = await findDemands(exec);
   const candidates: DemandCandidate[] = [];
   for (const partner of partnerList) {
     if (options.excludePartnerIds?.has(partner.id)) continue;

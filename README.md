@@ -48,7 +48,8 @@ Demo dan skenario agent (butuh backend + ai-service hidup):
 ```bash
 cd backend
 bun run demo                  # demo end to end dikemudikan agent: goal, task, thinking, tool, laporan
-bun run scenarios             # enam skenario agent lawan LLM asli
+SCHEDULER=0 bun run start     # backend tanpa tick berkala, buat skenario
+bun run scenarios             # 12 skenario agent lawan LLM asli (backend/)
 bun run check                 # oxlint, prettier, tsc, bun test
 ```
 

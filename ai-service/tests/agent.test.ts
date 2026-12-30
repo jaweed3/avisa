@@ -29,14 +29,18 @@ describe("agent loop", () => {
     expect(result.text).toContain("echo:halo");
   });
 
-  test("tool tidak dikenal ditolak", async () => {
-    const llm = new FakeLlmClient(() => ({
-      text: "",
-      toolCalls: [{ id: "1", name: "tidak.ada", arguments: {} }],
-    }));
-    await expect(
-      runAgent("x", [], llm, { actorId: "t", role: "agent", runId: crypto.randomUUID() }),
-    ).rejects.toThrow("Tool tidak dikenal");
+  test("tool tidak dikenal jadi umpan balik guardrail, run tidak jatuh", async () => {
+    const llm = new FakeLlmClient((_messages, step) =>
+      step === 0
+        ? { text: "", toolCalls: [{ id: "1", name: "allocation.approve", arguments: {} }] }
+        : { text: "tidak bisa approve, itu keputusan manusia", toolCalls: [] },
+    );
+    const result = await runAgent("approve sendiri", [], llm, {
+      actorId: "t",
+      role: "agent",
+      runId: crypto.randomUUID(),
+    });
+    expect(result.text).toContain("keputusan manusia");
   });
 });
 

@@ -32,16 +32,6 @@ function clampText(text: string, max: number): string {
   return `${text.slice(0, max)}… (terpotong ${text.length - max} karakter)`;
 }
 
-function stableStringify(value: unknown): string {
-  if (value === null || typeof value !== "object") return JSON.stringify(value) ?? "null";
-  if (Array.isArray(value)) return `[${value.map(stableStringify).join(",")}]`;
-  const record = value as Record<string, unknown>;
-  return `{${Object.keys(record)
-    .sort()
-    .map((key) => `${JSON.stringify(key)}:${stableStringify(record[key])}`)
-    .join(",")}}`;
-}
-
 function toolOutputForModel(output: string): string {
   return `<tool_output>${output}</tool_output>`;
 }
@@ -97,9 +87,8 @@ export async function runAgent(
 
   // Hasil aksi write/external yang sudah dijalankan dalam run ini, per kunci idempoten.
   const executedOutputs = new Map<string, string>();
-  // Hasil tool read yang sudah dibaca: panggilan identik berikutnya pakai cache.
-  const readOutputs = new Map<string, string>();
-  const readHits = new Map<string, number>();
+  // Tool read tidak di-cache: state bisa berubah di belakang agent
+  // (scheduler, inbound WA), bacaan berikutnya wajib segar.
   const usage: AgentUsage = { inputTokens: 0, outputTokens: 0 };
   const maxToolCalls = envPositive("AGENT_MAX_TOOL_CALLS", MAX_TOOL_CALLS_PER_RUN);
   const maxTokens = envPositive("AGENT_MAX_TOKENS_PER_RUN", MAX_TOKENS_PER_RUN_DEFAULT);
@@ -115,6 +104,11 @@ export async function runAgent(
       );
     }
   }
+
+  // Penolakan guardrail yang sama berulang: model tidak akan menembusnya,
+  // berhenti dan laporkan penolakannya alih-alih muter sampai batas langkah.
+  const guardrailCounts = new Map<string, number>();
+  let guardrailStop: string | null = null;
 
   const feedback = async (
     step: number,
@@ -137,6 +131,12 @@ export async function runAgent(
     await trace.record(ctx.runId, toolName, input, output, thinking, step, meta);
     await trace.updateRun(ctx.runId, { tasks });
     messages.push({ role: "tool", content: toolOutputForModel(output), toolCallId: callId });
+    if (meta.kind === "guardrail") {
+      const key = `${toolName}:${meta.errorCode ?? ""}`;
+      const count = (guardrailCounts.get(key) ?? 0) + 1;
+      guardrailCounts.set(key, count);
+      if (count >= 2 && !guardrailStop) guardrailStop = output;
+    }
   };
 
   try {
@@ -199,7 +199,22 @@ export async function runAgent(
           );
         }
         const tool = tools.find((t) => t.name === call.name);
-        if (!tool) throw new Error(`Tool tidak dikenal: ${call.name}`);
+        if (!tool) {
+          // Model kadang memanggil tool keputusan manusia (allocation.approve,
+          // deals.cancel) yang sengaja tidak dikirim ke LLM. Itu umpan balik
+          // guardrail, bukan alasan menjatuhkan seluruh run.
+          await feedback(
+            step,
+            call.name,
+            call.arguments,
+            `Tool ${call.name} tidak tersedia untuk agent. Itu keputusan manusia atau tool tidak dikenal; selesaikan tugas dengan tool yang ada atau laporkan apa adanya.`,
+            reply.thinking?.trim() || reply.text.trim(),
+            call.id,
+            "keep",
+            { kind: "guardrail", errorCode: "UNKNOWN_TOOL" },
+          );
+          continue;
+        }
         let input: Record<string, unknown>;
         try {
           input = tool.input.parse(call.arguments) as Record<string, unknown>;
@@ -272,21 +287,6 @@ export async function runAgent(
           continue;
         }
 
-        // Cache bacaan: tool read identik tidak memanggil backend dua kali.
-        const readKey =
-          tool.sideEffect === "read" ? `${tool.name}:${stableStringify(input)}` : null;
-        if (readKey && readOutputs.has(readKey)) {
-          const hits = (readHits.get(readKey) ?? 0) + 1;
-          readHits.set(readKey, hits);
-          const cached = readOutputs.get(readKey) ?? "";
-          const output =
-            hits >= 2
-              ? `Tool ${tool.name} sudah dibaca ${hits}x dengan input sama. Pakai hasil sebelumnya, jangan ulangi: ${cached}`
-              : `(cache) ${cached}`;
-          await feedback(step, tool.name, input, output, thinking, call.id, "done");
-          continue;
-        }
-
         const task = tasks.find((t) => t.tool === tool.name && t.status === "pending");
         if (task) task.status = "running";
         let output: string;
@@ -310,12 +310,18 @@ export async function runAgent(
           continue;
         }
         if (cacheKey) executedOutputs.set(cacheKey, output);
-        if (readKey) readOutputs.set(readKey, output);
         if (task) task.status = "done";
         emit({ type: "tool", step, text: output, tool: tool.name, tasks: structuredClone(tasks) });
         await trace.record(ctx.runId, tool.name, input, output, thinking, step);
         await trace.updateRun(ctx.runId, { tasks });
         messages.push({ role: "tool", content: toolOutputForModel(output), toolCallId: call.id });
+      }
+      if (guardrailStop) {
+        const text = `Berhenti, ditolak guardrail berulang: ${guardrailStop}`;
+        emit({ type: "final", step, text });
+        await trace.record(ctx.runId, "agent.final", {}, text, "", step, { kind: "final" });
+        await trace.updateRun(ctx.runId, { tasks, status: "done" });
+        return { text, steps: step, runId: ctx.runId, tasks, usage };
       }
       // Semua tugas tuntas: berhenti deterministik, jangan beri model
       // kesempatan memanggil tool tambahan di luar rencana.

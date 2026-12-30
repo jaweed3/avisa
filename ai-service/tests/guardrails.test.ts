@@ -148,7 +148,7 @@ describe("batas keras run agent", () => {
     }
   });
 
-  test("read tool identik dipakai ulang dari cache, bukan HTTP dua kali", async () => {
+  test("read tool identik selalu membaca ulang, state bisa berubah di belakang agent", async () => {
     const counter = { n: 0 };
     const tool = readTool(counter);
     const runId = crypto.randomUUID();
@@ -161,13 +161,14 @@ describe("batas keras run agent", () => {
         : { text: "selesai", toolCalls: [] },
     );
     const result = await runAgent("baca dua kali", [tool], llm, { ...ctx(), runId });
-    expect(counter.n).toBe(1);
+    expect(counter.n).toBe(2);
     expect(result.text).toBe("selesai");
     const run = trace.getRun(runId);
     const outputs = (run?.trace ?? [])
       .filter((item) => item.tool === "test.read")
       .map((item) => item.output);
-    expect(outputs[1]).toContain("cache");
+    expect(outputs).toHaveLength(2);
+    expect(outputs[1]).not.toContain("cache");
   });
 
   test("output tool dipotong sebelum masuk konteks model", async () => {

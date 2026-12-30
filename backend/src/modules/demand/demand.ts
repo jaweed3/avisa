@@ -24,9 +24,10 @@ export function demandMatches(demand: PartnerDemand, species: string, grade: Gra
  *
  * - Ada demand yang cocok: kg/hari dijumlahkan, plafon harga = harga dasar mitra
  *   (tetap jadi batas wajar walau demand menulis angka lebih tinggi).
- * - Mitra belum punya demand aktif sama sekali: perilaku lama, permintaan tak terbatas
- *   dibatasi kapasitas harian dan harga dasarnya.
- * - Punya demand aktif tapi tidak cocok spesies/grade batch ini: tidak ditawari.
+ * - Mitra belum pernah punya baris demand sama sekali: perilaku lama, permintaan
+ *   tak terbatas dibatasi kapasitas harian dan harga dasarnya.
+ * - Punya baris demand tapi semuanya nonaktif atau tidak cocok spesies/grade
+ *   batch ini: tidak ditawari. Menonaktifkan demand harus benar-benar mematikan.
  */
 export function demandWindowFor(
   partner: Partner,
@@ -44,7 +45,7 @@ export function demandWindowFor(
       ),
     };
   }
-  if (!own.some((demand) => demand.active)) {
+  if (own.length === 0) {
     return { kgPerDay: Number.POSITIVE_INFINITY, ceilingPricePerKg: partner.basePrice };
   }
   return { kgPerDay: 0, ceilingPricePerKg: 0 };

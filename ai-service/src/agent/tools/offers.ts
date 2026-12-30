@@ -8,6 +8,7 @@ interface OfferItem {
   id: string;
   partner_id: string;
   allocation_id: string;
+  batch_id: string;
   kg: number;
   price_per_kg: number;
   negotiated_price_per_kg: number | null;
@@ -30,6 +31,28 @@ interface OfferRespondResponse {
   redistributed: RedistributedOffer | null;
 }
 
+/**
+ * Tandai offer aktif yang merupakan alihan: batch dan kilo sama dengan
+ * offer expired/rejected di batch yang sama. Tanpa tanda ini agent tidak
+ * bisa membedakan alihan dari penawaran biasa, apalagi kalau scheduler
+ * yang membuat alihannya.
+ */
+function formatOffers(items: OfferItem[]): string {
+  const dead = items.filter((o) => o.status === "expired" || o.status === "rejected");
+  return items
+    .map((offer) => {
+      const from =
+        offer.status === "sent"
+          ? dead.find((d) => d.batch_id === offer.batch_id && d.kg === offer.kg)
+          : undefined;
+      return (
+        `${offer.partner_id} offerId=${offer.id} ${offer.kg}kg Rp${offer.price_per_kg} status=${offer.status}` +
+        (from ? ` (alihan dari ${from.partner_id} offerId=${from.id})` : "")
+      );
+    })
+    .join("; ");
+}
+
 const cookie = (ctx: ToolContext) => ({
   ...(ctx.sessionCookie ? { cookie: ctx.sessionCookie } : {}),
   runId: ctx.runId,
@@ -48,12 +71,7 @@ export const offersTools: AnyTool[] = [
     handler: async (_input, ctx) => {
       const data = await callBackend<{ items: OfferItem[] }>("/api/offers", cookie(ctx));
       if (data.items.length === 0) return "Belum ada penawaran.";
-      return data.items
-        .map(
-          (offer) =>
-            `${offer.partner_id} offerId=${offer.id} ${offer.kg}kg Rp${offer.price_per_kg} status=${offer.status}`,
-        )
-        .join("; ");
+      return formatOffers(data.items);
     },
   }),
   defineTool({
@@ -127,7 +145,8 @@ export const offersTools: AnyTool[] = [
   }),
   defineTool({
     name: "offers.expire",
-    description: "Tandai penawaran lewat deadline sebagai expired lalu redistribusi.",
+    description:
+      "Tandai penawaran lewat deadline sebagai expired lalu redistribusi. Output selalu menyertakan penawaran aktif sesudahnya, termasuk alihan yang dibuat scheduler.",
     input: z.object({}).strict(),
     parameters: obj({}, []),
     permission: "pelelang",
@@ -137,16 +156,31 @@ export const offersTools: AnyTool[] = [
       const data = await callBackend<{
         items: Array<{ expired_offer_id: string; redistributed: RedistributedOffer | null }>;
       }>("/api/offers/expire", { method: "POST", ...cookie(ctx) });
-      if (data.items.length === 0) return "Tidak ada penawaran kedaluwarsa.";
-      return data.items
-        .map(
-          (item) =>
-            `Offer ${item.expired_offer_id} expired` +
-            (item.redistributed
-              ? `, dialihkan ke ${item.redistributed.partner_name} offerId=${item.redistributed.id} ${item.redistributed.kg}kg`
-              : ", tanpa pengganti"),
-        )
+      const expired =
+        data.items.length === 0
+          ? "Tidak ada penawaran kedaluwarsa baru (mungkin scheduler sudah memprosesnya)."
+          : data.items
+              .map(
+                (item) =>
+                  `Offer ${item.expired_offer_id} expired` +
+                  (item.redistributed
+                    ? `, dialihkan ke ${item.redistributed.partner_name} offerId=${item.redistributed.id} ${item.redistributed.kg}kg`
+                    : ", tanpa pengganti"),
+              )
+              .join("; ");
+      // Selalu sertakan offer aktif sesudah expire: kalau scheduler yang
+      // expire duluan, agent tetap langsung melihat offer alihannya.
+      const active = await callBackend<{ items: OfferItem[] }>("/api/offers", cookie(ctx));
+      const sent = active.items.filter((offer) => offer.status === "sent");
+      if (sent.length === 0) return `${expired} Tidak ada penawaran aktif.`;
+      const dead = active.items.filter(
+        (offer) => offer.status === "expired" || offer.status === "rejected",
+      );
+      const list = formatOffers([...sent, ...dead])
+        .split("; ")
+        .filter((line) => line.includes("status=sent"))
         .join("; ");
+      return `${expired} Penawaran aktif sekarang: ${list}.`;
     },
   }),
   defineTool({

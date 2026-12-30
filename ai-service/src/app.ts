@@ -228,6 +228,7 @@ export function createApp() {
         );
       } catch (err) {
         if (err instanceof AppError) throw err;
+        console.error("agent run gagal:", err instanceof Error ? err.message : String(err));
         const msg = err instanceof Error ? err.message : String(err);
         if (msg.includes("429") || msg.toLowerCase().includes("rate limit")) {
           throw new RateLimitError("Kuota LLM tercapai saat menjalankan loop agen.");

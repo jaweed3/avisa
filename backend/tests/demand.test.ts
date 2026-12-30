@@ -81,6 +81,14 @@ describe("kebutuhan mitra", () => {
     expect(window.ceilingPricePerKg).toBe(11000);
   });
 
+  test("mitra yang semua demand-nya nonaktif tidak ditawari", () => {
+    const demands = [demand({ active: false })];
+    expect(demandWindowFor(abon, batchB(), demands)).toEqual({
+      kgPerDay: 0,
+      ceilingPricePerKg: 0,
+    });
+  });
+
   test("harga penawaran ikut harga minta pengepul kalau ada", () => {
     expect(offerPriceFor(abon, batchB())).toBe(11000);
     expect(offerPriceFor(abon, batchB(10500))).toBe(10500);
