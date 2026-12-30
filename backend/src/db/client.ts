@@ -1,9 +1,9 @@
 import { drizzle, type MySql2Database } from "drizzle-orm/mysql2";
 import mysql from "mysql2/promise";
 import { env } from "../config/env";
-import * as schema from "./schema";
+import { relations } from "./relations";
 
-export type Db = MySql2Database<typeof schema>;
+export type Db = MySql2Database<typeof relations>;
 
 let pool: mysql.Pool | undefined;
 let db: Db | undefined;
@@ -15,7 +15,7 @@ export function databaseUrl(): string {
 export function getDb(): Db {
   if (!db) {
     pool = mysql.createPool({ uri: databaseUrl(), connectionLimit: 10 });
-    db = drizzle({ client: pool, schema, mode: "default" });
+    db = drizzle({ client: pool, relations });
   }
   return db;
 }

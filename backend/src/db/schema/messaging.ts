@@ -1,4 +1,12 @@
-import { datetime, index, int, mysqlTable, text, uniqueIndex, varchar } from "drizzle-orm/mysql-core";
+import {
+  datetime,
+  index,
+  int,
+  mysqlTable,
+  text,
+  uniqueIndex,
+  varchar,
+} from "drizzle-orm/mysql-core";
 
 const id = () => varchar("id", { length: 36 }).primaryKey();
 const createdAt = () =>

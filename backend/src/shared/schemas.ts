@@ -5,37 +5,28 @@ export const iceSchema = z.enum(["aman", "menipis", "habis"]);
 export type Grade = z.infer<typeof gradeSchema>;
 export type Ice = z.infer<typeof iceSchema>;
 
+/** Terima null dari JSON/LLM tapi keluarkan properti opsional undefined di Zod v4. */
+const nullToUndefined = (v: unknown) => (v === null ? undefined : v);
+
 export const batchInputSchema = z.object({
   species: z.string().min(1),
   kg: z.number().positive(),
   grade: gradeSchema,
   ice: iceSchema.default("aman"),
   /** Harga minta pengepul per kg. Kosong = pakai harga dasar mitra seperti sebelumnya. */
-  askPricePerKg: z
-    .number()
-    .int()
-    .positive()
-    .nullish()
-    .transform((v) => v ?? undefined),
+  askPricePerKg: z.preprocess(nullToUndefined, z.number().int().positive().optional()),
 });
 export type BatchInput = z.output<typeof batchInputSchema>;
 
 export const intakeSchema = z.object({ text: z.string().min(1) });
 export const confirmBatchesSchema = z.object({ batches: z.array(batchInputSchema).min(1) });
 export const planSchema = z.object({ batchIds: z.array(z.string().min(1)).min(1) });
-const optionalPositive = z
-  .number()
-  .positive()
-  .nullish()
-  .transform((v) => v ?? undefined);
+const optionalPositive = z.preprocess(nullToUndefined, z.number().positive().optional());
 export const respondSchema = z.object({
   action: z.enum(["accept", "reject", "negotiate"]),
   pricePerKg: optionalPositive,
   kg: optionalPositive,
-  note: z
-    .string()
-    .nullish()
-    .transform((v) => v ?? undefined),
+  note: z.preprocess(nullToUndefined, z.string().optional()),
   /** Hanya true kalau pelelang sendiri yang approve nego yang sudah naik. */
   approvedByPelelang: z.boolean().optional(),
 });

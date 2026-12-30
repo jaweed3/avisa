@@ -1,4 +1,4 @@
-import { and, eq, gte, inArray, lt, ne, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, lt, ne, sql } from "drizzle-orm";
 import type { AllocationStatus } from "../../shared/status";
 import { toAllocation, type AllocationLineRecord, type AllocationRecord } from "./mappers";
 import { allocationLines, allocations } from "../schema";
@@ -33,6 +33,11 @@ export async function insertAllocationLines(
   await exec.insert(allocationLines).values(rows);
 }
 
+export async function findAllocations(exec: Executor): Promise<AllocationRecord[]> {
+  const rows = await exec.select().from(allocations).orderBy(desc(allocations.createdAt));
+  return rows.map(toAllocation);
+}
+
 export async function findAllocation(exec: Executor, id: string): Promise<AllocationRecord | null> {
   const [row] = await exec.select().from(allocations).where(eq(allocations.id, id));
   return row ? toAllocation(row) : null;
@@ -45,6 +50,17 @@ export async function findAllocationForUpdate(
 ): Promise<AllocationRecord | null> {
   await exec.execute(sql`SELECT id FROM allocations WHERE id = ${id} FOR UPDATE`);
   return findAllocation(exec, id);
+}
+
+export async function findAllocationLinesByAllocationIds(
+  exec: Executor,
+  allocationIds: string[],
+): Promise<AllocationLineRecord[]> {
+  if (allocationIds.length === 0) return [];
+  return exec
+    .select()
+    .from(allocationLines)
+    .where(inArray(allocationLines.allocationId, allocationIds));
 }
 
 export async function findAllocationLines(
