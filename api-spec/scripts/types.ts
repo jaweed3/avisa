@@ -34,6 +34,8 @@ export interface EndpointSpec {
   auth: string;
   contractStatus: ContractStatus;
   nativeProtocol?: boolean;
+  /** True untuk preset Bruno tambahan pada endpoint yang sudah ada di OpenAPI. */
+  skipOpenApi?: boolean;
   proposalRef: string;
   summary: string;
   description: string;

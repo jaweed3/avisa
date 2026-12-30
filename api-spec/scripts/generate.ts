@@ -10,6 +10,7 @@ function toOpenApi(service: ServiceSpec): Record<string, unknown> {
   const paths: Record<string, Record<string, unknown>> = {};
 
   for (const ep of service.endpoints) {
+    if (ep.skipOpenApi) continue;
     const method = ep.method.toLowerCase();
     const responses: Record<string, Record<string, unknown>> = {};
 

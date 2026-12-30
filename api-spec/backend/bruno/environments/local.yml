@@ -4,18 +4,22 @@ variables:
     value: "http://localhost:3000"
     enabled: true
     description: URL Backend lokal
+  - name: origin
+    value: "http://localhost:5173"
+    enabled: true
+    description: Header Origin untuk pemeriksaan CSRF Better Auth di Bruno
   - name: demoEmail
     value: "pelelang@avisa.demo"
     enabled: true
-    description: Akun demo sintetis pelelang
+    description: Referensi email demo pelelang
   - name: demoMitraEmail
     value: "bahari@avisa.demo"
     enabled: true
-    description: Akun demo sintetis mitra
+    description: Referensi email demo mitra
   - name: demoPassword
     value: demo1234
     enabled: true
-    description: Kata sandi demo sintetis
+    description: Referensi kata sandi demo sintetis
   - name: partnerId
     value: partner-resto-bahari
     enabled: true

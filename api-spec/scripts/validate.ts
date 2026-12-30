@@ -183,12 +183,14 @@ function validateService(serviceName: "backend" | "ai-service", expectedCount: n
   for (const op of brunoOps) {
     if (!openApiOps.has(op)) fail(`${serviceName}: in Bruno but missing in OpenAPI -> ${op}`);
   }
-  if (requestCount !== expectedCount) {
-    fail(`${serviceName}: expected ${expectedCount} endpoints, found ${requestCount}`);
+  if (openApiOps.size !== expectedCount || brunoOps.size !== expectedCount) {
+    fail(
+      `${serviceName}: expected ${expectedCount} unique ops, found OpenAPI=${openApiOps.size}, Bruno=${brunoOps.size}`,
+    );
   }
 
   console.log(
-    `Validated ${serviceName}: ${requestCount} Bruno requests, ${openApiOps.size} OpenAPI ops`,
+    `Validated ${serviceName}: ${requestCount} Bruno requests (${brunoOps.size} unique ops), ${openApiOps.size} OpenAPI ops`,
   );
 }
 

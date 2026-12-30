@@ -1,5 +1,5 @@
 info:
-  name: Login Email (Better Auth)
+  name: Login Email (Pelelang / Custom)
   type: http
   seq: 1
   tags:
@@ -8,14 +8,16 @@ http:
   method: POST
   url: "{{baseUrl}}/api/auth/sign-in/email"
   headers:
+    - name: Origin
+      value: "{{origin}}"
     - name: Content-Type
       value: application/json
   body:
     type: json
     data: |-
       {
-        "email": "{{demoEmail}}",
-        "password": "{{demoPassword}}"
+        "email": "pelelang@avisa.demo",
+        "password": "demo1234"
       }
 settings:
   encodeUrl: true
@@ -35,8 +37,8 @@ examples:
         type: json
         data: |-
           {
-            "email": "{{demoEmail}}",
-            "password": "{{demoPassword}}"
+            "email": "pelelang@avisa.demo",
+            "password": "demo1234"
           }
     response:
       status: 200
@@ -74,8 +76,8 @@ examples:
         type: json
         data: |-
           {
-            "email": "{{demoEmail}}",
-            "password": "{{demoPassword}}"
+            "email": "bahari@avisa.demo",
+            "password": "demo1234"
           }
     response:
       status: 200
@@ -113,8 +115,8 @@ examples:
         type: json
         data: |-
           {
-            "email": "{{demoEmail}}",
-            "password": "{{demoPassword}}"
+            "email": "pelelang@avisa.demo",
+            "password": "demo1234"
           }
     response:
       status: 401
@@ -129,6 +131,34 @@ examples:
             "code": "INVALID_EMAIL_OR_PASSWORD",
             "message": "Invalid email or password"
           }
+  - name: 403 Missing or Null Origin
+    description: "Header Origin kosong/null saat mengirim cookie di Bruno. Tambahkan header Origin: http://localhost:5173."
+    request:
+      url: "{{baseUrl}}/api/auth/sign-in/email"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "email": "pelelang@avisa.demo",
+            "password": "demo1234"
+          }
+    response:
+      status: 403
+      statusText: Forbidden
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "message": "Missing or null Origin",
+            "code": "MISSING_OR_NULL_ORIGIN"
+          }
 runtime:
   assertions:
     - expression: res.status
@@ -138,14 +168,18 @@ runtime:
       operator: isDefined
       value: true
 docs: |-
-  ## Login Email (Better Auth)
+  ## Login Email (Pelelang / Custom)
   
   - **Endpoint:** `POST /api/auth/sign-in/email`
   - **Status Kontrak:** `NATIVE_PROTOCOL`
-  - **Autentikasi / Akses:** Publik
+  - **Autentikasi / Akses:** Publik (wajib header `Origin` bila Bruno mengirim cookie lama)
   - **Referensi Proposal:** §D.1 Autentikasi Better Auth
   
-  Mengikuti kontrak native **Better Auth** (bukan envelope `{ success, data }`). Cookie `HttpOnly` disimpan otomatis oleh browser/Bruno.
+  Mengikuti kontrak native **Better Auth** (bukan envelope `{ success, data }`).
+  
+  Body diisi default akun demo pelelang (`pelelang@avisa.demo` / `demo1234`) agar **bebas langsung diedit** untuk mencoba akun lain (`bahari@avisa.demo`, `layar@avisa.demo`, `segar@avisa.demo`, `subuh@avisa.demo`, `pindang@avisa.demo`, `abon@avisa.demo`, `sambal@avisa.demo`).
+  
+  **Penting:** Header `Origin: {{origin}}` wajib dikirim agar lolos proteksi CSRF Better Auth (`403 MISSING_OR_NULL_ORIGIN`).
   
   ### Daftar Kode Response
   | HTTP | Kode (`code`) | Keterangan |
@@ -153,3 +187,4 @@ docs: |-
   | `200` | — | Login berhasil sebagai pelelang. |
   | `200` | — | Login berhasil sebagai mitra Resto Bahari. |
   | `401` | `INVALID_EMAIL_OR_PASSWORD` | Email atau kata sandi salah (format native Better Auth). |
+  | `403` | `MISSING_OR_NULL_ORIGIN` | Header Origin kosong/null saat mengirim cookie di Bruno. Tambahkan header Origin: http://localhost:5173. |

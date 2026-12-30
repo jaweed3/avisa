@@ -1,13 +1,15 @@
 info:
   name: Logout (Sign Out)
   type: http
-  seq: 3
+  seq: 4
   tags:
     - 02-auth
 http:
   method: POST
   url: "{{baseUrl}}/api/auth/sign-out"
   headers:
+    - name: Origin
+      value: "{{origin}}"
     - name: Content-Type
       value: application/json
   body:
@@ -66,6 +68,30 @@ examples:
             "code": "UNAUTHORIZED",
             "message": "Unauthorized"
           }
+  - name: 403 Missing or Null Origin
+    description: "Tambahkan header Origin: http://localhost:5173."
+    request:
+      url: "{{baseUrl}}/api/auth/sign-out"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: "{}"
+    response:
+      status: 403
+      statusText: Forbidden
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "message": "Missing or null Origin",
+            "code": "MISSING_OR_NULL_ORIGIN"
+          }
 runtime:
   assertions:
     - expression: res.status
@@ -76,13 +102,14 @@ docs: |-
   
   - **Endpoint:** `POST /api/auth/sign-out`
   - **Status Kontrak:** `NATIVE_PROTOCOL`
-  - **Autentikasi / Akses:** Cookie Session
+  - **Autentikasi / Akses:** Cookie Session (wajib header `Origin`)
   - **Referensi Proposal:** §D.1 Autentikasi Better Auth
   
-  Mengakhiri sesi Better Auth aktif (format native Better Auth).
+  Mengakhiri sesi Better Auth aktif (format native Better Auth). Kirim header `Origin: {{origin}}` agar lolos CSRF check.
   
   ### Daftar Kode Response
   | HTTP | Kode (`code`) | Keterangan |
   |---|---|---|
   | `200` | — | Logout berhasil. |
   | `401` | `UNAUTHORIZED` | Tidak ada sesi aktif untuk diakhiri. |
+  | `403` | `MISSING_OR_NULL_ORIGIN` | Tambahkan header Origin: http://localhost:5173. |

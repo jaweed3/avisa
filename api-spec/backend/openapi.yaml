@@ -62,8 +62,8 @@ paths:
   /api/auth/sign-in/email:
     post:
       operationId: post_api_auth_sign_in_email
-      summary: "Login Email (Better Auth) [NATIVE_PROTOCOL]"
-      description: "Mengikuti kontrak native **Better Auth** (bukan envelope `{ success, data }`). Cookie `HttpOnly` disimpan otomatis oleh browser/Bruno.\n\n- **Status Kontrak:** `NATIVE_PROTOCOL`\n- **Autentikasi / Akses:** Publik\n- **Referensi Proposal:** §D.1 Autentikasi Better Auth"
+      summary: "Login Email (Pelelang / Custom) [NATIVE_PROTOCOL]"
+      description: "Mengikuti kontrak native **Better Auth** (bukan envelope `{ success, data }`).\n\nBody diisi default akun demo pelelang (`pelelang@avisa.demo` / `demo1234`) agar **bebas langsung diedit** untuk mencoba akun lain (`bahari@avisa.demo`, `layar@avisa.demo`, `segar@avisa.demo`, `subuh@avisa.demo`, `pindang@avisa.demo`, `abon@avisa.demo`, `sambal@avisa.demo`).\n\n**Penting:** Header `Origin: {{origin}}` wajib dikirim agar lolos proteksi CSRF Better Auth (`403 MISSING_OR_NULL_ORIGIN`).\n\n- **Status Kontrak:** `NATIVE_PROTOCOL`\n- **Autentikasi / Akses:** Publik (wajib header `Origin` bila Bruno mengirim cookie lama)\n- **Referensi Proposal:** §D.1 Autentikasi Better Auth"
       tags:
         - 02-auth
       responses:
@@ -115,13 +115,24 @@ paths:
                   value:
                     code: INVALID_EMAIL_OR_PASSWORD
                     message: Invalid email or password
+        "403":
+          description: "Header Origin kosong/null saat mengirim cookie di Bruno. Tambahkan header Origin: http://localhost:5173."
+          content:
+            application/json:
+              examples:
+                403_missing_or_null_origin:
+                  summary: 403 Missing or Null Origin
+                  description: "Header Origin kosong/null saat mengirim cookie di Bruno. Tambahkan header Origin: http://localhost:5173."
+                  value:
+                    message: Missing or null Origin
+                    code: MISSING_OR_NULL_ORIGIN
       requestBody:
         required: true
         content:
           application/json:
             example:
-              email: "{{demoEmail}}"
-              password: "{{demoPassword}}"
+              email: pelelang@avisa.demo
+              password: demo1234
   /api/auth/get-session:
     get:
       operationId: get_api_auth_get_session
@@ -169,7 +180,7 @@ paths:
     post:
       operationId: post_api_auth_sign_out
       summary: "Logout (Sign Out) [NATIVE_PROTOCOL]"
-      description: "Mengakhiri sesi Better Auth aktif (format native Better Auth).\n\n- **Status Kontrak:** `NATIVE_PROTOCOL`\n- **Autentikasi / Akses:** Cookie Session\n- **Referensi Proposal:** §D.1 Autentikasi Better Auth"
+      description: "Mengakhiri sesi Better Auth aktif (format native Better Auth). Kirim header `Origin: {{origin}}` agar lolos CSRF check.\n\n- **Status Kontrak:** `NATIVE_PROTOCOL`\n- **Autentikasi / Akses:** Cookie Session (wajib header `Origin`)\n- **Referensi Proposal:** §D.1 Autentikasi Better Auth"
       tags:
         - 02-auth
       responses:
@@ -194,6 +205,17 @@ paths:
                   value:
                     code: UNAUTHORIZED
                     message: Unauthorized
+        "403":
+          description: "Tambahkan header Origin: http://localhost:5173."
+          content:
+            application/json:
+              examples:
+                403_missing_or_null_origin:
+                  summary: 403 Missing or Null Origin
+                  description: "Tambahkan header Origin: http://localhost:5173."
+                  value:
+                    message: Missing or null Origin
+                    code: MISSING_OR_NULL_ORIGIN
       requestBody:
         required: true
         content:

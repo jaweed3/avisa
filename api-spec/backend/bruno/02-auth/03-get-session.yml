@@ -1,12 +1,15 @@
 info:
   name: Get Session
   type: http
-  seq: 2
+  seq: 3
   tags:
     - 02-auth
 http:
   method: GET
   url: "{{baseUrl}}/api/auth/get-session"
+  headers:
+    - name: Origin
+      value: "{{origin}}"
 settings:
   encodeUrl: true
   timeout: 0
