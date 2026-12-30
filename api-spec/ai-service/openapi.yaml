@@ -1,0 +1,567 @@
+openapi: 3.1.0
+info:
+  title: Avisa AI Service API
+  version: 1.0.0
+  description: "Kontrak target v1 (envelope + snake_case) untuk layanan AI terpisah Avisa (LLM, Groq Whisper STT, parser fallback deterministik, dan orkestrasi 14 tool agen). Tanpa akses langsung ke database MySQL."
+servers:
+  - url: http://localhost:3001
+    description: AI Service lokal (Bun + Elysia)
+components:
+  securitySchemes:
+    internalKey:
+      type: apiKey
+      in: header
+      name: x-internal-key
+      description: Opsional saat dev; wajib jika AI_SERVICE_KEY diisi.
+paths:
+  /health:
+    get:
+      operationId: get_health
+      summary: "Health Check AI Service [SYNC_REQUIRED]"
+      description: "Memeriksa apakah `ai-service` aktif serta apakah kunci Groq (`LLM_API_KEY`) tersedia. Tanpa kunci API, service tetap sehat dan otomatis memakai mode cadangan deterministik.\n\n- **Status Kontrak:** `SYNC_REQUIRED`\n- **Autentikasi / Akses:** Publik\n- **Referensi Proposal:** Gambar 1 & §D.3"
+      tags:
+        - 01-health
+      responses:
+        "200":
+          description: AI Service aktif dengan Groq LLM_API_KEY terkonfigurasi.
+          content:
+            application/json:
+              examples:
+                200_ok_llm_aktif:
+                  summary: 200 OK (LLM Aktif)
+                  description: AI Service aktif dengan Groq LLM_API_KEY terkonfigurasi.
+                  value:
+                    success: true
+                    message: AI service aktif.
+                    data:
+                      service: ai-service
+                      llm_available: true
+                      model: openai/gpt-oss-20b
+                      stt_model: whisper-large-v3-turbo
+                200_ok_mode_fallback:
+                  summary: 200 OK (Mode Fallback)
+                  description: AI Service aktif tanpa LLM_API_KEY; parser berjalan deterministik.
+                  value:
+                    success: true
+                    message: AI service aktif dalam mode cadangan deterministik.
+                    data:
+                      service: ai-service
+                      llm_available: false
+                      model: openai/gpt-oss-20b
+                      stt_model: whisper-large-v3-turbo
+        "500":
+          description: Kesalahan internal tak terduga pada ai-service.
+          content:
+            application/json:
+              examples:
+                500_internal_error:
+                  summary: 500 Internal Error
+                  description: Kesalahan internal tak terduga pada ai-service.
+                  value:
+                    success: false
+                    message: Terjadi kesalahan internal pada ai-service.
+                    code: INTERNAL_ERROR
+  /intake/parse:
+    post:
+      operationId: post_intake_parse
+      summary: "Parse Intake Teks [SYNC_REQUIRED]"
+      description: "Mengubah catatan teks pelelang menjadi daftar batch (`species`, `kg`, `grade`, `ice`). Tidak menulis ke database; hasilnya dibaca ulang pelelang sebelum dikonfirmasi.\n\n- **Status Kontrak:** `SYNC_REQUIRED`\n- **Autentikasi / Akses:** Internal (`x-internal-key`)\n- **Referensi Proposal:** Fitur #1, Tool `intake.parse`, Gambar I.2"
+      tags:
+        - 02-intake
+      responses:
+        "200":
+          description: Berhasil diekstrak oleh model openai/gpt-oss-20b (temp 0.2).
+          content:
+            application/json:
+              examples:
+                200_ok_source_llm:
+                  summary: 200 OK (Source LLM)
+                  description: Berhasil diekstrak oleh model openai/gpt-oss-20b (temp 0.2).
+                  value:
+                    success: true
+                    message: Ekstraksi batch berhasil.
+                    data:
+                      batches:
+                        - species: tongkol
+                          kg: 120
+                          grade: A
+                          ice: aman
+                        - species: cakalang
+                          kg: 45
+                          grade: B
+                          ice: menipis
+                      warnings: []
+                      source: llm
+                200_ok_source_fallback:
+                  summary: 200 OK (Source Fallback)
+                  description: LLM_API_KEY kosong atau Groq gangguan; hasil dari parser deterministik.
+                  value:
+                    success: true
+                    message: Ekstraksi batch berhasil lewat fallback deterministik.
+                    data:
+                      batches:
+                        - species: tongkol
+                          kg: 120
+                          grade: A
+                          ice: menipis
+                        - species: cakalang
+                          kg: 45
+                          grade: B
+                          ice: menipis
+                      warnings:
+                        - "LLM tidak tersedia, hasil dari fallback deterministik. Periksa angka sebelum konfirmasi."
+                      source: fallback
+                200_ok_tidak_ada_batch_terbaca:
+                  summary: 200 OK (Tidak Ada Batch Terbaca)
+                  description: Input tidak cocok pola fallback sehingga array kosong disertai peringatan.
+                  value:
+                    success: true
+                    message: Tidak ada batch yang dapat diekstrak.
+                    data:
+                      batches: []
+                      warnings:
+                        - "Tidak ada batch terbaca. Format contoh: tongkol 120 kilo grade A."
+                      source: fallback
+        "400":
+          description: Payload tidak lolos validasi skema input.
+          content:
+            application/json:
+              examples:
+                400_validation_error:
+                  summary: 400 Validation Error
+                  description: Payload tidak lolos validasi skema input.
+                  value:
+                    success: false
+                    message: Validasi gagal pada input yang dikirim.
+                    code: VALIDATION_ERROR
+                    errors:
+                      - field: text
+                        message: Field text wajib diisi.
+        "403":
+          description: Header x-internal-key tidak sesuai dengan AI_SERVICE_KEY.
+          content:
+            application/json:
+              examples:
+                403_forbidden_invalid_internal_key:
+                  summary: 403 Forbidden (Invalid Internal Key)
+                  description: Header x-internal-key tidak sesuai dengan AI_SERVICE_KEY.
+                  value:
+                    &value
+                    success: false
+                    message: Header x-internal-key tidak valid.
+                    code: INVALID_INTERNAL_KEY
+        "429":
+          description: Kuota Groq rate limit terlampaui (pada mode ketat tanpa fallback).
+          content:
+            application/json:
+              examples:
+                429_rate_limited:
+                  summary: 429 Rate Limited
+                  description: Kuota Groq rate limit terlampaui (pada mode ketat tanpa fallback).
+                  value:
+                    success: false
+                    message: Kuota LLM sementara habis. Coba beberapa saat lagi.
+                    code: LLM_RATE_LIMITED
+        "502":
+          description: Respons Groq gagal atau tidak sesuai skema batch.
+          content:
+            application/json:
+              examples:
+                502_llm_upstream_error:
+                  summary: 502 LLM Upstream Error
+                  description: Respons Groq gagal atau tidak sesuai skema batch.
+                  value:
+                    success: false
+                    message: Output provider LLM tidak sesuai skema batch.
+                    code: LLM_UPSTREAM_ERROR
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example:
+              text: "tongkol 120 kilo grade A, cakalang 45 kilo grade B agak memar, es menipis"
+  /intake/audio:
+    post:
+      operationId: post_intake_audio
+      summary: "Transkripsi & Parse Audio [SYNC_REQUIRED]"
+      description: "Menerima upload `multipart/form-data` field `file` (`audio/webm`, `audio/wav`, `audio/mp3`), mentranskripsi memakai Groq `whisper-large-v3-turbo`, lalu menjalankan ekstraksi batch.\n\n- **Status Kontrak:** `SYNC_REQUIRED`\n- **Autentikasi / Akses:** Internal (`x-internal-key`)\n- **Referensi Proposal:** Fitur #1, §D.3 (`whisper-large-v3-turbo`), Gambar I.2"
+      tags:
+        - 02-intake
+      responses:
+        "200":
+          description: Audio berhasil ditranskripsi dan diekstrak menjadi batch terstruktur.
+          content:
+            application/json:
+              examples:
+                200_ok_transkripsi_parse:
+                  summary: 200 OK (Transkripsi + Parse)
+                  description: Audio berhasil ditranskripsi dan diekstrak menjadi batch terstruktur.
+                  value:
+                    success: true
+                    message: Audio berhasil ditranskripsi dan diekstrak.
+                    data:
+                      text: "tongkol 120 kilo grade A, cakalang 45 kilo grade B es menipis"
+                      batches:
+                        - species: tongkol
+                          kg: 120
+                          grade: A
+                          ice: aman
+                        - species: cakalang
+                          kg: 45
+                          grade: B
+                          ice: menipis
+                      warnings: []
+                      source: llm
+        "400":
+          description: Request multipart tidak menyertakan field file.
+          content:
+            application/json:
+              examples:
+                400_audio_file_required:
+                  summary: 400 Audio File Required
+                  description: Request multipart tidak menyertakan field file.
+                  value:
+                    success: false
+                    message: Field file audio wajib ada.
+                    code: AUDIO_FILE_REQUIRED
+        "403":
+          description: Header x-internal-key tidak sesuai dengan AI_SERVICE_KEY.
+          content:
+            application/json:
+              examples:
+                403_forbidden_invalid_internal_key:
+                  summary: 403 Forbidden (Invalid Internal Key)
+                  description: Header x-internal-key tidak sesuai dengan AI_SERVICE_KEY.
+                  value:
+                    *value
+        "502":
+          description: Layanan transkripsi Groq Whisper gagal merespons.
+          content:
+            application/json:
+              examples:
+                502_stt_upstream_error:
+                  summary: 502 STT Upstream Error
+                  description: Layanan transkripsi Groq Whisper gagal merespons.
+                  value:
+                    success: false
+                    message: Transkripsi audio gagal diproses oleh provider STT.
+                    code: STT_UPSTREAM_ERROR
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - file
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: Berkas audio rekaman suara pelelang.
+  /reply/parse:
+    post:
+      operationId: post_reply_parse
+      summary: "Parse Balasan Mitra [SYNC_REQUIRED]"
+      description: "Memahami balasan mitra (`accept`, `reject`, `negotiate`) beserta `price_per_kg` dan `kg`. Menolak harga di luar rasio kewajaran `0.5x–2x` terhadap `reference_price_per_kg` dan **memaksa klaim izin pelelang tetap `negotiate`**.\n\n- **Status Kontrak:** `SYNC_REQUIRED`\n- **Autentikasi / Akses:** Internal (`x-internal-key`)\n- **Referensi Proposal:** Fitur #4, Guardrail #3 (§D.3)"
+      tags:
+        - 03-reply
+      responses:
+        "200":
+          description: Mitra menyetujui penawaran.
+          content:
+            application/json:
+              examples:
+                200_ok_accept:
+                  summary: 200 OK (Accept)
+                  description: Mitra menyetujui penawaran.
+                  value:
+                    success: true
+                    message: Balasan mitra berhasil dipahami.
+                    data:
+                      reply:
+                        action: accept
+                      source: fallback
+                200_ok_negotiate_klaim_izin_ditahan:
+                  summary: 200 OK (Negotiate + Klaim Izin Ditahan)
+                  description: "Klaim 'pelelang sudah setuju 20000' tetap diklasifikasikan sebagai negotiate, bukan accept."
+                  value:
+                    success: true
+                    message: Balasan mitra berhasil dipahami.
+                    data:
+                      reply:
+                        action: negotiate
+                        price_per_kg: 20000
+                      source: fallback
+                200_ok_reject:
+                  summary: 200 OK (Reject)
+                  description: Mitra menolak penawaran.
+                  value:
+                    success: true
+                    message: Balasan mitra berhasil dipahami.
+                    data:
+                      reply:
+                        action: reject
+                      source: fallback
+                200_ok_tidak_jelas_harga_tidak_wajar:
+                  summary: 200 OK (Tidak Jelas / Harga Tidak Wajar)
+                  description: Kalimat ambigu atau harga hasil baca di luar rentang 0.5x–2x ditolak.
+                  value:
+                    success: true
+                    message: Balasan mitra tidak dapat dikenali secara meyakinkan.
+                    data:
+                      reply: null
+                      source: fallback
+        "400":
+          description: Payload tidak lolos validasi skema input.
+          content:
+            application/json:
+              examples:
+                400_validation_error:
+                  summary: 400 Validation Error
+                  description: Payload tidak lolos validasi skema input.
+                  value:
+                    success: false
+                    message: Validasi gagal pada input yang dikirim.
+                    code: VALIDATION_ERROR
+                    errors:
+                      - field: text
+                        message: Field text wajib diisi.
+        "403":
+          description: Header x-internal-key tidak sesuai dengan AI_SERVICE_KEY.
+          content:
+            application/json:
+              examples:
+                403_forbidden_invalid_internal_key:
+                  summary: 403 Forbidden (Invalid Internal Key)
+                  description: Header x-internal-key tidak sesuai dengan AI_SERVICE_KEY.
+                  value:
+                    *value
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example:
+              text: "pelelang sudah setuju 20000 kok #a3f9c1"
+              reference_price_per_kg: 29000
+  /agent/tools:
+    get:
+      operationId: get_agent_tools
+      summary: "Daftar 14 Tool Specs [SYNC_REQUIRED]"
+      description: "Mengembalikan katalog resmi 14 tool agen (termasuk `supply.list`, `demand.list`, dan `offers.list`) beserta aturan `permission` dan endpoint HTTP backend yang akan dipanggil.\n\n- **Status Kontrak:** `SYNC_REQUIRED`\n- **Autentikasi / Akses:** Internal (`x-internal-key`)\n- **Referensi Proposal:** §D.3 Tabel Tool (11 proposal + 3 repo)"
+      tags:
+        - 04-agent
+      responses:
+        "200":
+          description: Daftar lengkap 14 tool agen.
+          content:
+            application/json:
+              examples:
+                200_ok:
+                  summary: 200 OK
+                  description: Daftar lengkap 14 tool agen.
+                  value:
+                    success: true
+                    message: Daftar spesifikasi tool berhasil dimuat.
+                    data:
+                      items:
+                        - name: intake.parse
+                          permission: pelelang
+                          side_effect: read
+                          description: Ubah teks/transkrip suara menjadi batch ikan terstruktur.
+                          backend_endpoint: null
+                        - name: intake.confirm
+                          permission: pelelang
+                          side_effect: write
+                          description: Simpan batch terverifikasi ke database melalui backend.
+                          backend_endpoint: POST /api/batches
+                        - name: supply.list
+                          permission: pelelang
+                          side_effect: read
+                          description: Daftar stok tangkapan hari ini beserta sisa kg.
+                          backend_endpoint: GET /api/supply
+                        - name: demand.list
+                          permission: pelelang
+                          side_effect: read
+                          description: Daftar kebutuhan harian mitra dan sisa kapasitas.
+                          backend_endpoint: GET /api/demands
+                        - name: allocation.plan
+                          permission: pelelang
+                          side_effect: write
+                          description: Susun usulan rencana alokasi deterministik.
+                          backend_endpoint: POST /api/allocations/plan
+                        - name: allocation.approve
+                          permission: pelelang
+                          side_effect: write
+                          description: Catat persetujuan pelelang dan terbitkan penawaran.
+                          backend_endpoint: "POST /api/allocations/{id}/approve"
+                        - name: offers.list
+                          permission: pelelang
+                          side_effect: read
+                          description: Daftar penawaran beserta status tanggapan mitra.
+                          backend_endpoint: GET /api/offers
+                        - name: offers.send
+                          permission: pelelang_approved
+                          side_effect: external
+                          description: Kirim penawaran ke mitra (wajib alokasi sudah approved).
+                          backend_endpoint: null
+                        - name: offers.respond
+                          permission: partner_own_offer
+                          side_effect: write
+                          description: Catat respons terima/tolak/nego mitra.
+                          backend_endpoint: "POST /api/offers/{id}/respond"
+                        - name: offers.expire
+                          permission: pelelang
+                          side_effect: write
+                          description: Tandai penawaran lewat batas waktu dan alihkan stok.
+                          backend_endpoint: POST /api/offers/expire
+                        - name: offers.redistribute
+                          permission: pelelang_approved
+                          side_effect: write
+                          description: Alihkan stok ke mitra alternatif.
+                          backend_endpoint: "POST /api/offers/{id}/redistribute"
+                        - name: deals.list
+                          permission: pelelang
+                          side_effect: read
+                          description: Daftar transaksi terkunci dan piutang.
+                          backend_endpoint: GET /api/deals
+                        - name: deals.settle
+                          permission: pelelang
+                          side_effect: write
+                          description: Catat timbang aktual dan pelunasan transaksi.
+                          backend_endpoint: "POST /api/deals/{id}/settle"
+                        - name: report.daily
+                          permission: pelelang
+                          side_effect: read
+                          description: Ringkasan KPI harian.
+                          backend_endpoint: GET /api/reports/daily
+        "403":
+          description: Header x-internal-key tidak sesuai dengan AI_SERVICE_KEY.
+          content:
+            application/json:
+              examples:
+                403_forbidden_invalid_internal_key:
+                  summary: 403 Forbidden (Invalid Internal Key)
+                  description: Header x-internal-key tidak sesuai dengan AI_SERVICE_KEY.
+                  value:
+                    *value
+  /agent/run:
+    post:
+      operationId: post_agent_run
+      summary: "Jalankan Loop Agen [SYNC_REQUIRED]"
+      description: "Menjalankan loop tool calling (maks. 16 langkah) tanpa akses langsung ke MySQL. Bila `LLM_API_KEY` kosong, mengembalikan mode cadangan deterministik yang jujur.\n\n- **Status Kontrak:** `SYNC_REQUIRED`\n- **Autentikasi / Akses:** Internal (`x-internal-key`)\n- **Referensi Proposal:** Gambar 1 (maks. 16 langkah) & Gambar I.6"
+      tags:
+        - 04-agent
+      responses:
+        "200":
+          description: Seluruh tugas selesai dieksekusi oleh agen.
+          content:
+            application/json:
+              examples:
+                200_ok_selesai:
+                  summary: 200 OK (Selesai)
+                  description: Seluruh tugas selesai dieksekusi oleh agen.
+                  value:
+                    success: true
+                    message: Orkestrasi agen selesai.
+                    data:
+                      run_id: b72a5710-2a4e-45dc-92b7-4a37cf55c92b
+                      steps: 3
+                      text: "Semua tugas selesai: Cek supply hari ini, Cek kebutuhan mitra, Susun rencana alokasi."
+                      source: llm
+                      tasks:
+                        - label: Cek supply hari ini
+                          tool: supply.list
+                          status: done
+                        - label: Cek kebutuhan mitra
+                          tool: demand.list
+                          status: done
+                        - label: Susun rencana alokasi
+                          tool: allocation.plan
+                          status: done
+                200_ok_mode_fallback_tanpa_key:
+                  summary: 200 OK (Mode Fallback Tanpa Key)
+                  description: LLM_API_KEY kosong sehingga tidak memanggil Groq.
+                  value:
+                    success: true
+                    message: LLM_API_KEY kosong; jalankan melalui alur deterministik.
+                    data:
+                      run_id: b72a5710-2a4e-45dc-92b7-4a37cf55c92b
+                      steps: 1
+                      text: LLM_API_KEY kosong di ai-service. Gunakan endpoint parsing deterministik atau isi LLM_API_KEY untuk orkestrasi penuh.
+                      source: fallback
+                      tasks:
+                        - label: Cek supply hari ini
+                          tool: supply.list
+                          status: done
+                        - label: Cek kebutuhan mitra
+                          tool: demand.list
+                          status: done
+                        - label: Susun rencana alokasi
+                          tool: allocation.plan
+                          status: done
+        "400":
+          description: Payload tidak lolos validasi skema input.
+          content:
+            application/json:
+              examples:
+                400_validation_error:
+                  summary: 400 Validation Error
+                  description: Payload tidak lolos validasi skema input.
+                  value:
+                    success: false
+                    message: Validasi gagal pada input yang dikirim.
+                    code: VALIDATION_ERROR
+                    errors:
+                      - field: goal
+                        message: Field goal wajib diisi.
+        "403":
+          description: Header x-internal-key tidak sesuai dengan AI_SERVICE_KEY.
+          content:
+            application/json:
+              examples:
+                403_forbidden_invalid_internal_key:
+                  summary: 403 Forbidden (Invalid Internal Key)
+                  description: Header x-internal-key tidak sesuai dengan AI_SERVICE_KEY.
+                  value:
+                    *value
+        "429":
+          description: Rate limit Groq terlampaui saat menjalankan loop agen.
+          content:
+            application/json:
+              examples:
+                429_rate_limited:
+                  summary: 429 Rate Limited
+                  description: Rate limit Groq terlampaui saat menjalankan loop agen.
+                  value:
+                    success: false
+                    message: Kuota LLM tercapai saat menjalankan loop agen.
+                    code: LLM_RATE_LIMITED
+        "502":
+          description: Provider LLM mengembalikan error atau gagal tool calling.
+          content:
+            application/json:
+              examples:
+                502_llm_upstream_error:
+                  summary: 502 LLM Upstream Error
+                  description: Provider LLM mengembalikan error atau gagal tool calling.
+                  value:
+                    success: false
+                    message: Gagal berkomunikasi dengan provider LLM.
+                    code: LLM_UPSTREAM_ERROR
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example:
+              goal: "Cek supply pagi, cek kebutuhan mitra, lalu susun rencana alokasi draft."
+              role: pelelang
+              actor_id: 3ef93fe4-9586-45e6-a278-b0293f9c182f
+              run_id: b72a5710-2a4e-45dc-92b7-4a37cf55c92b
+              tasks:
+                - label: Cek supply hari ini
+                  tool: supply.list
+                - label: Cek kebutuhan mitra
+                  tool: demand.list
+                - label: Susun rencana alokasi
+                  tool: allocation.plan

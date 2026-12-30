@@ -1,0 +1,161 @@
+info:
+  name: Intake Batch dari Audio
+  type: http
+  seq: 2
+  tags:
+    - 04-intake-supply
+http:
+  method: POST
+  url: "{{baseUrl}}/api/batches/intake-audio"
+  body:
+    type: multipart-form
+    data:
+      - name: file
+        type: file
+        value: []
+        description: Berkas audio suara pelelang.
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+examples:
+  - name: 200 OK
+    description: Audio ditranskripsi dan diekstrak.
+    request:
+      url: "{{baseUrl}}/api/batches/intake-audio"
+      method: POST
+    response:
+      status: 200
+      statusText: OK
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": true,
+            "message": "Audio berhasil ditranskripsi dan diekstrak.",
+            "data": {
+              "text": "tongkol 120 kilo grade A, cakalang 45 kilo grade B es aman",
+              "batches": [
+                {
+                  "species": "tongkol",
+                  "kg": 120,
+                  "grade": "A",
+                  "ice": "aman"
+                },
+                {
+                  "species": "cakalang",
+                  "kg": 45,
+                  "grade": "B",
+                  "ice": "aman"
+                }
+              ],
+              "warnings": [],
+              "source": "llm"
+            }
+          }
+  - name: 400 Audio File Required
+    description: Field multipart file tidak ada.
+    request:
+      url: "{{baseUrl}}/api/batches/intake-audio"
+      method: POST
+    response:
+      status: 400
+      statusText: Bad Request
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Field file audio wajib ada.",
+            "code": "AUDIO_FILE_REQUIRED"
+          }
+  - name: 401 Unauthorized
+    description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+    request:
+      url: "{{baseUrl}}/api/batches/intake-audio"
+      method: POST
+    response:
+      status: 401
+      statusText: Unauthorized
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Silakan login terlebih dahulu.",
+            "code": "UNAUTHENTICATED"
+          }
+  - name: 403 Forbidden (Role)
+    description: "Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1)."
+    request:
+      url: "{{baseUrl}}/api/batches/intake-audio"
+      method: POST
+    response:
+      status: 403
+      statusText: Forbidden
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Akses ditolak: endpoint ini khusus pelelang.",
+            "code": "FORBIDDEN_ROLE"
+          }
+  - name: 503 AI Service Unavailable
+    description: "Layanan ai-service (:3001) sedang mati, timeout, atau tidak terjangkau."
+    request:
+      url: "{{baseUrl}}/api/batches/intake-audio"
+      method: POST
+    response:
+      status: 503
+      statusText: Service Unavailable
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "AI service tidak dapat dihubungi di http://localhost:3001. Pastikan ai-service sudah berjalan.",
+            "code": "AI_SERVICE_UNAVAILABLE"
+          }
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: 200
+    - expression: res.body.success
+      operator: eq
+      value: true
+docs: |-
+  ## Intake Batch dari Audio
+  
+  - **Endpoint:** `POST /api/batches/intake-audio`
+  - **Status Kontrak:** `SYNC_REQUIRED`
+  - **Autentikasi / Akses:** Cookie Session (`pelelang`)
+  - **Referensi Proposal:** Fitur #1 (§D.3 Whisper), Gambar I.2
+  
+  Menerima `multipart/form-data` field `file`, meneruskan ke `ai-service` untuk transkripsi `whisper-large-v3-turbo` dan ekstraksi batch.
+  
+  ### Daftar Kode Response
+  | HTTP | Kode (`code`) | Keterangan |
+  |---|---|---|
+  | `200` | — | Audio ditranskripsi dan diekstrak. |
+  | `400` | `AUDIO_FILE_REQUIRED` | Field multipart file tidak ada. |
+  | `401` | `UNAUTHENTICATED` | Cookie session Better Auth tidak ada atau sudah kedaluwarsa. |
+  | `403` | `FORBIDDEN_ROLE` | Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1). |
+  | `503` | `AI_SERVICE_UNAVAILABLE` | Layanan ai-service (:3001) sedang mati, timeout, atau tidak terjangkau. |

@@ -1,0 +1,9 @@
+opencollection: 1.0.0
+info:
+  name: Avisa Backend API v1
+extensions:
+  bruno:
+    defaultEnvironment: local
+    ignore:
+      - node_modules
+      - .git

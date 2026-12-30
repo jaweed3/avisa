@@ -1,0 +1,75 @@
+info:
+  name: Sign Up (Sengaja Dimatikan)
+  type: http
+  seq: 5
+  tags:
+    - 02-auth
+http:
+  method: POST
+  url: "{{baseUrl}}/api/auth/sign-up/email"
+  headers:
+    - name: Origin
+      value: "{{origin}}"
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "name": "User Asing",
+        "email": "asing@avisa.demo",
+        "password": "password123"
+      }
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+examples:
+  - name: 404 Not Found (Disabled)
+    description: Path registrasi publik sengaja dimatikan.
+    request:
+      url: "{{baseUrl}}/api/auth/sign-up/email"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "name": "User Asing",
+            "email": "asing@avisa.demo",
+            "password": "password123"
+          }
+    response:
+      status: 404
+      statusText: Not Found
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "message": "Not Found"
+          }
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: 404
+docs: |-
+  ## Sign Up (Sengaja Dimatikan)
+  
+  - **Endpoint:** `POST /api/auth/sign-up/email`
+  - **Status Kontrak:** `NATIVE_PROTOCOL`
+  - **Autentikasi / Akses:** Dinonaktifkan
+  - **Referensi Proposal:** Guardrail #1 (Cegah Self-Assign Role)
+  
+  Sengaja masuk `disabledPaths` Better Auth agar tidak ada pengguna asing yang bisa mendaftar sendiri. Selalu mengembalikan `404`.
+  
+  ### Daftar Kode Response
+  | HTTP | Kode (`code`) | Keterangan |
+  |---|---|---|
+  | `404` | `AUTH_SIGNUP_DISABLED` | Path registrasi publik sengaja dimatikan. |

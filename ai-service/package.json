@@ -1,0 +1,30 @@
+{
+  "name": "avisa-ai-service",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "bun --watch src/index.ts",
+    "start": "bun src/index.ts",
+    "test": "bun test",
+    "lint": "oxlint --deny-warnings src tests",
+    "format": "prettier --write \"src/**/*.ts\" \"tests/**/*.ts\"",
+    "format:check": "prettier --check \"src/**/*.ts\" \"tests/**/*.ts\"",
+    "typecheck": "tsc --noEmit",
+    "check": "bun run lint && bun run format:check && bun run typecheck && bun test"
+  },
+  "dependencies": {
+    "@elysiajs/cors": "^1.4.3",
+    "elysia": "^1.4.34",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.5.0",
+    "oxlint": "^1.100.0",
+    "prettier": "^3.10.3",
+    "typescript": "^7.1.2"
+  },
+  "engines": {
+    "bun": ">=1.5.0"
+  }
+}

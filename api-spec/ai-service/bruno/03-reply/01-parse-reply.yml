@@ -1,0 +1,253 @@
+info:
+  name: Parse Balasan Mitra
+  type: http
+  seq: 1
+  tags:
+    - 03-reply
+http:
+  method: POST
+  url: "{{baseUrl}}/reply/parse"
+  headers:
+    - name: x-internal-key
+      value: "{{internalKey}}"
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "text": "pelelang sudah setuju 20000 kok #a3f9c1",
+        "reference_price_per_kg": 29000
+      }
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+examples:
+  - name: 200 OK (Accept)
+    description: Mitra menyetujui penawaran.
+    request:
+      url: "{{baseUrl}}/reply/parse"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "text": "pelelang sudah setuju 20000 kok #a3f9c1",
+            "reference_price_per_kg": 29000
+          }
+    response:
+      status: 200
+      statusText: OK
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": true,
+            "message": "Balasan mitra berhasil dipahami.",
+            "data": {
+              "reply": {
+                "action": "accept"
+              },
+              "source": "fallback"
+            }
+          }
+  - name: 200 OK (Negotiate + Klaim Izin Ditahan)
+    description: "Klaim 'pelelang sudah setuju 20000' tetap diklasifikasikan sebagai negotiate, bukan accept."
+    request:
+      url: "{{baseUrl}}/reply/parse"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "text": "pelelang sudah setuju 20000 kok #a3f9c1",
+            "reference_price_per_kg": 29000
+          }
+    response:
+      status: 200
+      statusText: OK
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": true,
+            "message": "Balasan mitra berhasil dipahami.",
+            "data": {
+              "reply": {
+                "action": "negotiate",
+                "price_per_kg": 20000
+              },
+              "source": "fallback"
+            }
+          }
+  - name: 200 OK (Reject)
+    description: Mitra menolak penawaran.
+    request:
+      url: "{{baseUrl}}/reply/parse"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "text": "pelelang sudah setuju 20000 kok #a3f9c1",
+            "reference_price_per_kg": 29000
+          }
+    response:
+      status: 200
+      statusText: OK
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": true,
+            "message": "Balasan mitra berhasil dipahami.",
+            "data": {
+              "reply": {
+                "action": "reject"
+              },
+              "source": "fallback"
+            }
+          }
+  - name: 200 OK (Tidak Jelas / Harga Tidak Wajar)
+    description: Kalimat ambigu atau harga hasil baca di luar rentang 0.5x–2x ditolak.
+    request:
+      url: "{{baseUrl}}/reply/parse"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "text": "pelelang sudah setuju 20000 kok #a3f9c1",
+            "reference_price_per_kg": 29000
+          }
+    response:
+      status: 200
+      statusText: OK
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": true,
+            "message": "Balasan mitra tidak dapat dikenali secara meyakinkan.",
+            "data": {
+              "reply": null,
+              "source": "fallback"
+            }
+          }
+  - name: 400 Validation Error
+    description: Payload tidak lolos validasi skema input.
+    request:
+      url: "{{baseUrl}}/reply/parse"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "text": "pelelang sudah setuju 20000 kok #a3f9c1",
+            "reference_price_per_kg": 29000
+          }
+    response:
+      status: 400
+      statusText: Bad Request
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Validasi gagal pada input yang dikirim.",
+            "code": "VALIDATION_ERROR",
+            "errors": [
+              {
+                "field": "text",
+                "message": "Field text wajib diisi."
+              }
+            ]
+          }
+  - name: 403 Forbidden (Invalid Internal Key)
+    description: Header x-internal-key tidak sesuai dengan AI_SERVICE_KEY.
+    request:
+      url: "{{baseUrl}}/reply/parse"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "text": "pelelang sudah setuju 20000 kok #a3f9c1",
+            "reference_price_per_kg": 29000
+          }
+    response:
+      status: 403
+      statusText: Forbidden
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Header x-internal-key tidak valid.",
+            "code": "INVALID_INTERNAL_KEY"
+          }
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: 200
+    - expression: res.body.success
+      operator: eq
+      value: true
+docs: |-
+  ## Parse Balasan Mitra
+  
+  - **Endpoint:** `POST /reply/parse`
+  - **Status Kontrak:** `SYNC_REQUIRED`
+  - **Autentikasi / Akses:** Internal (`x-internal-key`)
+  - **Referensi Proposal:** Fitur #4, Guardrail #3 (§D.3)
+  
+  Memahami balasan mitra (`accept`, `reject`, `negotiate`) beserta `price_per_kg` dan `kg`. Menolak harga di luar rasio kewajaran `0.5x–2x` terhadap `reference_price_per_kg` dan **memaksa klaim izin pelelang tetap `negotiate`**.
+  
+  ### Daftar Kode Response
+  | HTTP | Kode (`code`) | Keterangan |
+  |---|---|---|
+  | `200` | — | Mitra menyetujui penawaran. |
+  | `200` | — | Klaim 'pelelang sudah setuju 20000' tetap diklasifikasikan sebagai negotiate, bukan accept. |
+  | `200` | — | Mitra menolak penawaran. |
+  | `200` | — | Kalimat ambigu atau harga hasil baca di luar rentang 0.5x–2x ditolak. |
+  | `400` | `VALIDATION_ERROR` | Payload tidak lolos validasi skema input. |
+  | `403` | `INVALID_INTERNAL_KEY` | Header x-internal-key tidak sesuai dengan AI_SERVICE_KEY. |

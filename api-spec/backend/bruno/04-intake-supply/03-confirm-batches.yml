@@ -1,0 +1,262 @@
+info:
+  name: "Konfirmasi & Simpan Batch"
+  type: http
+  seq: 3
+  tags:
+    - 04-intake-supply
+http:
+  method: POST
+  url: "{{baseUrl}}/api/batches"
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "batches": [
+          {
+            "species": "tongkol",
+            "kg": 120,
+            "grade": "A",
+            "ice": "aman"
+          },
+          {
+            "species": "cakalang",
+            "kg": 45,
+            "grade": "B",
+            "ice": "menipis",
+            "ask_price_per_kg": 10500
+          }
+        ]
+      }
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+examples:
+  - name: 201 Created
+    description: Batch terverifikasi tersimpan ke MySQL.
+    request:
+      url: "{{baseUrl}}/api/batches"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "batches": [
+              {
+                "species": "tongkol",
+                "kg": 120,
+                "grade": "A",
+                "ice": "aman"
+              },
+              {
+                "species": "cakalang",
+                "kg": 45,
+                "grade": "B",
+                "ice": "menipis",
+                "ask_price_per_kg": 10500
+              }
+            ]
+          }
+    response:
+      status: 201
+      statusText: Created
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": true,
+            "message": "2 batch berhasil dikonfirmasi.",
+            "data": {
+              "batches": [
+                {
+                  "id": "2bd136e4-a772-43d2-9fb0-16c30717bb8f",
+                  "species": "tongkol",
+                  "kg": 120,
+                  "grade": "A",
+                  "ice": "aman",
+                  "status": "confirmed",
+                  "ask_price_per_kg": null,
+                  "landed_at": "2026-12-30T07:35:29.000Z",
+                  "created_at": "2026-12-30T07:35:29.000Z"
+                },
+                {
+                  "id": "4c92a55f-16aa-49ef-88de-9f1e4f0e1120",
+                  "species": "cakalang",
+                  "kg": 45,
+                  "grade": "B",
+                  "ice": "menipis",
+                  "status": "confirmed",
+                  "ask_price_per_kg": 10500,
+                  "landed_at": "2026-12-30T07:35:29.000Z",
+                  "created_at": "2026-12-30T07:35:29.000Z"
+                }
+              ]
+            }
+          }
+  - name: 400 Validation Error
+    description: Payload/parameter tidak lolos validasi skema.
+    request:
+      url: "{{baseUrl}}/api/batches"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "batches": [
+              {
+                "species": "tongkol",
+                "kg": 120,
+                "grade": "A",
+                "ice": "aman"
+              },
+              {
+                "species": "cakalang",
+                "kg": 45,
+                "grade": "B",
+                "ice": "menipis",
+                "ask_price_per_kg": 10500
+              }
+            ]
+          }
+    response:
+      status: 400
+      statusText: Bad Request
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Validasi gagal pada input yang dikirim.",
+            "code": "VALIDATION_ERROR",
+            "errors": [
+              {
+                "field": "batches[0].ice",
+                "message": "Enum harus aman, menipis, atau habis."
+              }
+            ]
+          }
+  - name: 401 Unauthorized
+    description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+    request:
+      url: "{{baseUrl}}/api/batches"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "batches": [
+              {
+                "species": "tongkol",
+                "kg": 120,
+                "grade": "A",
+                "ice": "aman"
+              },
+              {
+                "species": "cakalang",
+                "kg": 45,
+                "grade": "B",
+                "ice": "menipis",
+                "ask_price_per_kg": 10500
+              }
+            ]
+          }
+    response:
+      status: 401
+      statusText: Unauthorized
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Silakan login terlebih dahulu.",
+            "code": "UNAUTHENTICATED"
+          }
+  - name: 403 Forbidden (Role)
+    description: "Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1)."
+    request:
+      url: "{{baseUrl}}/api/batches"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "batches": [
+              {
+                "species": "tongkol",
+                "kg": 120,
+                "grade": "A",
+                "ice": "aman"
+              },
+              {
+                "species": "cakalang",
+                "kg": 45,
+                "grade": "B",
+                "ice": "menipis",
+                "ask_price_per_kg": 10500
+              }
+            ]
+          }
+    response:
+      status: 403
+      statusText: Forbidden
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Akses ditolak: endpoint ini khusus pelelang.",
+            "code": "FORBIDDEN_ROLE"
+          }
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: 201
+    - expression: res.body.success
+      operator: eq
+      value: true
+docs: |-
+  ## Konfirmasi & Simpan Batch
+  
+  - **Endpoint:** `POST /api/batches`
+  - **Status Kontrak:** `SYNC_REQUIRED`
+  - **Autentikasi / Akses:** Cookie Session (`pelelang`)
+  - **Referensi Proposal:** Fitur #1, Gambar 2, Tool `intake.confirm`
+  
+  Enum `ice` wajib salah satu dari `aman | menipis | habis` (perbaikan dari koleksi lama yang memakai `cukup`).
+  
+  ### Daftar Kode Response
+  | HTTP | Kode (`code`) | Keterangan |
+  |---|---|---|
+  | `201` | — | Batch terverifikasi tersimpan ke MySQL. |
+  | `400` | `VALIDATION_ERROR` | Payload/parameter tidak lolos validasi skema. |
+  | `401` | `UNAUTHENTICATED` | Cookie session Better Auth tidak ada atau sudah kedaluwarsa. |
+  | `403` | `FORBIDDEN_ROLE` | Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1). |

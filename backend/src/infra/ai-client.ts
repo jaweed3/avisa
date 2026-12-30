@@ -1,0 +1,126 @@
+import { env } from "../config/env";
+import { ServiceUnavailableError, UpstreamError, type ErrorCode } from "../shared/errors";
+import type { BatchInput } from "../shared/schemas";
+
+interface AiEnvelope<T> {
+  success: boolean;
+  message: string;
+  data?: T;
+  code?: ErrorCode;
+}
+
+export interface IntakeParseResponse {
+  batches: BatchInput[];
+  warnings: string[];
+  source: "llm" | "fallback";
+}
+
+export interface IntakeAudioResponse extends IntakeParseResponse {
+  text: string;
+}
+
+export interface ParsedPartnerReply {
+  action: "accept" | "reject" | "negotiate";
+  pricePerKg?: number;
+  kg?: number;
+}
+
+export interface AgentRunPayload {
+  goal: string;
+  role: "pelelang" | "mitra" | "agent";
+  actor_id: string;
+  run_id: string;
+  tasks?: Array<{ label: string; tool: string }>;
+}
+
+function internalHeaders(contentType?: string): Record<string, string> {
+  const headers: Record<string, string> = {};
+  if (contentType) headers["Content-Type"] = contentType;
+  if (env.AI_SERVICE_KEY) headers["x-internal-key"] = env.AI_SERVICE_KEY;
+  return headers;
+}
+
+async function requestAi<T>(path: string, init: RequestInit): Promise<T> {
+  let response: Response;
+  try {
+    response = await fetch(`${env.AI_SERVICE_URL}${path}`, init);
+  } catch {
+    throw new ServiceUnavailableError(
+      `AI service tidak dapat dihubungi di ${env.AI_SERVICE_URL}. Pastikan ai-service sudah berjalan.`,
+      "AI_SERVICE_UNAVAILABLE",
+    );
+  }
+  const envelope = (await response.json()) as AiEnvelope<T>;
+  if (!response.ok || !envelope.success || envelope.data === undefined) {
+    if (response.status === 429 || response.status === 502) {
+      throw new UpstreamError(
+        envelope.message || `AI service ${path} mengembalikan status ${response.status}.`,
+        response.status,
+        envelope.code ?? (response.status === 429 ? "LLM_RATE_LIMITED" : "LLM_UPSTREAM_ERROR"),
+      );
+    }
+    throw new ServiceUnavailableError(
+      envelope.message || `AI service ${path} mengembalikan status ${response.status}.`,
+      "AI_SERVICE_UNAVAILABLE",
+    );
+  }
+  return envelope.data;
+}
+
+export async function checkAiHealth(): Promise<{ ok: boolean; llm: boolean }> {
+  try {
+    const response = await fetch(`${env.AI_SERVICE_URL}/health`, {
+      signal: AbortSignal.timeout(1500),
+    });
+    if (!response.ok) return { ok: false, llm: false };
+    const envelope = (await response.json()) as AiEnvelope<{ llm_available?: boolean }>;
+    return { ok: Boolean(envelope.success), llm: Boolean(envelope.data?.llm_available) };
+  } catch {
+    return { ok: false, llm: false };
+  }
+}
+
+export async function parseIntakeText(text: string): Promise<IntakeParseResponse> {
+  return requestAi<IntakeParseResponse>("/intake/parse", {
+    method: "POST",
+    headers: internalHeaders("application/json"),
+    body: JSON.stringify({ text }),
+  });
+}
+
+export async function parseIntakeAudio(file: File): Promise<IntakeAudioResponse> {
+  const form = new FormData();
+  form.append("file", file, file.name || "audio.webm");
+  return requestAi<IntakeAudioResponse>("/intake/audio", {
+    method: "POST",
+    headers: internalHeaders(),
+    body: form,
+  });
+}
+
+export async function parsePartnerReply(
+  text: string,
+  referencePricePerKg?: number,
+): Promise<ParsedPartnerReply | null> {
+  const data = await requestAi<{
+    reply: { action: "accept" | "reject" | "negotiate"; price_per_kg?: number; kg?: number } | null;
+  }>("/reply/parse", {
+    method: "POST",
+    headers: internalHeaders("application/json"),
+    body: JSON.stringify({ text, reference_price_per_kg: referencePricePerKg }),
+  });
+  if (!data.reply) return null;
+  return {
+    action: data.reply.action,
+    ...(data.reply.price_per_kg !== undefined ? { pricePerKg: data.reply.price_per_kg } : {}),
+    ...(data.reply.kg !== undefined ? { kg: data.reply.kg } : {}),
+  };
+}
+
+export async function runAgentTask(payload: AgentRunPayload): Promise<unknown> {
+  return requestAi<unknown>("/agent/run", {
+    method: "POST",
+    headers: internalHeaders("application/json"),
+    body: JSON.stringify(payload),
+  });
+}

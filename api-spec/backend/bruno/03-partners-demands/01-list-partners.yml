@@ -1,0 +1,103 @@
+info:
+  name: "Daftar Mitra & Kapasitas"
+  type: http
+  seq: 1
+  tags:
+    - 03-partners-demands
+http:
+  method: GET
+  url: "{{baseUrl}}/api/partners"
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+examples:
+  - name: 200 OK
+    description: Daftar mitra berhasil dimuat.
+    request:
+      url: "{{baseUrl}}/api/partners"
+      method: GET
+    response:
+      status: 200
+      statusText: OK
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": true,
+            "message": "Daftar mitra berhasil dimuat.",
+            "data": {
+              "items": [
+                {
+                  "id": "partner-resto-bahari",
+                  "name": "Resto Bahari",
+                  "kind": "resto",
+                  "capacity_kg": 60,
+                  "grades": [
+                    "A"
+                  ],
+                  "base_price": 32000,
+                  "yesterday_price": 30000,
+                  "tengkulak_price": 26000
+                },
+                {
+                  "id": "partner-pengolah-pindang",
+                  "name": "Pengolah Pindang",
+                  "kind": "pengolah",
+                  "capacity_kg": 100,
+                  "grades": [
+                    "B"
+                  ],
+                  "base_price": 12000,
+                  "yesterday_price": 11500,
+                  "tengkulak_price": 9000
+                }
+              ]
+            }
+          }
+  - name: 401 Unauthorized
+    description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+    request:
+      url: "{{baseUrl}}/api/partners"
+      method: GET
+    response:
+      status: 401
+      statusText: Unauthorized
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Silakan login terlebih dahulu.",
+            "code": "UNAUTHENTICATED"
+          }
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: 200
+    - expression: res.body.success
+      operator: eq
+      value: true
+docs: |-
+  ## Daftar Mitra & Kapasitas
+  
+  - **Endpoint:** `GET /api/partners`
+  - **Status Kontrak:** `SYNC_REQUIRED`
+  - **Autentikasi / Akses:** Cookie Session (`pelelang | mitra`)
+  - **Referensi Proposal:** Fitur #2 & Gambar I.1
+  
+  Mengembalikan profil mitra (`resto`, `pasar`, `pengolah`, `umkm`), kapasitas kg/hari, grade yang diterima, serta harga dasar, kemarin, dan tengkulak.
+  
+  ### Daftar Kode Response
+  | HTTP | Kode (`code`) | Keterangan |
+  |---|---|---|
+  | `200` | — | Daftar mitra berhasil dimuat. |
+  | `401` | `UNAUTHENTICATED` | Cookie session Better Auth tidak ada atau sudah kedaluwarsa. |

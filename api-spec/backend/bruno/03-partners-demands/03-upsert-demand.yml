@@ -1,0 +1,236 @@
+info:
+  name: Simpan Kebutuhan Mitra
+  type: http
+  seq: 3
+  tags:
+    - 03-partners-demands
+http:
+  method: POST
+  url: "{{baseUrl}}/api/demands"
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "partner_id": "partner-umkm-sambal",
+        "species": "cumi",
+        "grade": "B",
+        "kg_per_day": 25,
+        "max_price_per_kg": 12000,
+        "active": true
+      }
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+examples:
+  - name: 200 OK
+    description: Kebutuhan mitra berhasil disimpan.
+    request:
+      url: "{{baseUrl}}/api/demands"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "partner_id": "partner-umkm-sambal",
+            "species": "cumi",
+            "grade": "B",
+            "kg_per_day": 25,
+            "max_price_per_kg": 12000,
+            "active": true
+          }
+    response:
+      status: 200
+      statusText: OK
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": true,
+            "message": "Kebutuhan mitra berhasil disimpan.",
+            "data": {
+              "demand": {
+                "id": "f90a22e1-2a8e-48e0-b2a1-5b1981a12f12",
+                "partner_id": "partner-umkm-sambal",
+                "species": "cumi",
+                "grade": "B",
+                "kg_per_day": 25,
+                "max_price_per_kg": 12000,
+                "active": true
+              }
+            }
+          }
+  - name: 400 Validation Error
+    description: Payload/parameter tidak lolos validasi skema.
+    request:
+      url: "{{baseUrl}}/api/demands"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "partner_id": "partner-umkm-sambal",
+            "species": "cumi",
+            "grade": "B",
+            "kg_per_day": 25,
+            "max_price_per_kg": 12000,
+            "active": true
+          }
+    response:
+      status: 400
+      statusText: Bad Request
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Validasi gagal pada input yang dikirim.",
+            "code": "VALIDATION_ERROR",
+            "errors": [
+              {
+                "field": "kg_per_day",
+                "message": "Kebutuhan harian harus lebih dari 0."
+              }
+            ]
+          }
+  - name: 401 Unauthorized
+    description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+    request:
+      url: "{{baseUrl}}/api/demands"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "partner_id": "partner-umkm-sambal",
+            "species": "cumi",
+            "grade": "B",
+            "kg_per_day": 25,
+            "max_price_per_kg": 12000,
+            "active": true
+          }
+    response:
+      status: 401
+      statusText: Unauthorized
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Silakan login terlebih dahulu.",
+            "code": "UNAUTHENTICATED"
+          }
+  - name: 403 Forbidden (Role)
+    description: "Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1)."
+    request:
+      url: "{{baseUrl}}/api/demands"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "partner_id": "partner-umkm-sambal",
+            "species": "cumi",
+            "grade": "B",
+            "kg_per_day": 25,
+            "max_price_per_kg": 12000,
+            "active": true
+          }
+    response:
+      status: 403
+      statusText: Forbidden
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Akses ditolak: endpoint ini khusus pelelang.",
+            "code": "FORBIDDEN_ROLE"
+          }
+  - name: 404 Partner Not Found
+    description: partner_id tidak terdaftar.
+    request:
+      url: "{{baseUrl}}/api/demands"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "partner_id": "partner-umkm-sambal",
+            "species": "cumi",
+            "grade": "B",
+            "kg_per_day": 25,
+            "max_price_per_kg": 12000,
+            "active": true
+          }
+    response:
+      status: 404
+      statusText: Not Found
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Mitra tidak ditemukan.",
+            "code": "PARTNER_NOT_FOUND"
+          }
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: 200
+    - expression: res.body.success
+      operator: eq
+      value: true
+docs: |-
+  ## Simpan Kebutuhan Mitra
+  
+  - **Endpoint:** `POST /api/demands`
+  - **Status Kontrak:** `SYNC_REQUIRED`
+  - **Autentikasi / Akses:** Cookie Session (`pelelang`)
+  - **Referensi Proposal:** Fitur #2 (Kapasitas & Plafon Harga Mitra)
+  
+  `species: null` berarti kebutuhan berlaku untuk semua spesies pada `grade` tersebut.
+  
+  ### Daftar Kode Response
+  | HTTP | Kode (`code`) | Keterangan |
+  |---|---|---|
+  | `200` | — | Kebutuhan mitra berhasil disimpan. |
+  | `400` | `VALIDATION_ERROR` | Payload/parameter tidak lolos validasi skema. |
+  | `401` | `UNAUTHENTICATED` | Cookie session Better Auth tidak ada atau sudah kedaluwarsa. |
+  | `403` | `FORBIDDEN_ROLE` | Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1). |
+  | `404` | `PARTNER_NOT_FOUND` | partner_id tidak terdaftar. |

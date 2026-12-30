@@ -1,0 +1,144 @@
+info:
+  name: "Transkripsi & Parse Audio"
+  type: http
+  seq: 2
+  tags:
+    - 02-intake
+http:
+  method: POST
+  url: "{{baseUrl}}/intake/audio"
+  headers:
+    - name: x-internal-key
+      value: "{{internalKey}}"
+  body:
+    type: multipart-form
+    data:
+      - name: file
+        type: file
+        value: []
+        description: Berkas audio rekaman suara pelelang.
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+examples:
+  - name: 200 OK (Transkripsi + Parse)
+    description: Audio berhasil ditranskripsi dan diekstrak menjadi batch terstruktur.
+    request:
+      url: "{{baseUrl}}/intake/audio"
+      method: POST
+    response:
+      status: 200
+      statusText: OK
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": true,
+            "message": "Audio berhasil ditranskripsi dan diekstrak.",
+            "data": {
+              "text": "tongkol 120 kilo grade A, cakalang 45 kilo grade B es menipis",
+              "batches": [
+                {
+                  "species": "tongkol",
+                  "kg": 120,
+                  "grade": "A",
+                  "ice": "aman"
+                },
+                {
+                  "species": "cakalang",
+                  "kg": 45,
+                  "grade": "B",
+                  "ice": "menipis"
+                }
+              ],
+              "warnings": [],
+              "source": "llm"
+            }
+          }
+  - name: 400 Audio File Required
+    description: Request multipart tidak menyertakan field file.
+    request:
+      url: "{{baseUrl}}/intake/audio"
+      method: POST
+    response:
+      status: 400
+      statusText: Bad Request
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Field file audio wajib ada.",
+            "code": "AUDIO_FILE_REQUIRED"
+          }
+  - name: 403 Forbidden (Invalid Internal Key)
+    description: Header x-internal-key tidak sesuai dengan AI_SERVICE_KEY.
+    request:
+      url: "{{baseUrl}}/intake/audio"
+      method: POST
+    response:
+      status: 403
+      statusText: Forbidden
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Header x-internal-key tidak valid.",
+            "code": "INVALID_INTERNAL_KEY"
+          }
+  - name: 502 STT Upstream Error
+    description: Layanan transkripsi Groq Whisper gagal merespons.
+    request:
+      url: "{{baseUrl}}/intake/audio"
+      method: POST
+    response:
+      status: 502
+      statusText: Bad Gateway
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Transkripsi audio gagal diproses oleh provider STT.",
+            "code": "STT_UPSTREAM_ERROR"
+          }
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: 200
+    - expression: res.body.success
+      operator: eq
+      value: true
+docs: |-
+  ## Transkripsi & Parse Audio
+  
+  - **Endpoint:** `POST /intake/audio`
+  - **Status Kontrak:** `SYNC_REQUIRED`
+  - **Autentikasi / Akses:** Internal (`x-internal-key`)
+  - **Referensi Proposal:** Fitur #1, §D.3 (`whisper-large-v3-turbo`), Gambar I.2
+  
+  Menerima upload `multipart/form-data` field `file` (`audio/webm`, `audio/wav`, `audio/mp3`), mentranskripsi memakai Groq `whisper-large-v3-turbo`, lalu menjalankan ekstraksi batch.
+  
+  ### Daftar Kode Response
+  | HTTP | Kode (`code`) | Keterangan |
+  |---|---|---|
+  | `200` | — | Audio berhasil ditranskripsi dan diekstrak menjadi batch terstruktur. |
+  | `400` | `AUDIO_FILE_REQUIRED` | Request multipart tidak menyertakan field file. |
+  | `403` | `INVALID_INTERNAL_KEY` | Header x-internal-key tidak sesuai dengan AI_SERVICE_KEY. |
+  | `502` | `STT_UPSTREAM_ERROR` | Layanan transkripsi Groq Whisper gagal merespons. |

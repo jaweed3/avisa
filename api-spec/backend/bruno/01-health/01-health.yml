@@ -1,0 +1,104 @@
+info:
+  name: Health Check
+  type: http
+  seq: 1
+  tags:
+    - 01-health
+http:
+  method: GET
+  url: "{{baseUrl}}/api/health"
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+examples:
+  - name: 200 OK (Semua Aktif)
+    description: "Backend, MySQL, ai-service, dan Groq LLM aktif."
+    request:
+      url: "{{baseUrl}}/api/health"
+      method: GET
+    response:
+      status: 200
+      statusText: OK
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": true,
+            "message": "Server backend berjalan normal.",
+            "data": {
+              "db": true,
+              "ai_service": true,
+              "llm": true
+            }
+          }
+  - name: 200 OK (AI Service Offline)
+    description: "Backend & MySQL hidup, tetapi ai-service belum dinyalakan."
+    request:
+      url: "{{baseUrl}}/api/health"
+      method: GET
+    response:
+      status: 200
+      statusText: OK
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": true,
+            "message": "Server backend berjalan; ai-service belum terhubung.",
+            "data": {
+              "db": true,
+              "ai_service": false,
+              "llm": false
+            }
+          }
+  - name: 503 Database Unavailable
+    description: MySQL tidak dapat dihubungi.
+    request:
+      url: "{{baseUrl}}/api/health"
+      method: GET
+    response:
+      status: 503
+      statusText: Service Unavailable
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Database MySQL sedang tidak tersedia.",
+            "code": "DATABASE_UNAVAILABLE"
+          }
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: 200
+    - expression: res.body.success
+      operator: eq
+      value: true
+docs: |-
+  ## Health Check
+  
+  - **Endpoint:** `GET /api/health`
+  - **Status Kontrak:** `SYNC_REQUIRED`
+  - **Autentikasi / Akses:** Publik
+  - **Referensi Proposal:** Gambar 1 (Arsitektur 3 Komponen)
+  
+  Memverifikasi kesehatan backend, ping MySQL, serta status `ai-service` tanpa memicu error bila `ai-service` sedang mati.
+  
+  ### Daftar Kode Response
+  | HTTP | Kode (`code`) | Keterangan |
+  |---|---|---|
+  | `200` | — | Backend, MySQL, ai-service, dan Groq LLM aktif. |
+  | `200` | — | Backend & MySQL hidup, tetapi ai-service belum dinyalakan. |
+  | `503` | `DATABASE_UNAVAILABLE` | MySQL tidak dapat dihubungi. |

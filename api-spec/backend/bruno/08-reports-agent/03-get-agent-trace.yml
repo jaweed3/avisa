@@ -1,0 +1,160 @@
+info:
+  name: Jejak Langkah Agen (Seragam)
+  type: http
+  seq: 3
+  tags:
+    - 08-reports-agent
+http:
+  method: GET
+  url: "{{baseUrl}}/api/agent/trace"
+  params:
+    - name: allocation_id
+      value: "{{allocationId}}"
+      type: query
+      disabled: true
+    - name: run_id
+      value: ""
+      type: query
+      disabled: true
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+examples:
+  - name: 200 OK (Dengan Run)
+    description: Jejak langkah agen berhasil dimuat.
+    request:
+      url: "{{baseUrl}}/api/agent/trace"
+      method: GET
+    response:
+      status: 200
+      statusText: OK
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": true,
+            "message": "Jejak langkah agen berhasil dimuat.",
+            "data": {
+              "run": {
+                "id": "b72a5710-2a4e-45dc-92b7-4a37cf55c92b",
+                "goal": "Cek supply pagi dan susun rencana alokasi draft.",
+                "status": "done",
+                "tasks": [
+                  {
+                    "label": "Susun rencana alokasi",
+                    "tool": "allocation.plan",
+                    "status": "done"
+                  }
+                ],
+                "created_at": "2026-12-30T07:35:00.000Z",
+                "finished_at": "2026-12-30T07:35:08.000Z"
+              },
+              "trace": [
+                {
+                  "id": "1f2b3c4d-1111-4444-8888-000000000001",
+                  "run_id": "b72a5710-2a4e-45dc-92b7-4a37cf55c92b",
+                  "allocation_id": "687f9fb6-7442-4401-9d30-14cd4def3768",
+                  "step": 1,
+                  "tool": "allocation.plan",
+                  "thinking": "Menyusun rencana alokasi berdasarkan kesegaran dan kapasitas mitra.",
+                  "input": {
+                    "batch_ids": [
+                      "2bd136e4-a772-43d2-9fb0-16c30717bb8f"
+                    ]
+                  },
+                  "output": "Draft alokasi berhasil dibuat.",
+                  "created_at": "2026-12-30T07:35:05.000Z"
+                }
+              ]
+            }
+          }
+  - name: 200 OK (Belum Ada Run)
+    description: Belum ada histori run agen.
+    request:
+      url: "{{baseUrl}}/api/agent/trace"
+      method: GET
+    response:
+      status: 200
+      statusText: OK
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": true,
+            "message": "Belum ada jejak run agen.",
+            "data": {
+              "run": null,
+              "trace": []
+            }
+          }
+  - name: 401 Unauthorized
+    description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+    request:
+      url: "{{baseUrl}}/api/agent/trace"
+      method: GET
+    response:
+      status: 401
+      statusText: Unauthorized
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Silakan login terlebih dahulu.",
+            "code": "UNAUTHENTICATED"
+          }
+  - name: 403 Forbidden (Role)
+    description: "Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1)."
+    request:
+      url: "{{baseUrl}}/api/agent/trace"
+      method: GET
+    response:
+      status: 403
+      statusText: Forbidden
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Akses ditolak: endpoint ini khusus pelelang.",
+            "code": "FORBIDDEN_ROLE"
+          }
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: 200
+    - expression: res.body.success
+      operator: eq
+      value: true
+docs: |-
+  ## Jejak Langkah Agen (Seragam)
+  
+  - **Endpoint:** `GET /api/agent/trace`
+  - **Status Kontrak:** `SYNC_REQUIRED`
+  - **Autentikasi / Akses:** Cookie Session (`pelelang`)
+  - **Referensi Proposal:** Gambar I.6 & Aturan #6 (`ARCHITECTURE.md`)
+  
+  Menyeragamkan inkonsistensi lama: baik dengan `?allocation_id=`, `?run_id=`, maupun tanpa filter, response **selalu** `{ run, trace }`.
+  
+  ### Daftar Kode Response
+  | HTTP | Kode (`code`) | Keterangan |
+  |---|---|---|
+  | `200` | — | Jejak langkah agen berhasil dimuat. |
+  | `200` | — | Belum ada histori run agen. |
+  | `401` | `UNAUTHENTICATED` | Cookie session Better Auth tidak ada atau sudah kedaluwarsa. |
+  | `403` | `FORBIDDEN_ROLE` | Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1). |

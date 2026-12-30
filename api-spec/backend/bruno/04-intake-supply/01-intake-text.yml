@@ -1,0 +1,261 @@
+info:
+  name: Intake Batch dari Teks
+  type: http
+  seq: 1
+  tags:
+    - 04-intake-supply
+http:
+  method: POST
+  url: "{{baseUrl}}/api/batches/intake"
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "text": "tongkol 120 kilo grade A, cakalang 45 kilo grade B, es menipis"
+      }
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+examples:
+  - name: 200 OK (LLM)
+    description: Hasil ekstraksi dari Groq LLM.
+    request:
+      url: "{{baseUrl}}/api/batches/intake"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "text": "tongkol 120 kilo grade A, cakalang 45 kilo grade B, es menipis"
+          }
+    response:
+      status: 200
+      statusText: OK
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": true,
+            "message": "Hasil ekstraksi batch siap diperiksa pelelang.",
+            "data": {
+              "batches": [
+                {
+                  "species": "tongkol",
+                  "kg": 120,
+                  "grade": "A",
+                  "ice": "aman"
+                },
+                {
+                  "species": "cakalang",
+                  "kg": 45,
+                  "grade": "B",
+                  "ice": "menipis"
+                }
+              ],
+              "warnings": [],
+              "source": "llm"
+            }
+          }
+  - name: 200 OK (Fallback Deterministik)
+    description: Hasil dari parser deterministik saat LLM_API_KEY kosong.
+    request:
+      url: "{{baseUrl}}/api/batches/intake"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "text": "tongkol 120 kilo grade A, cakalang 45 kilo grade B, es menipis"
+          }
+    response:
+      status: 200
+      statusText: OK
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": true,
+            "message": "Hasil ekstraksi dari mode cadangan deterministik.",
+            "data": {
+              "batches": [
+                {
+                  "species": "tongkol",
+                  "kg": 120,
+                  "grade": "A",
+                  "ice": "menipis"
+                },
+                {
+                  "species": "cakalang",
+                  "kg": 45,
+                  "grade": "B",
+                  "ice": "menipis"
+                }
+              ],
+              "warnings": [
+                "LLM tidak tersedia, cek angka sebelum konfirmasi."
+              ],
+              "source": "fallback"
+            }
+          }
+  - name: 400 Validation Error
+    description: Payload/parameter tidak lolos validasi skema.
+    request:
+      url: "{{baseUrl}}/api/batches/intake"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "text": "tongkol 120 kilo grade A, cakalang 45 kilo grade B, es menipis"
+          }
+    response:
+      status: 400
+      statusText: Bad Request
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Validasi gagal pada input yang dikirim.",
+            "code": "VALIDATION_ERROR",
+            "errors": [
+              {
+                "field": "text",
+                "message": "Teks intake wajib diisi."
+              }
+            ]
+          }
+  - name: 401 Unauthorized
+    description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+    request:
+      url: "{{baseUrl}}/api/batches/intake"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "text": "tongkol 120 kilo grade A, cakalang 45 kilo grade B, es menipis"
+          }
+    response:
+      status: 401
+      statusText: Unauthorized
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Silakan login terlebih dahulu.",
+            "code": "UNAUTHENTICATED"
+          }
+  - name: 403 Forbidden (Role)
+    description: "Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1)."
+    request:
+      url: "{{baseUrl}}/api/batches/intake"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "text": "tongkol 120 kilo grade A, cakalang 45 kilo grade B, es menipis"
+          }
+    response:
+      status: 403
+      statusText: Forbidden
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Akses ditolak: endpoint ini khusus pelelang.",
+            "code": "FORBIDDEN_ROLE"
+          }
+  - name: 503 AI Service Unavailable
+    description: "Layanan ai-service (:3001) sedang mati, timeout, atau tidak terjangkau."
+    request:
+      url: "{{baseUrl}}/api/batches/intake"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "text": "tongkol 120 kilo grade A, cakalang 45 kilo grade B, es menipis"
+          }
+    response:
+      status: 503
+      statusText: Service Unavailable
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "AI service tidak dapat dihubungi di http://localhost:3001. Pastikan ai-service sudah berjalan.",
+            "code": "AI_SERVICE_UNAVAILABLE"
+          }
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: 200
+    - expression: res.body.success
+      operator: eq
+      value: true
+docs: |-
+  ## Intake Batch dari Teks
+  
+  - **Endpoint:** `POST /api/batches/intake`
+  - **Status Kontrak:** `SYNC_REQUIRED`
+  - **Autentikasi / Akses:** Cookie Session (`pelelang`)
+  - **Referensi Proposal:** Fitur #1, Gambar I.2
+  
+  Backend meneruskan teks ke `ai-service` (`POST /intake/parse`). Hasilnya wajib dibaca ulang & dikoreksi pelelang sebelum memanggil `POST /api/batches`.
+  
+  ### Daftar Kode Response
+  | HTTP | Kode (`code`) | Keterangan |
+  |---|---|---|
+  | `200` | — | Hasil ekstraksi dari Groq LLM. |
+  | `200` | — | Hasil dari parser deterministik saat LLM_API_KEY kosong. |
+  | `400` | `VALIDATION_ERROR` | Payload/parameter tidak lolos validasi skema. |
+  | `401` | `UNAUTHENTICATED` | Cookie session Better Auth tidak ada atau sudah kedaluwarsa. |
+  | `403` | `FORBIDDEN_ROLE` | Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1). |
+  | `503` | `AI_SERVICE_UNAVAILABLE` | Layanan ai-service (:3001) sedang mati, timeout, atau tidak terjangkau. |

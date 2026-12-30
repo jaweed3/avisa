@@ -1,0 +1,390 @@
+info:
+  name: Jalankan Loop Agen
+  type: http
+  seq: 2
+  tags:
+    - 04-agent
+http:
+  method: POST
+  url: "{{baseUrl}}/agent/run"
+  headers:
+    - name: x-internal-key
+      value: "{{internalKey}}"
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "goal": "Cek supply pagi, cek kebutuhan mitra, lalu susun rencana alokasi draft.",
+        "role": "pelelang",
+        "actor_id": "3ef93fe4-9586-45e6-a278-b0293f9c182f",
+        "run_id": "b72a5710-2a4e-45dc-92b7-4a37cf55c92b",
+        "tasks": [
+          {
+            "label": "Cek supply hari ini",
+            "tool": "supply.list"
+          },
+          {
+            "label": "Cek kebutuhan mitra",
+            "tool": "demand.list"
+          },
+          {
+            "label": "Susun rencana alokasi",
+            "tool": "allocation.plan"
+          }
+        ]
+      }
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+examples:
+  - name: 200 OK (Selesai)
+    description: Seluruh tugas selesai dieksekusi oleh agen.
+    request:
+      url: "{{baseUrl}}/agent/run"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "goal": "Cek supply pagi, cek kebutuhan mitra, lalu susun rencana alokasi draft.",
+            "role": "pelelang",
+            "actor_id": "3ef93fe4-9586-45e6-a278-b0293f9c182f",
+            "run_id": "b72a5710-2a4e-45dc-92b7-4a37cf55c92b",
+            "tasks": [
+              {
+                "label": "Cek supply hari ini",
+                "tool": "supply.list"
+              },
+              {
+                "label": "Cek kebutuhan mitra",
+                "tool": "demand.list"
+              },
+              {
+                "label": "Susun rencana alokasi",
+                "tool": "allocation.plan"
+              }
+            ]
+          }
+    response:
+      status: 200
+      statusText: OK
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": true,
+            "message": "Orkestrasi agen selesai.",
+            "data": {
+              "run_id": "b72a5710-2a4e-45dc-92b7-4a37cf55c92b",
+              "steps": 3,
+              "text": "Semua tugas selesai: Cek supply hari ini, Cek kebutuhan mitra, Susun rencana alokasi.",
+              "source": "llm",
+              "tasks": [
+                {
+                  "label": "Cek supply hari ini",
+                  "tool": "supply.list",
+                  "status": "done"
+                },
+                {
+                  "label": "Cek kebutuhan mitra",
+                  "tool": "demand.list",
+                  "status": "done"
+                },
+                {
+                  "label": "Susun rencana alokasi",
+                  "tool": "allocation.plan",
+                  "status": "done"
+                }
+              ]
+            }
+          }
+  - name: 200 OK (Mode Fallback Tanpa Key)
+    description: LLM_API_KEY kosong sehingga tidak memanggil Groq.
+    request:
+      url: "{{baseUrl}}/agent/run"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "goal": "Cek supply pagi, cek kebutuhan mitra, lalu susun rencana alokasi draft.",
+            "role": "pelelang",
+            "actor_id": "3ef93fe4-9586-45e6-a278-b0293f9c182f",
+            "run_id": "b72a5710-2a4e-45dc-92b7-4a37cf55c92b",
+            "tasks": [
+              {
+                "label": "Cek supply hari ini",
+                "tool": "supply.list"
+              },
+              {
+                "label": "Cek kebutuhan mitra",
+                "tool": "demand.list"
+              },
+              {
+                "label": "Susun rencana alokasi",
+                "tool": "allocation.plan"
+              }
+            ]
+          }
+    response:
+      status: 200
+      statusText: OK
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": true,
+            "message": "LLM_API_KEY kosong; jalankan melalui alur deterministik.",
+            "data": {
+              "run_id": "b72a5710-2a4e-45dc-92b7-4a37cf55c92b",
+              "steps": 1,
+              "text": "LLM_API_KEY kosong di ai-service. Gunakan endpoint parsing deterministik atau isi LLM_API_KEY untuk orkestrasi penuh.",
+              "source": "fallback",
+              "tasks": [
+                {
+                  "label": "Cek supply hari ini",
+                  "tool": "supply.list",
+                  "status": "done"
+                },
+                {
+                  "label": "Cek kebutuhan mitra",
+                  "tool": "demand.list",
+                  "status": "done"
+                },
+                {
+                  "label": "Susun rencana alokasi",
+                  "tool": "allocation.plan",
+                  "status": "done"
+                }
+              ]
+            }
+          }
+  - name: 400 Validation Error
+    description: Payload tidak lolos validasi skema input.
+    request:
+      url: "{{baseUrl}}/agent/run"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "goal": "Cek supply pagi, cek kebutuhan mitra, lalu susun rencana alokasi draft.",
+            "role": "pelelang",
+            "actor_id": "3ef93fe4-9586-45e6-a278-b0293f9c182f",
+            "run_id": "b72a5710-2a4e-45dc-92b7-4a37cf55c92b",
+            "tasks": [
+              {
+                "label": "Cek supply hari ini",
+                "tool": "supply.list"
+              },
+              {
+                "label": "Cek kebutuhan mitra",
+                "tool": "demand.list"
+              },
+              {
+                "label": "Susun rencana alokasi",
+                "tool": "allocation.plan"
+              }
+            ]
+          }
+    response:
+      status: 400
+      statusText: Bad Request
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Validasi gagal pada input yang dikirim.",
+            "code": "VALIDATION_ERROR",
+            "errors": [
+              {
+                "field": "goal",
+                "message": "Field goal wajib diisi."
+              }
+            ]
+          }
+  - name: 403 Forbidden (Invalid Internal Key)
+    description: Header x-internal-key tidak sesuai dengan AI_SERVICE_KEY.
+    request:
+      url: "{{baseUrl}}/agent/run"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "goal": "Cek supply pagi, cek kebutuhan mitra, lalu susun rencana alokasi draft.",
+            "role": "pelelang",
+            "actor_id": "3ef93fe4-9586-45e6-a278-b0293f9c182f",
+            "run_id": "b72a5710-2a4e-45dc-92b7-4a37cf55c92b",
+            "tasks": [
+              {
+                "label": "Cek supply hari ini",
+                "tool": "supply.list"
+              },
+              {
+                "label": "Cek kebutuhan mitra",
+                "tool": "demand.list"
+              },
+              {
+                "label": "Susun rencana alokasi",
+                "tool": "allocation.plan"
+              }
+            ]
+          }
+    response:
+      status: 403
+      statusText: Forbidden
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Header x-internal-key tidak valid.",
+            "code": "INVALID_INTERNAL_KEY"
+          }
+  - name: 429 Rate Limited
+    description: Rate limit Groq terlampaui saat menjalankan loop agen.
+    request:
+      url: "{{baseUrl}}/agent/run"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "goal": "Cek supply pagi, cek kebutuhan mitra, lalu susun rencana alokasi draft.",
+            "role": "pelelang",
+            "actor_id": "3ef93fe4-9586-45e6-a278-b0293f9c182f",
+            "run_id": "b72a5710-2a4e-45dc-92b7-4a37cf55c92b",
+            "tasks": [
+              {
+                "label": "Cek supply hari ini",
+                "tool": "supply.list"
+              },
+              {
+                "label": "Cek kebutuhan mitra",
+                "tool": "demand.list"
+              },
+              {
+                "label": "Susun rencana alokasi",
+                "tool": "allocation.plan"
+              }
+            ]
+          }
+    response:
+      status: 429
+      statusText: Too Many Requests
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Kuota LLM tercapai saat menjalankan loop agen.",
+            "code": "LLM_RATE_LIMITED"
+          }
+  - name: 502 LLM Upstream Error
+    description: Provider LLM mengembalikan error atau gagal tool calling.
+    request:
+      url: "{{baseUrl}}/agent/run"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "goal": "Cek supply pagi, cek kebutuhan mitra, lalu susun rencana alokasi draft.",
+            "role": "pelelang",
+            "actor_id": "3ef93fe4-9586-45e6-a278-b0293f9c182f",
+            "run_id": "b72a5710-2a4e-45dc-92b7-4a37cf55c92b",
+            "tasks": [
+              {
+                "label": "Cek supply hari ini",
+                "tool": "supply.list"
+              },
+              {
+                "label": "Cek kebutuhan mitra",
+                "tool": "demand.list"
+              },
+              {
+                "label": "Susun rencana alokasi",
+                "tool": "allocation.plan"
+              }
+            ]
+          }
+    response:
+      status: 502
+      statusText: Bad Gateway
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Gagal berkomunikasi dengan provider LLM.",
+            "code": "LLM_UPSTREAM_ERROR"
+          }
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: 200
+    - expression: res.body.success
+      operator: eq
+      value: true
+docs: |-
+  ## Jalankan Loop Agen
+  
+  - **Endpoint:** `POST /agent/run`
+  - **Status Kontrak:** `SYNC_REQUIRED`
+  - **Autentikasi / Akses:** Internal (`x-internal-key`)
+  - **Referensi Proposal:** Gambar 1 (maks. 16 langkah) & Gambar I.6
+  
+  Menjalankan loop tool calling (maks. 16 langkah) tanpa akses langsung ke MySQL. Bila `LLM_API_KEY` kosong, mengembalikan mode cadangan deterministik yang jujur.
+  
+  ### Daftar Kode Response
+  | HTTP | Kode (`code`) | Keterangan |
+  |---|---|---|
+  | `200` | — | Seluruh tugas selesai dieksekusi oleh agen. |
+  | `200` | — | LLM_API_KEY kosong sehingga tidak memanggil Groq. |
+  | `400` | `VALIDATION_ERROR` | Payload tidak lolos validasi skema input. |
+  | `403` | `INVALID_INTERNAL_KEY` | Header x-internal-key tidak sesuai dengan AI_SERVICE_KEY. |
+  | `429` | `LLM_RATE_LIMITED` | Rate limit Groq terlampaui saat menjalankan loop agen. |
+  | `502` | `LLM_UPSTREAM_ERROR` | Provider LLM mengembalikan error atau gagal tool calling. |

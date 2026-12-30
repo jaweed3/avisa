@@ -1,0 +1,10 @@
+name: local
+variables:
+  - name: baseUrl
+    value: "http://localhost:3001"
+    enabled: true
+    description: URL AI Service lokal
+  - name: internalKey
+    value: ""
+    enabled: true
+    description: Isi sama dengan AI_SERVICE_KEY jika aktif

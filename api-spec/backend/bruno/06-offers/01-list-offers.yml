@@ -1,0 +1,101 @@
+info:
+  name: Daftar Penawaran
+  type: http
+  seq: 1
+  tags:
+    - 06-offers
+http:
+  method: GET
+  url: "{{baseUrl}}/api/offers"
+  params:
+    - name: partner_id
+      value: "{{partnerId}}"
+      type: query
+      disabled: true
+    - name: status
+      value: sent
+      type: query
+      disabled: true
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+examples:
+  - name: 200 OK
+    description: Daftar penawaran berhasil dimuat.
+    request:
+      url: "{{baseUrl}}/api/offers"
+      method: GET
+    response:
+      status: 200
+      statusText: OK
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": true,
+            "message": "Daftar penawaran berhasil dimuat.",
+            "data": {
+              "items": [
+                {
+                  "id": "c64d2da8-a885-47da-bab4-302a2c8b7371",
+                  "allocation_id": "687f9fb6-7442-4401-9d30-14cd4def3768",
+                  "batch_id": "2bd136e4-a772-43d2-9fb0-16c30717bb8f",
+                  "partner_id": "partner-resto-bahari",
+                  "kg": 60,
+                  "price_per_kg": 32000,
+                  "negotiated_price_per_kg": null,
+                  "negotiated_kg": null,
+                  "status": "sent",
+                  "deadline_at": "2026-12-30T08:06:00.000Z",
+                  "created_at": "2026-12-30T07:36:00.000Z"
+                }
+              ]
+            }
+          }
+  - name: 401 Unauthorized
+    description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+    request:
+      url: "{{baseUrl}}/api/offers"
+      method: GET
+    response:
+      status: 401
+      statusText: Unauthorized
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Silakan login terlebih dahulu.",
+            "code": "UNAUTHENTICATED"
+          }
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: 200
+    - expression: res.body.success
+      operator: eq
+      value: true
+docs: |-
+  ## Daftar Penawaran
+  
+  - **Endpoint:** `GET /api/offers`
+  - **Status Kontrak:** `SYNC_REQUIRED`
+  - **Autentikasi / Akses:** Cookie Session (`pelelang | mitra scoped`)
+  - **Referensi Proposal:** Fitur #4, Gambar I.4 & I.5
+  
+  Untuk role `mitra`, server selalu memaksa filter ke `session.user.partner_id` dan mengabaikan query `partner_id` dari klien.
+  
+  ### Daftar Kode Response
+  | HTTP | Kode (`code`) | Keterangan |
+  |---|---|---|
+  | `200` | — | Daftar penawaran berhasil dimuat. |
+  | `401` | `UNAUTHENTICATED` | Cookie session Better Auth tidak ada atau sudah kedaluwarsa. |

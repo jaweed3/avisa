@@ -1,0 +1,106 @@
+info:
+  name: Health Check AI Service
+  type: http
+  seq: 1
+  tags:
+    - 01-health
+http:
+  method: GET
+  url: "{{baseUrl}}/health"
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+examples:
+  - name: 200 OK (LLM Aktif)
+    description: AI Service aktif dengan Groq LLM_API_KEY terkonfigurasi.
+    request:
+      url: "{{baseUrl}}/health"
+      method: GET
+    response:
+      status: 200
+      statusText: OK
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": true,
+            "message": "AI service aktif.",
+            "data": {
+              "service": "ai-service",
+              "llm_available": true,
+              "model": "openai/gpt-oss-20b",
+              "stt_model": "whisper-large-v3-turbo"
+            }
+          }
+  - name: 200 OK (Mode Fallback)
+    description: AI Service aktif tanpa LLM_API_KEY; parser berjalan deterministik.
+    request:
+      url: "{{baseUrl}}/health"
+      method: GET
+    response:
+      status: 200
+      statusText: OK
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": true,
+            "message": "AI service aktif dalam mode cadangan deterministik.",
+            "data": {
+              "service": "ai-service",
+              "llm_available": false,
+              "model": "openai/gpt-oss-20b",
+              "stt_model": "whisper-large-v3-turbo"
+            }
+          }
+  - name: 500 Internal Error
+    description: Kesalahan internal tak terduga pada ai-service.
+    request:
+      url: "{{baseUrl}}/health"
+      method: GET
+    response:
+      status: 500
+      statusText: Internal Server Error
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Terjadi kesalahan internal pada ai-service.",
+            "code": "INTERNAL_ERROR"
+          }
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: 200
+    - expression: res.body.success
+      operator: eq
+      value: true
+docs: |-
+  ## Health Check AI Service
+  
+  - **Endpoint:** `GET /health`
+  - **Status Kontrak:** `SYNC_REQUIRED`
+  - **Autentikasi / Akses:** Publik
+  - **Referensi Proposal:** Gambar 1 & §D.3
+  
+  Memeriksa apakah `ai-service` aktif serta apakah kunci Groq (`LLM_API_KEY`) tersedia. Tanpa kunci API, service tetap sehat dan otomatis memakai mode cadangan deterministik.
+  
+  ### Daftar Kode Response
+  | HTTP | Kode (`code`) | Keterangan |
+  |---|---|---|
+  | `200` | — | AI Service aktif dengan Groq LLM_API_KEY terkonfigurasi. |
+  | `200` | — | AI Service aktif tanpa LLM_API_KEY; parser berjalan deterministik. |
+  | `500` | `INTERNAL_ERROR` | Kesalahan internal tak terduga pada ai-service. |

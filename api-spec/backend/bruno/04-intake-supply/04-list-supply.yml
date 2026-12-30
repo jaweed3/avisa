@@ -1,0 +1,115 @@
+info:
+  name: Papan Supply Hari Ini
+  type: http
+  seq: 4
+  tags:
+    - 04-intake-supply
+http:
+  method: GET
+  url: "{{baseUrl}}/api/supply"
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+examples:
+  - name: 200 OK
+    description: Supply hari ini beserta sisa kg dan urgensi kesegaran.
+    request:
+      url: "{{baseUrl}}/api/supply"
+      method: GET
+    response:
+      status: 200
+      statusText: OK
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": true,
+            "message": "Daftar supply hari ini berhasil dimuat.",
+            "data": {
+              "items": [
+                {
+                  "batch": {
+                    "id": "2bd136e4-a772-43d2-9fb0-16c30717bb8f",
+                    "species": "tongkol",
+                    "kg": 120,
+                    "grade": "A",
+                    "ice": "aman",
+                    "status": "confirmed",
+                    "ask_price_per_kg": null,
+                    "landed_at": "2026-12-30T07:35:29.000Z"
+                  },
+                  "allocated_kg": 0,
+                  "remaining_kg": 120,
+                  "freshness_minutes_left": 360,
+                  "urgency": "aman"
+                }
+              ]
+            }
+          }
+  - name: 401 Unauthorized
+    description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+    request:
+      url: "{{baseUrl}}/api/supply"
+      method: GET
+    response:
+      status: 401
+      statusText: Unauthorized
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Silakan login terlebih dahulu.",
+            "code": "UNAUTHENTICATED"
+          }
+  - name: 403 Forbidden (Role)
+    description: "Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1)."
+    request:
+      url: "{{baseUrl}}/api/supply"
+      method: GET
+    response:
+      status: 403
+      statusText: Forbidden
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Akses ditolak: endpoint ini khusus pelelang.",
+            "code": "FORBIDDEN_ROLE"
+          }
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: 200
+    - expression: res.body.success
+      operator: eq
+      value: true
+docs: |-
+  ## Papan Supply Hari Ini
+  
+  - **Endpoint:** `GET /api/supply`
+  - **Status Kontrak:** `SYNC_REQUIRED`
+  - **Autentikasi / Akses:** Cookie Session (`pelelang`)
+  - **Referensi Proposal:** Fitur #2, Gambar I.1, Tool `supply.list`
+  
+  Menambahkan `freshness_minutes_left` dan `urgency` yang dihitung deterministik dari domain (`freshness.ts`) agar FE tidak menduplikasi rumus kesegaran.
+  
+  ### Daftar Kode Response
+  | HTTP | Kode (`code`) | Keterangan |
+  |---|---|---|
+  | `200` | — | Supply hari ini beserta sisa kg dan urgensi kesegaran. |
+  | `401` | `UNAUTHENTICATED` | Cookie session Better Auth tidak ada atau sudah kedaluwarsa. |
+  | `403` | `FORBIDDEN_ROLE` | Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1). |
