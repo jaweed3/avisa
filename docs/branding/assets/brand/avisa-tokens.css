@@ -1,0 +1,15 @@
+/* =========================================================
+   AVISA — Official Design Tokens (Ocean & Teal Theme)
+   ========================================================= */
+:root {
+  --eb-sky-mist: #E2F3FC;
+  --eb-sky-horizon: #B9E2F5;
+  --eb-ocean-bright: #1674B8;
+  --eb-marine-core: #0B4F8A;
+  --eb-deep-navy: #062C56;
+  --eb-abyss: #041A36;
+  --eb-lagoon-teal: #0D9B9E;
+  --eb-teal-bright: #16B8B3;
+  --eb-lock-green: #57B956;
+  --eb-urgency-coral: #EA5D4A;
+}
