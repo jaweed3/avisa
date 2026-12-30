@@ -7,7 +7,7 @@ import { StatusBadge } from "../components/ui/StatusBadge";
 import { api, extractApiError } from "../lib/api";
 import type { BatchInput, Grade, Ice, IntakeResponse } from "../types/api";
 
-const DEMO_PROMPT = "120 kg tongkol grade A es aman, 45 kg cakalang grade B es menipis";
+const DEMO_PROMPT = "tongkol 120 kilo grade A, cakalang 45 kilo grade B, es aman";
 
 export function IntakePage() {
   const [text, setText] = useState(DEMO_PROMPT);
@@ -105,7 +105,7 @@ export function IntakePage() {
           rows={3}
           value={text}
           onChange={(e) => setText(e.target.value)}
-          placeholder="Contoh: 120 kg tongkol grade A es aman, 45 kg cakalang grade B es menipis"
+          placeholder="Contoh: tongkol 120 kilo grade A, cakalang 45 kilo grade B, es aman"
           className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-ocean-600 focus:outline-none focus:ring-2 focus:ring-ocean-100"
         />
         <div className="mt-3 flex flex-wrap items-center gap-3">
