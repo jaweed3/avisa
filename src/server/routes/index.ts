@@ -8,9 +8,11 @@ import { getAgentLog, listTrace } from "../../modules/agent-log/service";
 import {
   approveAllocation,
   confirmBatches,
+  listSupply,
   planAllocation,
 } from "../../modules/allocation/service";
 import { listDeals, settleDeal } from "../../modules/deals/service";
+import { listDemandBoard, savePartnerDemand } from "../../modules/demand/service";
 import { parseIntake } from "../../modules/intake/service";
 import { offerOutcomeMessage } from "../../modules/offers/outcome";
 import { expireOffers, listOffers, respondOffer } from "../../modules/offers/service";
@@ -19,6 +21,7 @@ import { dailyReport } from "../../modules/reporting/service";
 import { AppError } from "../../shared/errors";
 import {
   confirmBatchesSchema,
+  demandInputSchema,
   intakeSchema,
   planSchema,
   respondSchema,
@@ -49,6 +52,11 @@ export const routes = new Elysia()
   })
   .post("/api/batches", async ({ body }) => ({
     batches: await confirmBatches(confirmBatchesSchema.parse(body).batches),
+  }))
+  .get("/api/supply", async () => ({ items: await listSupply() }))
+  .get("/api/demands", async () => ({ items: await listDemandBoard() }))
+  .post("/api/demands", async ({ body }) => ({
+    demand: await savePartnerDemand(demandInputSchema.parse(body)),
   }))
   .post("/api/allocations/plan", async ({ body }) => ({
     allocation: await planAllocation(planSchema.parse(body).batchIds),

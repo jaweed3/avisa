@@ -6,7 +6,8 @@ import { obj } from "./schema";
 export const allocationTools: AnyTool[] = [
   defineTool({
     name: "allocation.plan",
-    description: "Susun rencana alokasi draft dari batch terkonfirmasi, belum terkirim.",
+    description:
+      "Susun rencana alokasi draft dari batch terkonfirmasi dengan mempertimbangkan kebutuhan dan kapasitas harian mitra, belum terkirim.",
     input: z.object({ batchIds: z.array(z.string()).min(1) }),
     parameters: obj({ batchIds: { type: "array", items: { type: "string" } } }, ["batchIds"]),
     permission: "pelelang",
