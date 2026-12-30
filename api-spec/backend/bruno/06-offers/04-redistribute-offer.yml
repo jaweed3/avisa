@@ -1,0 +1,181 @@
+info:
+  name: "Redistribusi Manual [PLANNED]"
+  type: http
+  seq: 4
+  tags:
+    - 06-offers
+http:
+  method: POST
+  url: "{{baseUrl}}/api/offers/{{offerId}}/redistribute"
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: "{}"
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+examples:
+  - name: 200 OK (Dialihkan)
+    description: Jatah berhasil dialihkan ke mitra alternatif.
+    request:
+      url: "{{baseUrl}}/api/offers/{{offerId}}/redistribute"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: "{}"
+    response:
+      status: 200
+      statusText: OK
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": true,
+            "message": "Stok berhasil dialihkan ke mitra alternatif.",
+            "data": {
+              "redistributed": {
+                "id": "911b20aa-8d91-422c-a6bb-30aa22ff1111",
+                "partner_id": "partner-umkm-sambal",
+                "partner_name": "UMKM Sambal",
+                "kg": 45,
+                "price_per_kg": 10000,
+                "status": "sent"
+              }
+            }
+          }
+  - name: 401 Unauthorized
+    description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+    request:
+      url: "{{baseUrl}}/api/offers/{{offerId}}/redistribute"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: "{}"
+    response:
+      status: 401
+      statusText: Unauthorized
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Silakan login terlebih dahulu.",
+            "code": "UNAUTHENTICATED"
+          }
+  - name: 403 Forbidden (Role)
+    description: "Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1)."
+    request:
+      url: "{{baseUrl}}/api/offers/{{offerId}}/redistribute"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: "{}"
+    response:
+      status: 403
+      statusText: Forbidden
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Akses ditolak: endpoint ini khusus pelelang.",
+            "code": "FORBIDDEN_ROLE"
+          }
+  - name: 404 Offer Not Found
+    description: ID penawaran tidak ditemukan.
+    request:
+      url: "{{baseUrl}}/api/offers/{{offerId}}/redistribute"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: "{}"
+    response:
+      status: 404
+      statusText: Not Found
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Penawaran tidak ditemukan.",
+            "code": "OFFER_NOT_FOUND"
+          }
+  - name: 409 Approval Gate Locked
+    description: "Redistribusi ditolak bila alokasi induk belum approved (Guardrail #2)."
+    request:
+      url: "{{baseUrl}}/api/offers/{{offerId}}/redistribute"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: "{}"
+    response:
+      status: 409
+      statusText: Conflict
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Approval gate: alokasi belum disetujui pelelang.",
+            "code": "APPROVAL_GATE_LOCKED"
+          }
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: 200
+    - expression: res.body.success
+      operator: eq
+      value: true
+docs: |-
+  ## Redistribusi Manual [PLANNED]
+  
+  - **Endpoint:** `POST /api/offers/{id}/redistribute`
+  - **Status Kontrak:** `PLANNED`
+  - **Autentikasi / Akses:** Cookie Session (`pelelang`)
+  - **Referensi Proposal:** Tool #8 `offers.redistribute` & §D.2
+  
+  Menutup padanan HTTP eksplisit untuk tool `offers.redistribute`. Wajib ditolak bila alokasi induknya belum `approved` (`409 APPROVAL_GATE_LOCKED`).
+  
+  ### Daftar Kode Response
+  | HTTP | Kode (`code`) | Keterangan |
+  |---|---|---|
+  | `200` | — | Jatah berhasil dialihkan ke mitra alternatif. |
+  | `401` | `UNAUTHENTICATED` | Cookie session Better Auth tidak ada atau sudah kedaluwarsa. |
+  | `403` | `FORBIDDEN_ROLE` | Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1). |
+  | `404` | `OFFER_NOT_FOUND` | ID penawaran tidak ditemukan. |
+  | `409` | `APPROVAL_GATE_LOCKED` | Redistribusi ditolak bila alokasi induk belum approved (Guardrail #2). |

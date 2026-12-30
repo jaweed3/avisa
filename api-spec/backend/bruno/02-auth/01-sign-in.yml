@@ -1,0 +1,155 @@
+info:
+  name: Login Email (Better Auth)
+  type: http
+  seq: 1
+  tags:
+    - 02-auth
+http:
+  method: POST
+  url: "{{baseUrl}}/api/auth/sign-in/email"
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "email": "{{demoEmail}}",
+        "password": "{{demoPassword}}"
+      }
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+examples:
+  - name: 200 OK (Pelelang)
+    description: Login berhasil sebagai pelelang.
+    request:
+      url: "{{baseUrl}}/api/auth/sign-in/email"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "email": "{{demoEmail}}",
+            "password": "{{demoPassword}}"
+          }
+    response:
+      status: 200
+      statusText: OK
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "redirect": false,
+            "token": "9jIK5PuUtjj3MGO8LYKQYXxC2mPq2Lop",
+            "user": {
+              "id": "3ef93fe4-9586-45e6-a278-b0293f9c182f",
+              "name": "Pelelang TPI Demo",
+              "email": "pelelang@avisa.demo",
+              "emailVerified": true,
+              "image": null,
+              "role": "pelelang",
+              "partnerId": null,
+              "createdAt": "2026-12-30T07:33:01.000Z",
+              "updatedAt": "2026-12-30T07:35:29.000Z"
+            }
+          }
+  - name: 200 OK (Mitra)
+    description: Login berhasil sebagai mitra Resto Bahari.
+    request:
+      url: "{{baseUrl}}/api/auth/sign-in/email"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "email": "{{demoEmail}}",
+            "password": "{{demoPassword}}"
+          }
+    response:
+      status: 200
+      statusText: OK
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "redirect": false,
+            "token": "UonhTCjFh0vTng91EtcjTQ3kJNgA9xE2",
+            "user": {
+              "id": "97c999e4-2976-439b-99b9-a6b260b6e0bb",
+              "name": "Resto Bahari",
+              "email": "bahari@avisa.demo",
+              "emailVerified": true,
+              "image": null,
+              "role": "mitra",
+              "partnerId": "partner-resto-bahari",
+              "createdAt": "2026-12-30T07:33:01.000Z",
+              "updatedAt": "2026-12-30T07:35:29.000Z"
+            }
+          }
+  - name: 401 Invalid Credentials
+    description: Email atau kata sandi salah (format native Better Auth).
+    request:
+      url: "{{baseUrl}}/api/auth/sign-in/email"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "email": "{{demoEmail}}",
+            "password": "{{demoPassword}}"
+          }
+    response:
+      status: 401
+      statusText: Unauthorized
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "code": "INVALID_EMAIL_OR_PASSWORD",
+            "message": "Invalid email or password"
+          }
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: 200
+    - expression: res.body.user.email
+      operator: isDefined
+      value: true
+docs: |-
+  ## Login Email (Better Auth)
+  
+  - **Endpoint:** `POST /api/auth/sign-in/email`
+  - **Status Kontrak:** `NATIVE_PROTOCOL`
+  - **Autentikasi / Akses:** Publik
+  - **Referensi Proposal:** §D.1 Autentikasi Better Auth
+  
+  Mengikuti kontrak native **Better Auth** (bukan envelope `{ success, data }`). Cookie `HttpOnly` disimpan otomatis oleh browser/Bruno.
+  
+  ### Daftar Kode Response
+  | HTTP | Kode (`code`) | Keterangan |
+  |---|---|---|
+  | `200` | — | Login berhasil sebagai pelelang. |
+  | `200` | — | Login berhasil sebagai mitra Resto Bahari. |
+  | `401` | `INVALID_EMAIL_OR_PASSWORD` | Email atau kata sandi salah (format native Better Auth). |

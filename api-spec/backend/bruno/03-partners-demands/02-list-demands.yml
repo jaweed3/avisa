@@ -1,0 +1,93 @@
+info:
+  name: Papan Kebutuhan Harian Mitra
+  type: http
+  seq: 2
+  tags:
+    - 03-partners-demands
+http:
+  method: GET
+  url: "{{baseUrl}}/api/demands"
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+examples:
+  - name: 200 OK (Pelelang Semua Mitra)
+    description: Seluruh demand harian mitra beserta sisa pemenuhan.
+    request:
+      url: "{{baseUrl}}/api/demands"
+      method: GET
+    response:
+      status: 200
+      statusText: OK
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": true,
+            "message": "Papan kebutuhan mitra berhasil dimuat.",
+            "data": {
+              "items": [
+                {
+                  "demand": {
+                    "id": "0a21c390-1c1a-47a1-94da-b7e8aa123001",
+                    "partner_id": "partner-resto-bahari",
+                    "species": null,
+                    "grade": "A",
+                    "kg_per_day": 60,
+                    "max_price_per_kg": 32000,
+                    "active": true
+                  },
+                  "partner_name": "Resto Bahari",
+                  "capacity_free_kg": 60,
+                  "remaining_demand_kg": 60
+                }
+              ]
+            }
+          }
+  - name: 401 Unauthorized
+    description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+    request:
+      url: "{{baseUrl}}/api/demands"
+      method: GET
+    response:
+      status: 401
+      statusText: Unauthorized
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Silakan login terlebih dahulu.",
+            "code": "UNAUTHENTICATED"
+          }
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: 200
+    - expression: res.body.success
+      operator: eq
+      value: true
+docs: |-
+  ## Papan Kebutuhan Harian Mitra
+  
+  - **Endpoint:** `GET /api/demands`
+  - **Status Kontrak:** `SYNC_REQUIRED`
+  - **Autentikasi / Akses:** Cookie Session (`pelelang | mitra scoped`)
+  - **Referensi Proposal:** Fitur #2 & Tool `demand.list`
+  
+  Untuk role `mitra`, server wajib menyaring hanya baris milik `session.user.partner_id`.
+  
+  ### Daftar Kode Response
+  | HTTP | Kode (`code`) | Keterangan |
+  |---|---|---|
+  | `200` | — | Seluruh demand harian mitra beserta sisa pemenuhan. |
+  | `401` | `UNAUTHENTICATED` | Cookie session Better Auth tidak ada atau sudah kedaluwarsa. |

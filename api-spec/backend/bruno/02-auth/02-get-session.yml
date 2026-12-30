@@ -1,0 +1,97 @@
+info:
+  name: Get Session
+  type: http
+  seq: 2
+  tags:
+    - 02-auth
+http:
+  method: GET
+  url: "{{baseUrl}}/api/auth/get-session"
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+examples:
+  - name: 200 OK (Authenticated Pelelang)
+    description: Sesi aktif ditemukan.
+    request:
+      url: "{{baseUrl}}/api/auth/get-session"
+      method: GET
+    response:
+      status: 200
+      statusText: OK
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "session": {
+              "id": "r02IvZmtJgrg1iZy8RpIIskIkewZhH3S",
+              "userId": "3ef93fe4-9586-45e6-a278-b0293f9c182f",
+              "expiresAt": "2027-01-06T07:35:29.000Z",
+              "token": "9jIK5PuUtjj3MGO8LYKQYXxC2mPq2Lop"
+            },
+            "user": {
+              "id": "3ef93fe4-9586-45e6-a278-b0293f9c182f",
+              "name": "Pelelang TPI Demo",
+              "email": "pelelang@avisa.demo",
+              "role": "pelelang",
+              "partnerId": null
+            }
+          }
+  - name: 200 OK (Unauthenticated)
+    description: Tidak ada cookie session aktif.
+    request:
+      url: "{{baseUrl}}/api/auth/get-session"
+      method: GET
+    response:
+      status: 200
+      statusText: OK
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: "null"
+  - name: 400 Invalid Origin
+    description: Origin request tidak masuk daftar trustedOrigins.
+    request:
+      url: "{{baseUrl}}/api/auth/get-session"
+      method: GET
+    response:
+      status: 400
+      statusText: Bad Request
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "code": "INVALID_ORIGIN",
+            "message": "Invalid origin"
+          }
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: 200
+docs: |-
+  ## Get Session
+  
+  - **Endpoint:** `GET /api/auth/get-session`
+  - **Status Kontrak:** `NATIVE_PROTOCOL`
+  - **Autentikasi / Akses:** Publik / Cookie Session
+  - **Referensi Proposal:** §D.1 Autentikasi Better Auth
+  
+  Format native Better Auth. Mengembalikan `null` dengan HTTP `200` bila belum login.
+  
+  ### Daftar Kode Response
+  | HTTP | Kode (`code`) | Keterangan |
+  |---|---|---|
+  | `200` | — | Sesi aktif ditemukan. |
+  | `200` | — | Tidak ada cookie session aktif. |
+  | `400` | `INVALID_ORIGIN` | Origin request tidak masuk daftar trustedOrigins. |

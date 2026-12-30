@@ -1,0 +1,134 @@
+info:
+  name: Proses Penawaran Kedaluwarsa
+  type: http
+  seq: 3
+  tags:
+    - 06-offers
+http:
+  method: POST
+  url: "{{baseUrl}}/api/offers/expire"
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: "{}"
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+examples:
+  - name: 200 OK
+    description: Daftar offer yang ditandai kedaluwarsa beserta hasil redistribusinya.
+    request:
+      url: "{{baseUrl}}/api/offers/expire"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: "{}"
+    response:
+      status: 200
+      statusText: OK
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": true,
+            "message": "Proses kedaluwarsa penawaran selesai.",
+            "data": {
+              "items": [
+                {
+                  "expired_offer_id": "c64d2da8-a885-47da-bab4-302a2c8b7371",
+                  "redistributed": {
+                    "id": "911b20aa-8d91-422c-a6bb-30aa22ff1111",
+                    "partner_id": "partner-resto-layar",
+                    "partner_name": "Resto Layar",
+                    "kg": 60,
+                    "price_per_kg": 30000,
+                    "status": "sent"
+                  }
+                }
+              ]
+            }
+          }
+  - name: 401 Unauthorized
+    description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+    request:
+      url: "{{baseUrl}}/api/offers/expire"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: "{}"
+    response:
+      status: 401
+      statusText: Unauthorized
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Silakan login terlebih dahulu.",
+            "code": "UNAUTHENTICATED"
+          }
+  - name: 403 Forbidden (Role)
+    description: "Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1)."
+    request:
+      url: "{{baseUrl}}/api/offers/expire"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: "{}"
+    response:
+      status: 403
+      statusText: Forbidden
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Akses ditolak: endpoint ini khusus pelelang.",
+            "code": "FORBIDDEN_ROLE"
+          }
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: 200
+    - expression: res.body.success
+      operator: eq
+      value: true
+docs: |-
+  ## Proses Penawaran Kedaluwarsa
+  
+  - **Endpoint:** `POST /api/offers/expire`
+  - **Status Kontrak:** `SYNC_REQUIRED`
+  - **Autentikasi / Akses:** Cookie Session (`pelelang`)
+  - **Referensi Proposal:** Fitur #4, Tool `offers.expire`
+  
+  Memicu siklus yang sama dengan scheduler latar: menandai offer melewati `deadline_at` sebagai `expired` dan mengalihkan stok ke mitra berikutnya.
+  
+  ### Daftar Kode Response
+  | HTTP | Kode (`code`) | Keterangan |
+  |---|---|---|
+  | `200` | — | Daftar offer yang ditandai kedaluwarsa beserta hasil redistribusinya. |
+  | `401` | `UNAUTHENTICATED` | Cookie session Better Auth tidak ada atau sudah kedaluwarsa. |
+  | `403` | `FORBIDDEN_ROLE` | Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1). |

@@ -1,0 +1,88 @@
+info:
+  name: Logout (Sign Out)
+  type: http
+  seq: 3
+  tags:
+    - 02-auth
+http:
+  method: POST
+  url: "{{baseUrl}}/api/auth/sign-out"
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: "{}"
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+examples:
+  - name: 200 OK
+    description: Logout berhasil.
+    request:
+      url: "{{baseUrl}}/api/auth/sign-out"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: "{}"
+    response:
+      status: 200
+      statusText: OK
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": true
+          }
+  - name: 401 Unauthorized
+    description: Tidak ada sesi aktif untuk diakhiri.
+    request:
+      url: "{{baseUrl}}/api/auth/sign-out"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: "{}"
+    response:
+      status: 401
+      statusText: Unauthorized
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "code": "UNAUTHORIZED",
+            "message": "Unauthorized"
+          }
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: 200
+docs: |-
+  ## Logout (Sign Out)
+  
+  - **Endpoint:** `POST /api/auth/sign-out`
+  - **Status Kontrak:** `NATIVE_PROTOCOL`
+  - **Autentikasi / Akses:** Cookie Session
+  - **Referensi Proposal:** §D.1 Autentikasi Better Auth
+  
+  Mengakhiri sesi Better Auth aktif (format native Better Auth).
+  
+  ### Daftar Kode Response
+  | HTTP | Kode (`code`) | Keterangan |
+  |---|---|---|
+  | `200` | — | Logout berhasil. |
+  | `401` | `UNAUTHORIZED` | Tidak ada sesi aktif untuk diakhiri. |

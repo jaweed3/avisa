@@ -1,0 +1,284 @@
+info:
+  name: "Selesaikan Transaksi (Timbang Aktual & Pelunasan)"
+  type: http
+  seq: 2
+  tags:
+    - 07-deals
+http:
+  method: POST
+  url: "{{baseUrl}}/api/deals/{{dealId}}/settle"
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "actual_kg": 58.5,
+        "paid_amount": 1872000
+      }
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+examples:
+  - name: 200 OK (Selisih Timbang + Lunas)
+    description: Transaksi ditutup dengan berat timbang aktual 58.5 kg.
+    request:
+      url: "{{baseUrl}}/api/deals/{{dealId}}/settle"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "actual_kg": 58.5,
+            "paid_amount": 1872000
+          }
+    response:
+      status: 200
+      statusText: OK
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": true,
+            "message": "Transaksi berhasil diselesaikan.",
+            "data": {
+              "deal": {
+                "id": "575f20f2-54f8-4051-808a-be78970b9d14",
+                "status": "settled",
+                "kg": 60,
+                "actual_kg": 58.5,
+                "price_per_kg": 32000,
+                "receivable": 1872000,
+                "paid_amount": 1872000,
+                "outstanding": 0
+              }
+            }
+          }
+  - name: "200 OK (Batal Ambil actual_kg: 0)"
+    description: Mitra batal mengambil; piutang dikoreksi menjadi 0.
+    request:
+      url: "{{baseUrl}}/api/deals/{{dealId}}/settle"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "actual_kg": 58.5,
+            "paid_amount": 1872000
+          }
+    response:
+      status: 200
+      statusText: OK
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": true,
+            "message": "Transaksi ditutup sebagai batal ambil.",
+            "data": {
+              "deal": {
+                "id": "575f20f2-54f8-4051-808a-be78970b9d14",
+                "status": "settled",
+                "kg": 60,
+                "actual_kg": 0,
+                "price_per_kg": 32000,
+                "receivable": 0,
+                "paid_amount": 0,
+                "outstanding": 0
+              }
+            }
+          }
+  - name: 400 Validation Error
+    description: Payload/parameter tidak lolos validasi skema.
+    request:
+      url: "{{baseUrl}}/api/deals/{{dealId}}/settle"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "actual_kg": 58.5,
+            "paid_amount": 1872000
+          }
+    response:
+      status: 400
+      statusText: Bad Request
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Validasi gagal pada input yang dikirim.",
+            "code": "VALIDATION_ERROR",
+            "errors": [
+              {
+                "field": "actual_kg",
+                "message": "Berat aktual tidak boleh negatif."
+              }
+            ]
+          }
+  - name: 401 Unauthorized
+    description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+    request:
+      url: "{{baseUrl}}/api/deals/{{dealId}}/settle"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "actual_kg": 58.5,
+            "paid_amount": 1872000
+          }
+    response:
+      status: 401
+      statusText: Unauthorized
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Silakan login terlebih dahulu.",
+            "code": "UNAUTHENTICATED"
+          }
+  - name: 403 Forbidden (Role)
+    description: "Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1)."
+    request:
+      url: "{{baseUrl}}/api/deals/{{dealId}}/settle"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "actual_kg": 58.5,
+            "paid_amount": 1872000
+          }
+    response:
+      status: 403
+      statusText: Forbidden
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Akses ditolak: endpoint ini khusus pelelang.",
+            "code": "FORBIDDEN_ROLE"
+          }
+  - name: 404 Deal Not Found
+    description: ID transaksi tidak ditemukan.
+    request:
+      url: "{{baseUrl}}/api/deals/{{dealId}}/settle"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "actual_kg": 58.5,
+            "paid_amount": 1872000
+          }
+    response:
+      status: 404
+      statusText: Not Found
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Deal tidak ditemukan.",
+            "code": "DEAL_NOT_FOUND"
+          }
+  - name: 409 Deal Already Settled
+    description: Transaksi sudah pernah di-settle sebelumnya.
+    request:
+      url: "{{baseUrl}}/api/deals/{{dealId}}/settle"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "actual_kg": 58.5,
+            "paid_amount": 1872000
+          }
+    response:
+      status: 409
+      statusText: Conflict
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Deal berstatus settled, tidak bisa settle ulang.",
+            "code": "DEAL_ALREADY_SETTLED"
+          }
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: 200
+    - expression: res.body.data.deal.status
+      operator: eq
+      value: settled
+docs: |-
+  ## Selesaikan Transaksi (Timbang Aktual & Pelunasan)
+  
+  - **Endpoint:** `POST /api/deals/{id}/settle`
+  - **Status Kontrak:** `SYNC_REQUIRED`
+  - **Autentikasi / Akses:** Cookie Session (`pelelang`)
+  - **Referensi Proposal:** Fitur #5, Gambar 2, Tool `deals.settle`
+  
+  Mengoreksi piutang berdasarkan `actual_kg * price_per_kg`. `actual_kg: 0` menandakan batal ambil.
+  
+  ### Daftar Kode Response
+  | HTTP | Kode (`code`) | Keterangan |
+  |---|---|---|
+  | `200` | — | Transaksi ditutup dengan berat timbang aktual 58.5 kg. |
+  | `200` | — | Mitra batal mengambil; piutang dikoreksi menjadi 0. |
+  | `400` | `VALIDATION_ERROR` | Payload/parameter tidak lolos validasi skema. |
+  | `401` | `UNAUTHENTICATED` | Cookie session Better Auth tidak ada atau sudah kedaluwarsa. |
+  | `403` | `FORBIDDEN_ROLE` | Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1). |
+  | `404` | `DEAL_NOT_FOUND` | ID transaksi tidak ditemukan. |
+  | `409` | `DEAL_ALREADY_SETTLED` | Transaksi sudah pernah di-settle sebelumnya. |

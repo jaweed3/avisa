@@ -1,0 +1,417 @@
+info:
+  name: Respons Penawaran (Accept / Reject / Negotiate)
+  type: http
+  seq: 2
+  tags:
+    - 06-offers
+http:
+  method: POST
+  url: "{{baseUrl}}/api/offers/{{offerId}}/respond"
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "action": "negotiate",
+        "price_per_kg": 20000,
+        "kg": 60
+      }
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+examples:
+  - name: "200 OK (Accept -> Deal Locked)"
+    description: Stok terkunci atomik di InnoDB (FOR UPDATE) dan piutang tercatat.
+    request:
+      url: "{{baseUrl}}/api/offers/{{offerId}}/respond"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "action": "accept"
+          }
+    response:
+      status: 200
+      statusText: OK
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": true,
+            "message": "Penawaran diterima dan transaksi dikunci.",
+            "data": {
+              "offer": {
+                "id": "c64d2da8-a885-47da-bab4-302a2c8b7371",
+                "status": "accepted"
+              },
+              "deal": {
+                "id": "575f20f2-54f8-4051-808a-be78970b9d14",
+                "offer_id": "c64d2da8-a885-47da-bab4-302a2c8b7371",
+                "batch_id": "2bd136e4-a772-43d2-9fb0-16c30717bb8f",
+                "partner_id": "partner-resto-bahari",
+                "kg": 60,
+                "price_per_kg": 32000,
+                "receivable": 1920000,
+                "paid_amount": 0,
+                "status": "locked"
+              },
+              "next": "Siap, terima kasih. Transaksi sudah kami catat.",
+              "redistributed": null
+            }
+          }
+  - name: "200 OK (Negotiate Dalam Batas -> Deal Locked)"
+    description: Harga nego berada di atas lantai izin sehingga langsung dikunci menjadi deal.
+    request:
+      url: "{{baseUrl}}/api/offers/{{offerId}}/respond"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "action": "negotiate",
+            "price_per_kg": 29500,
+            "kg": 60
+          }
+    response:
+      status: 200
+      statusText: OK
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": true,
+            "message": "Negosiasi disetujui otomatis dalam batas izin dan transaksi dikunci.",
+            "data": {
+              "offer": {
+                "id": "c64d2da8-a885-47da-bab4-302a2c8b7371",
+                "status": "accepted"
+              },
+              "deal": {
+                "id": "575f20f2-54f8-4051-808a-be78970b9d14",
+                "offer_id": "c64d2da8-a885-47da-bab4-302a2c8b7371",
+                "batch_id": "2bd136e4-a772-43d2-9fb0-16c30717bb8f",
+                "partner_id": "partner-resto-bahari",
+                "kg": 60,
+                "price_per_kg": 29500,
+                "receivable": 1770000,
+                "paid_amount": 0,
+                "status": "locked"
+              },
+              "next": "Deal Rp29.500/kg sudah kami catat.",
+              "redistributed": null
+            }
+          }
+  - name: "200 OK (Negotiate di Luar Batas -> Eskalasi)"
+    description: Harga di bawah lantai izin; tidak ada deal sampai pelelang approve.
+    request:
+      url: "{{baseUrl}}/api/offers/{{offerId}}/respond"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "action": "negotiate",
+            "price_per_kg": 20000,
+            "kg": 60
+          }
+    response:
+      status: 200
+      statusText: OK
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": true,
+            "message": "Usulan negosiasi dinaikkan ke persetujuan pelelang.",
+            "data": {
+              "offer": {
+                "id": "c64d2da8-a885-47da-bab4-302a2c8b7371",
+                "status": "negotiating"
+              },
+              "deal": null,
+              "next": "Usulan Rp20.000/kg perlu persetujuan pelelang, nanti kami kabari begitu ada keputusan.",
+              "redistributed": null
+            }
+          }
+  - name: "200 OK (Reject -> Dialihkan Otomatis)"
+    description: Offer ditolak dan jatah otomatis ditawarkan ke mitra alternatif berikutnya.
+    request:
+      url: "{{baseUrl}}/api/offers/{{offerId}}/respond"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "action": "reject"
+          }
+    response:
+      status: 200
+      statusText: OK
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": true,
+            "message": "Penawaran ditolak dan stok dialihkan ke mitra alternatif.",
+            "data": {
+              "offer": {
+                "id": "c64d2da8-a885-47da-bab4-302a2c8b7371",
+                "status": "rejected"
+              },
+              "deal": null,
+              "next": "Baik, penawaran dibatalkan dan stok dialihkan ke Resto Layar.",
+              "redistributed": {
+                "id": "911b20aa-8d91-422c-a6bb-30aa22ff1111",
+                "partner_id": "partner-resto-layar",
+                "partner_name": "Resto Layar",
+                "kg": 60,
+                "price_per_kg": 30000,
+                "status": "sent"
+              }
+            }
+          }
+  - name: "200 OK (Reject -> Tanpa Mitra Alternatif)"
+    description: Offer ditolak tetapi tidak ada mitra kandidat lain yang tersisa kapasitasnya.
+    request:
+      url: "{{baseUrl}}/api/offers/{{offerId}}/respond"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "action": "reject"
+          }
+    response:
+      status: 200
+      statusText: OK
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": true,
+            "message": "Penawaran ditolak; belum ada mitra alternatif yang memenuhi kapasitas.",
+            "data": {
+              "offer": {
+                "id": "c64d2da8-a885-47da-bab4-302a2c8b7371",
+                "status": "rejected"
+              },
+              "deal": null,
+              "next": "Baik, penawaran dibatalkan. Belum ada mitra alternatif tersedia.",
+              "redistributed": null
+            }
+          }
+  - name: 400 Invalid Accept Price
+    description: Menyelipkan price_per_kg berbeda saat action accept.
+    request:
+      url: "{{baseUrl}}/api/offers/{{offerId}}/respond"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "action": "accept",
+            "price_per_kg": 25000
+          }
+    response:
+      status: 400
+      statusText: Bad Request
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Harga accept berbeda dari harga penawaran. Pakai action negotiate untuk usul harga baru.",
+            "code": "INVALID_ACCEPT_PRICE"
+          }
+  - name: 401 Unauthorized
+    description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+    request:
+      url: "{{baseUrl}}/api/offers/{{offerId}}/respond"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "action": "negotiate",
+            "price_per_kg": 20000,
+            "kg": 60
+          }
+    response:
+      status: 401
+      statusText: Unauthorized
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Silakan login terlebih dahulu.",
+            "code": "UNAUTHENTICATED"
+          }
+  - name: 403 Forbidden Offer Owner
+    description: "Mitra mencoba merespons penawaran milik mitra lain (Guardrail #3)."
+    request:
+      url: "{{baseUrl}}/api/offers/{{offerId}}/respond"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "action": "negotiate",
+            "price_per_kg": 20000,
+            "kg": 60
+          }
+    response:
+      status: 403
+      statusText: Forbidden
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Mitra hanya bisa merespons penawarannya sendiri.",
+            "code": "FORBIDDEN_OFFER_OWNER"
+          }
+  - name: 404 Offer Not Found
+    description: ID penawaran tidak ditemukan.
+    request:
+      url: "{{baseUrl}}/api/offers/{{offerId}}/respond"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "action": "negotiate",
+            "price_per_kg": 20000,
+            "kg": 60
+          }
+    response:
+      status: 404
+      statusText: Not Found
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Penawaran tidak ditemukan.",
+            "code": "OFFER_NOT_FOUND"
+          }
+  - name: 409 Escalated Negotiation Locked
+    description: Mitra atau pihak tanpa approval pelelang mencoba menerima offer berstatus negotiating.
+    request:
+      url: "{{baseUrl}}/api/offers/{{offerId}}/respond"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "action": "negotiate",
+            "price_per_kg": 20000,
+            "kg": 60
+          }
+    response:
+      status: 409
+      statusText: Conflict
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Offer sedang nego di luar batas izin, butuh approval eksplisit pelelang sebelum diterima.",
+            "code": "ESCALATED_NEGOTIATION_LOCKED"
+          }
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: 200
+    - expression: res.body.success
+      operator: eq
+      value: true
+docs: |-
+  ## Respons Penawaran (Accept / Reject / Negotiate)
+  
+  - **Endpoint:** `POST /api/offers/{id}/respond`
+  - **Status Kontrak:** `SYNC_REQUIRED`
+  - **Autentikasi / Akses:** Cookie Session (`pelelang | mitra owner`)
+  - **Referensi Proposal:** Fitur #4, Guardrail #3 (§D.3), Gambar 2 & I.5
+  
+  Menegakkan seluruh aturan transaksi & anti-spoof: bila role `mitra` mengirim `approved_by_pelelang: true`, server **selalu memaksa `false`**.
+  
+  ### Daftar Kode Response
+  | HTTP | Kode (`code`) | Keterangan |
+  |---|---|---|
+  | `200` | — | Stok terkunci atomik di InnoDB (FOR UPDATE) dan piutang tercatat. |
+  | `200` | — | Harga nego berada di atas lantai izin sehingga langsung dikunci menjadi deal. |
+  | `200` | — | Harga di bawah lantai izin; tidak ada deal sampai pelelang approve. |
+  | `200` | — | Offer ditolak dan jatah otomatis ditawarkan ke mitra alternatif berikutnya. |
+  | `200` | — | Offer ditolak tetapi tidak ada mitra kandidat lain yang tersisa kapasitasnya. |
+  | `400` | `INVALID_ACCEPT_PRICE` | Menyelipkan price_per_kg berbeda saat action accept. |
+  | `401` | `UNAUTHENTICATED` | Cookie session Better Auth tidak ada atau sudah kedaluwarsa. |
+  | `403` | `FORBIDDEN_OFFER_OWNER` | Mitra mencoba merespons penawaran milik mitra lain (Guardrail #3). |
+  | `404` | `OFFER_NOT_FOUND` | ID penawaran tidak ditemukan. |
+  | `409` | `ESCALATED_NEGOTIATION_LOCKED` | Mitra atau pihak tanpa approval pelelang mencoba menerima offer berstatus negotiating. |

@@ -1,0 +1,1991 @@
+openapi: 3.1.0
+info:
+  title: Avisa Backend Core API
+  version: 1.0.0
+  description: "Kontrak target v1 (envelope seragam + snake_case) untuk layanan inti Avisa Backend (Better Auth, MySQL/Drizzle, domain deterministik, WhatsApp worker, dan proxy ke ai-service). Pengecualian protokol: /api/auth/* mengikuti format native Better Auth."
+servers:
+  - url: http://localhost:3000
+    description: Backend lokal (Bun + Elysia)
+components:
+  securitySchemes:
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: better-auth.session_token
+      description: Cookie HttpOnly Better Auth dari POST /api/auth/sign-in/email.
+paths:
+  /api/health:
+    get:
+      operationId: get_api_health
+      summary: "Health Check [SYNC_REQUIRED]"
+      description: "Memverifikasi kesehatan backend, ping MySQL, serta status `ai-service` tanpa memicu error bila `ai-service` sedang mati.\n\n- **Status Kontrak:** `SYNC_REQUIRED`\n- **Autentikasi / Akses:** Publik\n- **Referensi Proposal:** Gambar 1 (Arsitektur 3 Komponen)"
+      tags:
+        - 01-health
+      responses:
+        "200":
+          description: "Backend, MySQL, ai-service, dan Groq LLM aktif."
+          content:
+            application/json:
+              examples:
+                200_ok_semua_aktif:
+                  summary: 200 OK (Semua Aktif)
+                  description: "Backend, MySQL, ai-service, dan Groq LLM aktif."
+                  value:
+                    success: true
+                    message: Server backend berjalan normal.
+                    data:
+                      db: true
+                      ai_service: true
+                      llm: true
+                200_ok_ai_service_offline:
+                  summary: 200 OK (AI Service Offline)
+                  description: "Backend & MySQL hidup, tetapi ai-service belum dinyalakan."
+                  value:
+                    success: true
+                    message: Server backend berjalan; ai-service belum terhubung.
+                    data:
+                      db: true
+                      ai_service: false
+                      llm: false
+        "503":
+          description: MySQL tidak dapat dihubungi.
+          content:
+            application/json:
+              examples:
+                503_database_unavailable:
+                  summary: 503 Database Unavailable
+                  description: MySQL tidak dapat dihubungi.
+                  value:
+                    success: false
+                    message: Database MySQL sedang tidak tersedia.
+                    code: DATABASE_UNAVAILABLE
+  /api/auth/sign-in/email:
+    post:
+      operationId: post_api_auth_sign_in_email
+      summary: "Login Email (Better Auth) [NATIVE_PROTOCOL]"
+      description: "Mengikuti kontrak native **Better Auth** (bukan envelope `{ success, data }`). Cookie `HttpOnly` disimpan otomatis oleh browser/Bruno.\n\n- **Status Kontrak:** `NATIVE_PROTOCOL`\n- **Autentikasi / Akses:** Publik\n- **Referensi Proposal:** §D.1 Autentikasi Better Auth"
+      tags:
+        - 02-auth
+      responses:
+        "200":
+          description: Login berhasil sebagai pelelang.
+          content:
+            application/json:
+              examples:
+                200_ok_pelelang:
+                  summary: 200 OK (Pelelang)
+                  description: Login berhasil sebagai pelelang.
+                  value:
+                    redirect: false
+                    token: 9jIK5PuUtjj3MGO8LYKQYXxC2mPq2Lop
+                    user:
+                      id: 3ef93fe4-9586-45e6-a278-b0293f9c182f
+                      name: Pelelang TPI Demo
+                      email: pelelang@avisa.demo
+                      emailVerified: true
+                      image: null
+                      role: pelelang
+                      partnerId: null
+                      createdAt: 2026-12-30T07:33:01.000Z
+                      updatedAt: 2026-12-30T07:35:29.000Z
+                200_ok_mitra:
+                  summary: 200 OK (Mitra)
+                  description: Login berhasil sebagai mitra Resto Bahari.
+                  value:
+                    redirect: false
+                    token: UonhTCjFh0vTng91EtcjTQ3kJNgA9xE2
+                    user:
+                      id: 97c999e4-2976-439b-99b9-a6b260b6e0bb
+                      name: Resto Bahari
+                      email: bahari@avisa.demo
+                      emailVerified: true
+                      image: null
+                      role: mitra
+                      partnerId: partner-resto-bahari
+                      createdAt: 2026-12-30T07:33:01.000Z
+                      updatedAt: 2026-12-30T07:35:29.000Z
+        "401":
+          description: Email atau kata sandi salah (format native Better Auth).
+          content:
+            application/json:
+              examples:
+                401_invalid_credentials:
+                  summary: 401 Invalid Credentials
+                  description: Email atau kata sandi salah (format native Better Auth).
+                  value:
+                    code: INVALID_EMAIL_OR_PASSWORD
+                    message: Invalid email or password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example:
+              email: "{{demoEmail}}"
+              password: "{{demoPassword}}"
+  /api/auth/get-session:
+    get:
+      operationId: get_api_auth_get_session
+      summary: "Get Session [NATIVE_PROTOCOL]"
+      description: "Format native Better Auth. Mengembalikan `null` dengan HTTP `200` bila belum login.\n\n- **Status Kontrak:** `NATIVE_PROTOCOL`\n- **Autentikasi / Akses:** Publik / Cookie Session\n- **Referensi Proposal:** §D.1 Autentikasi Better Auth"
+      tags:
+        - 02-auth
+      responses:
+        "200":
+          description: Sesi aktif ditemukan.
+          content:
+            application/json:
+              examples:
+                200_ok_authenticated_pelelang:
+                  summary: 200 OK (Authenticated Pelelang)
+                  description: Sesi aktif ditemukan.
+                  value:
+                    session:
+                      id: r02IvZmtJgrg1iZy8RpIIskIkewZhH3S
+                      userId: 3ef93fe4-9586-45e6-a278-b0293f9c182f
+                      expiresAt: 2027-01-06T07:35:29.000Z
+                      token: 9jIK5PuUtjj3MGO8LYKQYXxC2mPq2Lop
+                    user:
+                      id: 3ef93fe4-9586-45e6-a278-b0293f9c182f
+                      name: Pelelang TPI Demo
+                      email: pelelang@avisa.demo
+                      role: pelelang
+                      partnerId: null
+                200_ok_unauthenticated:
+                  summary: 200 OK (Unauthenticated)
+                  description: Tidak ada cookie session aktif.
+                  value: null
+        "400":
+          description: Origin request tidak masuk daftar trustedOrigins.
+          content:
+            application/json:
+              examples:
+                400_invalid_origin:
+                  summary: 400 Invalid Origin
+                  description: Origin request tidak masuk daftar trustedOrigins.
+                  value:
+                    code: INVALID_ORIGIN
+                    message: Invalid origin
+  /api/auth/sign-out:
+    post:
+      operationId: post_api_auth_sign_out
+      summary: "Logout (Sign Out) [NATIVE_PROTOCOL]"
+      description: "Mengakhiri sesi Better Auth aktif (format native Better Auth).\n\n- **Status Kontrak:** `NATIVE_PROTOCOL`\n- **Autentikasi / Akses:** Cookie Session\n- **Referensi Proposal:** §D.1 Autentikasi Better Auth"
+      tags:
+        - 02-auth
+      responses:
+        "200":
+          description: Logout berhasil.
+          content:
+            application/json:
+              examples:
+                200_ok:
+                  summary: 200 OK
+                  description: Logout berhasil.
+                  value:
+                    success: true
+        "401":
+          description: Tidak ada sesi aktif untuk diakhiri.
+          content:
+            application/json:
+              examples:
+                401_unauthorized:
+                  summary: 401 Unauthorized
+                  description: Tidak ada sesi aktif untuk diakhiri.
+                  value:
+                    code: UNAUTHORIZED
+                    message: Unauthorized
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example: {}
+  /api/auth/sign-up/email:
+    post:
+      operationId: post_api_auth_sign_up_email
+      summary: "Sign Up (Sengaja Dimatikan) [NATIVE_PROTOCOL]"
+      description: "Sengaja masuk `disabledPaths` Better Auth agar tidak ada pengguna asing yang bisa mendaftar sendiri. Selalu mengembalikan `404`.\n\n- **Status Kontrak:** `NATIVE_PROTOCOL`\n- **Autentikasi / Akses:** Dinonaktifkan\n- **Referensi Proposal:** Guardrail #1 (Cegah Self-Assign Role)"
+      tags:
+        - 02-auth
+      responses:
+        "404":
+          description: Path registrasi publik sengaja dimatikan.
+          content:
+            application/json:
+              examples:
+                404_not_found_disabled:
+                  summary: 404 Not Found (Disabled)
+                  description: Path registrasi publik sengaja dimatikan.
+                  value:
+                    message: Not Found
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example:
+              name: User Asing
+              email: asing@avisa.demo
+              password: password123
+  /api/partners:
+    get:
+      operationId: get_api_partners
+      summary: "Daftar Mitra & Kapasitas [SYNC_REQUIRED]"
+      description: "Mengembalikan profil mitra (`resto`, `pasar`, `pengolah`, `umkm`), kapasitas kg/hari, grade yang diterima, serta harga dasar, kemarin, dan tengkulak.\n\n- **Status Kontrak:** `SYNC_REQUIRED`\n- **Autentikasi / Akses:** Cookie Session (`pelelang | mitra`)\n- **Referensi Proposal:** Fitur #2 & Gambar I.1"
+      tags:
+        - 03-partners-demands
+      responses:
+        "200":
+          description: Daftar mitra berhasil dimuat.
+          content:
+            application/json:
+              examples:
+                200_ok:
+                  summary: 200 OK
+                  description: Daftar mitra berhasil dimuat.
+                  value:
+                    success: true
+                    message: Daftar mitra berhasil dimuat.
+                    data:
+                      items:
+                        - id: partner-resto-bahari
+                          name: Resto Bahari
+                          kind: resto
+                          capacity_kg: 60
+                          grades:
+                            - A
+                          base_price: 32000
+                          yesterday_price: 30000
+                          tengkulak_price: 26000
+                        - id: partner-pengolah-pindang
+                          name: Pengolah Pindang
+                          kind: pengolah
+                          capacity_kg: 100
+                          grades:
+                            - B
+                          base_price: 12000
+                          yesterday_price: 11500
+                          tengkulak_price: 9000
+        "401":
+          description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+          content:
+            application/json:
+              examples:
+                401_unauthorized:
+                  summary: 401 Unauthorized
+                  description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+                  value:
+                    &value
+                    success: false
+                    message: Silakan login terlebih dahulu.
+                    code: UNAUTHENTICATED
+  /api/demands:
+    get:
+      operationId: get_api_demands
+      summary: "Papan Kebutuhan Harian Mitra [SYNC_REQUIRED]"
+      description: "Untuk role `mitra`, server wajib menyaring hanya baris milik `session.user.partner_id`.\n\n- **Status Kontrak:** `SYNC_REQUIRED`\n- **Autentikasi / Akses:** Cookie Session (`pelelang | mitra scoped`)\n- **Referensi Proposal:** Fitur #2 & Tool `demand.list`"
+      tags:
+        - 03-partners-demands
+      responses:
+        "200":
+          description: Seluruh demand harian mitra beserta sisa pemenuhan.
+          content:
+            application/json:
+              examples:
+                200_ok_pelelang_semua_mitra:
+                  summary: 200 OK (Pelelang Semua Mitra)
+                  description: Seluruh demand harian mitra beserta sisa pemenuhan.
+                  value:
+                    success: true
+                    message: Papan kebutuhan mitra berhasil dimuat.
+                    data:
+                      items:
+                        - demand:
+                            id: 0a21c390-1c1a-47a1-94da-b7e8aa123001
+                            partner_id: partner-resto-bahari
+                            species: null
+                            grade: A
+                            kg_per_day: 60
+                            max_price_per_kg: 32000
+                            active: true
+                          partner_name: Resto Bahari
+                          capacity_free_kg: 60
+                          remaining_demand_kg: 60
+        "401":
+          description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+          content:
+            application/json:
+              examples:
+                401_unauthorized:
+                  summary: 401 Unauthorized
+                  description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+                  value:
+                    *value
+    post:
+      operationId: post_api_demands
+      summary: "Simpan Kebutuhan Mitra [SYNC_REQUIRED]"
+      description: "`species: null` berarti kebutuhan berlaku untuk semua spesies pada `grade` tersebut.\n\n- **Status Kontrak:** `SYNC_REQUIRED`\n- **Autentikasi / Akses:** Cookie Session (`pelelang`)\n- **Referensi Proposal:** Fitur #2 (Kapasitas & Plafon Harga Mitra)"
+      tags:
+        - 03-partners-demands
+      responses:
+        "200":
+          description: Kebutuhan mitra berhasil disimpan.
+          content:
+            application/json:
+              examples:
+                200_ok:
+                  summary: 200 OK
+                  description: Kebutuhan mitra berhasil disimpan.
+                  value:
+                    success: true
+                    message: Kebutuhan mitra berhasil disimpan.
+                    data:
+                      demand:
+                        id: f90a22e1-2a8e-48e0-b2a1-5b1981a12f12
+                        partner_id: partner-umkm-sambal
+                        species: cumi
+                        grade: B
+                        kg_per_day: 25
+                        max_price_per_kg: 12000
+                        active: true
+        "400":
+          description: Payload/parameter tidak lolos validasi skema.
+          content:
+            application/json:
+              examples:
+                400_validation_error:
+                  summary: 400 Validation Error
+                  description: Payload/parameter tidak lolos validasi skema.
+                  value:
+                    success: false
+                    message: Validasi gagal pada input yang dikirim.
+                    code: VALIDATION_ERROR
+                    errors:
+                      - field: kg_per_day
+                        message: Kebutuhan harian harus lebih dari 0.
+        "401":
+          description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+          content:
+            application/json:
+              examples:
+                401_unauthorized:
+                  summary: 401 Unauthorized
+                  description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+                  value:
+                    *value
+        "403":
+          description: "Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1)."
+          content:
+            application/json:
+              examples:
+                403_forbidden_role:
+                  summary: 403 Forbidden (Role)
+                  description: "Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1)."
+                  value:
+                    success: false
+                    message: "Akses ditolak: endpoint ini khusus pelelang."
+                    code: FORBIDDEN_ROLE
+        "404":
+          description: partner_id tidak terdaftar.
+          content:
+            application/json:
+              examples:
+                404_partner_not_found:
+                  summary: 404 Partner Not Found
+                  description: partner_id tidak terdaftar.
+                  value:
+                    success: false
+                    message: Mitra tidak ditemukan.
+                    code: PARTNER_NOT_FOUND
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example:
+              partner_id: partner-umkm-sambal
+              species: cumi
+              grade: B
+              kg_per_day: 25
+              max_price_per_kg: 12000
+              active: true
+  /api/batches/intake:
+    post:
+      operationId: post_api_batches_intake
+      summary: "Intake Batch dari Teks [SYNC_REQUIRED]"
+      description: "Backend meneruskan teks ke `ai-service` (`POST /intake/parse`). Hasilnya wajib dibaca ulang & dikoreksi pelelang sebelum memanggil `POST /api/batches`.\n\n- **Status Kontrak:** `SYNC_REQUIRED`\n- **Autentikasi / Akses:** Cookie Session (`pelelang`)\n- **Referensi Proposal:** Fitur #1, Gambar I.2"
+      tags:
+        - 04-intake-supply
+      responses:
+        "200":
+          description: Hasil ekstraksi dari Groq LLM.
+          content:
+            application/json:
+              examples:
+                200_ok_llm:
+                  summary: 200 OK (LLM)
+                  description: Hasil ekstraksi dari Groq LLM.
+                  value:
+                    success: true
+                    message: Hasil ekstraksi batch siap diperiksa pelelang.
+                    data:
+                      batches:
+                        - species: tongkol
+                          kg: 120
+                          grade: A
+                          ice: aman
+                        - species: cakalang
+                          kg: 45
+                          grade: B
+                          ice: menipis
+                      warnings: []
+                      source: llm
+                200_ok_fallback_deterministik:
+                  summary: 200 OK (Fallback Deterministik)
+                  description: Hasil dari parser deterministik saat LLM_API_KEY kosong.
+                  value:
+                    success: true
+                    message: Hasil ekstraksi dari mode cadangan deterministik.
+                    data:
+                      batches:
+                        - species: tongkol
+                          kg: 120
+                          grade: A
+                          ice: menipis
+                        - species: cakalang
+                          kg: 45
+                          grade: B
+                          ice: menipis
+                      warnings:
+                        - "LLM tidak tersedia, cek angka sebelum konfirmasi."
+                      source: fallback
+        "400":
+          description: Payload/parameter tidak lolos validasi skema.
+          content:
+            application/json:
+              examples:
+                400_validation_error:
+                  summary: 400 Validation Error
+                  description: Payload/parameter tidak lolos validasi skema.
+                  value:
+                    success: false
+                    message: Validasi gagal pada input yang dikirim.
+                    code: VALIDATION_ERROR
+                    errors:
+                      - field: text
+                        message: Teks intake wajib diisi.
+        "401":
+          description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+          content:
+            application/json:
+              examples:
+                401_unauthorized:
+                  summary: 401 Unauthorized
+                  description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+                  value:
+                    *value
+        "403":
+          description: "Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1)."
+          content:
+            application/json:
+              examples:
+                403_forbidden_role:
+                  summary: 403 Forbidden (Role)
+                  description: "Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1)."
+                  value:
+                    success: false
+                    message: "Akses ditolak: endpoint ini khusus pelelang."
+                    code: FORBIDDEN_ROLE
+        "503":
+          description: "Layanan ai-service (:3001) sedang mati, timeout, atau tidak terjangkau."
+          content:
+            application/json:
+              examples:
+                503_ai_service_unavailable:
+                  summary: 503 AI Service Unavailable
+                  description: "Layanan ai-service (:3001) sedang mati, timeout, atau tidak terjangkau."
+                  value:
+                    &value1
+                    success: false
+                    message: AI service tidak dapat dihubungi di http://localhost:3001. Pastikan ai-service sudah berjalan.
+                    code: AI_SERVICE_UNAVAILABLE
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example:
+              text: "tongkol 120 kilo grade A, cakalang 45 kilo grade B, es menipis"
+  /api/batches/intake-audio:
+    post:
+      operationId: post_api_batches_intake_audio
+      summary: "Intake Batch dari Audio [SYNC_REQUIRED]"
+      description: "Menerima `multipart/form-data` field `file`, meneruskan ke `ai-service` untuk transkripsi `whisper-large-v3-turbo` dan ekstraksi batch.\n\n- **Status Kontrak:** `SYNC_REQUIRED`\n- **Autentikasi / Akses:** Cookie Session (`pelelang`)\n- **Referensi Proposal:** Fitur #1 (§D.3 Whisper), Gambar I.2"
+      tags:
+        - 04-intake-supply
+      responses:
+        "200":
+          description: Audio ditranskripsi dan diekstrak.
+          content:
+            application/json:
+              examples:
+                200_ok:
+                  summary: 200 OK
+                  description: Audio ditranskripsi dan diekstrak.
+                  value:
+                    success: true
+                    message: Audio berhasil ditranskripsi dan diekstrak.
+                    data:
+                      text: "tongkol 120 kilo grade A, cakalang 45 kilo grade B es aman"
+                      batches:
+                        - species: tongkol
+                          kg: 120
+                          grade: A
+                          ice: aman
+                        - species: cakalang
+                          kg: 45
+                          grade: B
+                          ice: aman
+                      warnings: []
+                      source: llm
+        "400":
+          description: Field multipart file tidak ada.
+          content:
+            application/json:
+              examples:
+                400_audio_file_required:
+                  summary: 400 Audio File Required
+                  description: Field multipart file tidak ada.
+                  value:
+                    success: false
+                    message: Field file audio wajib ada.
+                    code: AUDIO_FILE_REQUIRED
+        "401":
+          description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+          content:
+            application/json:
+              examples:
+                401_unauthorized:
+                  summary: 401 Unauthorized
+                  description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+                  value:
+                    *value
+        "403":
+          description: "Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1)."
+          content:
+            application/json:
+              examples:
+                403_forbidden_role:
+                  summary: 403 Forbidden (Role)
+                  description: "Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1)."
+                  value:
+                    success: false
+                    message: "Akses ditolak: endpoint ini khusus pelelang."
+                    code: FORBIDDEN_ROLE
+        "503":
+          description: "Layanan ai-service (:3001) sedang mati, timeout, atau tidak terjangkau."
+          content:
+            application/json:
+              examples:
+                503_ai_service_unavailable:
+                  summary: 503 AI Service Unavailable
+                  description: "Layanan ai-service (:3001) sedang mati, timeout, atau tidak terjangkau."
+                  value:
+                    *value1
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - file
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: Berkas audio suara pelelang.
+  /api/batches:
+    post:
+      operationId: post_api_batches
+      summary: "Konfirmasi & Simpan Batch [SYNC_REQUIRED]"
+      description: "Enum `ice` wajib salah satu dari `aman | menipis | habis` (perbaikan dari koleksi lama yang memakai `cukup`).\n\n- **Status Kontrak:** `SYNC_REQUIRED`\n- **Autentikasi / Akses:** Cookie Session (`pelelang`)\n- **Referensi Proposal:** Fitur #1, Gambar 2, Tool `intake.confirm`"
+      tags:
+        - 04-intake-supply
+      responses:
+        "201":
+          description: Batch terverifikasi tersimpan ke MySQL.
+          content:
+            application/json:
+              examples:
+                201_created:
+                  summary: 201 Created
+                  description: Batch terverifikasi tersimpan ke MySQL.
+                  value:
+                    success: true
+                    message: 2 batch berhasil dikonfirmasi.
+                    data:
+                      batches:
+                        - id: 2bd136e4-a772-43d2-9fb0-16c30717bb8f
+                          species: tongkol
+                          kg: 120
+                          grade: A
+                          ice: aman
+                          status: confirmed
+                          ask_price_per_kg: null
+                          landed_at: 2026-12-30T07:35:29.000Z
+                          created_at: 2026-12-30T07:35:29.000Z
+                        - id: 4c92a55f-16aa-49ef-88de-9f1e4f0e1120
+                          species: cakalang
+                          kg: 45
+                          grade: B
+                          ice: menipis
+                          status: confirmed
+                          ask_price_per_kg: 10500
+                          landed_at: 2026-12-30T07:35:29.000Z
+                          created_at: 2026-12-30T07:35:29.000Z
+        "400":
+          description: Payload/parameter tidak lolos validasi skema.
+          content:
+            application/json:
+              examples:
+                400_validation_error:
+                  summary: 400 Validation Error
+                  description: Payload/parameter tidak lolos validasi skema.
+                  value:
+                    success: false
+                    message: Validasi gagal pada input yang dikirim.
+                    code: VALIDATION_ERROR
+                    errors:
+                      - field: "batches[0].ice"
+                        message: "Enum harus aman, menipis, atau habis."
+        "401":
+          description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+          content:
+            application/json:
+              examples:
+                401_unauthorized:
+                  summary: 401 Unauthorized
+                  description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+                  value:
+                    *value
+        "403":
+          description: "Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1)."
+          content:
+            application/json:
+              examples:
+                403_forbidden_role:
+                  summary: 403 Forbidden (Role)
+                  description: "Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1)."
+                  value:
+                    success: false
+                    message: "Akses ditolak: endpoint ini khusus pelelang."
+                    code: FORBIDDEN_ROLE
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example:
+              batches:
+                - species: tongkol
+                  kg: 120
+                  grade: A
+                  ice: aman
+                - species: cakalang
+                  kg: 45
+                  grade: B
+                  ice: menipis
+                  ask_price_per_kg: 10500
+  /api/supply:
+    get:
+      operationId: get_api_supply
+      summary: "Papan Supply Hari Ini [SYNC_REQUIRED]"
+      description: "Menambahkan `freshness_minutes_left` dan `urgency` yang dihitung deterministik dari domain (`freshness.ts`) agar FE tidak menduplikasi rumus kesegaran.\n\n- **Status Kontrak:** `SYNC_REQUIRED`\n- **Autentikasi / Akses:** Cookie Session (`pelelang`)\n- **Referensi Proposal:** Fitur #2, Gambar I.1, Tool `supply.list`"
+      tags:
+        - 04-intake-supply
+      responses:
+        "200":
+          description: Supply hari ini beserta sisa kg dan urgensi kesegaran.
+          content:
+            application/json:
+              examples:
+                200_ok:
+                  summary: 200 OK
+                  description: Supply hari ini beserta sisa kg dan urgensi kesegaran.
+                  value:
+                    success: true
+                    message: Daftar supply hari ini berhasil dimuat.
+                    data:
+                      items:
+                        - batch:
+                            id: 2bd136e4-a772-43d2-9fb0-16c30717bb8f
+                            species: tongkol
+                            kg: 120
+                            grade: A
+                            ice: aman
+                            status: confirmed
+                            ask_price_per_kg: null
+                            landed_at: 2026-12-30T07:35:29.000Z
+                          allocated_kg: 0
+                          remaining_kg: 120
+                          freshness_minutes_left: 360
+                          urgency: aman
+        "401":
+          description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+          content:
+            application/json:
+              examples:
+                401_unauthorized:
+                  summary: 401 Unauthorized
+                  description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+                  value:
+                    *value
+        "403":
+          description: "Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1)."
+          content:
+            application/json:
+              examples:
+                403_forbidden_role:
+                  summary: 403 Forbidden (Role)
+                  description: "Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1)."
+                  value:
+                    success: false
+                    message: "Akses ditolak: endpoint ini khusus pelelang."
+                    code: FORBIDDEN_ROLE
+  /api/allocations/plan:
+    post:
+      operationId: post_api_allocations_plan
+      summary: "Susun Rencana Alokasi [SYNC_REQUIRED]"
+      description: "`batch_ids` wajib array string UUID (bukan integer). Hasil berstatus `draft`; belum ada penawaran yang dikirim sebelum Approval Gate dibuka.\n\n- **Status Kontrak:** `SYNC_REQUIRED`\n- **Autentikasi / Akses:** Cookie Session (`pelelang`)\n- **Referensi Proposal:** Fitur #2, Gambar 2 & I.3, Tool `allocation.plan`"
+      tags:
+        - 05-allocations
+      responses:
+        "201":
+          description: Rencana alokasi draft berhasil disusun dengan pembanding harga.
+          content:
+            application/json:
+              examples:
+                201_created_draft:
+                  summary: 201 Created (Draft)
+                  description: Rencana alokasi draft berhasil disusun dengan pembanding harga.
+                  value:
+                    success: true
+                    message: Rencana alokasi draft berhasil disusun.
+                    data:
+                      allocation:
+                        id: 687f9fb6-7442-4401-9d30-14cd4def3768
+                        status: draft
+                        items:
+                          - batch_id: 2bd136e4-a772-43d2-9fb0-16c30717bb8f
+                            partner_id: partner-resto-bahari
+                            partner_name: Resto Bahari
+                            kg: 60
+                            price_per_kg: 32000
+                            yesterday_price: 30000
+                            tengkulak_price: 26000
+                            reason: "Grade A cocok untuk resto Resto Bahari, kapasitas bebas 60 kg, harga Rp32000/kg."
+        "400":
+          description: Payload/parameter tidak lolos validasi skema.
+          content:
+            application/json:
+              examples:
+                400_validation_error:
+                  summary: 400 Validation Error
+                  description: Payload/parameter tidak lolos validasi skema.
+                  value:
+                    success: false
+                    message: Validasi gagal pada input yang dikirim.
+                    code: VALIDATION_ERROR
+                    errors:
+                      - field: batch_ids
+                        message: batch_ids wajib berisi minimal satu UUID batch.
+        "401":
+          description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+          content:
+            application/json:
+              examples:
+                401_unauthorized:
+                  summary: 401 Unauthorized
+                  description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+                  value:
+                    *value
+        "403":
+          description: "Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1)."
+          content:
+            application/json:
+              examples:
+                403_forbidden_role:
+                  summary: 403 Forbidden (Role)
+                  description: "Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1)."
+                  value:
+                    success: false
+                    message: "Akses ditolak: endpoint ini khusus pelelang."
+                    code: FORBIDDEN_ROLE
+        "404":
+          description: Ada batch_id yang tidak ditemukan.
+          content:
+            application/json:
+              examples:
+                404_batch_not_found:
+                  summary: 404 Batch Not Found
+                  description: Ada batch_id yang tidak ditemukan.
+                  value:
+                    success: false
+                    message: Ada batch_id yang tidak ditemukan.
+                    code: BATCH_NOT_FOUND
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example:
+              batch_ids:
+                - "{{batchId}}"
+  /api/allocations:
+    get:
+      operationId: get_api_allocations
+      summary: "Daftar Rencana Alokasi [SYNC_REQUIRED]"
+      description: "Mengembalikan seluruh rencana alokasi terbaru dengan nama mitra dan info batch agar layar I.3 tidak melakukan N+1 request.\n\n- **Status Kontrak:** `SYNC_REQUIRED`\n- **Autentikasi / Akses:** Cookie Session (`pelelang`)\n- **Referensi Proposal:** Gambar I.3"
+      tags:
+        - 05-allocations
+      responses:
+        "200":
+          description: Daftar rencana alokasi berhasil dimuat.
+          content:
+            application/json:
+              examples:
+                200_ok:
+                  summary: 200 OK
+                  description: Daftar rencana alokasi berhasil dimuat.
+                  value:
+                    success: true
+                    message: Daftar rencana alokasi berhasil dimuat.
+                    data:
+                      items:
+                        - id: 687f9fb6-7442-4401-9d30-14cd4def3768
+                          status: draft
+                          created_at: 2026-12-30T07:35:29.000Z
+                          approved_at: null
+                          items:
+                            - id: 09648f5b-6b28-4cef-acbe-e131a763ed1a
+                              allocation_id: 687f9fb6-7442-4401-9d30-14cd4def3768
+                              batch_id: 2bd136e4-a772-43d2-9fb0-16c30717bb8f
+                              partner_id: partner-resto-bahari
+                              partner_name: Resto Bahari
+                              species: tongkol
+                              grade: A
+                              batch_kg: 120
+                              kg: 60
+                              price_per_kg: 32000
+                              yesterday_price: 30000
+                              tengkulak_price: 26000
+                              reason: Grade A cocok untuk resto Resto Bahari.
+        "401":
+          description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+          content:
+            application/json:
+              examples:
+                401_unauthorized:
+                  summary: 401 Unauthorized
+                  description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+                  value:
+                    *value
+        "403":
+          description: "Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1)."
+          content:
+            application/json:
+              examples:
+                403_forbidden_role:
+                  summary: 403 Forbidden (Role)
+                  description: "Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1)."
+                  value:
+                    success: false
+                    message: "Akses ditolak: endpoint ini khusus pelelang."
+                    code: FORBIDDEN_ROLE
+  "/api/allocations/{id}":
+    get:
+      operationId: get_api_allocations_id
+      summary: "Detail Rencana Alokasi [SYNC_REQUIRED]"
+      description: "Digunakan untuk melihat satu rencana alokasi sebelum atau sesudah approval.\n\n- **Status Kontrak:** `SYNC_REQUIRED`\n- **Autentikasi / Akses:** Cookie Session (`pelelang`)\n- **Referensi Proposal:** Gambar I.3"
+      tags:
+        - 05-allocations
+      responses:
+        "200":
+          description: Detail rencana alokasi ditemukan.
+          content:
+            application/json:
+              examples:
+                200_ok:
+                  summary: 200 OK
+                  description: Detail rencana alokasi ditemukan.
+                  value:
+                    success: true
+                    message: Detail alokasi berhasil dimuat.
+                    data:
+                      allocation:
+                        id: 687f9fb6-7442-4401-9d30-14cd4def3768
+                        status: draft
+                        created_at: 2026-12-30T07:35:29.000Z
+                        approved_at: null
+                        items: []
+        "401":
+          description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+          content:
+            application/json:
+              examples:
+                401_unauthorized:
+                  summary: 401 Unauthorized
+                  description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+                  value:
+                    *value
+        "403":
+          description: "Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1)."
+          content:
+            application/json:
+              examples:
+                403_forbidden_role:
+                  summary: 403 Forbidden (Role)
+                  description: "Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1)."
+                  value:
+                    success: false
+                    message: "Akses ditolak: endpoint ini khusus pelelang."
+                    code: FORBIDDEN_ROLE
+        "404":
+          description: ID alokasi tidak ditemukan.
+          content:
+            application/json:
+              examples:
+                404_allocation_not_found:
+                  summary: 404 Allocation Not Found
+                  description: ID alokasi tidak ditemukan.
+                  value:
+                    success: false
+                    message: Alokasi tidak ditemukan.
+                    code: ALLOCATION_NOT_FOUND
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+  "/api/allocations/{id}/lines":
+    patch:
+      operationId: patch_api_allocations_id_lines
+      summary: "Revisi Draft Alokasi [PLANNED] [PLANNED]"
+      description: "Menutup celah alur `revisi` pada Gambar 2 proposal. Server memeriksa ulang kapasitas harian mitra (`409 CAPACITY_EXCEEDED`) dan menolak perubahan bila alokasi sudah `approved`.\n\n- **Status Kontrak:** `PLANNED`\n- **Autentikasi / Akses:** Cookie Session (`pelelang`)\n- **Referensi Proposal:** Gambar 2 (Panah Loop `revisi`)"
+      tags:
+        - 05-allocations
+      responses:
+        "200":
+          description: Baris draft berhasil direvisi.
+          content:
+            application/json:
+              examples:
+                200_ok:
+                  summary: 200 OK
+                  description: Baris draft berhasil direvisi.
+                  value:
+                    success: true
+                    message: Revisi rencana alokasi berhasil disimpan.
+                    data:
+                      allocation:
+                        id: 687f9fb6-7442-4401-9d30-14cd4def3768
+                        status: draft
+                        items:
+                          - id: 09648f5b-6b28-4cef-acbe-e131a763ed1a
+                            kg: 50
+                            price_per_kg: 31500
+        "400":
+          description: Payload/parameter tidak lolos validasi skema.
+          content:
+            application/json:
+              examples:
+                400_validation_error:
+                  summary: 400 Validation Error
+                  description: Payload/parameter tidak lolos validasi skema.
+                  value:
+                    success: false
+                    message: Validasi gagal pada input yang dikirim.
+                    code: VALIDATION_ERROR
+                    errors:
+                      - field: "items[0].kg"
+                        message: Berat harus lebih dari 0.
+        "401":
+          description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+          content:
+            application/json:
+              examples:
+                401_unauthorized:
+                  summary: 401 Unauthorized
+                  description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+                  value:
+                    *value
+        "403":
+          description: "Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1)."
+          content:
+            application/json:
+              examples:
+                403_forbidden_role:
+                  summary: 403 Forbidden (Role)
+                  description: "Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1)."
+                  value:
+                    success: false
+                    message: "Akses ditolak: endpoint ini khusus pelelang."
+                    code: FORBIDDEN_ROLE
+        "404":
+          description: Alokasi tidak ditemukan.
+          content:
+            application/json:
+              examples:
+                404_allocation_not_found:
+                  summary: 404 Allocation Not Found
+                  description: Alokasi tidak ditemukan.
+                  value:
+                    success: false
+                    message: Alokasi tidak ditemukan.
+                    code: ALLOCATION_NOT_FOUND
+        "409":
+          description: Alokasi sudah approved atau melebihi sisa kapasitas harian mitra.
+          content:
+            application/json:
+              examples:
+                409_capacity_state_conflict:
+                  summary: 409 Capacity / State Conflict
+                  description: Alokasi sudah approved atau melebihi sisa kapasitas harian mitra.
+                  value:
+                    success: false
+                    message: Kapasitas Resto Bahari hari ini tidak mencukupi untuk revisi tersebut.
+                    code: CAPACITY_EXCEEDED
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example:
+              items:
+                - line_id: 09648f5b-6b28-4cef-acbe-e131a763ed1a
+                  kg: 50
+                  price_per_kg: 31500
+  "/api/allocations/{id}/approve":
+    post:
+      operationId: post_api_allocations_id_approve
+      summary: "Approve Alokasi (Approval Gate) [SYNC_REQUIRED]"
+      description: "Membuka **Approval Gate**: mengunci baris mitra & alokasi, mengecek ulang sisa kapasitas, mengubah status ke `approved`, dan langsung menerbitkan offer + baris outbox idempoten.\n\n- **Status Kontrak:** `SYNC_REQUIRED`\n- **Autentikasi / Akses:** Cookie Session (`pelelang`)\n- **Referensi Proposal:** Fitur #3, Guardrail #2, Gambar 2 & I.3"
+      tags:
+        - 05-allocations
+      responses:
+        "200":
+          description: Alokasi disetujui dan penawaran diterbitkan.
+          content:
+            application/json:
+              examples:
+                200_ok:
+                  summary: 200 OK
+                  description: Alokasi disetujui dan penawaran diterbitkan.
+                  value:
+                    success: true
+                    message: Alokasi disetujui dan penawaran berhasil diterbitkan.
+                    data:
+                      allocation:
+                        id: 687f9fb6-7442-4401-9d30-14cd4def3768
+                        status: approved
+                        approved_at: 2026-12-30T07:36:00.000Z
+                      offers:
+                        - id: c64d2da8-a885-47da-bab4-302a2c8b7371
+                          allocation_id: 687f9fb6-7442-4401-9d30-14cd4def3768
+                          batch_id: 2bd136e4-a772-43d2-9fb0-16c30717bb8f
+                          partner_id: partner-resto-bahari
+                          kg: 60
+                          price_per_kg: 32000
+                          status: sent
+                          deadline_at: 2026-12-30T08:06:00.000Z
+        "401":
+          description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+          content:
+            application/json:
+              examples:
+                401_unauthorized:
+                  summary: 401 Unauthorized
+                  description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+                  value:
+                    *value
+        "403":
+          description: "Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1)."
+          content:
+            application/json:
+              examples:
+                403_forbidden_role:
+                  summary: 403 Forbidden (Role)
+                  description: "Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1)."
+                  value:
+                    success: false
+                    message: "Akses ditolak: endpoint ini khusus pelelang."
+                    code: FORBIDDEN_ROLE
+        "404":
+          description: ID alokasi tidak ditemukan.
+          content:
+            application/json:
+              examples:
+                404_allocation_not_found:
+                  summary: 404 Allocation Not Found
+                  description: ID alokasi tidak ditemukan.
+                  value:
+                    success: false
+                    message: Alokasi tidak ditemukan.
+                    code: ALLOCATION_NOT_FOUND
+        "409":
+          description: Alokasi sudah pernah disetujui.
+          content:
+            application/json:
+              examples:
+                409_already_approved:
+                  summary: 409 Already Approved
+                  description: Alokasi sudah pernah disetujui.
+                  value:
+                    success: false
+                    message: "Alokasi berstatus approved, tidak bisa approve ulang."
+                    code: INVALID_STATE_TRANSITION
+                409_capacity_exceeded:
+                  summary: 409 Capacity Exceeded
+                  description: Sisa kapasitas harian mitra berubah sejak draft disusun.
+                  value:
+                    success: false
+                    message: Kapasitas Resto Bahari hari ini tidak mencukupi. Susun ulang rencana alokasi.
+                    code: CAPACITY_EXCEEDED
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example: {}
+  /api/offers:
+    get:
+      operationId: get_api_offers
+      summary: "Daftar Penawaran [SYNC_REQUIRED]"
+      description: "Untuk role `mitra`, server selalu memaksa filter ke `session.user.partner_id` dan mengabaikan query `partner_id` dari klien.\n\n- **Status Kontrak:** `SYNC_REQUIRED`\n- **Autentikasi / Akses:** Cookie Session (`pelelang | mitra scoped`)\n- **Referensi Proposal:** Fitur #4, Gambar I.4 & I.5"
+      tags:
+        - 06-offers
+      responses:
+        "200":
+          description: Daftar penawaran berhasil dimuat.
+          content:
+            application/json:
+              examples:
+                200_ok:
+                  summary: 200 OK
+                  description: Daftar penawaran berhasil dimuat.
+                  value:
+                    success: true
+                    message: Daftar penawaran berhasil dimuat.
+                    data:
+                      items:
+                        - id: c64d2da8-a885-47da-bab4-302a2c8b7371
+                          allocation_id: 687f9fb6-7442-4401-9d30-14cd4def3768
+                          batch_id: 2bd136e4-a772-43d2-9fb0-16c30717bb8f
+                          partner_id: partner-resto-bahari
+                          kg: 60
+                          price_per_kg: 32000
+                          negotiated_price_per_kg: null
+                          negotiated_kg: null
+                          status: sent
+                          deadline_at: 2026-12-30T08:06:00.000Z
+                          created_at: 2026-12-30T07:36:00.000Z
+        "401":
+          description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+          content:
+            application/json:
+              examples:
+                401_unauthorized:
+                  summary: 401 Unauthorized
+                  description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+                  value:
+                    *value
+      parameters:
+        - name: partner_id
+          in: query
+          required: false
+          description: Opsional (hanya berlaku untuk pelelang).
+          schema:
+            type: string
+        - name: status
+          in: query
+          required: false
+          description: "Opsional: sent | negotiating | accepted | rejected | expired."
+          schema:
+            type: string
+  "/api/offers/{id}/respond":
+    post:
+      operationId: post_api_offers_id_respond
+      summary: "Respons Penawaran (Accept / Reject / Negotiate) [SYNC_REQUIRED]"
+      description: "Menegakkan seluruh aturan transaksi & anti-spoof: bila role `mitra` mengirim `approved_by_pelelang: true`, server **selalu memaksa `false`**.\n\n- **Status Kontrak:** `SYNC_REQUIRED`\n- **Autentikasi / Akses:** Cookie Session (`pelelang | mitra owner`)\n- **Referensi Proposal:** Fitur #4, Guardrail #3 (§D.3), Gambar 2 & I.5"
+      tags:
+        - 06-offers
+      responses:
+        "200":
+          description: Stok terkunci atomik di InnoDB (FOR UPDATE) dan piutang tercatat.
+          content:
+            application/json:
+              examples:
+                200_ok_accept_deal_locked:
+                  summary: 200 OK (Accept -> Deal Locked)
+                  description: Stok terkunci atomik di InnoDB (FOR UPDATE) dan piutang tercatat.
+                  value:
+                    success: true
+                    message: Penawaran diterima dan transaksi dikunci.
+                    data:
+                      offer:
+                        id: c64d2da8-a885-47da-bab4-302a2c8b7371
+                        status: accepted
+                      deal:
+                        id: 575f20f2-54f8-4051-808a-be78970b9d14
+                        offer_id: c64d2da8-a885-47da-bab4-302a2c8b7371
+                        batch_id: 2bd136e4-a772-43d2-9fb0-16c30717bb8f
+                        partner_id: partner-resto-bahari
+                        kg: 60
+                        price_per_kg: 32000
+                        receivable: 1920000
+                        paid_amount: 0
+                        status: locked
+                      next: "Siap, terima kasih. Transaksi sudah kami catat."
+                      redistributed: null
+                200_ok_negotiate_dalam_batas_deal_locked:
+                  summary: 200 OK (Negotiate Dalam Batas -> Deal Locked)
+                  description: Harga nego berada di atas lantai izin sehingga langsung dikunci menjadi deal.
+                  value:
+                    success: true
+                    message: Negosiasi disetujui otomatis dalam batas izin dan transaksi dikunci.
+                    data:
+                      offer:
+                        id: c64d2da8-a885-47da-bab4-302a2c8b7371
+                        status: accepted
+                      deal:
+                        id: 575f20f2-54f8-4051-808a-be78970b9d14
+                        offer_id: c64d2da8-a885-47da-bab4-302a2c8b7371
+                        batch_id: 2bd136e4-a772-43d2-9fb0-16c30717bb8f
+                        partner_id: partner-resto-bahari
+                        kg: 60
+                        price_per_kg: 29500
+                        receivable: 1770000
+                        paid_amount: 0
+                        status: locked
+                      next: Deal Rp29.500/kg sudah kami catat.
+                      redistributed: null
+                200_ok_negotiate_di_luar_batas_eskalasi:
+                  summary: 200 OK (Negotiate di Luar Batas -> Eskalasi)
+                  description: Harga di bawah lantai izin; tidak ada deal sampai pelelang approve.
+                  value:
+                    success: true
+                    message: Usulan negosiasi dinaikkan ke persetujuan pelelang.
+                    data:
+                      offer:
+                        id: c64d2da8-a885-47da-bab4-302a2c8b7371
+                        status: negotiating
+                      deal: null
+                      next: "Usulan Rp20.000/kg perlu persetujuan pelelang, nanti kami kabari begitu ada keputusan."
+                      redistributed: null
+                200_ok_reject_dialihkan_otomatis:
+                  summary: 200 OK (Reject -> Dialihkan Otomatis)
+                  description: Offer ditolak dan jatah otomatis ditawarkan ke mitra alternatif berikutnya.
+                  value:
+                    success: true
+                    message: Penawaran ditolak dan stok dialihkan ke mitra alternatif.
+                    data:
+                      offer:
+                        id: c64d2da8-a885-47da-bab4-302a2c8b7371
+                        status: rejected
+                      deal: null
+                      next: "Baik, penawaran dibatalkan dan stok dialihkan ke Resto Layar."
+                      redistributed:
+                        id: 911b20aa-8d91-422c-a6bb-30aa22ff1111
+                        partner_id: partner-resto-layar
+                        partner_name: Resto Layar
+                        kg: 60
+                        price_per_kg: 30000
+                        status: sent
+                200_ok_reject_tanpa_mitra_alternatif:
+                  summary: 200 OK (Reject -> Tanpa Mitra Alternatif)
+                  description: Offer ditolak tetapi tidak ada mitra kandidat lain yang tersisa kapasitasnya.
+                  value:
+                    success: true
+                    message: Penawaran ditolak; belum ada mitra alternatif yang memenuhi kapasitas.
+                    data:
+                      offer:
+                        id: c64d2da8-a885-47da-bab4-302a2c8b7371
+                        status: rejected
+                      deal: null
+                      next: "Baik, penawaran dibatalkan. Belum ada mitra alternatif tersedia."
+                      redistributed: null
+        "400":
+          description: Menyelipkan price_per_kg berbeda saat action accept.
+          content:
+            application/json:
+              examples:
+                400_invalid_accept_price:
+                  summary: 400 Invalid Accept Price
+                  description: Menyelipkan price_per_kg berbeda saat action accept.
+                  value:
+                    success: false
+                    message: Harga accept berbeda dari harga penawaran. Pakai action negotiate untuk usul harga baru.
+                    code: INVALID_ACCEPT_PRICE
+        "401":
+          description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+          content:
+            application/json:
+              examples:
+                401_unauthorized:
+                  summary: 401 Unauthorized
+                  description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+                  value:
+                    *value
+        "403":
+          description: "Mitra mencoba merespons penawaran milik mitra lain (Guardrail #3)."
+          content:
+            application/json:
+              examples:
+                403_forbidden_offer_owner:
+                  summary: 403 Forbidden Offer Owner
+                  description: "Mitra mencoba merespons penawaran milik mitra lain (Guardrail #3)."
+                  value:
+                    success: false
+                    message: Mitra hanya bisa merespons penawarannya sendiri.
+                    code: FORBIDDEN_OFFER_OWNER
+        "404":
+          description: ID penawaran tidak ditemukan.
+          content:
+            application/json:
+              examples:
+                404_offer_not_found:
+                  summary: 404 Offer Not Found
+                  description: ID penawaran tidak ditemukan.
+                  value:
+                    success: false
+                    message: Penawaran tidak ditemukan.
+                    code: OFFER_NOT_FOUND
+        "409":
+          description: Mitra atau pihak tanpa approval pelelang mencoba menerima offer berstatus negotiating.
+          content:
+            application/json:
+              examples:
+                409_escalated_negotiation_locked:
+                  summary: 409 Escalated Negotiation Locked
+                  description: Mitra atau pihak tanpa approval pelelang mencoba menerima offer berstatus negotiating.
+                  value:
+                    success: false
+                    message: "Offer sedang nego di luar batas izin, butuh approval eksplisit pelelang sebelum diterima."
+                    code: ESCALATED_NEGOTIATION_LOCKED
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example:
+              action: negotiate
+              price_per_kg: 20000
+              kg: 60
+  /api/offers/expire:
+    post:
+      operationId: post_api_offers_expire
+      summary: "Proses Penawaran Kedaluwarsa [SYNC_REQUIRED]"
+      description: "Memicu siklus yang sama dengan scheduler latar: menandai offer melewati `deadline_at` sebagai `expired` dan mengalihkan stok ke mitra berikutnya.\n\n- **Status Kontrak:** `SYNC_REQUIRED`\n- **Autentikasi / Akses:** Cookie Session (`pelelang`)\n- **Referensi Proposal:** Fitur #4, Tool `offers.expire`"
+      tags:
+        - 06-offers
+      responses:
+        "200":
+          description: Daftar offer yang ditandai kedaluwarsa beserta hasil redistribusinya.
+          content:
+            application/json:
+              examples:
+                200_ok:
+                  summary: 200 OK
+                  description: Daftar offer yang ditandai kedaluwarsa beserta hasil redistribusinya.
+                  value:
+                    success: true
+                    message: Proses kedaluwarsa penawaran selesai.
+                    data:
+                      items:
+                        - expired_offer_id: c64d2da8-a885-47da-bab4-302a2c8b7371
+                          redistributed:
+                            id: 911b20aa-8d91-422c-a6bb-30aa22ff1111
+                            partner_id: partner-resto-layar
+                            partner_name: Resto Layar
+                            kg: 60
+                            price_per_kg: 30000
+                            status: sent
+        "401":
+          description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+          content:
+            application/json:
+              examples:
+                401_unauthorized:
+                  summary: 401 Unauthorized
+                  description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+                  value:
+                    *value
+        "403":
+          description: "Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1)."
+          content:
+            application/json:
+              examples:
+                403_forbidden_role:
+                  summary: 403 Forbidden (Role)
+                  description: "Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1)."
+                  value:
+                    success: false
+                    message: "Akses ditolak: endpoint ini khusus pelelang."
+                    code: FORBIDDEN_ROLE
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example: {}
+  "/api/offers/{id}/redistribute":
+    post:
+      operationId: post_api_offers_id_redistribute
+      summary: "Redistribusi Manual [PLANNED] [PLANNED]"
+      description: "Menutup padanan HTTP eksplisit untuk tool `offers.redistribute`. Wajib ditolak bila alokasi induknya belum `approved` (`409 APPROVAL_GATE_LOCKED`).\n\n- **Status Kontrak:** `PLANNED`\n- **Autentikasi / Akses:** Cookie Session (`pelelang`)\n- **Referensi Proposal:** Tool #8 `offers.redistribute` & §D.2"
+      tags:
+        - 06-offers
+      responses:
+        "200":
+          description: Jatah berhasil dialihkan ke mitra alternatif.
+          content:
+            application/json:
+              examples:
+                200_ok_dialihkan:
+                  summary: 200 OK (Dialihkan)
+                  description: Jatah berhasil dialihkan ke mitra alternatif.
+                  value:
+                    success: true
+                    message: Stok berhasil dialihkan ke mitra alternatif.
+                    data:
+                      redistributed:
+                        id: 911b20aa-8d91-422c-a6bb-30aa22ff1111
+                        partner_id: partner-umkm-sambal
+                        partner_name: UMKM Sambal
+                        kg: 45
+                        price_per_kg: 10000
+                        status: sent
+        "401":
+          description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+          content:
+            application/json:
+              examples:
+                401_unauthorized:
+                  summary: 401 Unauthorized
+                  description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+                  value:
+                    *value
+        "403":
+          description: "Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1)."
+          content:
+            application/json:
+              examples:
+                403_forbidden_role:
+                  summary: 403 Forbidden (Role)
+                  description: "Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1)."
+                  value:
+                    success: false
+                    message: "Akses ditolak: endpoint ini khusus pelelang."
+                    code: FORBIDDEN_ROLE
+        "404":
+          description: ID penawaran tidak ditemukan.
+          content:
+            application/json:
+              examples:
+                404_offer_not_found:
+                  summary: 404 Offer Not Found
+                  description: ID penawaran tidak ditemukan.
+                  value:
+                    success: false
+                    message: Penawaran tidak ditemukan.
+                    code: OFFER_NOT_FOUND
+        "409":
+          description: "Redistribusi ditolak bila alokasi induk belum approved (Guardrail #2)."
+          content:
+            application/json:
+              examples:
+                409_approval_gate_locked:
+                  summary: 409 Approval Gate Locked
+                  description: "Redistribusi ditolak bila alokasi induk belum approved (Guardrail #2)."
+                  value:
+                    success: false
+                    message: "Approval gate: alokasi belum disetujui pelelang."
+                    code: APPROVAL_GATE_LOCKED
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example: {}
+  /api/deals:
+    get:
+      operationId: get_api_deals
+      summary: "Daftar Transaksi & Piutang [SYNC_REQUIRED]"
+      description: "Memakai `receivable` (bukan `total`) agar seragam dengan skema database dan laporan harian.\n\n- **Status Kontrak:** `SYNC_REQUIRED`\n- **Autentikasi / Akses:** Cookie Session (`pelelang`)\n- **Referensi Proposal:** Fitur #5, Tool `deals.list`"
+      tags:
+        - 07-deals
+      responses:
+        "200":
+          description: Daftar transaksi berhasil dimuat.
+          content:
+            application/json:
+              examples:
+                200_ok:
+                  summary: 200 OK
+                  description: Daftar transaksi berhasil dimuat.
+                  value:
+                    success: true
+                    message: Daftar transaksi berhasil dimuat.
+                    data:
+                      items:
+                        - id: 575f20f2-54f8-4051-808a-be78970b9d14
+                          offer_id: c64d2da8-a885-47da-bab4-302a2c8b7371
+                          batch_id: 2bd136e4-a772-43d2-9fb0-16c30717bb8f
+                          partner_id: partner-resto-bahari
+                          kg: 60
+                          actual_kg: null
+                          price_per_kg: 32000
+                          receivable: 1920000
+                          paid_amount: 0
+                          status: locked
+                          created_at: 2026-12-30T07:40:00.000Z
+        "401":
+          description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+          content:
+            application/json:
+              examples:
+                401_unauthorized:
+                  summary: 401 Unauthorized
+                  description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+                  value:
+                    *value
+        "403":
+          description: "Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1)."
+          content:
+            application/json:
+              examples:
+                403_forbidden_role:
+                  summary: 403 Forbidden (Role)
+                  description: "Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1)."
+                  value:
+                    success: false
+                    message: "Akses ditolak: endpoint ini khusus pelelang."
+                    code: FORBIDDEN_ROLE
+  "/api/deals/{id}/settle":
+    post:
+      operationId: post_api_deals_id_settle
+      summary: "Selesaikan Transaksi (Timbang Aktual & Pelunasan) [SYNC_REQUIRED]"
+      description: "Mengoreksi piutang berdasarkan `actual_kg * price_per_kg`. `actual_kg: 0` menandakan batal ambil.\n\n- **Status Kontrak:** `SYNC_REQUIRED`\n- **Autentikasi / Akses:** Cookie Session (`pelelang`)\n- **Referensi Proposal:** Fitur #5, Gambar 2, Tool `deals.settle`"
+      tags:
+        - 07-deals
+      responses:
+        "200":
+          description: Transaksi ditutup dengan berat timbang aktual 58.5 kg.
+          content:
+            application/json:
+              examples:
+                200_ok_selisih_timbang_lunas:
+                  summary: 200 OK (Selisih Timbang + Lunas)
+                  description: Transaksi ditutup dengan berat timbang aktual 58.5 kg.
+                  value:
+                    success: true
+                    message: Transaksi berhasil diselesaikan.
+                    data:
+                      deal:
+                        id: 575f20f2-54f8-4051-808a-be78970b9d14
+                        status: settled
+                        kg: 60
+                        actual_kg: 58.5
+                        price_per_kg: 32000
+                        receivable: 1872000
+                        paid_amount: 1872000
+                        outstanding: 0
+                200_ok_batal_ambil_actual_kg_0:
+                  summary: "200 OK (Batal Ambil actual_kg: 0)"
+                  description: Mitra batal mengambil; piutang dikoreksi menjadi 0.
+                  value:
+                    success: true
+                    message: Transaksi ditutup sebagai batal ambil.
+                    data:
+                      deal:
+                        id: 575f20f2-54f8-4051-808a-be78970b9d14
+                        status: settled
+                        kg: 60
+                        actual_kg: 0
+                        price_per_kg: 32000
+                        receivable: 0
+                        paid_amount: 0
+                        outstanding: 0
+        "400":
+          description: Payload/parameter tidak lolos validasi skema.
+          content:
+            application/json:
+              examples:
+                400_validation_error:
+                  summary: 400 Validation Error
+                  description: Payload/parameter tidak lolos validasi skema.
+                  value:
+                    success: false
+                    message: Validasi gagal pada input yang dikirim.
+                    code: VALIDATION_ERROR
+                    errors:
+                      - field: actual_kg
+                        message: Berat aktual tidak boleh negatif.
+        "401":
+          description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+          content:
+            application/json:
+              examples:
+                401_unauthorized:
+                  summary: 401 Unauthorized
+                  description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+                  value:
+                    *value
+        "403":
+          description: "Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1)."
+          content:
+            application/json:
+              examples:
+                403_forbidden_role:
+                  summary: 403 Forbidden (Role)
+                  description: "Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1)."
+                  value:
+                    success: false
+                    message: "Akses ditolak: endpoint ini khusus pelelang."
+                    code: FORBIDDEN_ROLE
+        "404":
+          description: ID transaksi tidak ditemukan.
+          content:
+            application/json:
+              examples:
+                404_deal_not_found:
+                  summary: 404 Deal Not Found
+                  description: ID transaksi tidak ditemukan.
+                  value:
+                    success: false
+                    message: Deal tidak ditemukan.
+                    code: DEAL_NOT_FOUND
+        "409":
+          description: Transaksi sudah pernah di-settle sebelumnya.
+          content:
+            application/json:
+              examples:
+                409_deal_already_settled:
+                  summary: 409 Deal Already Settled
+                  description: Transaksi sudah pernah di-settle sebelumnya.
+                  value:
+                    success: false
+                    message: "Deal berstatus settled, tidak bisa settle ulang."
+                    code: DEAL_ALREADY_SETTLED
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example:
+              actual_kg: 58.5
+              paid_amount: 1872000
+  /api/reports/daily:
+    get:
+      operationId: get_api_reports_daily
+      summary: "Laporan Harian & Indikator Dampak [SYNC_REQUIRED]"
+      description: "Menggabungkan KPI transaksi aktual dengan usulan 5 field indikator dampak dari Proposal §F (`allocation_speed_minutes`, `absorption_rate_pct`, `avg_diff_vs_yesterday`, `avg_diff_vs_tengkulak`, `unapproved_offers_sent`).\n\n- **Status Kontrak:** `SYNC_REQUIRED`\n- **Autentikasi / Akses:** Cookie Session (`pelelang`)\n- **Referensi Proposal:** Fitur #5, §F Indikator Dampak, Gambar I.6"
+      tags:
+        - 08-reports-agent
+      responses:
+        "200":
+          description: Ringkasan KPI harian berhasil dihitung.
+          content:
+            application/json:
+              examples:
+                200_ok:
+                  summary: 200 OK
+                  description: Ringkasan KPI harian berhasil dihitung.
+                  value:
+                    success: true
+                    message: Laporan harian berhasil dimuat.
+                    data:
+                      batches: 2
+                      total_kg: 165
+                      dealt_kg: 165
+                      unallocated_kg: 0
+                      total_value: 4140000
+                      outstanding_receivable: 540000
+                      deals: 3
+                      expired_offers: 1
+                      rejected_offers: 0
+                      allocation_speed_minutes: 14
+                      absorption_rate_pct: 100
+                      avg_diff_vs_yesterday: 1200
+                      avg_diff_vs_tengkulak: 4500
+                      unapproved_offers_sent: 0
+        "401":
+          description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+          content:
+            application/json:
+              examples:
+                401_unauthorized:
+                  summary: 401 Unauthorized
+                  description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+                  value:
+                    *value
+        "403":
+          description: "Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1)."
+          content:
+            application/json:
+              examples:
+                403_forbidden_role:
+                  summary: 403 Forbidden (Role)
+                  description: "Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1)."
+                  value:
+                    success: false
+                    message: "Akses ditolak: endpoint ini khusus pelelang."
+                    code: FORBIDDEN_ROLE
+  /api/agent/runs:
+    get:
+      operationId: get_api_agent_runs
+      summary: "Daftar Histori Run Agen [PLANNED] [PLANNED]"
+      description: "Memungkinkan pelelang atau juri menelusuri beberapa eksekusi agen sebelumnya.\n\n- **Status Kontrak:** `PLANNED`\n- **Autentikasi / Akses:** Cookie Session (`pelelang`)\n- **Referensi Proposal:** Gambar I.6 (Histori Run Agen)"
+      tags:
+        - 08-reports-agent
+      responses:
+        "200":
+          description: Daftar run agen terbaru.
+          content:
+            application/json:
+              examples:
+                200_ok:
+                  summary: 200 OK
+                  description: Daftar run agen terbaru.
+                  value:
+                    success: true
+                    message: Daftar histori run agen berhasil dimuat.
+                    data:
+                      items:
+                        - id: b72a5710-2a4e-45dc-92b7-4a37cf55c92b
+                          goal: Cek supply pagi dan susun rencana alokasi draft.
+                          status: done
+                          created_at: 2026-12-30T07:35:00.000Z
+                          finished_at: 2026-12-30T07:35:08.000Z
+        "401":
+          description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+          content:
+            application/json:
+              examples:
+                401_unauthorized:
+                  summary: 401 Unauthorized
+                  description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+                  value:
+                    *value
+        "403":
+          description: "Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1)."
+          content:
+            application/json:
+              examples:
+                403_forbidden_role:
+                  summary: 403 Forbidden (Role)
+                  description: "Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1)."
+                  value:
+                    success: false
+                    message: "Akses ditolak: endpoint ini khusus pelelang."
+                    code: FORBIDDEN_ROLE
+  /api/agent/trace:
+    get:
+      operationId: get_api_agent_trace
+      summary: "Jejak Langkah Agen (Seragam) [SYNC_REQUIRED]"
+      description: "Menyeragamkan inkonsistensi lama: baik dengan `?allocation_id=`, `?run_id=`, maupun tanpa filter, response **selalu** `{ run, trace }`.\n\n- **Status Kontrak:** `SYNC_REQUIRED`\n- **Autentikasi / Akses:** Cookie Session (`pelelang`)\n- **Referensi Proposal:** Gambar I.6 & Aturan #6 (`ARCHITECTURE.md`)"
+      tags:
+        - 08-reports-agent
+      responses:
+        "200":
+          description: Jejak langkah agen berhasil dimuat.
+          content:
+            application/json:
+              examples:
+                200_ok_dengan_run:
+                  summary: 200 OK (Dengan Run)
+                  description: Jejak langkah agen berhasil dimuat.
+                  value:
+                    success: true
+                    message: Jejak langkah agen berhasil dimuat.
+                    data:
+                      run:
+                        id: b72a5710-2a4e-45dc-92b7-4a37cf55c92b
+                        goal: Cek supply pagi dan susun rencana alokasi draft.
+                        status: done
+                        tasks:
+                          - label: Susun rencana alokasi
+                            tool: allocation.plan
+                            status: done
+                        created_at: 2026-12-30T07:35:00.000Z
+                        finished_at: 2026-12-30T07:35:08.000Z
+                      trace:
+                        - id: 1f2b3c4d-1111-4444-8888-000000000001
+                          run_id: b72a5710-2a4e-45dc-92b7-4a37cf55c92b
+                          allocation_id: 687f9fb6-7442-4401-9d30-14cd4def3768
+                          step: 1
+                          tool: allocation.plan
+                          thinking: Menyusun rencana alokasi berdasarkan kesegaran dan kapasitas mitra.
+                          input:
+                            batch_ids:
+                              - 2bd136e4-a772-43d2-9fb0-16c30717bb8f
+                          output: Draft alokasi berhasil dibuat.
+                          created_at: 2026-12-30T07:35:05.000Z
+                200_ok_belum_ada_run:
+                  summary: 200 OK (Belum Ada Run)
+                  description: Belum ada histori run agen.
+                  value:
+                    success: true
+                    message: Belum ada jejak run agen.
+                    data:
+                      run: null
+                      trace: []
+        "401":
+          description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+          content:
+            application/json:
+              examples:
+                401_unauthorized:
+                  summary: 401 Unauthorized
+                  description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+                  value:
+                    *value
+        "403":
+          description: "Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1)."
+          content:
+            application/json:
+              examples:
+                403_forbidden_role:
+                  summary: 403 Forbidden (Role)
+                  description: "Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1)."
+                  value:
+                    success: false
+                    message: "Akses ditolak: endpoint ini khusus pelelang."
+                    code: FORBIDDEN_ROLE
+      parameters:
+        - name: allocation_id
+          in: query
+          required: false
+          description: "Opsional: filter trace berdasarkan alokasi."
+          schema:
+            type: string
+        - name: run_id
+          in: query
+          required: false
+          description: "Opsional: ambil run tertentu; kosong = run terbaru."
+          schema:
+            type: string
+  /api/agent/run:
+    post:
+      operationId: post_api_agent_run
+      summary: "Jalankan Agen AI [SYNC_REQUIRED]"
+      description: "Backend menyuntikkan `role` dan `actor_id` dari session Better Auth terverifikasi (tidak dari body klien) sebelum meneruskan ke `ai-service`.\n\n- **Status Kontrak:** `SYNC_REQUIRED`\n- **Autentikasi / Akses:** Cookie Session (`pelelang`)\n- **Referensi Proposal:** Gambar 1 & Gambar I.6"
+      tags:
+        - 08-reports-agent
+      responses:
+        "200":
+          description: Orkestrasi agen selesai dijalankan.
+          content:
+            application/json:
+              examples:
+                200_ok:
+                  summary: 200 OK
+                  description: Orkestrasi agen selesai dijalankan.
+                  value:
+                    success: true
+                    message: Orkestrasi agen selesai.
+                    data:
+                      run_id: b72a5710-2a4e-45dc-92b7-4a37cf55c92b
+                      steps: 3
+                      text: Semua tugas selesai.
+                      source: llm
+                      tasks:
+                        - label: Cek supply hari ini
+                          tool: supply.list
+                          status: done
+                        - label: Cek kebutuhan mitra
+                          tool: demand.list
+                          status: done
+                        - label: Susun rencana alokasi
+                          tool: allocation.plan
+                          status: done
+        "400":
+          description: Payload/parameter tidak lolos validasi skema.
+          content:
+            application/json:
+              examples:
+                400_validation_error:
+                  summary: 400 Validation Error
+                  description: Payload/parameter tidak lolos validasi skema.
+                  value:
+                    success: false
+                    message: Validasi gagal pada input yang dikirim.
+                    code: VALIDATION_ERROR
+                    errors:
+                      - field: goal
+                        message: Field goal wajib diisi.
+        "401":
+          description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+          content:
+            application/json:
+              examples:
+                401_unauthorized:
+                  summary: 401 Unauthorized
+                  description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+                  value:
+                    *value
+        "403":
+          description: "Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1)."
+          content:
+            application/json:
+              examples:
+                403_forbidden_role:
+                  summary: 403 Forbidden (Role)
+                  description: "Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1)."
+                  value:
+                    success: false
+                    message: "Akses ditolak: endpoint ini khusus pelelang."
+                    code: FORBIDDEN_ROLE
+        "503":
+          description: "Layanan ai-service (:3001) sedang mati, timeout, atau tidak terjangkau."
+          content:
+            application/json:
+              examples:
+                503_ai_service_unavailable:
+                  summary: 503 AI Service Unavailable
+                  description: "Layanan ai-service (:3001) sedang mati, timeout, atau tidak terjangkau."
+                  value:
+                    *value1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example:
+              goal: "Cek supply pagi, cek kebutuhan mitra, lalu susun rencana alokasi draft."
+              tasks:
+                - label: Cek supply hari ini
+                  tool: supply.list
+                - label: Cek kebutuhan mitra
+                  tool: demand.list
+                - label: Susun rencana alokasi
+                  tool: allocation.plan

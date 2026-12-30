@@ -1,0 +1,122 @@
+info:
+  name: Daftar Rencana Alokasi
+  type: http
+  seq: 2
+  tags:
+    - 05-allocations
+http:
+  method: GET
+  url: "{{baseUrl}}/api/allocations"
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+examples:
+  - name: 200 OK
+    description: Daftar rencana alokasi berhasil dimuat.
+    request:
+      url: "{{baseUrl}}/api/allocations"
+      method: GET
+    response:
+      status: 200
+      statusText: OK
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": true,
+            "message": "Daftar rencana alokasi berhasil dimuat.",
+            "data": {
+              "items": [
+                {
+                  "id": "687f9fb6-7442-4401-9d30-14cd4def3768",
+                  "status": "draft",
+                  "created_at": "2026-12-30T07:35:29.000Z",
+                  "approved_at": null,
+                  "items": [
+                    {
+                      "id": "09648f5b-6b28-4cef-acbe-e131a763ed1a",
+                      "allocation_id": "687f9fb6-7442-4401-9d30-14cd4def3768",
+                      "batch_id": "2bd136e4-a772-43d2-9fb0-16c30717bb8f",
+                      "partner_id": "partner-resto-bahari",
+                      "partner_name": "Resto Bahari",
+                      "species": "tongkol",
+                      "grade": "A",
+                      "batch_kg": 120,
+                      "kg": 60,
+                      "price_per_kg": 32000,
+                      "yesterday_price": 30000,
+                      "tengkulak_price": 26000,
+                      "reason": "Grade A cocok untuk resto Resto Bahari."
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+  - name: 401 Unauthorized
+    description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+    request:
+      url: "{{baseUrl}}/api/allocations"
+      method: GET
+    response:
+      status: 401
+      statusText: Unauthorized
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Silakan login terlebih dahulu.",
+            "code": "UNAUTHENTICATED"
+          }
+  - name: 403 Forbidden (Role)
+    description: "Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1)."
+    request:
+      url: "{{baseUrl}}/api/allocations"
+      method: GET
+    response:
+      status: 403
+      statusText: Forbidden
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Akses ditolak: endpoint ini khusus pelelang.",
+            "code": "FORBIDDEN_ROLE"
+          }
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: 200
+    - expression: res.body.success
+      operator: eq
+      value: true
+docs: |-
+  ## Daftar Rencana Alokasi
+  
+  - **Endpoint:** `GET /api/allocations`
+  - **Status Kontrak:** `SYNC_REQUIRED`
+  - **Autentikasi / Akses:** Cookie Session (`pelelang`)
+  - **Referensi Proposal:** Gambar I.3
+  
+  Mengembalikan seluruh rencana alokasi terbaru dengan nama mitra dan info batch agar layar I.3 tidak melakukan N+1 request.
+  
+  ### Daftar Kode Response
+  | HTTP | Kode (`code`) | Keterangan |
+  |---|---|---|
+  | `200` | — | Daftar rencana alokasi berhasil dimuat. |
+  | `401` | `UNAUTHENTICATED` | Cookie session Better Auth tidak ada atau sudah kedaluwarsa. |
+  | `403` | `FORBIDDEN_ROLE` | Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1). |

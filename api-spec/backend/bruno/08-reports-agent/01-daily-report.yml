@@ -1,0 +1,111 @@
+info:
+  name: "Laporan Harian & Indikator Dampak"
+  type: http
+  seq: 1
+  tags:
+    - 08-reports-agent
+http:
+  method: GET
+  url: "{{baseUrl}}/api/reports/daily"
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+examples:
+  - name: 200 OK
+    description: Ringkasan KPI harian berhasil dihitung.
+    request:
+      url: "{{baseUrl}}/api/reports/daily"
+      method: GET
+    response:
+      status: 200
+      statusText: OK
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": true,
+            "message": "Laporan harian berhasil dimuat.",
+            "data": {
+              "batches": 2,
+              "total_kg": 165,
+              "dealt_kg": 165,
+              "unallocated_kg": 0,
+              "total_value": 4140000,
+              "outstanding_receivable": 540000,
+              "deals": 3,
+              "expired_offers": 1,
+              "rejected_offers": 0,
+              "allocation_speed_minutes": 14,
+              "absorption_rate_pct": 100,
+              "avg_diff_vs_yesterday": 1200,
+              "avg_diff_vs_tengkulak": 4500,
+              "unapproved_offers_sent": 0
+            }
+          }
+  - name: 401 Unauthorized
+    description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+    request:
+      url: "{{baseUrl}}/api/reports/daily"
+      method: GET
+    response:
+      status: 401
+      statusText: Unauthorized
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Silakan login terlebih dahulu.",
+            "code": "UNAUTHENTICATED"
+          }
+  - name: 403 Forbidden (Role)
+    description: "Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1)."
+    request:
+      url: "{{baseUrl}}/api/reports/daily"
+      method: GET
+    response:
+      status: 403
+      statusText: Forbidden
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Akses ditolak: endpoint ini khusus pelelang.",
+            "code": "FORBIDDEN_ROLE"
+          }
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: 200
+    - expression: res.body.success
+      operator: eq
+      value: true
+docs: |-
+  ## Laporan Harian & Indikator Dampak
+  
+  - **Endpoint:** `GET /api/reports/daily`
+  - **Status Kontrak:** `SYNC_REQUIRED`
+  - **Autentikasi / Akses:** Cookie Session (`pelelang`)
+  - **Referensi Proposal:** Fitur #5, §F Indikator Dampak, Gambar I.6
+  
+  Menggabungkan KPI transaksi aktual dengan usulan 5 field indikator dampak dari Proposal §F (`allocation_speed_minutes`, `absorption_rate_pct`, `avg_diff_vs_yesterday`, `avg_diff_vs_tengkulak`, `unapproved_offers_sent`).
+  
+  ### Daftar Kode Response
+  | HTTP | Kode (`code`) | Keterangan |
+  |---|---|---|
+  | `200` | — | Ringkasan KPI harian berhasil dihitung. |
+  | `401` | `UNAUTHENTICATED` | Cookie session Better Auth tidak ada atau sudah kedaluwarsa. |
+  | `403` | `FORBIDDEN_ROLE` | Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1). |

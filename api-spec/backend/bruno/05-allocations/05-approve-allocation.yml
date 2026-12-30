@@ -1,0 +1,216 @@
+info:
+  name: Approve Alokasi (Approval Gate)
+  type: http
+  seq: 5
+  tags:
+    - 05-allocations
+http:
+  method: POST
+  url: "{{baseUrl}}/api/allocations/{{allocationId}}/approve"
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: "{}"
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+examples:
+  - name: 200 OK
+    description: Alokasi disetujui dan penawaran diterbitkan.
+    request:
+      url: "{{baseUrl}}/api/allocations/{{allocationId}}/approve"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: "{}"
+    response:
+      status: 200
+      statusText: OK
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": true,
+            "message": "Alokasi disetujui dan penawaran berhasil diterbitkan.",
+            "data": {
+              "allocation": {
+                "id": "687f9fb6-7442-4401-9d30-14cd4def3768",
+                "status": "approved",
+                "approved_at": "2026-12-30T07:36:00.000Z"
+              },
+              "offers": [
+                {
+                  "id": "c64d2da8-a885-47da-bab4-302a2c8b7371",
+                  "allocation_id": "687f9fb6-7442-4401-9d30-14cd4def3768",
+                  "batch_id": "2bd136e4-a772-43d2-9fb0-16c30717bb8f",
+                  "partner_id": "partner-resto-bahari",
+                  "kg": 60,
+                  "price_per_kg": 32000,
+                  "status": "sent",
+                  "deadline_at": "2026-12-30T08:06:00.000Z"
+                }
+              ]
+            }
+          }
+  - name: 401 Unauthorized
+    description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+    request:
+      url: "{{baseUrl}}/api/allocations/{{allocationId}}/approve"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: "{}"
+    response:
+      status: 401
+      statusText: Unauthorized
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Silakan login terlebih dahulu.",
+            "code": "UNAUTHENTICATED"
+          }
+  - name: 403 Forbidden (Role)
+    description: "Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1)."
+    request:
+      url: "{{baseUrl}}/api/allocations/{{allocationId}}/approve"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: "{}"
+    response:
+      status: 403
+      statusText: Forbidden
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Akses ditolak: endpoint ini khusus pelelang.",
+            "code": "FORBIDDEN_ROLE"
+          }
+  - name: 404 Allocation Not Found
+    description: ID alokasi tidak ditemukan.
+    request:
+      url: "{{baseUrl}}/api/allocations/{{allocationId}}/approve"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: "{}"
+    response:
+      status: 404
+      statusText: Not Found
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Alokasi tidak ditemukan.",
+            "code": "ALLOCATION_NOT_FOUND"
+          }
+  - name: 409 Already Approved
+    description: Alokasi sudah pernah disetujui.
+    request:
+      url: "{{baseUrl}}/api/allocations/{{allocationId}}/approve"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: "{}"
+    response:
+      status: 409
+      statusText: Conflict
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Alokasi berstatus approved, tidak bisa approve ulang.",
+            "code": "INVALID_STATE_TRANSITION"
+          }
+  - name: 409 Capacity Exceeded
+    description: Sisa kapasitas harian mitra berubah sejak draft disusun.
+    request:
+      url: "{{baseUrl}}/api/allocations/{{allocationId}}/approve"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: "{}"
+    response:
+      status: 409
+      statusText: Conflict
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Kapasitas Resto Bahari hari ini tidak mencukupi. Susun ulang rencana alokasi.",
+            "code": "CAPACITY_EXCEEDED"
+          }
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: 200
+    - expression: res.body.data.allocation.status
+      operator: eq
+      value: approved
+docs: |-
+  ## Approve Alokasi (Approval Gate)
+  
+  - **Endpoint:** `POST /api/allocations/{id}/approve`
+  - **Status Kontrak:** `SYNC_REQUIRED`
+  - **Autentikasi / Akses:** Cookie Session (`pelelang`)
+  - **Referensi Proposal:** Fitur #3, Guardrail #2, Gambar 2 & I.3
+  
+  Membuka **Approval Gate**: mengunci baris mitra & alokasi, mengecek ulang sisa kapasitas, mengubah status ke `approved`, dan langsung menerbitkan offer + baris outbox idempoten.
+  
+  ### Daftar Kode Response
+  | HTTP | Kode (`code`) | Keterangan |
+  |---|---|---|
+  | `200` | — | Alokasi disetujui dan penawaran diterbitkan. |
+  | `401` | `UNAUTHENTICATED` | Cookie session Better Auth tidak ada atau sudah kedaluwarsa. |
+  | `403` | `FORBIDDEN_ROLE` | Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1). |
+  | `404` | `ALLOCATION_NOT_FOUND` | ID alokasi tidak ditemukan. |
+  | `409` | `INVALID_STATE_TRANSITION` | Alokasi sudah pernah disetujui. |
+  | `409` | `CAPACITY_EXCEEDED` | Sisa kapasitas harian mitra berubah sejak draft disusun. |
