@@ -29,7 +29,7 @@ export function ProtectedRoute({ allowedRoles }: ProtectedRouteProps) {
   }
 
   if (!allowedRoles.includes(user.role)) {
-    return <Navigate to={user.role === "mitra" ? "/mitra" : "/"} replace />;
+    return <Navigate to={user.role === "mitra" ? "/mitra" : "/dashboard"} replace />;
   }
 
   return <Outlet />;
