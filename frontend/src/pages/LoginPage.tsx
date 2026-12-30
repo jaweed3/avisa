@@ -41,7 +41,7 @@ export function LoginPage() {
         </Link>
       </div>
 
-      <div className="relative z-10 grid w-full max-w-5xl overflow-hidden rounded-3xl border border-white/20 bg-white shadow-2xl shadow-black/40 md:grid-cols-12">
+      <div className="relative z-10 grid w-full max-w-5xl overflow-hidden rounded-3xl bg-white shadow-[0_28px_70px_-15px_rgba(2,16,36,0.65)] md:grid-cols-12">
         <LoginBrandPanel />
 
         <div className="flex flex-col justify-center p-8 md:col-span-6 lg:p-10">

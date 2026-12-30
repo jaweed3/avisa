@@ -258,6 +258,73 @@ body {
   animation-delay: var(--delay, 0s);
 }
 
+@keyframes avisaKelpSway {
+  0%,
+  100% {
+    transform: rotate(-3deg);
+  }
+  50% {
+    transform: rotate(3.5deg);
+  }
+}
+
+@keyframes avisaFishRight {
+  0% {
+    transform: translateX(-160px) translateY(0px);
+  }
+  25% {
+    transform: translateX(35vw) translateY(-10px);
+  }
+  50% {
+    transform: translateX(70vw) translateY(8px);
+  }
+  75% {
+    transform: translateX(95vw) translateY(-6px);
+  }
+  100% {
+    transform: translateX(118vw) translateY(0px);
+  }
+}
+
+@keyframes avisaFishLeft {
+  0% {
+    transform: translateX(118vw) translateY(0px);
+  }
+  30% {
+    transform: translateX(80vw) translateY(9px);
+  }
+  65% {
+    transform: translateX(35vw) translateY(-8px);
+  }
+  100% {
+    transform: translateX(-160px) translateY(0px);
+  }
+}
+
+.avisa-kelp-sway {
+  animation: avisaKelpSway 6.5s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center bottom;
+}
+
+.avisa-kelp-sway-alt {
+  animation: avisaKelpSway 8.2s ease-in-out -2.4s infinite;
+  transform-box: fill-box;
+  transform-origin: center bottom;
+}
+
+.avisa-fish-right {
+  animation: avisaFishRight 24s linear infinite;
+}
+
+.avisa-fish-right-slow {
+  animation: avisaFishRight 34s linear -12s infinite;
+}
+
+.avisa-fish-left {
+  animation: avisaFishLeft 28s linear -7s infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .avisa-float-slow,
   .avisa-wave-drift,
@@ -269,7 +336,12 @@ body {
   .avisa-beacon,
   .avisa-cloud-drift,
   .avisa-gull-glide,
-  .avisa-bubble {
+  .avisa-bubble,
+  .avisa-kelp-sway,
+  .avisa-kelp-sway-alt,
+  .avisa-fish-right,
+  .avisa-fish-right-slow,
+  .avisa-fish-left {
     animation: none !important;
   }
 }
