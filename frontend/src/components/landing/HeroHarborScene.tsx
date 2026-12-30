@@ -154,34 +154,40 @@ export function HeroHarborArtwork() {
       />
 
       {/* Docked Fishing Boats (bersandar di dermaga kanan bawah) */}
-      <g className="avisa-docked-bob-slow" transform="translate(792, 340)">
-        <line x1="6" y1="54" x2="-4" y2="38" stroke="#062C56" strokeWidth="1.6" opacity="0.55" />
-        <rect x="44" y="4" width="3.5" height="38" fill="#062C56" />
-        <polygon points="47.5,6 64,13 47.5,20" fill="#16B8B3" />
-        <rect x="24" y="24" width="26" height="18" rx="2" fill="#FFFFFF" />
-        <rect x="28" y="28" width="9" height="7" rx="1" fill="#0B4F8A" />
-        <path d="M2 42 L88 42 L75 59 L14 59 Z" fill="#0B4F8A" />
-        <path d="M6 47 L84 47 L80 52 L9 52 Z" fill="#16B8B3" />
+      <g transform="translate(792, 340)">
+        <g className="avisa-docked-bob-slow">
+          <line x1="6" y1="54" x2="-4" y2="38" stroke="#062C56" strokeWidth="1.6" opacity="0.55" />
+          <rect x="44" y="4" width="3.5" height="38" fill="#062C56" />
+          <polygon points="47.5,6 64,13 47.5,20" fill="#16B8B3" />
+          <rect x="24" y="24" width="26" height="18" rx="2" fill="#FFFFFF" />
+          <rect x="28" y="28" width="9" height="7" rx="1" fill="#0B4F8A" />
+          <path d="M2 42 L88 42 L75 59 L14 59 Z" fill="#0B4F8A" />
+          <path d="M6 47 L84 47 L80 52 L9 52 Z" fill="#16B8B3" />
+        </g>
       </g>
 
-      <g className="avisa-docked-bob" transform="translate(904, 326)">
-        <rect x="54" y="0" width="4" height="48" fill="#062C56" />
-        <line x1="56" y1="5" x2="10" y2="48" stroke="#062C56" strokeWidth="1.5" opacity="0.55" />
-        <polygon points="58,2 78,9 58,16" fill="#EA5D4A" />
-        <rect x="28" y="28" width="36" height="22" rx="3" fill="#FFFFFF" />
-        <rect x="33" y="33" width="12" height="8" rx="1" fill="#0B4F8A" />
-        <rect x="49" y="33" width="10" height="8" rx="1" fill="#0D9B9E" />
-        <rect x="24" y="24" width="44" height="5" rx="2" fill="#0B4F8A" />
-        <path d="M0 50 L114 50 L96 70 L14 70 Z" fill="#FFFFFF" />
-        <path d="M4 56 L109 56 L103 63 L8 63 Z" fill="#0B4F8A" />
-        <path d="M8 63 L103 63 L96 70 L14 70 Z" fill="#EA5D4A" />
+      <g transform="translate(904, 326)">
+        <g className="avisa-docked-bob">
+          <rect x="54" y="0" width="4" height="48" fill="#062C56" />
+          <line x1="56" y1="5" x2="10" y2="48" stroke="#062C56" strokeWidth="1.5" opacity="0.55" />
+          <polygon points="58,2 78,9 58,16" fill="#EA5D4A" />
+          <rect x="28" y="28" width="36" height="22" rx="3" fill="#FFFFFF" />
+          <rect x="33" y="33" width="12" height="8" rx="1" fill="#0B4F8A" />
+          <rect x="49" y="33" width="10" height="8" rx="1" fill="#0D9B9E" />
+          <rect x="24" y="24" width="44" height="5" rx="2" fill="#0B4F8A" />
+          <path d="M0 50 L114 50 L96 70 L14 70 Z" fill="#FFFFFF" />
+          <path d="M4 56 L109 56 L103 63 L8 63 Z" fill="#0B4F8A" />
+          <path d="M8 63 L103 63 L96 70 L14 70 Z" fill="#EA5D4A" />
+        </g>
       </g>
 
-      <g className="avisa-docked-bob-fast" transform="translate(1284, 370)">
-        <rect x="24" y="8" width="2.8" height="22" fill="#062C56" />
-        <polygon points="26.8,10 38,14 26.8,18" fill="#FFFFFF" />
-        <path d="M2 28 L68 28 L56 42 L12 42 Z" fill="#0D9B9E" />
-        <path d="M6 31 L64 31 L60 36 L9 36 Z" fill="#E2F3FC" opacity="0.82" />
+      <g transform="translate(1284, 370)">
+        <g className="avisa-docked-bob-fast">
+          <rect x="24" y="8" width="2.8" height="22" fill="#062C56" />
+          <polygon points="26.8,10 38,14 26.8,18" fill="#FFFFFF" />
+          <path d="M2 28 L68 28 L56 42 L12 42 Z" fill="#0D9B9E" />
+          <path d="M6 31 L64 31 L60 36 L9 36 Z" fill="#E2F3FC" opacity="0.82" />
+        </g>
       </g>
 
       {/* Animated Fishing Boat Sailing LEFT -> RIGHT Approaching Pier to Dock */}
