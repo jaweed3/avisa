@@ -4,6 +4,7 @@ import {
   findDeals,
   findLockedDealsByBatch,
   insertDeal,
+  markDealCancelled,
   markDealSettled,
   type NewDealRow,
 } from "../../db/repo/deals";
@@ -11,7 +12,8 @@ import type { DealRecord, OfferRecord } from "../../db/repo/mappers";
 import { findBatch, lockBatchRow } from "../../db/repo/batches";
 import { logEvent } from "../../db/repo/events";
 import type { Executor } from "../../db/types";
-import { ConflictError, NotFoundError } from "../../shared/errors";
+import { enqueueNotification } from "../notifications/service";
+import { ConflictError, NotFoundError, ValidationError } from "../../shared/errors";
 import { newId } from "../../shared/id";
 
 /** Toleransi pembulatan kilo floating point sebelum stok dianggap kurang. */
@@ -63,6 +65,46 @@ export async function reserveStock(exec: Executor, input: ReserveStockInput): Pr
 
 export async function listDeals(): Promise<DealRecord[]> {
   return findDeals(getDb());
+}
+
+export type CancelledDeal = Omit<DealRecord, "status" | "receivable"> & {
+  status: "cancelled";
+  receivable: number;
+  outstanding: number;
+};
+
+/**
+ * Batalkan deal terkunci (mitra tidak jadi ambil): stok dilepas dan piutang
+ * dinolkan, mitra dikabari lewat outbox. Deal yang sudah ada pembayaran atau
+ * sudah settle wajib lewat settle dengan kilo timbang asli.
+ */
+export async function cancelDeal(dealId: string, reason?: string): Promise<CancelledDeal> {
+  return getDb().transaction(async (tx) => {
+    const deal = await findDealForUpdate(tx, dealId);
+    if (!deal) throw new NotFoundError("Deal tidak ditemukan.", "DEAL_NOT_FOUND");
+    if (deal.status !== "locked") {
+      throw new ConflictError(
+        `Deal berstatus ${deal.status}, tidak bisa dibatalkan.`,
+        "DEAL_ALREADY_SETTLED",
+      );
+    }
+    if (deal.paidAmount > 0) {
+      throw new ValidationError(
+        "Deal sudah menerima pembayaran; catat lewat settle dengan kilo timbang asli.",
+        "VALIDATION_ERROR",
+      );
+    }
+    await markDealCancelled(tx, dealId);
+    await logEvent(tx, "deal.cancelled", dealId, { reason: reason ?? null });
+    await enqueueNotification(tx, {
+      partnerId: deal.partnerId,
+      text:
+        `Halo, ini Avisa. Transaksi ${deal.kg} kg di Rp${deal.pricePerKg}/kg dibatalkan` +
+        `${reason ? ` (${reason})` : ""}. Stok dilepas ke alokasi berikutnya.`,
+      dedupeKey: `deal-cancel:${dealId}`,
+    });
+    return { ...deal, status: "cancelled" as const, receivable: 0, outstanding: 0 };
+  });
 }
 
 export async function settleDeal(

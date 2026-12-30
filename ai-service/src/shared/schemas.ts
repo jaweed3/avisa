@@ -13,6 +13,8 @@ export const batchInputSchema = z.object({
   grade: gradeSchema,
   ice: iceSchema.default("aman"),
   ask_price_per_kg: z.preprocess(nullToUndefined, z.number().int().positive().optional()),
+  bound_partner_id: z.preprocess(nullToUndefined, z.string().min(1).optional()),
+  bound_reason: z.preprocess(nullToUndefined, z.enum(["utang", "langganan"]).optional()),
 });
 export type BatchInput = z.output<typeof batchInputSchema>;
 

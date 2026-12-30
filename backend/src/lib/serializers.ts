@@ -10,9 +10,10 @@ import type {
   AllocationPlan,
   SupplyItem,
 } from "../modules/allocation/service";
-import type { SettledDeal } from "../modules/deals/service";
+import type { CancelledDeal, SettledDeal } from "../modules/deals/service";
 import type { DemandBoardRow } from "../modules/demand/service";
 import type { RedistributedOffer } from "../modules/offers/outcome";
+import type { FailedBatch } from "../modules/reporting/service";
 import type { ExpiredOfferResult } from "../modules/offers/redistribute";
 import type { Partner, PartnerDemand } from "../shared/schemas";
 
@@ -64,6 +65,8 @@ export function serializeBatch(b: BatchRecord | NewBatchRow) {
     ice: b.ice,
     status: b.status,
     ask_price_per_kg: b.askPricePerKg ?? null,
+    bound_partner_id: b.boundPartnerId ?? null,
+    bound_reason: b.boundReason ?? null,
     landed_at: iso(b.landedAt),
     created_at: iso("createdAt" in b ? b.createdAt : b.landedAt),
   };
@@ -202,6 +205,24 @@ export function serializeSettledDeal(deal: SettledDeal) {
   return {
     ...serializeDeal(deal),
     outstanding: deal.outstanding,
+  };
+}
+
+export function serializeCancelledDeal(deal: CancelledDeal) {
+  return {
+    ...serializeDeal(deal),
+    outstanding: deal.outstanding,
+  };
+}
+
+export function serializeFailedBatch(batch: FailedBatch) {
+  return {
+    batch_id: batch.batchId,
+    species: batch.species,
+    grade: batch.grade,
+    kg: batch.kg,
+    unallocated_kg: batch.unallocatedKg,
+    reason: batch.reason,
   };
 }
 

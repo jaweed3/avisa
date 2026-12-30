@@ -54,6 +54,11 @@ export async function findLockedDealsByBatch(
   return rows.map(toDeal);
 }
 
+/** Batalkan deal terkunci: stok dilepas dan piutang dinolkan. */
+export async function markDealCancelled(exec: Executor, id: string): Promise<void> {
+  await exec.update(deals).set({ status: "cancelled", receivable: 0 }).where(eq(deals.id, id));
+}
+
 export async function markDealSettled(
   exec: Executor,
   id: string,

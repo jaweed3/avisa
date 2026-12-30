@@ -104,6 +104,42 @@ beforeAll(() => {
           redistributed: null,
         });
       }
+      if (url.pathname === "/api/deals/deal-1/cancel") {
+        return envelope("Transaksi dibatalkan; stok dan piutang sudah dikoreksi.", {
+          deal: {
+            id: "deal-1",
+            offer_id: "offer-1",
+            batch_id: "batch-1",
+            partner_id: "partner-pasar-segar",
+            kg: 80,
+            actual_kg: null,
+            price_per_kg: 29000,
+            receivable: 0,
+            paid_amount: 0,
+            status: "cancelled",
+            outstanding: 0,
+          },
+        });
+      }
+      if (url.pathname === "/api/batches/batch-1/downgrade") {
+        return envelope("Grade batch diturunkan; penawaran aktif dialihkan ke pengolah.", {
+          batch: { id: "batch-1", species: "tongkol", grade: "B", kg: 120 },
+          expired_offers: ["offer-1"],
+          redistributed: [
+            {
+              id: "offer-9",
+              allocation_id: "alloc-1",
+              batch_id: "batch-1",
+              partner_id: "partner-pengolah-pindang",
+              partner_name: "Pengolah Pindang",
+              kg: 120,
+              price_per_kg: 12000,
+              status: "sent",
+              deadline_at: "2026-12-30T08:06:00.000Z",
+            },
+          ],
+        });
+      }
       return failure(`Endpoint ${url.pathname} tidak ada di mock.`, "NOT_FOUND", 404);
     },
   });
@@ -222,6 +258,46 @@ describe("tool agent lewat backend HTTP", () => {
       runId: crypto.randomUUID(),
     });
     expect(calls).toHaveLength(0);
+  });
+
+  test("deals.cancel dan batch.downgrade memanggil endpoint backend yang benar", async () => {
+    const llm = new FakeLlmClient((_messages, step) =>
+      step === 0
+        ? {
+            text: "",
+            toolCalls: [
+              {
+                id: "1",
+                name: "deals.cancel",
+                arguments: { dealId: "deal-1", reason: "mitra batal" },
+              },
+            ],
+          }
+        : step === 1
+          ? {
+              text: "",
+              toolCalls: [{ id: "2", name: "batch.downgrade", arguments: { batchId: "batch-1" } }],
+            }
+          : { text: "selesai", toolCalls: [] },
+    );
+    const result = await runAgent(
+      "batalkan deal dan turunkan grade",
+      tools,
+      llm,
+      { actorId: "user-1", role: "pelelang", runId: crypto.randomUUID() },
+      {
+        tasks: [
+          { label: "Batalkan deal", tool: "deals.cancel" },
+          { label: "Turunkan grade", tool: "batch.downgrade" },
+        ],
+      },
+    );
+    expect(result.tasks.every((task) => task.status === "done")).toBe(true);
+    expect(calls.map((call) => `${call.method} ${call.path}`)).toEqual([
+      "POST /api/deals/deal-1/cancel",
+      "POST /api/batches/batch-1/downgrade",
+    ]);
+    expect(calls[0]?.body).toEqual({ reason: "mitra batal" });
   });
 
   test("POST /agent/run mengembalikan run_id, tasks, dan trace snake_case", async () => {

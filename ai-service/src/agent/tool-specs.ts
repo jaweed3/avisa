@@ -56,6 +56,14 @@ export const TOOL_SPECS: ToolSpec[] = [
     backend_endpoint: "POST /api/allocations/{id}/approve",
   },
   {
+    name: "batch.downgrade",
+    permission: "pelelang",
+    side_effect: "external",
+    description:
+      "Turunkan grade batch yang mutunya jatuh lalu alihkan penawaran aktif ke pengolah.",
+    backend_endpoint: "POST /api/batches/{id}/downgrade",
+  },
+  {
     name: "offers.list",
     permission: "pelelang",
     side_effect: "read",
@@ -103,6 +111,14 @@ export const TOOL_SPECS: ToolSpec[] = [
     side_effect: "write",
     description: "Catat timbang aktual dan pelunasan transaksi.",
     backend_endpoint: "POST /api/deals/{id}/settle",
+  },
+  {
+    name: "deals.cancel",
+    permission: "pelelang",
+    side_effect: "write",
+    description:
+      "Batalkan deal terkunci karena mitra tidak jadi ambil: stok dan piutang dikoreksi.",
+    backend_endpoint: "POST /api/deals/{id}/cancel",
   },
   {
     name: "report.daily",

@@ -1,6 +1,7 @@
 import { Elysia } from "elysia";
 import { requireRole } from "../lib/auth-guard";
 import { ok } from "../lib/response";
+import { serializeFailedBatch } from "../lib/serializers";
 import { dailyReport } from "../modules/reporting/service";
 
 export const reportsRoutes = new Elysia().get("/reports/daily", async ({ request }) => {
@@ -21,5 +22,7 @@ export const reportsRoutes = new Elysia().get("/reports/daily", async ({ request
     avg_diff_vs_yesterday: report.avgDiffVsYesterday,
     avg_diff_vs_tengkulak: report.avgDiffVsTengkulak,
     unapproved_offers_sent: report.unapprovedOffersSent,
+    failed_batch_count: report.failedBatches.length,
+    failed_batches: report.failedBatches.map(serializeFailedBatch),
   });
 });

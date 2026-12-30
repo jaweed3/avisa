@@ -57,13 +57,15 @@ Proposal mendefinisikan 4 tolok ukur evaluasi sintetis. Kontrak target v1 mengus
 | 5 | `allocation.plan` | Proposal | `pelelang` | `POST /api/allocations/plan` |
 | 6 | `allocation.approve` | Proposal | `pelelang` | `POST /api/allocations/{id}/approve` |
 | 7 | `offers.list` | Repo v0.1 | `pelelang` | `GET /api/offers` |
-| 8 | `offers.send` | Proposal | `pelelang_approved` | Dipicu otomatis oleh `approve` |
+| 8 | `offers.send` | Proposal | `pelelang_approved` | `POST /api/allocations/{id}/offers/send` (idempoten, tetap di bawah approval gate) |
 | 9 | `offers.respond` | Proposal | `partner_own_offer` | `POST /api/offers/{id}/respond` |
 | 10 | `offers.expire` | Proposal | `pelelang` | `POST /api/offers/expire` |
 | 11 | `offers.redistribute` | Proposal | `pelelang_approved` | `POST /api/offers/{id}/redistribute` (`[PLANNED]`) |
 | 12 | `deals.list` | Proposal | `pelelang` | `GET /api/deals` |
 | 13 | `deals.settle` | Proposal | `pelelang` | `POST /api/deals/{id}/settle` |
 | 14 | `report.daily` | Proposal | `pelelang` | `GET /api/reports/daily` |
+| 15 | `batch.downgrade` | `AGENT.md` (Adapt: mutu jatuh) | `pelelang` | `POST /api/batches/{id}/downgrade` |
+| 16 | `deals.cancel` | `AGENT.md` (Adapt: batal ambil) | `pelelang` | `POST /api/deals/{id}/cancel` |
 
 ---
 

@@ -1,6 +1,10 @@
 import { getDb } from "../db/client";
 import { findBatch } from "../db/repo/batches";
 import { findOffersDueSoon } from "../db/repo/offers";
+import {
+  approveStaleAllocations,
+  AUTO_APPROVE_MINUTES_DEFAULT,
+} from "../modules/allocation/service";
 import { reminderMessage } from "../modules/offers/messages";
 import { expireOffers } from "../modules/offers/service";
 import { flushOutbox } from "../modules/notifications/service";
@@ -11,6 +15,8 @@ export interface SchedulerOptions {
   /** Kalau ada, outbox ikut dikirim tiap putaran. Tanpa sender, outbox cuma ditulis. */
   sender?: TextSender;
   reminderMinutes?: number;
+  /** Batas diam pelelang sebelum draft di-approve otomatis; 0 = aturan cadangan mati. */
+  autoApproveMinutes?: number;
   intervalMs?: number;
   /** Waktu acuan; default sekarang. Dipakai test supaya deterministik. */
   now?: Date;
@@ -20,6 +26,7 @@ export interface SchedulerTickResult {
   expired: number;
   redistributed: number;
   reminders: number;
+  autoApproved: number;
   sent: number;
   failed: number;
 }
@@ -46,6 +53,15 @@ export async function runSchedulerTick(
   const now = options.now ?? new Date();
   const expired = await expireOffers(now);
 
+  // Aturan cadangan saat pelelang diam: draft yang lewat batas waktu disetujui
+  // otomatis supaya ikan tidak menunggu sampai turun mutu.
+  const auto = await approveStaleAllocations({
+    now,
+    minutes:
+      options.autoApproveMinutes ??
+      envNumber("ALLOCATION_AUTO_APPROVE_MINUTES", AUTO_APPROVE_MINUTES_DEFAULT),
+  });
+
   const due = await findOffersDueSoon(db, now, reminderWindowMs(options.reminderMinutes));
   for (const offer of due) {
     const batch = await findBatch(db, offer.batchId);
@@ -71,6 +87,7 @@ export async function runSchedulerTick(
     expired: expired.length,
     redistributed: expired.filter((item) => item.redistributed).length,
     reminders: due.length,
+    autoApproved: auto.approved.length,
     ...flush,
   };
 }

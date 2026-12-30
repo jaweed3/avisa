@@ -19,6 +19,8 @@ export interface BuildCandidatesOptions {
   /** Pemakaian kapasitas hari ini per mitra (draft + offer aktif + deal). */
   usedCapacity: Map<string, number>;
   excludePartnerIds?: Set<string>;
+  /** Batch terikat utang/langganan: kandidat dikunci ke mitra ini saja. */
+  boundPartnerId?: string | null;
 }
 
 export function supplyBatchOf(batch: BatchRecord): SupplyBatch {
@@ -45,6 +47,7 @@ export async function buildCandidates(
   const candidates: DemandCandidate[] = [];
   for (const partner of partnerList) {
     if (options.excludePartnerIds?.has(partner.id)) continue;
+    if (options.boundPartnerId && partner.id !== options.boundPartnerId) continue;
     const window = demandWindowFor(partner, batch, demands);
     if (!canServe(partner, batch, window)) continue;
     const capacityFree = partner.capacityKg - (options.usedCapacity.get(partner.id) ?? 0);

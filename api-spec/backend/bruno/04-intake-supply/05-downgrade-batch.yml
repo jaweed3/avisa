@@ -1,0 +1,202 @@
+info:
+  name: Turunkan Grade Batch (Mutu Jatuh)
+  type: http
+  seq: 5
+  tags:
+    - 04-intake-supply
+http:
+  method: POST
+  url: "{{baseUrl}}/api/batches/{{batchId}}/downgrade"
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: "{}"
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+examples:
+  - name: 200 OK
+    description: Grade batch diturunkan dan penawaran dialihkan ke pengolah.
+    request:
+      url: "{{baseUrl}}/api/batches/{{batchId}}/downgrade"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: "{}"
+    response:
+      status: 200
+      statusText: OK
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": true,
+            "message": "Grade batch diturunkan; penawaran aktif dialihkan ke pengolah.",
+            "data": {
+              "batch": {
+                "id": "2bd136e4-a772-43d2-9fb0-16c30717bb8f",
+                "species": "tongkol",
+                "kg": 100,
+                "grade": "B",
+                "ice": "habis",
+                "status": "confirmed",
+                "ask_price_per_kg": null,
+                "bound_partner_id": null,
+                "bound_reason": null,
+                "landed_at": "2026-12-30T06:00:00.000Z",
+                "created_at": "2026-12-30T06:00:00.000Z"
+              },
+              "expired_offers": [
+                "c64d2da8-a885-47da-bab4-302a2c8b7371"
+              ],
+              "redistributed": [
+                {
+                  "id": "a0b0c0d0-a885-47da-bab4-302a2c8b7371",
+                  "allocation_id": "687f9fb6-7442-4401-9d30-14cd4def3768",
+                  "batch_id": "2bd136e4-a772-43d2-9fb0-16c30717bb8f",
+                  "partner_id": "partner-pengolah-pindang",
+                  "partner_name": "Pengolah Pindang",
+                  "kg": 100,
+                  "price_per_kg": 12000,
+                  "status": "sent",
+                  "deadline_at": "2026-12-30T08:06:00.000Z"
+                }
+              ]
+            }
+          }
+  - name: 401 Unauthorized
+    description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+    request:
+      url: "{{baseUrl}}/api/batches/{{batchId}}/downgrade"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: "{}"
+    response:
+      status: 401
+      statusText: Unauthorized
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Silakan login terlebih dahulu.",
+            "code": "UNAUTHENTICATED"
+          }
+  - name: 403 Forbidden (Role)
+    description: "Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1)."
+    request:
+      url: "{{baseUrl}}/api/batches/{{batchId}}/downgrade"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: "{}"
+    response:
+      status: 403
+      statusText: Forbidden
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Akses ditolak: endpoint ini khusus pelelang.",
+            "code": "FORBIDDEN_ROLE"
+          }
+  - name: 404 Batch Not Found
+    description: ID batch tidak ditemukan.
+    request:
+      url: "{{baseUrl}}/api/batches/{{batchId}}/downgrade"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: "{}"
+    response:
+      status: 404
+      statusText: Not Found
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Batch tidak ditemukan.",
+            "code": "BATCH_NOT_FOUND"
+          }
+  - name: 400 Bukan Grade A
+    description: Hanya batch grade A yang bisa diturunkan.
+    request:
+      url: "{{baseUrl}}/api/batches/{{batchId}}/downgrade"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: "{}"
+    response:
+      status: 400
+      statusText: Bad Request
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Batch berstatus grade B, hanya grade A yang bisa diturunkan.",
+            "code": "VALIDATION_ERROR"
+          }
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: 200
+    - expression: res.body.data.batch.grade
+      operator: eq
+      value: B
+docs: |-
+  ## Turunkan Grade Batch (Mutu Jatuh)
+  
+  - **Endpoint:** `POST /api/batches/{id}/downgrade`
+  - **Status Kontrak:** `SYNC_REQUIRED`
+  - **Autentikasi / Akses:** Cookie Session (`pelelang`)
+  - **Referensi Proposal:** Fitur #5, Tool `batch.downgrade`
+  
+  Batch yang mutunya jatuh diturunkan grade-nya; penawaran aktif (sent/negotiating) yang masih menggantung di-expire lalu dialihkan ke kandidat grade B (pengolah) lewat jalur redistribusi yang sama.
+  
+  ### Daftar Kode Response
+  | HTTP | Kode (`code`) | Keterangan |
+  |---|---|---|
+  | `200` | — | Grade batch diturunkan dan penawaran dialihkan ke pengolah. |
+  | `401` | `UNAUTHENTICATED` | Cookie session Better Auth tidak ada atau sudah kedaluwarsa. |
+  | `403` | `FORBIDDEN_ROLE` | Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1). |
+  | `404` | `BATCH_NOT_FOUND` | ID batch tidak ditemukan. |
+  | `400` | `VALIDATION_ERROR` | Hanya batch grade A yang bisa diturunkan. |

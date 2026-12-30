@@ -19,6 +19,8 @@ export const httpBatchInputSchema = z.object({
   grade: gradeSchema,
   ice: iceSchema.default("aman"),
   ask_price_per_kg: z.preprocess(nullToUndefined, z.number().int().positive().optional()),
+  bound_partner_id: z.preprocess(nullToUndefined, z.string().min(1).optional()),
+  bound_reason: z.preprocess(nullToUndefined, z.enum(["utang", "langganan"]).optional()),
 });
 
 export const httpConfirmBatchesSchema = z.object({
@@ -32,6 +34,8 @@ export function toBatchInput(row: z.output<typeof httpBatchInputSchema>): BatchI
     grade: row.grade,
     ice: row.ice,
     askPricePerKg: row.ask_price_per_kg,
+    boundPartnerId: row.bound_partner_id,
+    boundReason: row.bound_reason,
   };
 }
 
@@ -98,4 +102,8 @@ export function toRespondInput(row: z.output<typeof httpRespondSchema>): Respond
 export const httpSettleSchema = z.object({
   actual_kg: z.number().nonnegative("Berat aktual tidak boleh negatif."),
   paid_amount: z.number().nonnegative("Nominal bayar tidak boleh negatif.").default(0),
+});
+
+export const httpCancelDealSchema = z.object({
+  reason: z.preprocess(nullToUndefined, z.string().min(1).max(200).optional()),
 });

@@ -18,6 +18,10 @@ interface SettledDealResponse {
   deal: DealItem & { outstanding: number };
 }
 
+interface CancelledDealResponse {
+  deal: DealItem & { outstanding: number };
+}
+
 const cookie = (ctx: ToolContext) => (ctx.sessionCookie ? { cookie: ctx.sessionCookie } : {});
 
 export const dealsTools: AnyTool[] = [
@@ -63,6 +67,26 @@ export const dealsTools: AnyTool[] = [
         },
       );
       return `Deal settled, piutang Rp${data.deal.receivable}, sisa Rp${data.deal.outstanding}.`;
+    },
+  }),
+  defineTool({
+    name: "deals.cancel",
+    description:
+      "Batalkan deal terkunci karena mitra tidak jadi ambil: stok dilepas, piutang dikoreksi jadi nol, mitra dikabari.",
+    input: z.object({ dealId: z.string(), reason: z.string().optional() }),
+    parameters: obj({ dealId: { type: "string" }, reason: { type: "string" } }, ["dealId"]),
+    permission: "pelelang",
+    sideEffect: "write",
+    handler: async (input, ctx) => {
+      const data = await callBackend<CancelledDealResponse>(
+        `/api/deals/${encodeURIComponent(input.dealId)}/cancel`,
+        {
+          method: "POST",
+          body: input.reason ? { reason: input.reason } : {},
+          ...cookie(ctx),
+        },
+      );
+      return `Deal ${data.deal.id} dibatalkan, stok ${data.deal.kg} kg dilepas, piutang Rp${data.deal.receivable}.`;
     },
   }),
 ];

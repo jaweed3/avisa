@@ -336,7 +336,7 @@ export const aiServiceSpec: ServiceSpec = {
           name: "200 OK",
           status: 200,
           statusText: "OK",
-          description: "Daftar lengkap 14 tool agen.",
+          description: "Daftar lengkap 16 tool agen.",
           body: ok("Daftar spesifikasi tool berhasil dimuat.", {
             items: [
               {
@@ -382,6 +382,14 @@ export const aiServiceSpec: ServiceSpec = {
                 backend_endpoint: "POST /api/allocations/{id}/approve",
               },
               {
+                name: "batch.downgrade",
+                permission: "pelelang",
+                side_effect: "external",
+                description:
+                  "Turunkan grade batch yang mutunya jatuh lalu alihkan penawaran aktif ke pengolah.",
+                backend_endpoint: "POST /api/batches/{id}/downgrade",
+              },
+              {
                 name: "offers.list",
                 permission: "pelelang",
                 side_effect: "read",
@@ -393,7 +401,7 @@ export const aiServiceSpec: ServiceSpec = {
                 permission: "pelelang_approved",
                 side_effect: "external",
                 description: "Kirim penawaran ke mitra (wajib alokasi sudah approved).",
-                backend_endpoint: null,
+                backend_endpoint: "POST /api/allocations/{id}/offers/send",
               },
               {
                 name: "offers.respond",
@@ -429,6 +437,14 @@ export const aiServiceSpec: ServiceSpec = {
                 side_effect: "write",
                 description: "Catat timbang aktual dan pelunasan transaksi.",
                 backend_endpoint: "POST /api/deals/{id}/settle",
+              },
+              {
+                name: "deals.cancel",
+                permission: "pelelang",
+                side_effect: "write",
+                description:
+                  "Batalkan deal terkunci karena mitra tidak jadi ambil: stok dan piutang dikoreksi.",
+                backend_endpoint: "POST /api/deals/{id}/cancel",
               },
               {
                 name: "report.daily",

@@ -51,6 +51,10 @@ export const intakeTools: AnyTool[] = [
             ...(batch.ask_price_per_kg !== undefined
               ? { ask_price_per_kg: batch.ask_price_per_kg }
               : {}),
+            ...(batch.bound_partner_id !== undefined
+              ? { bound_partner_id: batch.bound_partner_id }
+              : {}),
+            ...(batch.bound_reason !== undefined ? { bound_reason: batch.bound_reason } : {}),
           })),
         },
         ...cookie(ctx),

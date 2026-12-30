@@ -1,5 +1,21 @@
 import { getDb } from "../../db/client";
+import { findAllBatches } from "../../db/repo/batches";
+import { findDeals } from "../../db/repo/deals";
+import type { OfferRecord } from "../../db/repo/mappers";
+import { findOffers } from "../../db/repo/offers";
 import { reportSnapshot } from "../../db/repo/report";
+import type { Executor } from "../../db/types";
+import type { Grade } from "../../shared/schemas";
+
+/** Satu batch yang belum terserap penuh beserta alasan gagalnya. */
+export interface FailedBatch {
+  batchId: string;
+  species: string;
+  grade: Grade;
+  kg: number;
+  unallocatedKg: number;
+  reason: string;
+}
 
 export interface DailyReport {
   batches: number;
@@ -16,6 +32,55 @@ export interface DailyReport {
   avgDiffVsYesterday: number;
   avgDiffVsTengkulak: number;
   unapprovedOffersSent: number;
+  failedBatches: FailedBatch[];
+}
+
+/** Batch yang belum teralokasi penuh, dengan alasan yang bisa dibaca pelelang. */
+export async function listFailedBatches(db: Executor): Promise<FailedBatch[]> {
+  const [batchRows, offerRows, dealRows] = await Promise.all([
+    findAllBatches(db),
+    findOffers(db),
+    findDeals(db),
+  ]);
+  const dealtByBatch = new Map<string, number>();
+  for (const deal of dealRows) {
+    if (deal.status !== "locked" && deal.status !== "settled") continue;
+    const kg = deal.actualKg ?? deal.kg;
+    dealtByBatch.set(deal.batchId, (dealtByBatch.get(deal.batchId) ?? 0) + kg);
+  }
+  const offersByBatch = new Map<string, OfferRecord[]>();
+  for (const offer of offerRows) {
+    const list = offersByBatch.get(offer.batchId) ?? [];
+    list.push(offer);
+    offersByBatch.set(offer.batchId, list);
+  }
+  const failed: FailedBatch[] = [];
+  for (const batch of batchRows) {
+    const dealt = dealtByBatch.get(batch.id) ?? 0;
+    const unallocatedKg = Math.max(0, batch.kg - dealt);
+    if (unallocatedKg <= 1e-9) continue;
+    const batchOffers = offersByBatch.get(batch.id) ?? [];
+    const hasActive = batchOffers.some(
+      (offer) => offer.status === "sent" || offer.status === "negotiating",
+    );
+    const hasFailed = batchOffers.some(
+      (offer) => offer.status === "rejected" || offer.status === "expired",
+    );
+    const reason = hasActive
+      ? "masih menunggu jawaban mitra"
+      : hasFailed
+        ? "semua penawaran ditolak atau kedaluwarsa"
+        : "belum ada penawaran terkirim";
+    failed.push({
+      batchId: batch.id,
+      species: batch.species,
+      grade: batch.grade,
+      kg: batch.kg,
+      unallocatedKg,
+      reason,
+    });
+  }
+  return failed;
 }
 
 export async function dailyReport(): Promise<DailyReport> {
@@ -37,5 +102,6 @@ export async function dailyReport(): Promise<DailyReport> {
     avgDiffVsYesterday: snapshot.avgDiffVsYesterday,
     avgDiffVsTengkulak: snapshot.avgDiffVsTengkulak,
     unapprovedOffersSent: snapshot.unapprovedOffersSent,
+    failedBatches: await listFailedBatches(getDb()),
   };
 }

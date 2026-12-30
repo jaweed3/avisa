@@ -1816,6 +1816,210 @@ paths:
             example:
               actual_kg: 58.5
               paid_amount: 1872000
+  "/api/batches/{id}/downgrade":
+    post:
+      operationId: post_api_batches_id_downgrade
+      summary: "Turunkan Grade Batch (Mutu Jatuh) [SYNC_REQUIRED]"
+      description: "Batch yang mutunya jatuh diturunkan grade-nya; penawaran aktif (sent/negotiating) yang masih menggantung di-expire lalu dialihkan ke kandidat grade B (pengolah) lewat jalur redistribusi yang sama.\n\n- **Status Kontrak:** `SYNC_REQUIRED`\n- **Autentikasi / Akses:** Cookie Session (`pelelang`)\n- **Referensi Proposal:** Fitur #5, Tool `batch.downgrade`"
+      tags:
+        - 04-intake-supply
+      responses:
+        "200":
+          description: Grade batch diturunkan dan penawaran dialihkan ke pengolah.
+          content:
+            application/json:
+              examples:
+                200_ok:
+                  summary: 200 OK
+                  description: Grade batch diturunkan dan penawaran dialihkan ke pengolah.
+                  value:
+                    success: true
+                    message: Grade batch diturunkan; penawaran aktif dialihkan ke pengolah.
+                    data:
+                      batch:
+                        id: 2bd136e4-a772-43d2-9fb0-16c30717bb8f
+                        species: tongkol
+                        kg: 100
+                        grade: B
+                        ice: habis
+                        status: confirmed
+                        ask_price_per_kg: null
+                        bound_partner_id: null
+                        bound_reason: null
+                        landed_at: 2026-12-30T06:00:00.000Z
+                        created_at: 2026-12-30T06:00:00.000Z
+                      expired_offers:
+                        - c64d2da8-a885-47da-bab4-302a2c8b7371
+                      redistributed:
+                        - id: a0b0c0d0-a885-47da-bab4-302a2c8b7371
+                          allocation_id: 687f9fb6-7442-4401-9d30-14cd4def3768
+                          batch_id: 2bd136e4-a772-43d2-9fb0-16c30717bb8f
+                          partner_id: partner-pengolah-pindang
+                          partner_name: Pengolah Pindang
+                          kg: 100
+                          price_per_kg: 12000
+                          status: sent
+                          deadline_at: 2026-12-30T08:06:00.000Z
+        "400":
+          description: Hanya batch grade A yang bisa diturunkan.
+          content:
+            application/json:
+              examples:
+                400_bukan_grade_a:
+                  summary: 400 Bukan Grade A
+                  description: Hanya batch grade A yang bisa diturunkan.
+                  value:
+                    success: false
+                    message: "Batch berstatus grade B, hanya grade A yang bisa diturunkan."
+                    code: VALIDATION_ERROR
+        "401":
+          description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+          content:
+            application/json:
+              examples:
+                401_unauthorized:
+                  summary: 401 Unauthorized
+                  description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+                  value:
+                    *value
+        "403":
+          description: "Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1)."
+          content:
+            application/json:
+              examples:
+                403_forbidden_role:
+                  summary: 403 Forbidden (Role)
+                  description: "Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1)."
+                  value:
+                    success: false
+                    message: "Akses ditolak: endpoint ini khusus pelelang."
+                    code: FORBIDDEN_ROLE
+        "404":
+          description: ID batch tidak ditemukan.
+          content:
+            application/json:
+              examples:
+                404_batch_not_found:
+                  summary: 404 Batch Not Found
+                  description: ID batch tidak ditemukan.
+                  value:
+                    success: false
+                    message: Batch tidak ditemukan.
+                    code: BATCH_NOT_FOUND
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example: {}
+  "/api/deals/{id}/cancel":
+    post:
+      operationId: post_api_deals_id_cancel
+      summary: "Batalkan Transaksi Terkunci (Mitra Batal Ambil) [SYNC_REQUIRED]"
+      description: "Menangani batal ambil: deal `locked` jadi `cancelled`, `receivable` dikoreksi ke 0, stok batch bebas direncanakan ulang, dan mitra menerima notifikasi outbox. Deal yang sudah ada pembayaran atau sudah settle ditolak.\n\n- **Status Kontrak:** `SYNC_REQUIRED`\n- **Autentikasi / Akses:** Cookie Session (`pelelang`)\n- **Referensi Proposal:** Fitur #5, Tool `deals.cancel`"
+      tags:
+        - 07-deals
+      responses:
+        "200":
+          description: Transaksi dibatalkan dan piutang dikoreksi.
+          content:
+            application/json:
+              examples:
+                200_ok:
+                  summary: 200 OK
+                  description: Transaksi dibatalkan dan piutang dikoreksi.
+                  value:
+                    success: true
+                    message: Transaksi dibatalkan; stok dan piutang sudah dikoreksi.
+                    data:
+                      deal:
+                        id: 575f20f2-54f8-4051-808a-be78970b9d14
+                        offer_id: c64d2da8-a885-47da-bab4-302a2c8b7371
+                        batch_id: 2bd136e4-a772-43d2-9fb0-16c30717bb8f
+                        partner_id: partner-resto-bahari
+                        kg: 60
+                        actual_kg: null
+                        price_per_kg: 32000
+                        receivable: 0
+                        paid_amount: 0
+                        status: cancelled
+                        created_at: 2026-12-30T07:40:00.000Z
+                        outstanding: 0
+        "400":
+          description: Deal yang sudah menerima pembayaran tidak bisa dibatalkan lewat cancel; catat lewat settle.
+          content:
+            application/json:
+              examples:
+                400_sudah_ada_pembayaran:
+                  summary: 400 Sudah Ada Pembayaran
+                  description: Deal yang sudah menerima pembayaran tidak bisa dibatalkan lewat cancel; catat lewat settle.
+                  value:
+                    success: false
+                    message: Deal sudah menerima pembayaran; catat lewat settle dengan kilo timbang asli.
+                    code: VALIDATION_ERROR
+        "401":
+          description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+          content:
+            application/json:
+              examples:
+                401_unauthorized:
+                  summary: 401 Unauthorized
+                  description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+                  value:
+                    *value
+        "403":
+          description: "Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1)."
+          content:
+            application/json:
+              examples:
+                403_forbidden_role:
+                  summary: 403 Forbidden (Role)
+                  description: "Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1)."
+                  value:
+                    success: false
+                    message: "Akses ditolak: endpoint ini khusus pelelang."
+                    code: FORBIDDEN_ROLE
+        "404":
+          description: ID transaksi tidak ditemukan.
+          content:
+            application/json:
+              examples:
+                404_deal_not_found:
+                  summary: 404 Deal Not Found
+                  description: ID transaksi tidak ditemukan.
+                  value:
+                    success: false
+                    message: Deal tidak ditemukan.
+                    code: DEAL_NOT_FOUND
+        "409":
+          description: Deal sudah settle atau sudah dibatalkan.
+          content:
+            application/json:
+              examples:
+                409_deal_sudah_selesai:
+                  summary: 409 Deal Sudah Selesai
+                  description: Deal sudah settle atau sudah dibatalkan.
+                  value:
+                    success: false
+                    message: "Deal berstatus settled, tidak bisa dibatalkan."
+                    code: DEAL_ALREADY_SETTLED
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example:
+              reason: mitra tidak jadi ambil
   /api/reports/daily:
     get:
       operationId: get_api_reports_daily

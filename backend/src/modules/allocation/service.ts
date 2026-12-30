@@ -5,17 +5,21 @@ import {
   findAllocationLines,
   findAllocationLinesByAllocationIds,
   findAllocations,
+  findDraftAllocationsCreatedBefore,
   insertAllocation,
   insertAllocationLines,
   markAllocationApproved,
-  sumAllocatedKgByBatch,
+  sumCommittedKgByBatch,
   updateAllocationLine,
   type NewAllocationLineRow,
 } from "../../db/repo/allocations";
 import {
+  findBatch,
   findBatchesByIds,
   findBatchesLandedBetween,
   insertBatches,
+  lockBatchRow,
+  updateBatchGrade,
   type NewBatchRow,
 } from "../../db/repo/batches";
 import { logEvent } from "../../db/repo/events";
@@ -26,13 +30,18 @@ import { newId } from "../../shared/id";
 import type { OfferRecord } from "../../db/repo/mappers";
 import type { BatchInput } from "../../shared/schemas";
 import { buildCandidates, supplyBatchOf } from "../demand/service";
-import { dispatchOffers } from "../offers/service";
+import type { RedistributedOffer } from "../offers/outcome";
+import { dispatchOffers, expireOffersForBatchInTx } from "../offers/service";
 import {
   assertCapacityAvailable,
   jakartaDayRange,
   usedPartnerCapacity,
 } from "../partners/capacity";
 import { allocate, type AllocationLineDraft } from "./allocate";
+import { byUrgency, remainingMinutes, urgency } from "./freshness";
+
+/** Batas waktu diam pelelang sebelum aturan cadangan membuka approval gate (menit). */
+export const AUTO_APPROVE_MINUTES_DEFAULT = 60;
 
 export interface AllocationPlan {
   id: string;
@@ -64,6 +73,8 @@ export async function confirmBatches(inputs: BatchInput[]): Promise<NewBatchRow[
     ice: b.ice,
     status: "confirmed",
     askPricePerKg: b.askPricePerKg ?? null,
+    boundPartnerId: b.boundPartnerId ?? null,
+    boundReason: b.boundReason ?? null,
     landedAt: new Date(),
   }));
   return getDb().transaction(async (tx) => {
@@ -97,17 +108,34 @@ export async function planAllocation(batchIds: string[]): Promise<AllocationPlan
       throw new NotFoundError("Ada batch_id yang tidak ditemukan.", "BATCH_NOT_FOUND");
     }
     const used = await usedPartnerCapacity(tx);
+    const committed = await sumCommittedKgByBatch(
+      tx,
+      batchRows.map((batch) => batch.id),
+    );
+    const now = new Date();
     const lines: AllocationLineDraft[] = [];
-    for (const batch of batchRows) {
-      const supply = supplyBatchOf(batch);
-      const candidates = await buildCandidates(tx, supply, { usedCapacity: used });
-      const batchLines = allocate(supply, candidates);
+    // Batch yang paling cepat turun mutu dikerjakan lebih dulu supaya mitra
+    // terbatas jatuh ke batch paling mendesak, bukan urutan input.
+    for (const batch of byUrgency(batchRows, now)) {
+      const remaining = Math.max(0, batch.kg - (committed.get(batch.id) ?? 0));
+      if (remaining <= 0) continue;
+      const supply = { ...supplyBatchOf(batch), kg: remaining };
+      const candidates = await buildCandidates(tx, supply, {
+        usedCapacity: used,
+        boundPartnerId: batch.boundPartnerId,
+      });
+      const batchLines = allocate(supply, candidates).map((line) => ({
+        ...line,
+        reason: `${line.reason} Kesegaran: ${urgency(batch, now)} (sisa ${remainingMinutes(batch, now)} menit).`,
+      }));
       // Batch berikutnya dalam rencana yang sama ikut melihat kg yang baru dipakai.
       for (const line of batchLines) {
         used.set(line.partnerId, (used.get(line.partnerId) ?? 0) + line.kg);
       }
       lines.push(...batchLines);
     }
+    // Rencana kosong tetap disimpan supaya pelelang lihat tidak ada mitra cocok;
+    // sisa kg batch yang belum teralokasi tetap terlihat di supply.list.
     const allocationId = newId();
     await insertAllocation(tx, { id: allocationId, status: "draft" });
     await insertAllocationLines(
@@ -125,17 +153,21 @@ export interface SupplyItem {
   remainingKg: number;
 }
 
-/** Supply hari ini (Asia/Jakarta) beserta kg yang sudah masuk rencana dan sisanya. */
+/**
+ * Supply hari ini (Asia/Jakarta) beserta kg yang masih terikat (draft, offer aktif,
+ * deal terkunci) dan sisa yang bebas direncanakan. Sisa ini yang menjadi batas
+ * susun ulang alokasi walau batch baru masuk di tengah proses.
+ */
 export async function listSupply(now = new Date()): Promise<SupplyItem[]> {
   const db = getDb();
   const { start, end } = jakartaDayRange(now);
   const batchRows = await findBatchesLandedBetween(db, start, end);
-  const allocated = await sumAllocatedKgByBatch(
+  const committed = await sumCommittedKgByBatch(
     db,
     batchRows.map((b) => b.id),
   );
   return batchRows.map((batch) => {
-    const allocatedKg = allocated.get(batch.id) ?? 0;
+    const allocatedKg = committed.get(batch.id) ?? 0;
     return { batch, allocatedKg, remainingKg: Math.max(0, batch.kg - allocatedKg) };
   });
 }
@@ -276,4 +308,73 @@ export async function approveAllocation(id: string): Promise<AllocationApproval>
     const offers = await dispatchOffers(tx, id);
     return { id, status: "approved" as const, offers };
   });
+}
+
+export interface DowngradeResult {
+  batch: BatchRecord;
+  expiredOffers: string[];
+  redistributed: RedistributedOffer[];
+}
+
+/**
+ * Turunkan grade batch (mutu jatuh): grade A jadi B, penawaran aktif yang
+ * masih menggantung di-expire, lalu jatahnya dialihkan ke kandidat grade B
+ * (pengolah) lewat jalur redistribusi yang sama.
+ */
+export async function downgradeBatch(batchId: string): Promise<DowngradeResult> {
+  return getDb().transaction(async (tx) => {
+    await lockBatchRow(tx, batchId);
+    const batch = await findBatch(tx, batchId);
+    if (!batch) throw new NotFoundError("Batch tidak ditemukan.", "BATCH_NOT_FOUND");
+    if (batch.grade !== "A") {
+      throw new ValidationError(
+        `Batch berstatus grade ${batch.grade}, hanya grade A yang bisa diturunkan.`,
+        "VALIDATION_ERROR",
+      );
+    }
+    await updateBatchGrade(tx, batchId, "B");
+    await logEvent(tx, "batch.downgraded", batchId, { from: batch.grade, to: "B" });
+    const expired = await expireOffersForBatchInTx(tx, batchId, "batch.downgraded");
+    const fresh = await findBatch(tx, batchId);
+    if (!fresh) throw new NotFoundError("Batch tidak ditemukan.", "BATCH_NOT_FOUND");
+    return {
+      batch: fresh,
+      expiredOffers: expired.map((item) => item.expired),
+      redistributed: expired
+        .map((item) => item.redistributed)
+        .filter((item): item is RedistributedOffer => item !== null),
+    };
+  });
+}
+
+export interface AutoApproveResult {
+  approved: string[];
+  skipped: Array<{ allocationId: string; reason: string }>;
+}
+
+/**
+ * Aturan cadangan saat pelelang diam: draft alokasi yang dibuat lebih dari
+ * `minutes` menit lalu disetujui otomatis supaya ikan tidak menunggu sampai turun
+ * mutu. Aturan ini disepakati di awal (env ALLOCATION_AUTO_APPROVE_MINUTES, 0 = mati).
+ */
+export async function approveStaleAllocations(
+  options: { now?: Date; minutes?: number } = {},
+): Promise<AutoApproveResult> {
+  const minutes = options.minutes ?? AUTO_APPROVE_MINUTES_DEFAULT;
+  if (minutes <= 0) return { approved: [], skipped: [] };
+  const now = options.now ?? new Date();
+  const cutoff = new Date(now.getTime() - minutes * 60_000);
+  const stale = await findDraftAllocationsCreatedBefore(getDb(), cutoff);
+  const approved: string[] = [];
+  const skipped: Array<{ allocationId: string; reason: string }> = [];
+  for (const alloc of stale) {
+    try {
+      await approveAllocation(alloc.id);
+      approved.push(alloc.id);
+    } catch (error) {
+      if (!(error instanceof ConflictError) && !(error instanceof ValidationError)) throw error;
+      skipped.push({ allocationId: alloc.id, reason: error.message });
+    }
+  }
+  return { approved, skipped };
 }

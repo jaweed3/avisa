@@ -1,9 +1,9 @@
 import { Elysia } from "elysia";
 import { requireRole } from "../lib/auth-guard";
-import { httpSettleSchema } from "../lib/http-schemas";
+import { httpCancelDealSchema, httpSettleSchema } from "../lib/http-schemas";
 import { ok } from "../lib/response";
-import { serializeDeal, serializeSettledDeal } from "../lib/serializers";
-import { listDeals, settleDeal } from "../modules/deals/service";
+import { serializeCancelledDeal, serializeDeal, serializeSettledDeal } from "../lib/serializers";
+import { cancelDeal, listDeals, settleDeal } from "../modules/deals/service";
 
 export const dealsRoutes = new Elysia()
   .get("/deals", async ({ request }) => {
@@ -21,4 +21,12 @@ export const dealsRoutes = new Elysia()
         : "Transaksi berhasil diselesaikan.",
       { deal: serializeSettledDeal(deal) },
     );
+  })
+  .post("/deals/:id/cancel", async ({ request, params, body }) => {
+    await requireRole(request.headers, ["pelelang"]);
+    const input = httpCancelDealSchema.parse(body ?? {});
+    const deal = await cancelDeal(params.id, input.reason);
+    return ok("Transaksi dibatalkan; stok dan piutang sudah dikoreksi.", {
+      deal: serializeCancelledDeal(deal),
+    });
   });

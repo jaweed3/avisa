@@ -1,0 +1,234 @@
+info:
+  name: Batalkan Transaksi Terkunci (Mitra Batal Ambil)
+  type: http
+  seq: 3
+  tags:
+    - 07-deals
+http:
+  method: POST
+  url: "{{baseUrl}}/api/deals/{{dealId}}/cancel"
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "reason": "mitra tidak jadi ambil"
+      }
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+examples:
+  - name: 200 OK
+    description: Transaksi dibatalkan dan piutang dikoreksi.
+    request:
+      url: "{{baseUrl}}/api/deals/{{dealId}}/cancel"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "reason": "mitra tidak jadi ambil"
+          }
+    response:
+      status: 200
+      statusText: OK
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": true,
+            "message": "Transaksi dibatalkan; stok dan piutang sudah dikoreksi.",
+            "data": {
+              "deal": {
+                "id": "575f20f2-54f8-4051-808a-be78970b9d14",
+                "offer_id": "c64d2da8-a885-47da-bab4-302a2c8b7371",
+                "batch_id": "2bd136e4-a772-43d2-9fb0-16c30717bb8f",
+                "partner_id": "partner-resto-bahari",
+                "kg": 60,
+                "actual_kg": null,
+                "price_per_kg": 32000,
+                "receivable": 0,
+                "paid_amount": 0,
+                "status": "cancelled",
+                "created_at": "2026-12-30T07:40:00.000Z",
+                "outstanding": 0
+              }
+            }
+          }
+  - name: 401 Unauthorized
+    description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+    request:
+      url: "{{baseUrl}}/api/deals/{{dealId}}/cancel"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "reason": "mitra tidak jadi ambil"
+          }
+    response:
+      status: 401
+      statusText: Unauthorized
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Silakan login terlebih dahulu.",
+            "code": "UNAUTHENTICATED"
+          }
+  - name: 403 Forbidden (Role)
+    description: "Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1)."
+    request:
+      url: "{{baseUrl}}/api/deals/{{dealId}}/cancel"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "reason": "mitra tidak jadi ambil"
+          }
+    response:
+      status: 403
+      statusText: Forbidden
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Akses ditolak: endpoint ini khusus pelelang.",
+            "code": "FORBIDDEN_ROLE"
+          }
+  - name: 404 Deal Not Found
+    description: ID transaksi tidak ditemukan.
+    request:
+      url: "{{baseUrl}}/api/deals/{{dealId}}/cancel"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "reason": "mitra tidak jadi ambil"
+          }
+    response:
+      status: 404
+      statusText: Not Found
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Deal tidak ditemukan.",
+            "code": "DEAL_NOT_FOUND"
+          }
+  - name: 409 Deal Sudah Selesai
+    description: Deal sudah settle atau sudah dibatalkan.
+    request:
+      url: "{{baseUrl}}/api/deals/{{dealId}}/cancel"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "reason": "mitra tidak jadi ambil"
+          }
+    response:
+      status: 409
+      statusText: Conflict
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Deal berstatus settled, tidak bisa dibatalkan.",
+            "code": "DEAL_ALREADY_SETTLED"
+          }
+  - name: 400 Sudah Ada Pembayaran
+    description: Deal yang sudah menerima pembayaran tidak bisa dibatalkan lewat cancel; catat lewat settle.
+    request:
+      url: "{{baseUrl}}/api/deals/{{dealId}}/cancel"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "reason": "mitra tidak jadi ambil"
+          }
+    response:
+      status: 400
+      statusText: Bad Request
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Deal sudah menerima pembayaran; catat lewat settle dengan kilo timbang asli.",
+            "code": "VALIDATION_ERROR"
+          }
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: 200
+    - expression: res.body.data.deal.status
+      operator: eq
+      value: cancelled
+docs: |-
+  ## Batalkan Transaksi Terkunci (Mitra Batal Ambil)
+  
+  - **Endpoint:** `POST /api/deals/{id}/cancel`
+  - **Status Kontrak:** `SYNC_REQUIRED`
+  - **Autentikasi / Akses:** Cookie Session (`pelelang`)
+  - **Referensi Proposal:** Fitur #5, Tool `deals.cancel`
+  
+  Menangani batal ambil: deal `locked` jadi `cancelled`, `receivable` dikoreksi ke 0, stok batch bebas direncanakan ulang, dan mitra menerima notifikasi outbox. Deal yang sudah ada pembayaran atau sudah settle ditolak.
+  
+  ### Daftar Kode Response
+  | HTTP | Kode (`code`) | Keterangan |
+  |---|---|---|
+  | `200` | — | Transaksi dibatalkan dan piutang dikoreksi. |
+  | `401` | `UNAUTHENTICATED` | Cookie session Better Auth tidak ada atau sudah kedaluwarsa. |
+  | `403` | `FORBIDDEN_ROLE` | Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1). |
+  | `404` | `DEAL_NOT_FOUND` | ID transaksi tidak ditemukan. |
+  | `409` | `DEAL_ALREADY_SETTLED` | Deal sudah settle atau sudah dibatalkan. |
+  | `400` | `VALIDATION_ERROR` | Deal yang sudah menerima pembayaran tidak bisa dibatalkan lewat cancel; catat lewat settle. |

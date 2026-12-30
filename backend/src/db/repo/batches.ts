@@ -13,6 +13,9 @@ export interface NewBatchRow {
   ice: Ice;
   status: BatchStatus;
   askPricePerKg: number | null;
+  /** Terikat ke satu mitra (utang/langganan): tidak boleh dialokasikan bebas. */
+  boundPartnerId: string | null;
+  boundReason: string | null;
   landedAt: Date;
 }
 
@@ -44,6 +47,17 @@ export async function findBatchesLandedBetween(
     .from(batches)
     .where(and(gte(batches.landedAt, start), lt(batches.landedAt, end)));
   return rows.map(toBatch);
+}
+
+/** Semua batch: bahan laporan batch gagal dan turun grade. */
+export async function findAllBatches(exec: Executor): Promise<BatchRecord[]> {
+  const rows = await exec.select().from(batches);
+  return rows.map(toBatch);
+}
+
+/** Turunkan grade batch (mutu jatuh): nilai tersimpan, bukan keputusan LLM. */
+export async function updateBatchGrade(exec: Executor, id: string, grade: Grade): Promise<void> {
+  await exec.update(batches).set({ grade }).where(eq(batches.id, id));
 }
 
 /** Kunci baris batch sampai transaksi selesai: reservasi stok diputuskan database. */

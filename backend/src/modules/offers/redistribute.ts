@@ -28,6 +28,32 @@ export interface ExpiredOfferResult {
   redistributed: RedistributedOffer | null;
 }
 
+export type BatchOfferExpiry = ExpiredOfferResult;
+
+/**
+ * Expire semua offer aktif (sent/negotiating) milik satu batch lalu alihkan
+ * jatahnya ke kandidat yang cocok dengan grade terbaru. Dipakai saat grade batch
+ * turun: penawaran harga grade A tidak berlaku lagi, jatah pindah ke pengolah.
+ */
+export async function expireOffersForBatchInTx(
+  exec: Executor,
+  batchId: string,
+  reason = "batch_downgraded",
+): Promise<BatchOfferExpiry[]> {
+  const rows = await findOffers(exec, { batchId });
+  const active = rows.filter((offer) => offer.status === "sent" || offer.status === "negotiating");
+  const results: BatchOfferExpiry[] = [];
+  for (const offer of active) {
+    const fresh = await findOfferForUpdate(exec, offer.id);
+    if (!fresh) continue;
+    assertTransition(fresh.status, "expired");
+    await setOfferStatus(exec, fresh.id, "expired");
+    await logEvent(exec, "offer.expired", fresh.id, { reason });
+    results.push({ expired: fresh.id, redistributed: await redistributeInTx(exec, fresh) });
+  }
+  return results;
+}
+
 /** Alihkan jatah offer yang ditolak/kedaluwarsa ke mitra berikutnya yang cocok. */
 export async function redistributeInTx(
   exec: Executor,

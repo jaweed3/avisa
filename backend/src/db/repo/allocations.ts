@@ -1,7 +1,7 @@
 import { and, desc, eq, gte, inArray, lt, ne, sql } from "drizzle-orm";
 import type { AllocationStatus } from "../../shared/status";
 import { toAllocation, type AllocationLineRecord, type AllocationRecord } from "./mappers";
-import { allocationLines, allocations } from "../schema";
+import { allocationLines, allocations, deals, offers } from "../schema";
 import type { Executor } from "../types";
 
 export interface NewAllocationRow {
@@ -114,6 +114,65 @@ export async function findDraftAllocationLinesCreatedBetween(
     .innerJoin(allocations, eq(allocationLines.allocationId, allocations.id))
     .where(and(...conditions));
   return rows.map((row) => row.line);
+}
+
+/** Draft alokasi yang dibuat sebelum `before`: bahan aturan cadangan saat pelelang diam. */
+export async function findDraftAllocationsCreatedBefore(
+  exec: Executor,
+  before: Date,
+): Promise<AllocationRecord[]> {
+  const rows = await exec
+    .select()
+    .from(allocations)
+    .where(and(eq(allocations.status, "draft"), lt(allocations.createdAt, before)));
+  return rows.map(toAllocation);
+}
+
+/**
+ * Kg batch yang sudah terikat: draft alokasi, offer aktif, dan deal terkunci/settle.
+ * Offer rejected/expired dan deal cancelled tidak dihitung, jadi kg-nya bebas lagi.
+ */
+export async function sumCommittedKgByBatch(
+  exec: Executor,
+  batchIds: string[],
+): Promise<Map<string, number>> {
+  const totals = new Map<string, number>();
+  if (batchIds.length === 0) return totals;
+  const add = (batchId: string, kg: number) =>
+    totals.set(batchId, (totals.get(batchId) ?? 0) + Number(kg));
+  const [draftRows, offerRows, dealRows] = await Promise.all([
+    exec
+      .select({
+        batchId: allocationLines.batchId,
+        kg: sql<number>`coalesce(sum(${allocationLines.kg}), 0)`,
+      })
+      .from(allocationLines)
+      .innerJoin(allocations, eq(allocationLines.allocationId, allocations.id))
+      .where(and(eq(allocations.status, "draft"), inArray(allocationLines.batchId, batchIds)))
+      .groupBy(allocationLines.batchId),
+    exec
+      .select({
+        batchId: offers.batchId,
+        kg: sql<number>`coalesce(sum(least(coalesce(${offers.negotiatedKg}, ${offers.kg}), ${offers.kg})), 0)`,
+      })
+      .from(offers)
+      .where(
+        and(inArray(offers.batchId, batchIds), inArray(offers.status, ["sent", "negotiating"])),
+      )
+      .groupBy(offers.batchId),
+    exec
+      .select({
+        batchId: deals.batchId,
+        kg: sql<number>`coalesce(sum(coalesce(${deals.actualKg}, ${deals.kg})), 0)`,
+      })
+      .from(deals)
+      .where(and(inArray(deals.batchId, batchIds), inArray(deals.status, ["locked", "settled"])))
+      .groupBy(deals.batchId),
+  ]);
+  for (const row of draftRows) add(row.batchId, row.kg);
+  for (const row of offerRows) add(row.batchId, row.kg);
+  for (const row of dealRows) add(row.batchId, row.kg);
+  return totals;
 }
 
 /** Total kg yang sudah masuk rencana alokasi per batch (draft maupun approved). */

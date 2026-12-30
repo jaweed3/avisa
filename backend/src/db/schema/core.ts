@@ -59,6 +59,9 @@ export const batches = mysqlTable("batches", {
   status: varchar("status", { length: 20 }).notNull().default("confirmed"),
   /** Harga minta pengepul per kg; null = pakai harga dasar mitra. */
   askPricePerKg: int("ask_price_per_kg"),
+  /** Batch terikat ke satu mitra (utang/langganan): tidak boleh dialokasikan bebas. */
+  boundPartnerId: varchar("bound_partner_id", { length: 36 }),
+  boundReason: varchar("bound_reason", { length: 20 }),
   landedAt: datetime("landed_at")
     .notNull()
     .$defaultFn(() => new Date()),

@@ -27,8 +27,8 @@ import { redistributeInTx } from "./redistribute";
 import { assertTransition, OFFER_DEADLINE_MINUTES } from "./state";
 
 export type { OfferOutcome, RedistributedOffer } from "./outcome";
-export type { ExpiredOfferResult } from "./redistribute";
-export { expireOffers, redistributeOffer } from "./redistribute";
+export type { BatchOfferExpiry, ExpiredOfferResult } from "./redistribute";
+export { expireOffers, expireOffersForBatchInTx, redistributeOffer } from "./redistribute";
 export { OFFER_DEADLINE_MINUTES } from "./state";
 
 /**

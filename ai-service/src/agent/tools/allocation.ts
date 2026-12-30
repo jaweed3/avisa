@@ -27,6 +27,12 @@ interface AllocationApprovalResponse {
   }>;
 }
 
+interface DowngradeResponse {
+  batch: { id: string; species: string; grade: string; kg: number };
+  expired_offers: string[];
+  redistributed: Array<{ id: string; partner_name: string; kg: number; price_per_kg: number }>;
+}
+
 const cookie = (ctx: ToolContext) => (ctx.sessionCookie ? { cookie: ctx.sessionCookie } : {});
 
 export const allocationTools: AnyTool[] = [
@@ -70,6 +76,33 @@ export const allocationTools: AnyTool[] = [
         )
         .join(", ");
       return `Alokasi ${data.allocation.id} approved, penawaran terkirim ke ${data.offers.length} mitra: ${offers}.`;
+    },
+  }),
+  defineTool({
+    name: "batch.downgrade",
+    description:
+      "Turunkan grade batch (mutu jatuh, grade A jadi B), expire penawaran aktif yang masih menggantung, lalu alihkan jatahnya ke pengolah.",
+    input: z.object({ batchId: z.string() }),
+    parameters: obj({ batchId: { type: "string" } }, ["batchId"]),
+    permission: "pelelang",
+    sideEffect: "external",
+    handler: async (input, ctx) => {
+      const data = await callBackend<DowngradeResponse>(
+        `/api/batches/${encodeURIComponent(input.batchId)}/downgrade`,
+        { method: "POST", ...cookie(ctx) },
+      );
+      const moved = data.redistributed.length
+        ? data.redistributed
+            .map(
+              (offer) =>
+                `${offer.partner_name} offerId=${offer.id} ${offer.kg}kg Rp${offer.price_per_kg}`,
+            )
+            .join(", ")
+        : "belum ada pengganti";
+      return (
+        `Batch ${data.batch.species} ${data.batch.kg}kg turun ke grade ${data.batch.grade}. ` +
+        `${data.expired_offers.length} penawaran aktif di-expire; dialihkan ke: ${moved}.`
+      );
     },
   }),
 ];

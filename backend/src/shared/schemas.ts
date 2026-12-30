@@ -15,6 +15,9 @@ export const batchInputSchema = z.object({
   ice: iceSchema.default("aman"),
   /** Harga minta pengepul per kg. Kosong = pakai harga dasar mitra seperti sebelumnya. */
   askPricePerKg: z.preprocess(nullToUndefined, z.number().int().positive().optional()),
+  /** Batch terikat utang/langganan ke satu mitra: tidak dialokasikan bebas. */
+  boundPartnerId: z.preprocess(nullToUndefined, z.string().min(1).optional()),
+  boundReason: z.preprocess(nullToUndefined, z.enum(["utang", "langganan"]).optional()),
 });
 export type BatchInput = z.output<typeof batchInputSchema>;
 

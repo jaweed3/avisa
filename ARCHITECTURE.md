@@ -5,7 +5,7 @@ Keputusan terkunci: **tiga komponen, satu bahasa (TypeScript), satu repo, satu d
 | Komponen | Port | Tugas | Tidak boleh |
 |---|---|---|---|
 | `backend/` | 3000 | domain deterministik, state machine, transaksi InnoDB, auth Better Auth, worker WhatsApp, scheduler | memanggil LLM langsung; menyimpan prompt |
-| `ai-service/` | 3001 | LLM, STT, parser intake & balasan mitra, orkestrasi agent (loop + 14 tool) | menyentuh MySQL/Drizzle; punya aturan harga/stok sendiri |
+| `ai-service/` | 3001 | LLM, STT, parser intake & balasan mitra, orkestrasi agent (loop + 16 tool) | menyentuh MySQL/Drizzle; punya aturan harga/stok sendiri |
 | `frontend/` | 5173 | React SPA: login, dashboard, board pelelang, halaman mitra | memanggil `ai-service` langsung |
 
 `api-spec/` adalah SSOT kontrak HTTP v1 (envelope `{success, message, data}` / `{success:false, message, code}`, `snake_case`) untuk ketiga komponen.
@@ -81,6 +81,7 @@ offers/redistribute → partners/capacity     alihan tidak melewati kapasitas mi
 offers/redistribute → demand/service        alihan juga mengikuti kebutuhan mitra
 demand/service      → partners/capacity     sisa kebutuhan memperhitungkan pemakaian hari ini
 offers/*            → notifications/service notifikasi keluar lewat antrean outbox
+deals/service       → notifications/service notifikasi pembatalan deal lewat outbox
 ```
 
 Larangan: `offers → allocation/service` (siklus), `infra → modules` (balik arah), `routes` memanggil repo langsung untuk use case, `shared → apa pun` selain zod.
@@ -152,7 +153,7 @@ Status inti (`backend/src/shared/status.ts`):
 - Penawaran: `sent` -> `accepted` / `rejected` / `negotiating` / `expired`
 - Deal: `locked` -> `settled` / `cancelled`
 
-## 14 tool agent (`ai-service/src/agent/tools/`)
+## 16 tool agent (`ai-service/src/agent/tools/`)
 
 | Tool | Endpoint backend |
 |---|---|
@@ -167,9 +168,21 @@ Status inti (`backend/src/shared/status.ts`):
 | `offers.respond` | `POST /api/offers/{id}/respond` |
 | `offers.expire` | `POST /api/offers/expire` |
 | `offers.redistribute` | `POST /api/offers/{id}/redistribute` |
+| `batch.downgrade` | `POST /api/batches/{id}/downgrade` |
 | `deals.list` | `GET /api/deals` |
 | `deals.settle` | `POST /api/deals/{id}/settle` |
+| `deals.cancel` | `POST /api/deals/{id}/cancel` |
 | `report.daily` | `GET /api/reports/daily` |
+
+## Aturan adapt (`AGENT.md`) yang dipegang domain
+
+- **Batal ambil & selisih timbang**: `settleDeal(actualKg, paidAmount)` mengoreksi piutang; `cancelDeal` membatalkan deal `locked` (status `cancelled`, `receivable` 0, stok dilepas, mitra dikabari lewat outbox). Deal yang sudah ada pembayaran harus lewat `settleDeal`.
+- **Mutu jatuh**: `downgradeBatch` menurunkan grade A jadi B, meng-expire penawaran aktif batch itu, lalu mengalihkan jatahnya ke kandidat grade B (pengolah) lewat jalur redistribusi yang sama.
+- **Aturan cadangan saat pelelang diam**: draft alokasi yang lebih tua dari `ALLOCATION_AUTO_APPROVE_MINUTES` (default 60, `0` = mati) di-approve otomatis oleh scheduler (`approveStaleAllocations`).
+- **Batch terikat utang/langganan**: `batches.bound_partner_id` + `bound_reason` mengunci kandidat alokasi ke mitra itu saja; batch tidak pernah dialokasikan bebas.
+- **Urutan kesegaran**: `planAllocation` memproses batch paling cepat turun mutu lebih dulu (`byUrgency`) dan menuliskan urgensi di alasan baris alokasi.
+- **Susun ulang di tengah proses**: kg batch yang sudah terikat (draft, offer aktif, deal locked/settled) dihitung `sumCommittedKgByBatch`; `planAllocation` dan `supply.list` hanya memakai sisa kg yang bebas, dan kg dari deal `cancelled` atau offer `rejected`/`expired` otomatis bebas lagi.
+- **Laporan akhir hari**: `dailyReport` menyertakan `failed_batches` (batch belum terserap penuh) beserta alasannya (`belum ada penawaran terkirim`, `masih menunggu jawaban mitra`, `semua penawaran ditolak atau kedaluwarsa`).
 
 ## Kontrak antar peran
 

@@ -3,8 +3,12 @@ import { parseIntakeAudio, parseIntakeText } from "../infra/ai-client";
 import { requireRole } from "../lib/auth-guard";
 import { httpConfirmBatchesSchema, httpIntakeSchema, toBatchInput } from "../lib/http-schemas";
 import { ok } from "../lib/response";
-import { serializeBatch, serializeSupplyItem } from "../lib/serializers";
-import { confirmBatches, listSupply } from "../modules/allocation/service";
+import {
+  serializeBatch,
+  serializeRedistributedOffer,
+  serializeSupplyItem,
+} from "../lib/serializers";
+import { confirmBatches, downgradeBatch, listSupply } from "../modules/allocation/service";
 import { ValidationError } from "../shared/errors";
 
 export const batchesRoutes = new Elysia()
@@ -48,5 +52,14 @@ export const batchesRoutes = new Elysia()
     const items = await listSupply(now);
     return ok("Daftar supply hari ini berhasil dimuat.", {
       items: items.map((item) => serializeSupplyItem(item, now)),
+    });
+  })
+  .post("/batches/:id/downgrade", async ({ request, params }) => {
+    await requireRole(request.headers, ["pelelang"]);
+    const result = await downgradeBatch(params.id);
+    return ok("Grade batch diturunkan; penawaran aktif dialihkan ke pengolah.", {
+      batch: serializeBatch(result.batch),
+      expired_offers: result.expiredOffers,
+      redistributed: result.redistributed.map(serializeRedistributedOffer),
     });
   });
