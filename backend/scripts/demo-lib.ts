@@ -77,6 +77,25 @@ export async function parseIntakeBatches(text: string): Promise<BatchInput[]> {
 const short = (text: string, max = 320) =>
   text.replace(/\s+/g, " ").trim().slice(0, max) + (text.length > max ? "…" : "");
 
+/** Daftar tool yang dipanggang ai-service (katalog 16 tool), buat baris [list-tools]. */
+export async function fetchAiToolNames(): Promise<string[]> {
+  const headers: Record<string, string> = {};
+  if (env.AI_SERVICE_KEY) headers["x-internal-key"] = env.AI_SERVICE_KEY;
+  try {
+    const res = await fetch(`${env.AI_SERVICE_URL}/agent/tools`, {
+      headers,
+      signal: AbortSignal.timeout(1500),
+    });
+    const body = (await res.json()) as {
+      success?: boolean;
+      data?: { items?: Array<{ name: string }> };
+    };
+    return (body.data?.items ?? []).map((item) => item.name);
+  } catch {
+    return [];
+  }
+}
+
 export interface PhaseResult {
   ok: boolean;
   fallbacks: string[];
@@ -89,7 +108,13 @@ interface AgentRunResponse {
   text: string;
   source: "llm" | "fallback";
   tasks: Array<{ label: string; tool: string; status: string }>;
-  trace: Array<{ step: number; tool: string; thinking: string; output: string }>;
+  trace: Array<{
+    step: number;
+    tool: string;
+    thinking: string;
+    input?: unknown;
+    output: string;
+  }>;
 }
 
 /**
@@ -108,10 +133,13 @@ export async function runPhase(
   const fallbacks: string[] = [];
   const toolsUsed: string[] = [];
   const ai = await checkAiHealth();
+  const availableTools = await fetchAiToolNames();
   if (!ai.ok || !ai.llm) {
-    console.log(`\nGOAL: ${goal}`);
+    console.log(`\n[goal]: ${goal}`);
+    console.log(`[tasks]: ${tasks.map((t, i) => `${i + 1}. ${t.label} (${t.tool})`).join(" | ")}`);
+    console.log(`[list-tools]: ${availableTools.join(", ") || "-"}`);
     console.log(
-      `  FALLBACK: ${ai.ok ? "LLM_API_KEY kosong di ai-service" : `ai-service tidak terjangkau di ${env.AI_SERVICE_URL}`}, fase dijalankan deterministik.`,
+      `[fallback]: ${ai.ok ? "LLM_API_KEY kosong di ai-service" : `ai-service tidak terjangkau di ${env.AI_SERVICE_URL}`}, fase dijalankan deterministik.`,
     );
     fallbacks.push(ai.ok ? "tanpa LLM key" : "ai-service mati");
     await fallback();
@@ -132,24 +160,32 @@ export async function runPhase(
     if (!res.ok || !body.success || !body.data) {
       throw new Error(body.message ?? `agent run gagal (${res.status})`);
     }
-    console.log(`\nGOAL: ${goal}`);
+    console.log(`\n[goal]: ${goal}`);
+    console.log(`[tasks]: ${tasks.map((t, i) => `${i + 1}. ${t.label} (${t.tool})`).join(" | ")}`);
+    console.log(`[list-tools]: ${availableTools.join(", ") || "-"}`);
     for (const item of body.data.trace ?? []) {
       if (item.tool === "agent.final") continue;
-      if (item.thinking) console.log(`  THINKING (langkah ${item.step}): ${short(item.thinking)}`);
-      console.log(`  ACTION ${item.tool} -> ${short(item.output)}`);
+      if (item.thinking) {
+        console.log(`[thinking][step ${item.step}]: ${short(item.thinking, 600)}`);
+      }
+      const input = item.input === undefined ? {} : item.input;
+      console.log(
+        `[tool:${item.tool}][step ${item.step}] input: ${short(JSON.stringify(input), 300)}`,
+      );
+      console.log(`[tool:${item.tool}][step ${item.step}] output: ${short(item.output, 600)}`);
       toolsUsed.push(item.tool);
     }
     if (body.data.source === "fallback") {
       fallbacks.push("ai-service tanpa LLM key");
     }
-    console.log(`  FINAL: ${short(body.data.text)}`);
+    console.log(`[final]: ${short(body.data.text, 600)}`);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    console.log(`  FALLBACK: agent gagal (${short(message, 160)}), deterministik mengambil alih.`);
+    console.log(`[fallback]: agent gagal (${short(message, 160)}), deterministik mengambil alih.`);
     fallbacks.push(message);
   }
   if (!(await verify())) {
-    console.log("  FALLBACK: hasil agent belum tuntas, deterministik menyelesaikan sisanya.");
+    console.log("[fallback]: hasil agent belum tuntas, deterministik menyelesaikan sisanya.");
     fallbacks.push("hasil agent belum tuntas");
     await fallback();
   }

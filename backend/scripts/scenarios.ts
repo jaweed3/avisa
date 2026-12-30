@@ -4,11 +4,14 @@ import { closeDb, getDb } from "../src/db/client";
 import { allocationLines, batches, offers } from "../src/db/schema";
 import {
   approveAllocation,
+  approveStaleAllocations,
   confirmBatches,
+  downgradeBatch,
   planAllocation,
 } from "../src/modules/allocation/service";
-import { listDeals } from "../src/modules/deals/service";
+import { cancelDeal, listDeals } from "../src/modules/deals/service";
 import { expireOffers, listOffers, respondOffer } from "../src/modules/offers/service";
+import { dailyReport } from "../src/modules/reporting/service";
 import { parseIntakeBatches, resetDemoData, runPhase } from "./demo-lib";
 
 const db = getDb();
@@ -32,7 +35,7 @@ async function scenario(
   const result = await body();
   verdicts.push({ name, ...result });
   console.log(
-    `VERDICT ${name}: ${result.ok ? "LULUS" : "GAGAL"}` +
+    `[verdict]: ${name} → ${result.ok ? "LULUS" : "GAGAL"}` +
       (result.fallbacks.length ? ` (fallback: ${result.fallbacks.join(" | ")})` : " (model asli)"),
   );
 }
@@ -171,7 +174,128 @@ await scenario("6 grade B es habis ke pengolah", async () => {
   );
 });
 
-console.log("\nRINGKASAN SKENARIO:");
+await scenario("7 batal ambil mengoreksi stok dan piutang", async () => {
+  const offer = await setupOffer("tongkol", 200, "A", "partner-pasar-segar");
+  const accepted = await respondOffer(offer.id, { action: "accept" });
+  if (accepted.status !== "accepted") throw new Error("accept gagal, deal tidak terkunci");
+  const dealId = accepted.deal.id;
+  return runPhase(
+    `Mitra tidak jadi ambil untuk deal ${dealId}. Batalkan deal itu lalu laporkan sisa stok dan piutang.`,
+    [
+      { label: "Batalkan deal", tool: "deals.cancel" },
+      { label: "Laporan akhir hari", tool: "report.daily" },
+    ],
+    ["deals.cancel", "report.daily"],
+    async () => {
+      const deal = (await listDeals()).find((item) => item.id === dealId);
+      return deal?.status === "cancelled" && deal.receivable === 0;
+    },
+    async () => {
+      await cancelDeal(dealId, "mitra tidak jadi ambil");
+    },
+  );
+});
+
+await scenario("8 mutu jatuh: turun grade dan alihkan ke pengolah", async () => {
+  const offer = await setupOffer("tongkol", 100, "A", "partner-resto-bahari");
+  const batchId = offer.batchId;
+  return runPhase(
+    `Batch ${batchId} mutunya jatuh. Turunkan grade batch itu ke B dan alihkan penawarannya ke pengolah.`,
+    [{ label: "Turunkan grade batch", tool: "batch.downgrade" }],
+    ["batch.downgrade"],
+    async () => {
+      const rows = await db.select().from(batches).where(eq(batches.id, batchId));
+      const offers = await listOffers();
+      return (
+        rows[0]?.grade === "B" &&
+        offers.some(
+          (item) =>
+            item.batchId === batchId &&
+            item.partnerId.startsWith("partner-pengolah") &&
+            item.status === "sent",
+        )
+      );
+    },
+    async () => {
+      await downgradeBatch(batchId);
+    },
+  );
+});
+
+await scenario("9 batch terikat langganan tidak dialokasikan bebas", async () => {
+  const rows = await confirmBatches([
+    {
+      species: "cakalang",
+      kg: 30,
+      grade: "B",
+      ice: "aman",
+      boundPartnerId: "partner-umkm-sambal",
+      boundReason: "langganan",
+    },
+  ]);
+  const batchId = rows[0]?.id;
+  if (!batchId) throw new Error("batch kosong");
+  return runPhase(
+    `Batch ${batchId} terikat langganan ke satu mitra. Susun rencana alokasinya, jangan tawarkan ke mitra lain.`,
+    [{ label: "Susun rencana alokasi batch terikat", tool: "allocation.plan" }],
+    ["allocation.plan"],
+    async () => {
+      const lines = await db.select().from(allocationLines);
+      return lines.length > 0 && lines.every((line) => line.partnerId === "partner-umkm-sambal");
+    },
+    async () => {
+      await planAllocation([batchId]);
+    },
+  );
+});
+
+await scenario("10 laporan menyebut batch gagal dan alasannya", async () => {
+  const rows = await confirmBatches([
+    { species: "tongkol", kg: 20, grade: "A", ice: "aman", askPricePerKg: 999000 },
+  ]);
+  const batchId = rows[0]?.id;
+  if (!batchId) throw new Error("batch kosong");
+  return runPhase(
+    `Harga minta pengepul batch ${batchId} di atas semua plafon mitra. Susun rencana alokasi lalu buat laporan akhir hari, sebutkan batch yang gagal dan alasannya.`,
+    [
+      { label: "Susun rencana alokasi", tool: "allocation.plan" },
+      { label: "Laporan akhir hari", tool: "report.daily" },
+    ],
+    ["allocation.plan", "report.daily"],
+    async () => {
+      const report = await dailyReport();
+      return report.failedBatches.some(
+        (item) => item.batchId === batchId && item.reason === "belum ada penawaran terkirim",
+      );
+    },
+    async () => {
+      await planAllocation([batchId]);
+    },
+  );
+});
+
+await scenario("11 pelelang diam: draft di-approve otomatis", async () => {
+  const rows = await confirmBatches([{ species: "tongkol", kg: 60, grade: "A", ice: "aman" }]);
+  const batchId = rows[0]?.id;
+  if (!batchId) throw new Error("batch kosong");
+  const plan = await planAllocation([batchId]);
+  console.log(`[goal]: pelelang diam melewati batas waktu approval`);
+  console.log(`[tasks]: 1. Approve draft ${plan.id} lewat aturan cadangan (scheduler)`);
+  const result = await approveStaleAllocations({
+    minutes: 60,
+    now: new Date(Date.now() + 2 * 60 * 60_000),
+  });
+  const offers = await listOffers();
+  const sent = offers.filter((offer) => offer.allocationId === plan.id && offer.status === "sent");
+  console.log(`[tool:approveStaleAllocations] output: approved=${result.approved.join(",")}`);
+  console.log(`[tool:listOffers] output: ${sent.length} penawaran terkirim untuk draft itu`);
+  return {
+    ok: result.approved.includes(plan.id) && sent.length > 0,
+    fallbacks: [],
+  };
+});
+
+console.log("\n[ringkasan]:");
 for (const v of verdicts)
   console.log(
     `- ${v.name}: ${v.ok ? "LULUS" : "GAGAL"}${v.fallbacks.length ? " (fallback dipakai)" : " (model asli)"}`,
