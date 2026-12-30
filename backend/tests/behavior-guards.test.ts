@@ -210,19 +210,23 @@ describe.skipIf(!dbUp)("kontrak HTTP route", () => {
     );
     expect(response.status).toBe(200);
     const body = (await response.json()) as {
-      offer: { id: string; status: string };
-      deal: { status: string } | null;
-      next: string;
-      redistributed: unknown;
+      success: boolean;
+      data: {
+        offer: { id: string; status: string };
+        deal: { status: string } | null;
+        next: string;
+        redistributed: unknown;
+      };
     };
-    expect(body.offer).toEqual({ id: offer.id, status: "accepted" });
-    expect(body.deal?.status).toBe("locked");
-    expect(body.next).toContain("Siap, terima kasih.");
-    expect(body.next).toContain("sudah kami catat");
-    expect(body.redistributed).toBeNull();
+    expect(body.success).toBe(true);
+    expect(body.data.offer).toEqual({ id: offer.id, status: "accepted" });
+    expect(body.data.deal?.status).toBe("locked");
+    expect(body.data.next).toContain("Siap, terima kasih.");
+    expect(body.data.next).toContain("sudah kami catat");
+    expect(body.data.redistributed).toBeNull();
   });
 
-  test("error domain dipetakan ke status HTTP, bukan 400 semua", async () => {
+  test("error domain dipetakan ke status HTTP dan kode error baku", async () => {
     const cookie = await loginCookie(app, "pelelang@avisa.demo");
     const notFound = await app.handle(
       new Request("http://localhost/api/offers/tidak-ada/respond", {
@@ -232,6 +236,7 @@ describe.skipIf(!dbUp)("kontrak HTTP route", () => {
       }),
     );
     expect(notFound.status).toBe(404);
+    expect(((await notFound.json()) as { code: string }).code).toBe("OFFER_NOT_FOUND");
 
     const plan = await plannedBatch();
     const allocationNotFound = await app.handle(
@@ -241,6 +246,9 @@ describe.skipIf(!dbUp)("kontrak HTTP route", () => {
       }),
     );
     expect(allocationNotFound.status).toBe(404);
+    expect(((await allocationNotFound.json()) as { code: string }).code).toBe(
+      "ALLOCATION_NOT_FOUND",
+    );
 
     await approveAllocation(plan.id);
     const doubleApprove = await app.handle(
@@ -250,6 +258,9 @@ describe.skipIf(!dbUp)("kontrak HTTP route", () => {
       }),
     );
     expect(doubleApprove.status).toBe(409);
+    expect(((await doubleApprove.json()) as { code: string }).code).toBe(
+      "INVALID_STATE_TRANSITION",
+    );
   });
 });
 

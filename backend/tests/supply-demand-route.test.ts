@@ -17,10 +17,10 @@ async function reset() {
   await seedPartners();
 }
 
-describe.skipIf(!dbUp)("route supply dan demand", () => {
+describe.skipIf(!dbUp)("route supply dan demand (envelope v1)", () => {
   beforeEach(reset);
 
-  test("route supply dan demand mengembalikan data yang sama dengan service", async () => {
+  test("route supply dan demand mengembalikan data snake_case dan kesegaran domain", async () => {
     const app = createApp();
     const cookie = await loginCookie(app, "pelelang@avisa.demo");
     const post = await app.handle(
@@ -29,12 +29,12 @@ describe.skipIf(!dbUp)("route supply dan demand", () => {
         headers: { "content-type": "application/json", cookie },
         body: JSON.stringify({
           batches: [
-            { species: "cakalang", kg: 150, grade: "B", ice: "aman", askPricePerKg: 10500 },
+            { species: "cakalang", kg: 150, grade: "B", ice: "aman", ask_price_per_kg: 10500 },
           ],
         }),
       }),
     );
-    expect(post.status).toBe(200);
+    expect(post.status).toBe(201);
     const [batch] = await getDb().select().from(batches);
     expect(batch?.askPricePerKg).toBe(10500);
 
@@ -43,30 +43,43 @@ describe.skipIf(!dbUp)("route supply dan demand", () => {
     );
     expect(supplyRes.status).toBe(200);
     const supplyBody = (await supplyRes.json()) as {
-      items: Array<{ batch: { id: string }; remainingKg: number }>;
+      success: boolean;
+      data: {
+        items: Array<{
+          batch: { id: string };
+          remaining_kg: number;
+          freshness_minutes_left: number;
+          urgency: string;
+        }>;
+      };
     };
-    expect(supplyBody.items[0]?.batch.id).toBe(batch?.id);
-    expect(supplyBody.items[0]?.remainingKg).toBe(150);
+    expect(supplyBody.success).toBe(true);
+    expect(supplyBody.data.items[0]?.batch.id).toBe(batch?.id);
+    expect(supplyBody.data.items[0]?.remaining_kg).toBe(150);
+    expect(supplyBody.data.items[0]?.freshness_minutes_left).toBeGreaterThan(0);
+    expect(supplyBody.data.items[0]?.urgency).toBe("aman");
 
     const demandRes = await app.handle(
       new Request("http://localhost/api/demands", { headers: { cookie } }),
     );
     expect(demandRes.status).toBe(200);
     const demandBody = (await demandRes.json()) as {
-      items: Array<{ partnerName: string; demand: { kgPerDay: number } }>;
+      success: boolean;
+      data: { items: Array<{ partner_name: string; demand: { kg_per_day: number } }> };
     };
-    expect(demandBody.items.some((row) => row.partnerName === "UMKM Sambal")).toBe(true);
+    expect(demandBody.success).toBe(true);
+    expect(demandBody.data.items.some((row) => row.partner_name === "UMKM Sambal")).toBe(true);
 
     const save = await app.handle(
       new Request("http://localhost/api/demands", {
         method: "POST",
         headers: { "content-type": "application/json", cookie },
         body: JSON.stringify({
-          partnerId: "partner-umkm-sambal",
+          partner_id: "partner-umkm-sambal",
           species: "cumi",
           grade: "B",
-          kgPerDay: 25,
-          maxPricePerKg: 12000,
+          kg_per_day: 25,
+          max_price_per_kg: 12000,
         }),
       }),
     );
