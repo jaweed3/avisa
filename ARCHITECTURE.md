@@ -40,6 +40,7 @@ src/
     deals/           service.ts (reservasi stok, settle)
     intake/          parse.ts, service.ts
     reporting/       service.ts
+    demand/          demand.ts (murni: kecocokan, plafon harga, sisa kebutuhan), service.ts
     partners/        service.ts, capacity.ts (kapasitas harian lintas alokasi)
     notifications/   service.ts (antrean pesan: enqueueNotification, flushOutbox + retry)
     agent-log/       service.ts (baca run dan trace)
@@ -50,7 +51,7 @@ src/
       migrate.ts     DDL idempoten
       seed.ts        mitra demo
       types.ts       Executor = Db | Tx
-      repo/          satu file per agregat: partners, batches, allocations, offers,
+      repo/          satu file per agregat: partners, demands, batches, allocations, offers,
                      deals, events, agent, report, outbox, plus mappers
     llm/             client OpenAI-compatible dan STT Groq
     whatsapp/        driver WhatsApp saja: mode.ts (simulated|baileys), phone.ts,
@@ -88,9 +89,12 @@ Lintas modul yang diizinkan, sengaja dan acyclic:
 ```text
 allocation/service  → offers/service        approve langsung menerbitkan penawaran
 allocation/service  → partners/capacity     sisa kapasitas harian mitra
+allocation/service  → demand/service        kandidat mitra dari kebutuhan + plafon harga
 offers/service      → deals/service         accept memicu reservasi stok
 offers/service      → allocation/allocate   fungsi murni allocate dan negoFloor
 offers/redistribute → partners/capacity     alihan tidak melewati kapasitas mitra
+offers/redistribute → demand/service        alihan juga mengikuti kebutuhan mitra
+demand/service      → partners/capacity     sisa kebutuhan memperhitungkan pemakaian hari ini
 offers/*            → notifications/service notifikasi keluar lewat antrean outbox
 ```
 
@@ -104,6 +108,13 @@ Larangan yang harus dijaga: `offers → allocation/service` (bikin siklus), `inf
   (reject/nego/accept), `redistributeOffer`, `expireOffers` per offer, `settleDeal`.
 - Baris dikunci `SELECT ... FOR UPDATE` sebelum diputuskan: `batches`, `allocations`,
   `offers`, `deals`. Dua mitra accept bersamaan diputuskan database, bukan LLM.
+- Kebutuhan harian mitra ada di `partner_demands` (spesies NULL = semua spesies): kg/hari dan
+  plafon harga. Sisa pemenuhan = min(sisa kapasitas harian, kg/hari - terpakai hari ini).
+  Mitra yang belum punya demand aktif sama sekali tetap memakai perilaku lama (dibatasi
+  kapasitas harian dan harga dasarnya), jadi data lama tidak berubah arti.
+- Harga penawaran = `batches.ask_price_per_kg` kalau diisi pengepul, kalau tidak harga dasar
+  mitra. Mitra hanya ditawari kalau harga itu masih di bawah plafonnya
+  (min harga dasar mitra, plafon demand). Batas nego ikut harga penawaran yang dipakai.
 - Kapasitas mitra per hari (Asia/Jakarta) dihitung lintas alokasi: draft hari ini,
   offer `sent`/`negotiating`, dan deal `locked`/`settled` hari ini mengikat kapasitas;
   offer `rejected`/`expired` membebaskannya. `planAllocation`, `approveAllocation`, dan
@@ -137,7 +148,8 @@ Larangan yang harus dijaga: `offers → allocation/service` (bikin siklus), `inf
 Tabel domain di `src/infra/db/schema.ts`:
 
 - `partners` mitra, kapasitas, dan `phone` (nomor WhatsApp tujuan/pengirim)
-- `batches` batch masuk dan statusnya
+- `partner_demands` kebutuhan harian mitra: spesies (NULL = semua), grade, kg/hari, plafon harga
+- `batches` batch masuk dan statusnya, plus `ask_price_per_kg` (harga minta pengepul)
 - `allocations`, `allocation_lines` rencana alokasi dan barisnya
 - `offers` penawaran ke mitra, status, deadline, harga/kilo hasil nego (`negotiated_*`)
 - `deals` deal terkunci, piutang, pembayaran

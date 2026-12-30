@@ -67,3 +67,22 @@ WA_MODE=baileys bun run dev                # server + worker WhatsApp + schedule
   `bun scripts/wa-simulate-inbound.ts 6285143396221 "ya saya ambil #a3f9c1"` (uji inbound tanpa WhatsApp).
 - Batasan saat ini: `getMessage` belum diisi (balasan retry receipt setelah restart bisa
   "Waiting for this message"), dan `WA_SEND_INTERVAL_MS` belum membatasi laju per nomor secara ketat.
+
+## Kebutuhan mitra dan harga pengepul
+
+Tiap mitra punya kebutuhan harian di tabel `partner_demands` (spesies, grade, kg/hari, plafon
+harga). Alokasi memakai kebutuhan itu plus sisa kapasitas hari ini, jadi mitra yang
+kebutuhannya beda (resto, UMKM, pengolah abon) dilayani sesuai porsinya.
+
+- Batch bisa membawa harga minta pengepul: `POST /api/batches` dengan `askPricePerKg`. Mitra
+  hanya ditawari kalau plafonnya masih di atas harga itu, dan harga penawaran (serta batas
+  nego) memakai harga minta itu. Tanpa `askPricePerKg`, perilakunya sama seperti sebelumnya
+  (harga dasar mitra).
+- Lihat papan kebutuhan: `GET /api/demands`, supply hari ini: `GET /api/supply`.
+  Ubah kebutuhan: `POST /api/demands` (`partnerId`, `species` atau `null`, `grade`,
+  `kgPerDay`, `maxPricePerKg`).
+- Tool agent yang sama: `supply.list` dan `demand.list`, dipakai sebelum `allocation.plan`
+  supaya agent bisa "cek supply, cek kebutuhan mitra, susun rencana, tunggu approval".
+- Seed demo menambah Pengolah Abon dan UMKM Sambal (grade B, kapasitas lebih kecil) beserta
+  kebutuhannya; mitra demo lama tetap dapat porsi yang sama seperti sebelumnya.
+
