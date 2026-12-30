@@ -11,12 +11,13 @@ import {
   setOfferStatus,
   type NewOfferRow,
 } from "../../infra/db/repo/offers";
-import { findPartners, lockPartnerRows } from "../../infra/db/repo/partners";
+import { lockPartnerRows } from "../../infra/db/repo/partners";
 import type { Executor } from "../../infra/db/types";
 import { enqueueNotification } from "../notifications/service";
 import { NotFoundError } from "../../shared/errors";
 import { newId } from "../../shared/id";
 import { allocate } from "../allocation/allocate";
+import { buildCandidates, supplyBatchOf } from "../demand/service";
 import { usedPartnerCapacity } from "../partners/capacity";
 import { offerMessage } from "./messages";
 import type { RedistributedOffer } from "./outcome";
@@ -35,18 +36,21 @@ export async function redistributeInTx(
   const batch = await findBatch(exec, offer.batchId);
   if (!batch) return null;
   await lockPartnerRows(exec);
-  const partnerList = await findPartners(exec);
   const batchOffers = await findOffers(exec, { batchId: offer.batchId });
   const alreadyOffered = new Set(batchOffers.map((o) => o.partnerId));
   // Kapasitas global hari ini, bukan cuma offer batch ini: mitra yang sudah
-  // penuh dari batch lain tidak boleh menerima alihan.
+  // penuh dari batch lain (atau kebutuhannya habis) tidak boleh menerima alihan.
   const used = await usedPartnerCapacity(exec);
-  const candidates = partnerList.filter((p) => !alreadyOffered.has(p.id));
-  const lines = allocate(
-    { id: batch.id, species: batch.species, kg: offer.kg, grade: batch.grade },
-    candidates,
-    used,
+  const supply = supplyBatchOf(batch);
+  const candidates = await buildCandidates(
+    exec,
+    { ...supply, kg: offer.kg },
+    {
+      usedCapacity: used,
+      excludePartnerIds: alreadyOffered,
+    },
   );
+  const lines = allocate({ ...supply, kg: offer.kg }, candidates);
   const line = lines[0];
   if (!line) return null;
   const deadline = new Date(Date.now() + OFFER_DEADLINE_MINUTES * 60_000);

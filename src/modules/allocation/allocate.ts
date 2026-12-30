@@ -18,37 +18,49 @@ export interface AllocationLineDraft {
   reason: string;
 }
 
-/** Domain murni: bagi batch ke mitra yang grade-nya cocok, kapasitas cukup, harga tertinggi dulu. */
+/**
+ * Kandidat alokasi: mitra yang sudah lolos filter grade, kebutuhan, dan harga.
+ * `freeKg` adalah sisa kg yang masih boleh diisi dan dikurangi allocate() saat dipakai,
+ * jadi satu daftar kandidat bisa dipakai untuk beberapa batch berurutan.
+ */
+export interface AllocationCandidate {
+  partner: Partner;
+  freeKg: number;
+  offerPricePerKg: number;
+}
+
+/** Domain murni: bagi batch ke kandidat dengan harga penawaran tertinggi dulu. */
 export function allocate(
   batch: AllocatableBatch,
-  partners: Partner[],
-  usedCapacity: Map<string, number> = new Map(),
+  candidates: AllocationCandidate[],
 ): AllocationLineDraft[] {
-  const eligible = partners
-    .filter((p) => p.grades.includes(batch.grade))
-    .sort((a, b) => b.basePrice - a.basePrice);
+  const eligible = candidates
+    .filter((candidate) => candidate.partner.grades.includes(batch.grade) && candidate.freeKg > 0)
+    .sort(
+      (a, b) => b.offerPricePerKg - a.offerPricePerKg || b.partner.basePrice - a.partner.basePrice,
+    );
   let remaining = batch.kg;
   const lines: AllocationLineDraft[] = [];
-  for (const partner of eligible) {
+  for (const candidate of eligible) {
     if (remaining <= 0) break;
-    const free = partner.capacityKg - (usedCapacity.get(partner.id) ?? 0);
-    if (free <= 0) continue;
-    const kg = Math.min(remaining, free);
+    const partner = candidate.partner;
+    const kg = Math.min(remaining, candidate.freeKg);
+    if (kg <= 0) continue;
     lines.push({
       batchId: batch.id,
       partnerId: partner.id,
       partnerName: partner.name,
       kg,
-      pricePerKg: partner.basePrice,
+      pricePerKg: candidate.offerPricePerKg,
       yesterdayPrice: partner.yesterdayPrice,
       tengkulakPrice: partner.tengkulakPrice,
       reason:
         `Grade ${batch.grade} cocok untuk ${partner.kind} ${partner.name}, ` +
-        `kapasitas bebas ${free} kg, harga Rp${partner.basePrice}/kg ` +
+        `kapasitas bebas ${candidate.freeKg} kg, harga Rp${candidate.offerPricePerKg}/kg ` +
         `(kemarin Rp${partner.yesterdayPrice}, tengkulak Rp${partner.tengkulakPrice}).`,
     });
     remaining -= kg;
-    usedCapacity.set(partner.id, (usedCapacity.get(partner.id) ?? 0) + kg);
+    candidate.freeKg -= kg;
   }
   return lines;
 }

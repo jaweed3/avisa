@@ -1,4 +1,4 @@
-import { eq, inArray, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, lt, sql } from "drizzle-orm";
 import type { Grade, Ice } from "../../../shared/schemas";
 import type { BatchStatus } from "../../../shared/status";
 import { toBatch, type BatchRecord } from "./mappers";
@@ -12,6 +12,7 @@ export interface NewBatchRow {
   grade: Grade;
   ice: Ice;
   status: BatchStatus;
+  askPricePerKg: number | null;
   landedAt: Date;
 }
 
@@ -30,6 +31,19 @@ export async function findBatchesByIds(exec: Executor, ids: string[]): Promise<B
 export async function findBatch(exec: Executor, id: string): Promise<BatchRecord | null> {
   const [row] = await exec.select().from(batches).where(eq(batches.id, id));
   return row ? toBatch(row) : null;
+}
+
+/** Batch yang masuk dalam satu rentang waktu (mis. satu hari operasional). */
+export async function findBatchesLandedBetween(
+  exec: Executor,
+  start: Date,
+  end: Date,
+): Promise<BatchRecord[]> {
+  const rows = await exec
+    .select()
+    .from(batches)
+    .where(and(gte(batches.landedAt, start), lt(batches.landedAt, end)));
+  return rows.map(toBatch);
 }
 
 /** Kunci baris batch sampai transaksi selesai: reservasi stok diputuskan database. */

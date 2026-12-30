@@ -12,7 +12,14 @@ const DDL = [
   `CREATE TABLE IF NOT EXISTS batches (
     id VARCHAR(36) PRIMARY KEY, species VARCHAR(60) NOT NULL, kg DOUBLE NOT NULL,
     grade VARCHAR(1) NOT NULL, ice VARCHAR(10) NOT NULL, status VARCHAR(20) NOT NULL DEFAULT 'confirmed',
+    ask_price_per_kg INT NULL,
     landed_at DATETIME NOT NULL, created_at DATETIME NOT NULL
+  ) ENGINE=InnoDB`,
+  `CREATE TABLE IF NOT EXISTS partner_demands (
+    id VARCHAR(36) PRIMARY KEY, partner_id VARCHAR(36) NOT NULL, species VARCHAR(60) NULL,
+    grade VARCHAR(1) NOT NULL, kg_per_day DOUBLE NOT NULL, max_price_per_kg INT NOT NULL,
+    active TINYINT(1) NOT NULL DEFAULT 1, created_at DATETIME NOT NULL,
+    UNIQUE KEY idx_demand_partner (partner_id, species, grade)
   ) ENGINE=InnoDB`,
   `CREATE TABLE IF NOT EXISTS allocations (
     id VARCHAR(36) PRIMARY KEY, status VARCHAR(20) NOT NULL DEFAULT 'draft',
@@ -83,6 +90,7 @@ const ALTERS = [
   "ALTER TABLE outbox ADD COLUMN sent_at DATETIME NULL",
   "ALTER TABLE outbox ADD COLUMN error TEXT NULL",
   "ALTER TABLE outbox ADD INDEX idx_outbox_status_created (status, created_at)",
+  "ALTER TABLE batches ADD COLUMN ask_price_per_kg INT NULL",
 ];
 
 /** Kolom atau index yang sudah ada di database lama bukan error. */

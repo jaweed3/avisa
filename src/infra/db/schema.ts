@@ -1,4 +1,13 @@
-import { datetime, double, int, json, mysqlTable, text, varchar } from "drizzle-orm/mysql-core";
+import {
+  boolean,
+  datetime,
+  double,
+  int,
+  json,
+  mysqlTable,
+  text,
+  varchar,
+} from "drizzle-orm/mysql-core";
 
 const id = () => varchar("id", { length: 36 }).primaryKey();
 const createdAt = () =>
@@ -27,6 +36,8 @@ export const batches = mysqlTable("batches", {
   grade: varchar("grade", { length: 1 }).notNull(),
   ice: varchar("ice", { length: 10 }).notNull(),
   status: varchar("status", { length: 20 }).notNull().default("confirmed"),
+  /** Harga minta pengepul per kg; null = pakai harga dasar mitra. */
+  askPricePerKg: int("ask_price_per_kg"),
   landedAt: datetime("landed_at")
     .notNull()
     .$defaultFn(() => new Date()),
@@ -121,6 +132,18 @@ export const outbox = mysqlTable("outbox", {
   attempts: int("attempts").notNull().default(0),
   sentAt: datetime("sent_at"),
   error: text("error"),
+  createdAt: createdAt(),
+});
+
+export const partnerDemands = mysqlTable("partner_demands", {
+  id: id(),
+  partnerId: varchar("partner_id", { length: 36 }).notNull(),
+  /** null = semua spesies. */
+  species: varchar("species", { length: 60 }),
+  grade: varchar("grade", { length: 1 }).notNull(),
+  kgPerDay: double("kg_per_day").notNull(),
+  maxPricePerKg: int("max_price_per_kg").notNull(),
+  active: boolean("active").notNull().default(true),
   createdAt: createdAt(),
 });
 

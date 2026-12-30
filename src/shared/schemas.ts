@@ -10,6 +10,13 @@ export const batchInputSchema = z.object({
   kg: z.number().positive(),
   grade: gradeSchema,
   ice: iceSchema.default("aman"),
+  /** Harga minta pengepul per kg. Kosong = pakai harga dasar mitra seperti sebelumnya. */
+  askPricePerKg: z
+    .number()
+    .int()
+    .positive()
+    .nullish()
+    .transform((v) => v ?? undefined),
 });
 export type BatchInput = z.output<typeof batchInputSchema>;
 
@@ -38,8 +45,33 @@ export const settleSchema = z.object({
   paidAmount: z.number().nonnegative().default(0),
 });
 
-export const partnerKindSchema = z.enum(["resto", "pasar", "pengolah"]);
+export const partnerKindSchema = z.enum(["resto", "pasar", "pengolah", "umkm"]);
 export type PartnerKind = z.infer<typeof partnerKindSchema>;
+
+export const demandInputSchema = z.object({
+  partnerId: z.string().min(1),
+  species: z
+    .string()
+    .min(1)
+    .nullish()
+    .transform((v) => v ?? null),
+  grade: gradeSchema,
+  kgPerDay: z.number().positive(),
+  maxPricePerKg: z.number().int().positive(),
+  active: z.boolean().default(true),
+});
+export type DemandInput = z.output<typeof demandInputSchema>;
+
+/** Kebutuhan harian satu mitra. species null = semua spesies. */
+export interface PartnerDemand {
+  id: string;
+  partnerId: string;
+  species: string | null;
+  grade: Grade;
+  kgPerDay: number;
+  maxPricePerKg: number;
+  active: boolean;
+}
 export interface Partner {
   id: string;
   name: string;

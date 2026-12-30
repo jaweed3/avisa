@@ -5,6 +5,7 @@ import {
   type Grade,
   type Ice,
   type Partner,
+  type PartnerDemand,
 } from "../../../shared/schemas";
 import {
   allocationStatusSchema,
@@ -28,6 +29,7 @@ import {
   inboundMessages,
   offers,
   outbox,
+  partnerDemands,
   partners,
 } from "../schema";
 
@@ -92,4 +94,16 @@ export function toOutbox(row: typeof outbox.$inferSelect): OutboxRecord {
 
 export function toInbound(row: typeof inboundMessages.$inferSelect): InboundRecord {
   return { ...row, status: inboundStatusSchema.parse(row.status) };
+}
+
+export function toDemand(row: typeof partnerDemands.$inferSelect): PartnerDemand {
+  return {
+    id: row.id,
+    partnerId: row.partnerId,
+    species: row.species,
+    grade: gradeSchema.parse(row.grade),
+    kgPerDay: row.kgPerDay,
+    maxPricePerKg: row.maxPricePerKg,
+    active: row.active,
+  };
 }

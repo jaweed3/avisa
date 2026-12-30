@@ -26,7 +26,13 @@ export const intakeTools: AnyTool[] = [
     permission: "pelelang",
     sideEffect: "write",
     handler: async (input) => {
-      const rows = await confirmBatches(input.batches.map((b) => ({ ...b, ice: b.ice ?? "aman" })));
+      const rows = await confirmBatches(
+        input.batches.map((b) => ({
+          ...b,
+          ice: b.ice ?? "aman",
+          askPricePerKg: b.askPricePerKg ?? undefined,
+        })),
+      );
       return `Batch tersimpan: ${rows.map((r) => `${r.species} ${r.kg}kg id=${r.id}`).join(", ")}.`;
     },
   }),

@@ -6,18 +6,33 @@ import {
   insertAllocation,
   insertAllocationLines,
   markAllocationApproved,
+  sumAllocatedKgByBatch,
   type NewAllocationLineRow,
 } from "../../infra/db/repo/allocations";
-import { findBatchesByIds, insertBatches, type NewBatchRow } from "../../infra/db/repo/batches";
+import {
+  findBatchesByIds,
+  findBatchesLandedBetween,
+  insertBatches,
+  type NewBatchRow,
+} from "../../infra/db/repo/batches";
 import { logEvent } from "../../infra/db/repo/events";
-import type { AllocationLineRecord, AllocationRecord } from "../../infra/db/repo/mappers";
+import type {
+  AllocationLineRecord,
+  AllocationRecord,
+  BatchRecord,
+} from "../../infra/db/repo/mappers";
 import { findPartners, lockPartnerRows } from "../../infra/db/repo/partners";
 import { ConflictError, NotFoundError } from "../../shared/errors";
 import { newId } from "../../shared/id";
 import type { OfferRecord } from "../../infra/db/repo/mappers";
 import type { BatchInput } from "../../shared/schemas";
+import { buildCandidates, supplyBatchOf } from "../demand/service";
 import { dispatchOffers } from "../offers/service";
-import { assertCapacityAvailable, usedPartnerCapacity } from "../partners/capacity";
+import {
+  assertCapacityAvailable,
+  jakartaDayRange,
+  usedPartnerCapacity,
+} from "../partners/capacity";
 import { allocate, type AllocationLineDraft } from "./allocate";
 
 export interface AllocationPlan {
@@ -42,6 +57,7 @@ export async function confirmBatches(inputs: BatchInput[]): Promise<NewBatchRow[
     grade: b.grade,
     ice: b.ice,
     status: "confirmed",
+    askPricePerKg: b.askPricePerKg ?? null,
     landedAt: new Date(),
   }));
   return getDb().transaction(async (tx) => {
@@ -74,11 +90,18 @@ export async function planAllocation(batchIds: string[]): Promise<AllocationPlan
     if (batchRows.length !== batchIds.length) {
       throw new NotFoundError("Ada batchId yang tidak ditemukan.");
     }
-    const partnerList = await findPartners(tx);
     const used = await usedPartnerCapacity(tx);
-    const lines = batchRows.flatMap((b) =>
-      allocate({ id: b.id, species: b.species, kg: b.kg, grade: b.grade }, partnerList, used),
-    );
+    const lines: AllocationLineDraft[] = [];
+    for (const batch of batchRows) {
+      const supply = supplyBatchOf(batch);
+      const candidates = await buildCandidates(tx, supply, { usedCapacity: used });
+      const batchLines = allocate(supply, candidates);
+      // Batch berikutnya dalam rencana yang sama ikut melihat kg yang baru dipakai.
+      for (const line of batchLines) {
+        used.set(line.partnerId, (used.get(line.partnerId) ?? 0) + line.kg);
+      }
+      lines.push(...batchLines);
+    }
     const allocationId = newId();
     await insertAllocation(tx, { id: allocationId, status: "draft" });
     await insertAllocationLines(
@@ -87,6 +110,27 @@ export async function planAllocation(batchIds: string[]): Promise<AllocationPlan
     );
     await logEvent(tx, "allocation.planned", allocationId, { lines });
     return { id: allocationId, status: "draft" as const, items: lines };
+  });
+}
+
+export interface SupplyItem {
+  batch: BatchRecord;
+  allocatedKg: number;
+  remainingKg: number;
+}
+
+/** Supply hari ini (Asia/Jakarta) beserta kg yang sudah masuk rencana dan sisanya. */
+export async function listSupply(now = new Date()): Promise<SupplyItem[]> {
+  const db = getDb();
+  const { start, end } = jakartaDayRange(now);
+  const batchRows = await findBatchesLandedBetween(db, start, end);
+  const allocated = await sumAllocatedKgByBatch(
+    db,
+    batchRows.map((b) => b.id),
+  );
+  return batchRows.map((batch) => {
+    const allocatedKg = allocated.get(batch.id) ?? 0;
+    return { batch, allocatedKg, remainingKg: Math.max(0, batch.kg - allocatedKg) };
   });
 }
 

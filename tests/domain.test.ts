@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { allocate, negoFloor } from "../src/modules/allocation/allocate";
+import { allocate, negoFloor, type AllocationCandidate } from "../src/modules/allocation/allocate";
 import { remainingMinutes, urgency } from "../src/modules/allocation/freshness";
 import { parseIntakeFallback } from "../src/modules/intake/parse";
 import { canTransition } from "../src/modules/offers/state";
@@ -50,9 +50,16 @@ describe("freshness", () => {
   });
 });
 
+const candidates = (used: Record<string, number> = {}): AllocationCandidate[] =>
+  partners.map((partner) => ({
+    partner,
+    freeKg: partner.capacityKg - (used[partner.id] ?? 0),
+    offerPricePerKg: partner.basePrice,
+  }));
+
 describe("allocate", () => {
   test("120 kg grade A dibagi kapasitas harga tertinggi dulu", () => {
-    const lines = allocate({ id: "b1", species: "tongkol", kg: 120, grade: "A" }, partners);
+    const lines = allocate({ id: "b1", species: "tongkol", kg: 120, grade: "A" }, candidates());
     expect(lines.map((l) => [l.partnerId, l.kg])).toEqual([
       ["resto", 60],
       ["pasar", 60],
@@ -60,7 +67,7 @@ describe("allocate", () => {
     expect(lines[0]?.reason).toContain("tengkulak");
   });
   test("grade B hanya ke pengolah", () => {
-    const lines = allocate({ id: "b2", species: "cakalang", kg: 45, grade: "B" }, partners);
+    const lines = allocate({ id: "b2", species: "cakalang", kg: 45, grade: "B" }, candidates());
     expect(lines).toHaveLength(1);
     expect(lines[0]?.partnerId).toBe("olah");
   });
