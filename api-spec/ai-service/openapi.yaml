@@ -41,8 +41,8 @@ paths:
                       model: hy4-flash
                       fallback_models:
                         - glm-5.3-flash
-                        - beam-contributor
-                        - iceman-contributor-free
+                        - deepseek-v4.1-flash
+                        - mimo-v2.6-flash
                       stt_model: whisper-large-v3-turbo
                 200_ok_mode_fallback:
                   summary: 200 OK (Mode Fallback)
@@ -58,8 +58,8 @@ paths:
                       model: hy4-flash
                       fallback_models:
                         - glm-5.3-flash
-                        - beam-contributor
-                        - iceman-contributor-free
+                        - deepseek-v4.1-flash
+                        - mimo-v2.6-flash
                       stt_model: whisper-large-v3-turbo
         "500":
           description: Kesalahan internal tak terduga pada ai-service.

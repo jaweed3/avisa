@@ -223,7 +223,8 @@ describe("preset provider LLM bisa digonta-ganti", () => {
     const cfg = llmConfig();
     expect(cfg.baseUrl).toBe("https://opencode.ai/inference/go/openai/v1");
     expect(cfg.model).toBe("hy4-flash");
-    expect(cfg.models).toContain("beam-contributor");
+    expect(cfg.models).toContain("glm-5.3-flash");
+    expect(cfg.models).toContain("deepseek-v4.1-flash");
     expect(hasLlmKey()).toBe(true);
   });
 
@@ -263,6 +264,84 @@ describe("preset provider LLM bisa digonta-ganti", () => {
       );
       expect(reply.text).toBe("dari model cadangan");
       expect(seen).toEqual(["primary-model", "secondary-model"]);
+    } finally {
+      server.stop(true);
+    }
+  });
+});
+
+describe("nama tool di wire", () => {
+  test("tool bertitik dikirim sebagai underscore dan dipetakan balik saat respons", async () => {
+    const seenNames: string[] = [];
+    const server = Bun.serve({
+      port: 0,
+      async fetch(request) {
+        const body = (await request.json()) as {
+          tools?: Array<{ function: { name: string } }>;
+        };
+        seenNames.push(...(body.tools ?? []).map((tool) => tool.function.name));
+        return Response.json({
+          choices: [
+            {
+              message: {
+                content: "",
+                tool_calls: [
+                  {
+                    id: "call-1",
+                    type: "function",
+                    function: { name: "intake_parse", arguments: "{}" },
+                  },
+                ],
+              },
+            },
+          ],
+        });
+      },
+    });
+    try {
+      const original = {
+        provider: process.env.LLM_PROVIDER,
+        baseUrl: process.env.LLM_BASE_URL,
+        apiKey: process.env.LLM_API_KEY,
+        model: process.env.LLM_MODEL,
+        fallback: process.env.LLM_FALLBACK_MODELS,
+      };
+      process.env.LLM_PROVIDER = "custom";
+      process.env.LLM_BASE_URL = `http://localhost:${server.port}`;
+      process.env.LLM_API_KEY = "k-test";
+      process.env.LLM_MODEL = "model-uji";
+      process.env.LLM_FALLBACK_MODELS = "";
+      try {
+        const reply = await new OpenAiCompatibleClient().chat(
+          [{ role: "user", content: "parse" }],
+          [
+            {
+              name: "intake.parse",
+              description: "parse",
+              parameters: { type: "object", properties: {} },
+            },
+            {
+              name: "supply.list",
+              description: "supply",
+              parameters: { type: "object", properties: {} },
+            },
+          ],
+        );
+        expect(seenNames).toEqual(["intake_parse", "supply_list"]);
+        expect(seenNames.every((name) => /^[a-zA-Z0-9_-]{1,64}$/.test(name))).toBe(true);
+        expect(reply.toolCalls[0]?.name).toBe("intake.parse");
+      } finally {
+        for (const [key, value] of [
+          ["LLM_PROVIDER", original.provider],
+          ["LLM_BASE_URL", original.baseUrl],
+          ["LLM_API_KEY", original.apiKey],
+          ["LLM_MODEL", original.model],
+          ["LLM_FALLBACK_MODELS", original.fallback],
+        ] as const) {
+          if (value === undefined) delete process.env[key];
+          else process.env[key] = value;
+        }
+      }
     } finally {
       server.stop(true);
     }

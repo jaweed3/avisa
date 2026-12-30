@@ -38,8 +38,8 @@ examples:
               "model": "hy4-flash",
               "fallback_models": [
                 "glm-5.3-flash",
-                "beam-contributor",
-                "iceman-contributor-free"
+                "deepseek-v4.1-flash",
+                "mimo-v2.6-flash"
               ],
               "stt_model": "whisper-large-v3-turbo"
             }
@@ -69,8 +69,8 @@ examples:
               "model": "hy4-flash",
               "fallback_models": [
                 "glm-5.3-flash",
-                "beam-contributor",
-                "iceman-contributor-free"
+                "deepseek-v4.1-flash",
+                "mimo-v2.6-flash"
               ],
               "stt_model": "whisper-large-v3-turbo"
             }

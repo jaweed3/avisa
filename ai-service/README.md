@@ -22,7 +22,7 @@ Adapter chat memakai API OpenAI-compatible. Provider dipilih lewat `LLM_PROVIDER
 | `openrouter` | `OPENROUTER_API_KEY` | `https://openrouter.ai/api/v1` | `google/gemini-2.0-flash-exp:free` |
 | `custom` | `LLM_API_KEY` + `LLM_BASE_URL` sendiri | bebas | `LLM_MODEL` |
 
-- `LLM_MODEL` menimpa model default preset; `LLM_FALLBACK_MODELS` (pisah koma) dicoba otomatis saat model utama kena rate limit / error / timeout. Default opencode-go: `glm-5.3-flash,beam-contributor,iceman-contributor-free` (model murah & gratis).
+- `LLM_MODEL` menimpa model default preset; `LLM_FALLBACK_MODELS` (pisah koma) dicoba otomatis saat model utama kena rate limit / error / timeout. Default opencode-go: `glm-5.3-flash,deepseek-v4.1-flash,mimo-v2.6-flash` (model murah). Nama tool di wire disanitasi `[a-zA-Z0-9_-]` (mis. `intake.parse` → `intake_parse`) lalu dipetakan balik, karena sebagian upstream menolak titik.
 - `LLM_TIMEOUT_MS` (default 60000) membatasi satu panggilan chat.
 - Provider `opencode-go` mengirim header `x-opencode-session` (UUID per client) karena gateway-nya mewajibkan itu.
 - **STT punya kredensial sendiri** (`STT_BASE_URL`, `STT_API_KEY` atau `GROQ_API_KEY`, `STT_MODEL`) karena provider chat belum tentu punya endpoint audio.

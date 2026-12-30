@@ -52,7 +52,7 @@ export const LLM_PRESETS: Record<LlmProvider, LlmProviderPreset> = {
     baseUrl: "https://opencode.ai/inference/go/openai/v1",
     defaultModel: "hy4-flash",
     envKeys: ["OPENCODE_GO_API_KEY"],
-    fallbackModels: ["glm-5.3-flash", "beam-contributor", "iceman-contributor-free"],
+    fallbackModels: ["glm-5.3-flash", "deepseek-v4.1-flash", "mimo-v2.6-flash"],
   },
   groq: {
     label: "Groq",
@@ -119,6 +119,40 @@ export function llmConfig() {
   };
 }
 
+/** Nama tool yang aman untuk semua provider OpenAI-compatible: [a-zA-Z0-9_-], maks 64. */
+const WIRE_TOOL_NAME = /^[a-zA-Z0-9_-]{1,64}$/;
+
+export interface WireToolNames {
+  /** schema tool yang siap dikirim (nama sudah disanitasi) */
+  tools: LlmToolSchema[];
+  /** nama wire -> nama asli (mis. intake_parse -> intake.parse) */
+  reverse: Map<string, string>;
+}
+
+/**
+ * Provider tertentu (mis. upstream OpenAI strict di balik gateway) menolak nama
+ * tool bertitik seperti `intake.parse` dengan HTTP 400. Kirim sebagai `intake_parse`,
+ * lalu petakan kembali ke nama asli saat membaca tool call dari respons.
+ */
+export function toWireToolSchema(tools: LlmToolSchema[]): WireToolNames {
+  const used = new Set<string>();
+  const reverse = new Map<string, string>();
+  const wire = tools.map((tool) => {
+    let name = WIRE_TOOL_NAME.test(tool.name)
+      ? tool.name
+      : tool.name.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 64) || "tool";
+    if (used.has(name)) {
+      let index = 1;
+      while (used.has(`${name.slice(0, 60)}_${index}`)) index += 1;
+      name = `${name.slice(0, 60)}_${index}`;
+    }
+    used.add(name);
+    reverse.set(name, tool.name);
+    return { ...tool, name };
+  });
+  return { tools: wire, reverse };
+}
+
 export function hasLlmKey(): boolean {
   const cfg = llmConfig();
   return cfg.apiKey.length > 0 && cfg.baseUrl.length > 0 && cfg.models.length > 0;
@@ -176,17 +210,20 @@ export class OpenAiCompatibleClient implements LlmClient {
     });
   }
 
-  private parse(data: {
-    choices?: Array<{
-      message?: {
-        content?: string | null;
-        reasoning?: string | null;
-        reasoning_content?: string | null;
-        tool_calls?: Array<{ id: string; function: { name: string; arguments: string } }>;
-      };
-    }>;
-    usage?: { prompt_tokens?: number; completion_tokens?: number };
-  }): LlmReply {
+  private parse(
+    data: {
+      choices?: Array<{
+        message?: {
+          content?: string | null;
+          reasoning?: string | null;
+          reasoning_content?: string | null;
+          tool_calls?: Array<{ id: string; function: { name: string; arguments: string } }>;
+        };
+      }>;
+      usage?: { prompt_tokens?: number; completion_tokens?: number };
+    },
+    reverse: Map<string, string> = new Map(),
+  ): LlmReply {
     const msg = data.choices?.[0]?.message;
     const usage =
       data.usage &&
@@ -201,7 +238,7 @@ export class OpenAiCompatibleClient implements LlmClient {
       thinking: msg?.reasoning ?? msg?.reasoning_content ?? "",
       toolCalls: (msg?.tool_calls ?? []).map((c) => ({
         id: c.id,
-        name: c.function.name,
+        name: reverse.get(c.function.name) ?? c.function.name,
         arguments: JSON.parse(c.function.arguments || "{}") as Record<string, unknown>,
       })),
       ...(usage ? { usage } : {}),
@@ -218,6 +255,7 @@ export class OpenAiCompatibleClient implements LlmClient {
     if (!cfg.baseUrl) throw new Error("LLM_BASE_URL kosong untuk provider custom.");
     if (cfg.models.length === 0) throw new Error("LLM_MODEL kosong.");
 
+    const { tools: wireTools, reverse } = toWireToolSchema(tools);
     let lastError = "LLM gagal: tidak ada model yang menjawab.";
     let rateLimited = false;
     // Kalau model utama kena rate limit atau error, coba model cadangan (murah/gratis)
@@ -226,13 +264,16 @@ export class OpenAiCompatibleClient implements LlmClient {
       for (const model of cfg.models) {
         let res: Response;
         try {
-          res = await this.post(cfg, model, messages, tools, options);
+          res = await this.post(cfg, model, messages, wireTools, options);
         } catch (error) {
           lastError = `LLM ${model} gagal: ${error instanceof Error ? error.message : String(error)}`;
           continue;
         }
         if (res.ok) {
-          return this.parse((await res.json()) as Parameters<OpenAiCompatibleClient["parse"]>[0]);
+          return this.parse(
+            (await res.json()) as Parameters<OpenAiCompatibleClient["parse"]>[0],
+            reverse,
+          );
         }
         const detail = (await res.text()).slice(0, 300);
         if (res.status === 429) {

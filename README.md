@@ -54,8 +54,8 @@ bun run check                 # oxlint, prettier, tsc, bun test
 
 Tanpa kredensial LLM, parse intake, balasan mitra, dan demo jalan lewat fallback deterministik dan
 menulis jujur titik fallback-nya. Provider chat dipilih lewat `LLM_PROVIDER` di `ai-service/.env`:
-default `opencode-go` (`OPENCODE_GO_API_KEY`, model `hy4-flash`, cadangan `glm-5.3-flash` dan model
-gratis `beam-contributor` / `iceman-contributor-free`), atau `groq` / `openrouter` / `custom`
+default `opencode-go` (`OPENCODE_GO_API_KEY`, model `hy4-flash`, cadangan `glm-5.3-flash` /
+`deepseek-v4.1-flash` / `mimo-v2.6-flash`), atau `groq` / `openrouter` / `custom`
 (lihat tabel di `ai-service/README.md`). Dengan kredensial terisi, agent memilih
 dan memanggil tool sendiri. Log goal, task list, thinking, dan tool call tiap run tersimpan di
 tabel `agent_runs`/`agent_trace` milik backend dan bisa dibaca lewat
