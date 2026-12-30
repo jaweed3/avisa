@@ -1,0 +1,164 @@
+import mysql from "mysql2/promise";
+import { databaseUrl } from "./client";
+
+const DDL = [
+  // Domain (12 tabel)
+  `CREATE TABLE IF NOT EXISTS partners (
+    id VARCHAR(36) PRIMARY KEY, name VARCHAR(120) NOT NULL, kind VARCHAR(20) NOT NULL,
+    capacity_kg DOUBLE NOT NULL, grades VARCHAR(10) NOT NULL, base_price INT NOT NULL,
+    yesterday_price INT NOT NULL, tengkulak_price INT NOT NULL, phone VARCHAR(20) NULL,
+    created_at DATETIME NOT NULL,
+    UNIQUE KEY idx_partner_phone (phone)
+  ) ENGINE=InnoDB`,
+  `CREATE TABLE IF NOT EXISTS batches (
+    id VARCHAR(36) PRIMARY KEY, species VARCHAR(60) NOT NULL, kg DOUBLE NOT NULL,
+    grade VARCHAR(1) NOT NULL, ice VARCHAR(10) NOT NULL, status VARCHAR(20) NOT NULL DEFAULT 'confirmed',
+    ask_price_per_kg INT NULL,
+    landed_at DATETIME NOT NULL, created_at DATETIME NOT NULL
+  ) ENGINE=InnoDB`,
+  `CREATE TABLE IF NOT EXISTS partner_demands (
+    id VARCHAR(36) PRIMARY KEY, partner_id VARCHAR(36) NOT NULL, species VARCHAR(60) NULL,
+    grade VARCHAR(1) NOT NULL, kg_per_day DOUBLE NOT NULL, max_price_per_kg INT NOT NULL,
+    active TINYINT(1) NOT NULL DEFAULT 1, created_at DATETIME NOT NULL,
+    UNIQUE KEY idx_demand_partner (partner_id, species, grade)
+  ) ENGINE=InnoDB`,
+  `CREATE TABLE IF NOT EXISTS allocations (
+    id VARCHAR(36) PRIMARY KEY, status VARCHAR(20) NOT NULL DEFAULT 'draft',
+    created_at DATETIME NOT NULL, approved_at DATETIME NULL
+  ) ENGINE=InnoDB`,
+  `CREATE TABLE IF NOT EXISTS allocation_lines (
+    id VARCHAR(36) PRIMARY KEY, allocation_id VARCHAR(36) NOT NULL, batch_id VARCHAR(36) NOT NULL,
+    partner_id VARCHAR(36) NOT NULL, kg DOUBLE NOT NULL, price_per_kg INT NOT NULL,
+    yesterday_price INT NOT NULL, tengkulak_price INT NOT NULL, reason TEXT NOT NULL,
+    INDEX idx_line_alloc (allocation_id)
+  ) ENGINE=InnoDB`,
+  `CREATE TABLE IF NOT EXISTS offers (
+    id VARCHAR(36) PRIMARY KEY, allocation_id VARCHAR(36) NOT NULL, batch_id VARCHAR(36) NOT NULL,
+    partner_id VARCHAR(36) NOT NULL, kg DOUBLE NOT NULL, price_per_kg INT NOT NULL,
+    negotiated_price_per_kg INT NULL, negotiated_kg DOUBLE NULL,
+    status VARCHAR(20) NOT NULL DEFAULT 'sent', deadline_at DATETIME NOT NULL, created_at DATETIME NOT NULL,
+    INDEX idx_offer_partner (partner_id), INDEX idx_offer_status (status), INDEX idx_offer_deadline (deadline_at)
+  ) ENGINE=InnoDB`,
+  `CREATE TABLE IF NOT EXISTS deals (
+    id VARCHAR(36) PRIMARY KEY, offer_id VARCHAR(36) NOT NULL, batch_id VARCHAR(36) NOT NULL,
+    partner_id VARCHAR(36) NOT NULL, kg DOUBLE NOT NULL, actual_kg DOUBLE NULL,
+    price_per_kg INT NOT NULL, receivable INT NOT NULL, paid_amount INT NOT NULL DEFAULT 0,
+    status VARCHAR(20) NOT NULL DEFAULT 'locked', created_at DATETIME NOT NULL,
+    INDEX idx_deal_batch (batch_id)
+  ) ENGINE=InnoDB`,
+  `CREATE TABLE IF NOT EXISTS events (
+    id VARCHAR(36) PRIMARY KEY, type VARCHAR(60) NOT NULL, entity_id VARCHAR(36) NOT NULL,
+    payload JSON NULL, created_at DATETIME NOT NULL
+  ) ENGINE=InnoDB`,
+  `CREATE TABLE IF NOT EXISTS agent_runs (
+    id VARCHAR(36) PRIMARY KEY, goal TEXT NOT NULL, tasks JSON NULL,
+    status VARCHAR(20) NOT NULL DEFAULT 'running',
+    created_at DATETIME NOT NULL, finished_at DATETIME NULL
+  ) ENGINE=InnoDB`,
+  `CREATE TABLE IF NOT EXISTS agent_trace (
+    id VARCHAR(36) PRIMARY KEY, run_id VARCHAR(36) NOT NULL, allocation_id VARCHAR(36) NULL,
+    step INT NOT NULL DEFAULT 0, tool VARCHAR(60) NOT NULL, thinking TEXT NULL,
+    input JSON NULL, output TEXT NOT NULL, created_at DATETIME NOT NULL,
+    INDEX idx_trace_run (run_id), INDEX idx_trace_alloc (allocation_id)
+  ) ENGINE=InnoDB`,
+  `CREATE TABLE IF NOT EXISTS outbox (
+    id VARCHAR(36) PRIMARY KEY, partner_id VARCHAR(36) NOT NULL, channel VARCHAR(20) NOT NULL DEFAULT 'whatsapp',
+    text TEXT NOT NULL, dedupe_key VARCHAR(160) NOT NULL UNIQUE,
+    status VARCHAR(20) NOT NULL DEFAULT 'simulated', attempts INT NOT NULL DEFAULT 0,
+    sent_at DATETIME NULL, error TEXT NULL, created_at DATETIME NOT NULL,
+    INDEX idx_outbox_status_created (status, created_at)
+  ) ENGINE=InnoDB`,
+  `CREATE TABLE IF NOT EXISTS inbound_messages (
+    id VARCHAR(36) PRIMARY KEY, wa_message_id VARCHAR(120) NOT NULL, from_phone VARCHAR(20) NOT NULL,
+    text TEXT NOT NULL, partner_id VARCHAR(36) NULL, offer_id VARCHAR(36) NULL, action VARCHAR(20) NULL,
+    status VARCHAR(20) NOT NULL DEFAULT 'received', error TEXT NULL,
+    received_at DATETIME NOT NULL, created_at DATETIME NOT NULL,
+    UNIQUE KEY idx_inbound_wa_message (wa_message_id), INDEX idx_inbound_from_phone (from_phone)
+  ) ENGINE=InnoDB`,
+  // Better Auth (4 tabel)
+  `CREATE TABLE IF NOT EXISTS \`user\` (
+    id VARCHAR(36) PRIMARY KEY,
+    name VARCHAR(120) NOT NULL,
+    email VARCHAR(191) NOT NULL,
+    email_verified TINYINT(1) NOT NULL DEFAULT 0,
+    image TEXT NULL,
+    created_at DATETIME NOT NULL,
+    updated_at DATETIME NOT NULL,
+    role VARCHAR(20) NOT NULL DEFAULT 'mitra',
+    partner_id VARCHAR(36) NULL,
+    UNIQUE KEY user_email_unique (email)
+  ) ENGINE=InnoDB`,
+  `CREATE TABLE IF NOT EXISTS session (
+    id VARCHAR(36) PRIMARY KEY,
+    expires_at DATETIME NOT NULL,
+    token VARCHAR(255) NOT NULL,
+    created_at DATETIME NOT NULL,
+    updated_at DATETIME NOT NULL,
+    ip_address VARCHAR(64) NULL,
+    user_agent TEXT NULL,
+    user_id VARCHAR(36) NOT NULL,
+    UNIQUE KEY session_token_unique (token),
+    INDEX session_user_id_idx (user_id),
+    CONSTRAINT fk_session_user FOREIGN KEY (user_id) REFERENCES \`user\`(id) ON DELETE CASCADE
+  ) ENGINE=InnoDB`,
+  `CREATE TABLE IF NOT EXISTS account (
+    id VARCHAR(36) PRIMARY KEY,
+    account_id VARCHAR(191) NOT NULL,
+    provider_id VARCHAR(64) NOT NULL,
+    user_id VARCHAR(36) NOT NULL,
+    access_token TEXT NULL,
+    refresh_token TEXT NULL,
+    id_token TEXT NULL,
+    access_token_expires_at DATETIME NULL,
+    refresh_token_expires_at DATETIME NULL,
+    scope TEXT NULL,
+    password TEXT NULL,
+    created_at DATETIME NOT NULL,
+    updated_at DATETIME NOT NULL,
+    INDEX account_user_id_idx (user_id),
+    CONSTRAINT fk_account_user FOREIGN KEY (user_id) REFERENCES \`user\`(id) ON DELETE CASCADE
+  ) ENGINE=InnoDB`,
+  `CREATE TABLE IF NOT EXISTS verification (
+    id VARCHAR(36) PRIMARY KEY,
+    identifier VARCHAR(191) NOT NULL,
+    value TEXT NOT NULL,
+    expires_at DATETIME NOT NULL,
+    created_at DATETIME NOT NULL,
+    updated_at DATETIME NOT NULL,
+    INDEX verification_identifier_idx (identifier)
+  ) ENGINE=InnoDB`,
+];
+
+const ALTERS = [
+  "ALTER TABLE agent_trace ADD COLUMN step INT NOT NULL DEFAULT 0",
+  "ALTER TABLE agent_trace ADD COLUMN thinking TEXT NULL",
+  "ALTER TABLE agent_trace ADD COLUMN allocation_id VARCHAR(36) NULL",
+  "ALTER TABLE agent_trace ADD INDEX idx_trace_alloc (allocation_id)",
+  "ALTER TABLE offers ADD INDEX idx_offer_deadline (deadline_at)",
+  "ALTER TABLE offers ADD COLUMN negotiated_price_per_kg INT NULL",
+  "ALTER TABLE offers ADD COLUMN negotiated_kg DOUBLE NULL",
+  "ALTER TABLE partners ADD COLUMN phone VARCHAR(20) NULL",
+  "ALTER TABLE partners ADD UNIQUE KEY idx_partner_phone (phone)",
+  "ALTER TABLE outbox ADD COLUMN attempts INT NOT NULL DEFAULT 0",
+  "ALTER TABLE outbox ADD COLUMN sent_at DATETIME NULL",
+  "ALTER TABLE outbox ADD COLUMN error TEXT NULL",
+  "ALTER TABLE outbox ADD INDEX idx_outbox_status_created (status, created_at)",
+  "ALTER TABLE batches ADD COLUMN ask_price_per_kg INT NULL",
+];
+
+/** Kolom atau index yang sudah ada di database lama bukan error. */
+const ALREADY_EXISTS = new Set(["ER_DUP_FIELDNAME", "ER_DUP_KEYNAME"]);
+
+export async function migrate(): Promise<void> {
+  const conn = await mysql.createConnection(databaseUrl());
+  for (const ddl of DDL) await conn.query(ddl);
+  for (const alter of ALTERS) {
+    try {
+      await conn.query(alter);
+    } catch (e) {
+      const code = (e as { code?: string }).code;
+      if (!code || !ALREADY_EXISTS.has(code)) throw e;
+    }
+  }
+  await conn.end();
+}

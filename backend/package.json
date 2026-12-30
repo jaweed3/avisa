@@ -1,0 +1,43 @@
+{
+  "name": "avisa-backend",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "bun --watch src/index.ts",
+    "start": "bun src/index.ts",
+    "test": "bun test",
+    "lint": "oxlint --deny-warnings src tests scripts",
+    "format": "prettier --write \"src/**/*.ts\" \"tests/**/*.ts\" \"scripts/**/*.ts\"",
+    "format:check": "prettier --check \"src/**/*.ts\" \"tests/**/*.ts\" \"scripts/**/*.ts\"",
+    "typecheck": "tsc --noEmit",
+    "check": "bun run lint && bun run format:check && bun run typecheck && bun test",
+    "db:migrate": "bun scripts/migrate.ts",
+    "db:seed": "bun scripts/seed.ts",
+    "db:generate": "bunx --bun drizzle-kit generate",
+    "demo": "bun scripts/demo.ts",
+    "scenarios": "bun scripts/scenarios.ts"
+  },
+  "dependencies": {
+    "@better-auth/drizzle-adapter": "^1.7.32",
+    "@elysiajs/cors": "^1.4.3",
+    "baileys": "^7.3.1",
+    "better-auth": "^1.7.32",
+    "drizzle-orm": "1.0.0-rc.6",
+    "elysia": "^1.4.34",
+    "https-proxy-agent": "^9.1.2",
+    "mysql2": "^3.27.0",
+    "qrcode-terminal": "^0.12.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.5.0",
+    "drizzle-kit": "1.0.0-rc.6",
+    "oxlint": "^1.100.0",
+    "prettier": "^3.10.3",
+    "typescript": "^7.1.2"
+  },
+  "engines": {
+    "bun": ">=1.5.0"
+  }
+}
