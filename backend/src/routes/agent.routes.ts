@@ -62,6 +62,8 @@ function toRunTrace(records: AgentRunTraceRecord[] | undefined): AgentRunTraceRe
     thinking: record.thinking ?? "",
     input: record.input ?? {},
     output: record.output,
+    ...(record.kind ? { kind: record.kind } : {}),
+    ...(record.errorCode ? { errorCode: record.errorCode } : {}),
   }));
 }
 

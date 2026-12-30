@@ -218,6 +218,8 @@ export function createApp() {
             trace: (run?.trace ?? []).map((item) => ({
               step: item.step,
               tool: item.tool,
+              kind: item.kind,
+              error_code: item.errorCode,
               thinking: item.thinking,
               input: item.input,
               output: item.output,

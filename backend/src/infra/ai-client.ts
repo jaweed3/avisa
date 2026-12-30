@@ -39,6 +39,8 @@ export interface AgentRunTraceRecord {
   thinking: string;
   input: unknown;
   output: string;
+  kind?: string;
+  errorCode?: string | null;
 }
 
 export interface AgentRunResult {

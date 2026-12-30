@@ -49,6 +49,9 @@ export const agentTrace = mysqlTable(
     allocationId: varchar("allocation_id", { length: 36 }),
     step: int("step").notNull().default(0),
     tool: varchar("tool", { length: 60 }).notNull(),
+    /** Jenis log: tool | guardrail | final (log reasoning tetap di thinking). */
+    kind: varchar("kind", { length: 20 }).notNull().default("tool"),
+    errorCode: varchar("error_code", { length: 60 }),
     thinking: text("thinking"),
     input: json("input"),
     output: text("output").notNull(),

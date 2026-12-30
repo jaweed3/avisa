@@ -64,7 +64,8 @@ const DDL = [
   `CREATE TABLE IF NOT EXISTS agent_trace (
     id VARCHAR(36) PRIMARY KEY, run_id VARCHAR(36) NOT NULL, allocation_id VARCHAR(36) NULL,
     step INT NOT NULL DEFAULT 0, tool VARCHAR(60) NOT NULL, thinking TEXT NULL,
-    input JSON NULL, output TEXT NOT NULL, created_at DATETIME NOT NULL,
+    input JSON NULL, output TEXT NOT NULL, kind VARCHAR(20) NOT NULL DEFAULT 'tool',
+    error_code VARCHAR(60) NULL, created_at DATETIME NOT NULL,
     INDEX idx_trace_run (run_id), INDEX idx_trace_alloc (allocation_id)
   ) ENGINE=InnoDB`,
   `CREATE TABLE IF NOT EXISTS outbox (
@@ -139,6 +140,8 @@ const ALTERS = [
   "ALTER TABLE agent_trace ADD COLUMN step INT NOT NULL DEFAULT 0",
   "ALTER TABLE agent_trace ADD COLUMN thinking TEXT NULL",
   "ALTER TABLE agent_trace ADD COLUMN allocation_id VARCHAR(36) NULL",
+  "ALTER TABLE agent_trace ADD COLUMN kind VARCHAR(20) NOT NULL DEFAULT 'tool'",
+  "ALTER TABLE agent_trace ADD COLUMN error_code VARCHAR(60) NULL",
   "ALTER TABLE agent_trace ADD INDEX idx_trace_alloc (allocation_id)",
   "ALTER TABLE offers ADD INDEX idx_offer_deadline (deadline_at)",
   "ALTER TABLE offers ADD COLUMN negotiated_price_per_kg INT NULL",

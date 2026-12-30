@@ -247,6 +247,8 @@ export function serializeAgentTrace(row: AgentTraceRecord) {
     allocation_id: row.allocationId,
     step: row.step,
     tool: row.tool,
+    kind: row.kind,
+    error_code: row.errorCode,
     thinking: row.thinking,
     input: row.input,
     output: row.output,

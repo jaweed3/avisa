@@ -5,10 +5,18 @@ export type { AgentTask };
 export interface TraceRecord {
   step: number;
   tool: string;
+  /** tool | guardrail | final — log reasoning tetap di `thinking`. */
+  kind: string;
+  errorCode: string | null;
   input: unknown;
   output: string;
   thinking: string;
   createdAt: string;
+}
+
+export interface TraceMeta {
+  kind?: "tool" | "guardrail" | "final";
+  errorCode?: string | null;
 }
 
 export interface RunState {
@@ -66,12 +74,15 @@ export const trace = {
     output: string,
     thinking = "",
     step = 0,
+    meta: TraceMeta = {},
   ) => {
     const existing = runs.get(runId);
     if (!existing) return;
     existing.trace.push({
       step,
       tool,
+      kind: meta.kind ?? "tool",
+      errorCode: meta.errorCode ?? null,
       input: redactInput(input),
       output: clamp(output, TRACE_OUTPUT_MAX_CHARS),
       thinking: clamp(thinking, TRACE_OUTPUT_MAX_CHARS),

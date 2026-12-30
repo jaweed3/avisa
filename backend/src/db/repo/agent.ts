@@ -14,6 +14,9 @@ export interface NewTraceRow {
   thinking: string;
   input: unknown;
   output: string;
+  /** tool | guardrail | final */
+  kind?: string;
+  errorCode?: string | null;
 }
 
 /** Allocation yang dirujuk input tool, kalau ada: dipakai untuk filter trace per alokasi. */
@@ -80,6 +83,8 @@ export async function insertTrace(exec: Executor, row: NewTraceRow): Promise<voi
     runId: row.runId,
     step: row.step,
     tool: row.tool,
+    kind: row.kind ?? "tool",
+    errorCode: row.errorCode ?? null,
     thinking: row.thinking,
     input: row.input,
     output: row.output,

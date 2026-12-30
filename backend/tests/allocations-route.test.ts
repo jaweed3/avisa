@@ -342,6 +342,16 @@ describe.skipIf(!dbUp)("RBAC, endpoint [PLANNED], dan metrik Proposal §F", () =
           thinking: "Cek stok hari ini.",
           input: {},
           output: "batchId=batch-1",
+          kind: "tool",
+        },
+        {
+          step: 2,
+          tool: "allocation.approve",
+          thinking: "Coba approve sendiri.",
+          input: {},
+          output: "Tool ditolak: keputusan manusia.",
+          kind: "guardrail",
+          errorCode: "HUMAN_ONLY_TOOL",
         },
       ],
     });
@@ -354,11 +364,22 @@ describe.skipIf(!dbUp)("RBAC, endpoint [PLANNED], dan metrik Proposal §F", () =
     expect(res.status).toBe(200);
     const body = (await res.json()) as {
       success: boolean;
-      data: { run: { id: string; status: string } | null; trace: Array<{ tool: string }> };
+      data: {
+        run: { id: string; status: string } | null;
+        trace: Array<{ tool: string; kind: string; error_code: string | null }>;
+      };
     };
     expect(body.success).toBe(true);
     expect(body.data.run?.id).toBe(runId);
     expect(body.data.run?.status).toBe("done");
-    expect(body.data.trace.map((item) => item.tool)).toEqual(["supply.list"]);
+    const kinds = body.data.trace.map((item) => ({
+      tool: item.tool,
+      kind: item.kind,
+      error_code: item.error_code,
+    }));
+    expect(kinds).toEqual([
+      { tool: "supply.list", kind: "tool", error_code: null },
+      { tool: "allocation.approve", kind: "guardrail", error_code: "HUMAN_ONLY_TOOL" },
+    ]);
   });
 });

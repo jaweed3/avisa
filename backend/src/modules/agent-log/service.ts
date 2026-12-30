@@ -36,6 +36,9 @@ export interface AgentRunTraceInput {
   thinking: string;
   input: unknown;
   output: string;
+  /** tool | guardrail | final */
+  kind?: string;
+  errorCode?: string | null;
 }
 
 export interface SaveAgentRunInput {
@@ -69,6 +72,8 @@ export async function saveAgentRun(input: SaveAgentRunInput): Promise<void> {
         thinking: item.thinking,
         input: item.input,
         output: item.output,
+        kind: item.kind,
+        errorCode: item.errorCode,
       });
     }
     await patchAgentRun(tx, input.runId, {

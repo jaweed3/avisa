@@ -59,11 +59,12 @@ describe("batas keras run agent", () => {
     expect(called).toBe(0);
     expect(result.text).toBe("selesai");
     const run = trace.getRun(runId);
-    expect(
-      (run?.trace ?? []).some(
-        (item) => item.tool === "test.approve" && item.output.includes("keputusan manusia"),
-      ),
-    ).toBe(true);
+    const rejected = (run?.trace ?? []).find(
+      (item) => item.tool === "test.approve" && item.output.includes("keputusan manusia"),
+    );
+    expect(rejected).toBeDefined();
+    expect(rejected?.kind).toBe("guardrail");
+    expect(rejected?.errorCode).toBe("HUMAN_ONLY_TOOL");
   });
 
   test("batas panggilan tool per run dihormati", async () => {

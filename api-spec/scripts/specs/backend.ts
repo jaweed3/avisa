@@ -2031,6 +2031,8 @@ export const backendSpec: ServiceSpec = {
                 allocation_id: "687f9fb6-7442-4401-9d30-14cd4def3768",
                 step: 1,
                 tool: "allocation.plan",
+                kind: "tool",
+                error_code: null,
                 thinking: "Menyusun rencana alokasi berdasarkan kesegaran dan kapasitas mitra.",
                 input: { batch_ids: ["2bd136e4-a772-43d2-9fb0-16c30717bb8f"] },
                 output: "Draft alokasi berhasil dibuat.",

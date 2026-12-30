@@ -124,6 +124,7 @@ export async function runAgent(
     thinking: string,
     callId: string,
     taskStatus: "keep" | "done" | "pending" = "keep",
+    meta: { kind?: "tool" | "guardrail" | "final"; errorCode?: string | null } = {},
   ): Promise<void> => {
     if (taskStatus === "done") {
       const doneTask = tasks.find((t) => t.tool === toolName && t.status === "pending");
@@ -133,7 +134,7 @@ export async function runAgent(
       if (active) active.status = "pending";
     }
     emit({ type: "tool", step, text: output, tool: toolName, tasks: structuredClone(tasks) });
-    await trace.record(ctx.runId, toolName, input, output, thinking, step);
+    await trace.record(ctx.runId, toolName, input, output, thinking, step, meta);
     await trace.updateRun(ctx.runId, { tasks });
     messages.push({ role: "tool", content: toolOutputForModel(output), toolCallId: callId });
   };
@@ -169,7 +170,9 @@ export async function runAgent(
       if (reply.toolCalls.length === 0) {
         const thinking = reply.thinking?.trim() || reply.text.trim();
         emit({ type: "final", step, text: reply.text });
-        await trace.record(ctx.runId, "agent.final", {}, reply.text, thinking, step);
+        await trace.record(ctx.runId, "agent.final", {}, reply.text, thinking, step, {
+          kind: "final",
+        });
         for (const task of tasks) if (task.status === "pending") task.status = "done";
         await trace.updateRun(ctx.runId, { tasks, status: "done" });
         return { text: reply.text, steps: step, runId: ctx.runId, tasks, usage };
@@ -210,6 +213,8 @@ export async function runAgent(
             output,
             reply.thinking?.trim() || reply.text.trim(),
             call.id,
+            "keep",
+            { kind: "guardrail", errorCode: "VALIDATION_ERROR" },
           );
           continue;
         }
@@ -231,6 +236,8 @@ export async function runAgent(
             `Tool ${tool.name} ditolak: itu keputusan manusia (approval/uang/batal), bukan wewenang agent.`,
             thinking,
             call.id,
+            "keep",
+            { kind: "guardrail", errorCode: "HUMAN_ONLY_TOOL" },
           );
           continue;
         }
@@ -245,7 +252,10 @@ export async function runAgent(
             const output =
               `Tool ${tool.name} ditolak: aksi ${tool.sideEffect} di luar rencana tugas yang tertunda ` +
               `(${pendingTools.join(", ") || "tidak ada"}). Selesaikan tugas berikutnya dulu.`;
-            await feedback(step, tool.name, input, output, thinking, call.id);
+            await feedback(step, tool.name, input, output, thinking, call.id, "keep", {
+              kind: "guardrail",
+              errorCode: "OUT_OF_PLAN_TOOL",
+            });
             continue;
           }
         }
@@ -295,6 +305,7 @@ export async function runAgent(
             thinking,
             call.id,
             "pending",
+            { kind: "guardrail", errorCode: error.code },
           );
           continue;
         }
@@ -311,7 +322,7 @@ export async function runAgent(
       if (tasks.length && tasks.every((t) => t.status === "done")) {
         const text = `Semua tugas selesai: ${tasks.map((t) => t.label).join(", ")}.`;
         emit({ type: "final", step, text });
-        await trace.record(ctx.runId, "agent.final", {}, text, "", step);
+        await trace.record(ctx.runId, "agent.final", {}, text, "", step, { kind: "final" });
         await trace.updateRun(ctx.runId, { tasks, status: "done" });
         return { text, steps: step, runId: ctx.runId, tasks, usage };
       }
