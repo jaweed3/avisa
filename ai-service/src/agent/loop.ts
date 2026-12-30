@@ -53,6 +53,9 @@ export async function runAgent(
     },
   ];
 
+  // Hasil aksi write/external yang sudah dijalankan dalam run ini, per kunci idempoten.
+  const executedOutputs = new Map<string, string>();
+
   try {
     for (let step = 1; step <= MAX_AGENT_STEPS; step++) {
       const pending = tasks.some((t) => t.status === "pending");
@@ -114,6 +117,54 @@ export async function runAgent(
           reply.text.trim() ||
           `(ringkasan langkah) Memanggil ${tool.name} dengan input ${JSON.stringify(input)}.`;
         emit({ type: "thinking", step, text: thinking, tool: tool.name });
+
+        // Disiplin rencana: aksi write/external di luar tugas yang tertunda ditolak.
+        // Tool read tetap bebas: agent perlu membaca state sebelum bertindak.
+        if (tasks.length > 0 && tool.sideEffect !== "read") {
+          const pendingTools = tasks
+            .filter((t) => t.status === "pending" || t.status === "running")
+            .map((t) => t.tool);
+          if (!pendingTools.includes(tool.name)) {
+            const output =
+              `Tool ${tool.name} ditolak: aksi ${tool.sideEffect} di luar rencana tugas yang tertunda ` +
+              `(${pendingTools.join(", ") || "tidak ada"}). Selesaikan tugas berikutnya dulu.`;
+            emit({
+              type: "tool",
+              step,
+              text: output,
+              tool: tool.name,
+              tasks: structuredClone(tasks),
+            });
+            await trace.record(ctx.runId, tool.name, input, output, thinking, step);
+            await trace.updateRun(ctx.runId, { tasks });
+            messages.push({ role: "tool", content: output, toolCallId: call.id });
+            continue;
+          }
+        }
+
+        // Idempotensi: panggilan dengan kunci sama dalam satu run memakai hasil
+        // sebelumnya, tidak mengulang aksi ke backend.
+        const idemKey = tool.idempotencyKey?.(input);
+        const cacheKey = idemKey ? `${tool.name}:${idemKey}` : null;
+        if (cacheKey && executedOutputs.has(cacheKey)) {
+          const output =
+            `Tool ${tool.name} sudah dijalankan sebelumnya (idempoten), hasil dipakai ulang: ` +
+            `${executedOutputs.get(cacheKey)}`;
+          const doneTask = tasks.find((t) => t.tool === tool.name && t.status === "pending");
+          if (doneTask) doneTask.status = "done";
+          emit({
+            type: "tool",
+            step,
+            text: output,
+            tool: tool.name,
+            tasks: structuredClone(tasks),
+          });
+          await trace.record(ctx.runId, tool.name, input, output, thinking, step);
+          await trace.updateRun(ctx.runId, { tasks });
+          messages.push({ role: "tool", content: output, toolCallId: call.id });
+          continue;
+        }
+
         const task = tasks.find((t) => t.tool === tool.name && t.status === "pending");
         if (task) task.status = "running";
         let output: string;
@@ -138,6 +189,7 @@ export async function runAgent(
           messages.push({ role: "tool", content: output, toolCallId: call.id });
           continue;
         }
+        if (cacheKey) executedOutputs.set(cacheKey, output);
         if (task) task.status = "done";
         emit({ type: "tool", step, text: output, tool: tool.name, tasks: structuredClone(tasks) });
         await trace.record(ctx.runId, tool.name, input, output, thinking, step);

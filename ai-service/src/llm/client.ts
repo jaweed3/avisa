@@ -29,11 +29,14 @@ export interface LlmClient {
 }
 
 export function llmConfig() {
+  const timeoutRaw = Number(process.env.LLM_TIMEOUT_MS ?? 60_000);
   return {
     baseUrl: (process.env.LLM_BASE_URL ?? "https://api.groq.com/openai/v1").replace(/\/$/, ""),
     apiKey: process.env.LLM_API_KEY ?? "",
     model: process.env.LLM_MODEL ?? "openai/gpt-oss-20b",
     sttModel: process.env.STT_MODEL ?? "whisper-large-v3-turbo",
+    /** Batas waktu satu panggilan chat: provider hang tidak boleh menggantung run. */
+    timeoutMs: Number.isFinite(timeoutRaw) && timeoutRaw > 0 ? timeoutRaw : 60_000,
   };
 }
 
@@ -84,6 +87,7 @@ export class OpenAiCompatibleClient implements LlmClient {
         max_tokens: 2000,
         reasoning_effort: "low",
       }),
+      signal: AbortSignal.timeout(cfg.timeoutMs),
     });
   }
 
