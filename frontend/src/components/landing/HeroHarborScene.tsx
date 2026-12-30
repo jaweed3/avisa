@@ -190,24 +190,26 @@ export function HeroHarborArtwork() {
         </g>
       </g>
 
-      {/* Animated Fishing Boat Sailing LEFT -> RIGHT Approaching Pier to Dock */}
-      <g className="avisa-boat-approach">
+      {/* Animated Fishing Boat Sailing LEFT <-> RIGHT (bolak-balik tanpa hilang) */}
+      <g className="avisa-boat-patrol">
         <g transform="translate(0, 344)">
-          {/* Wake ripples */}
-          <path d="M-48 66 Q-22 60 2 64 Q-16 68 -42 72 Z" fill="#FFFFFF" opacity="0.62" />
-          <path d="M-84 70 Q-48 65 -18 69 Q-42 73 -76 75 Z" fill="#E2F3FC" opacity="0.46" />
-          {/* Mast, sails & pennant */}
-          <rect x="52" y="0" width="4" height="50" fill="#062C56" />
-          <polygon points="56,6 56,42 94,42" fill="#FFFFFF" opacity="0.94" />
-          <polygon points="52,12 52,42 20,42" fill="#B9E2F5" opacity="0.92" />
-          <polygon points="56,2 74,7 56,12" fill="#EA5D4A" />
-          {/* Cabin */}
-          <rect x="26" y="32" width="32" height="18" rx="3" fill="#E2F3FC" />
-          <rect x="40" y="36" width="12" height="8" rx="1" fill="#0B4F8A" />
-          {/* Hull facing right */}
-          <path d="M0 48 L110 48 L122 41 L102 68 L12 68 Z" fill="#0B4F8A" />
-          <path d="M4 54 L111 54 L106 60 L8 60 Z" fill="#16B8B3" />
-          <path d="M8 60 L106 60 L102 68 L12 68 Z" fill="#062C56" />
+          <g className="avisa-boat-flip">
+            {/* Wake ripples */}
+            <path d="M-48 66 Q-22 60 2 64 Q-16 68 -42 72 Z" fill="#FFFFFF" opacity="0.62" />
+            <path d="M-84 70 Q-48 65 -18 69 Q-42 73 -76 75 Z" fill="#E2F3FC" opacity="0.46" />
+            {/* Mast, sails & pennant */}
+            <rect x="52" y="0" width="4" height="50" fill="#062C56" />
+            <polygon points="56,6 56,42 94,42" fill="#FFFFFF" opacity="0.94" />
+            <polygon points="52,12 52,42 20,42" fill="#B9E2F5" opacity="0.92" />
+            <polygon points="56,2 74,7 56,12" fill="#EA5D4A" />
+            {/* Cabin */}
+            <rect x="26" y="32" width="32" height="18" rx="3" fill="#E2F3FC" />
+            <rect x="40" y="36" width="12" height="8" rx="1" fill="#0B4F8A" />
+            {/* Hull facing right (auto-flips when sailing left) */}
+            <path d="M0 48 L110 48 L122 41 L102 68 L12 68 Z" fill="#0B4F8A" />
+            <path d="M4 54 L111 54 L106 60 L8 60 Z" fill="#16B8B3" />
+            <path d="M8 60 L106 60 L102 68 L12 68 Z" fill="#062C56" />
+          </g>
         </g>
       </g>
 
