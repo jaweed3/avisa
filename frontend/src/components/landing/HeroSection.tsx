@@ -75,7 +75,7 @@ export function HeroSection({ isAuthenticated, primaryCtaTo, primaryCtaLabel }: 
           scrollTrigger: parallaxBase,
         });
 
-        // Harbor patrol boat timeline: enter from actual off-screen left -> dock beside pier ~4.2s -> turn -> exit off-screen left -> flip out of view
+        // Run harbor patrol boat timeline only on desktop (md+), where full pier + boats SVG is visible
         const harborSvg = heroRef.current?.querySelector<SVGSVGElement>("svg[data-harbor-svg]");
         const boatPatrol = heroRef.current?.querySelector('[data-boat="patrol"]');
         const boatFlip = heroRef.current?.querySelector('[data-boat="flip"]');
@@ -93,7 +93,7 @@ export function HeroSection({ isAuthenticated, primaryCtaTo, primaryCtaLabel }: 
         };
 
         const buildBoatTimeline = (seekRatio: number) => {
-          if (!boatPatrol || !boatFlip) return;
+          if (!boatPatrol || !boatFlip || !window.matchMedia("(min-width: 768px)").matches) return;
           boatTl?.kill();
           const startX = getOffscreenLeftX();
           const travelDuration = Math.max(7.5, Math.min(13, (dockX - startX) / 108));
