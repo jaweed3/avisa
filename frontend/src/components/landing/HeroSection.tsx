@@ -190,13 +190,6 @@ export function HeroSection({ isAuthenticated, primaryCtaTo, primaryCtaLabel }: 
           className="relative z-10 mx-auto w-full max-w-7xl px-4 pb-80 pt-10 sm:px-6 sm:pb-80 lg:px-8 lg:pb-36 lg:pt-6"
         >
           <div className="max-w-xl xl:max-w-2xl">
-            <div
-              data-hero-intro
-              className="mb-4 inline-flex items-center gap-2 rounded-full border border-ocean-200 bg-white/85 px-3.5 py-1 text-[11px] font-bold uppercase tracking-wider text-ocean-600 shadow-sm"
-            >
-              <span className="h-2 w-2 animate-pulse rounded-full bg-lagoon-teal" />
-              AI Agent Alokasi TPI · Human-in-the-Loop
-            </div>
             <h1
               data-hero-intro
               className="text-3xl font-black leading-[1.05] tracking-tight text-ocean-800 sm:text-5xl lg:text-[3.25rem]"
