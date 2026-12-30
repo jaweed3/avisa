@@ -18,6 +18,7 @@ export interface AuthUser {
 export interface HealthResponse {
   ok: boolean;
   db: boolean;
+  aiService: boolean;
   llm: boolean;
 }
 

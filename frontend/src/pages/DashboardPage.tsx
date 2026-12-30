@@ -61,10 +61,16 @@ export function DashboardPage() {
 
       {error && <AlertBanner tone="error" message={error} onClose={clearError} />}
 
-      {health && !health.llm && (
+      {health && !health.aiService && (
         <AlertBanner
           tone="warning"
-          message="LLM_API_KEY kosong di server. Pencatatan teks dan negosiasi otomatis berjalan pada mode cadangan deterministik."
+          message="AI service terpisah (port 3001) belum berjalan. Fitur ekstraksi suara/teks dan agent membutuhkan ai-service aktif."
+        />
+      )}
+      {health && health.aiService && !health.llm && (
+        <AlertBanner
+          tone="info"
+          message="AI service aktif pada mode fallback deterministik (LLM_API_KEY kosong di ai-service)."
         />
       )}
 

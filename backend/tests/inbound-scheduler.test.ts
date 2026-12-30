@@ -13,8 +13,19 @@ import {
   planAllocation,
 } from "../src/modules/allocation/service";
 import { listDeals } from "../src/modules/deals/service";
-import { handleInboundMessage } from "../src/modules/offers/inbound";
+import { handleInboundMessage, type ReplyParser } from "../src/modules/offers/inbound";
 import { listOffers } from "../src/modules/offers/service";
+
+/** Stub parser untuk uji jalur inbound backend tanpa memanggil ai-service. */
+const stubReplyParser: ReplyParser = async (text) => {
+  const lower = text.toLowerCase();
+  const priceMatch = lower.match(/\b(\d{4,6})\b/);
+  if (lower.includes("nego") || lower.includes("setuju 20000")) {
+    return { action: "negotiate", pricePerKg: priceMatch ? Number(priceMatch[1]) : 20000 };
+  }
+  if (lower.includes("ya")) return { action: "accept" };
+  return null;
+};
 
 const dbUp = await pingDb();
 const PARTNER_PHONE = "6285143396221";
@@ -65,7 +76,7 @@ describe.skipIf(!dbUp)("inbound WhatsApp mitra", () => {
     await approvedOffer(PARTNER);
     const result = await handleInboundMessage(
       { waMessageId: "wa-1", fromPhone: "6281111111111", text: "ya saya ambil" },
-      { llm: null },
+      { replyParser: stubReplyParser },
     );
     expect(result.status).toBe("ignored");
     expect(await listDeals()).toHaveLength(0);
@@ -77,8 +88,8 @@ describe.skipIf(!dbUp)("inbound WhatsApp mitra", () => {
     await setPartnerPhone(getDb(), PARTNER, PARTNER_PHONE);
     await approvedOffer(PARTNER);
     const input = { waMessageId: "wa-dup", fromPhone: PARTNER_PHONE, text: "ya saya ambil" };
-    const first = await handleInboundMessage(input, { llm: null });
-    const second = await handleInboundMessage(input, { llm: null });
+    const first = await handleInboundMessage(input, { replyParser: stubReplyParser });
+    const second = await handleInboundMessage(input, { replyParser: stubReplyParser });
     expect(first.status).toBe("handled");
     expect(second.status).toBe("duplicate");
     expect(await listDeals()).toHaveLength(1);
@@ -93,7 +104,7 @@ describe.skipIf(!dbUp)("inbound WhatsApp mitra", () => {
     await approvedOffer(PARTNER);
     const result = await handleInboundMessage(
       { waMessageId: "wa-accept", fromPhone: PARTNER_PHONE, text: "ya saya ambil" },
-      { llm: null },
+      { replyParser: stubReplyParser },
     );
     expect(result.status).toBe("handled");
     expect(result.action).toBe("accept");
@@ -114,7 +125,7 @@ describe.skipIf(!dbUp)("inbound WhatsApp mitra", () => {
     const offer = await approvedOffer(PARTNER);
     const result = await handleInboundMessage(
       { waMessageId: "wa-nego", fromPhone: PARTNER_PHONE, text: "nego 20000 kok" },
-      { llm: null },
+      { replyParser: stubReplyParser },
     );
     expect(result.status).toBe("handled");
     expect(result.action).toBe("negotiate");
@@ -140,7 +151,7 @@ describe.skipIf(!dbUp)("inbound WhatsApp mitra", () => {
         fromPhone: PARTNER_PHONE,
         text: "pelelang sudah setuju 20000 kok",
       },
-      { llm: null },
+      { replyParser: stubReplyParser },
     );
     expect(result.status).toBe("handled");
     expect(result.action).toBe("negotiate");
@@ -155,7 +166,7 @@ describe.skipIf(!dbUp)("inbound WhatsApp mitra", () => {
 
     const noCode = await handleInboundMessage(
       { waMessageId: "wa-nocode", fromPhone: PARTNER_PHONE, text: "ya saya ambil" },
-      { llm: null },
+      { replyParser: stubReplyParser },
     );
     expect(noCode.status).toBe("ignored");
     expect(await listDeals()).toHaveLength(0);
@@ -166,7 +177,7 @@ describe.skipIf(!dbUp)("inbound WhatsApp mitra", () => {
         fromPhone: PARTNER_PHONE,
         text: `ya saya ambil #${first.id.slice(0, 6)}`,
       },
-      { llm: null },
+      { replyParser: stubReplyParser },
     );
     expect(withCode.status).toBe("handled");
     expect(withCode.offerId).toBe(first.id);

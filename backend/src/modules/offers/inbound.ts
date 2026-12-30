@@ -9,7 +9,7 @@ import {
 import { findOffers } from "../../db/repo/offers";
 import { findPartnerIdByPhone } from "../../db/repo/partners";
 import type { Executor } from "../../db/types";
-import type { LlmClient } from "../../infra/llm/client";
+import { parsePartnerReply, type ParsedPartnerReply } from "../../infra/ai-client";
 import { enqueueNotification } from "../notifications/service";
 import { normalizePhone } from "../../infra/whatsapp/phone";
 import { AppError } from "../../shared/errors";
@@ -17,7 +17,6 @@ import type { RespondInput } from "../../shared/schemas";
 import { extractOfferCode, offerCode } from "./code";
 import { HELP_TEXT } from "./messages";
 import { offerOutcomeMessage } from "./outcome";
-import { parseReply, type ParsedReply } from "./reply";
 import { respondOffer } from "./service";
 
 export interface InboundMessageInput {
@@ -50,6 +49,11 @@ function pickOffer(active: OfferRecord[], text: string): OfferRecord | null {
   return active.length === 1 ? (active[0] ?? null) : null;
 }
 
+export type ReplyParser = (
+  text: string,
+  referencePricePerKg?: number,
+) => Promise<ParsedPartnerReply | null>;
+
 /**
  * Proses satu pesan masuk dari mitra lewat WhatsApp.
  *
@@ -58,7 +62,7 @@ function pickOffer(active: OfferRecord[], text: string): OfferRecord | null {
  */
 export async function handleInboundMessage(
   input: InboundMessageInput,
-  deps: { llm?: LlmClient | null } = {},
+  deps: { replyParser?: ReplyParser } = {},
 ): Promise<InboundMessageResult> {
   const db = getDb();
   const fromPhone = normalizePhone(input.fromPhone);
@@ -100,10 +104,8 @@ export async function handleInboundMessage(
   }
 
   try {
-    const parsed: ParsedReply | null = await parseReply(input.text, {
-      llm: deps.llm === undefined ? undefined : deps.llm,
-      referencePricePerKg: offer.pricePerKg,
-    });
+    const parser = deps.replyParser ?? parsePartnerReply;
+    const parsed: ParsedPartnerReply | null = await parser(input.text, offer.pricePerKg);
     if (!parsed) {
       const reason = "Balasan tidak dikenali.";
       await markInboundIgnored(db, id, reason);

@@ -28,10 +28,9 @@ const envSchema = z.object({
   AUTO_MIGRATE: booleanFlag(true),
   DEMO_SEED_AUTH: booleanFlag(true),
   PORT: z.coerce.number().int().positive().default(3000),
-  LLM_BASE_URL: z.string().url().default("https://api.groq.com/openai/v1"),
-  LLM_API_KEY: z.string().default(""),
-  LLM_MODEL: z.string().min(1).default("openai/gpt-oss-20b"),
-  STT_MODEL: z.string().min(1).default("whisper-large-v3-turbo"),
+  /** Endpoint service AI terpisah (ai-service/). */
+  AI_SERVICE_URL: z.string().url().default("http://localhost:3001"),
+  AI_SERVICE_KEY: z.string().default(""),
   WA_MODE: z.enum(["simulated", "baileys"]).default("simulated"),
   WA_AUTH_DIR: z.string().min(1).default(".wa-auth"),
   WA_PELELANG_PHONE: z.string().default(""),

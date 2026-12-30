@@ -1,7 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { allocate, negoFloor, type AllocationCandidate } from "../src/modules/allocation/allocate";
 import { remainingMinutes, urgency } from "../src/modules/allocation/freshness";
-import { parseIntakeFallback } from "../src/modules/intake/parse";
 import { canTransition } from "../src/modules/offers/state";
 import type { Partner } from "../src/shared/schemas";
 
@@ -73,18 +72,6 @@ describe("allocate", () => {
   });
   test("batas nego di atas tengkulak dan 90 persen harga dasar", () => {
     expect(negoFloor(29000, 25500)).toBe(26775);
-  });
-});
-
-describe("parse fallback", () => {
-  test("skenario demo terbaca", () => {
-    const result = parseIntakeFallback(
-      "tongkol 120 kilo grade A, cakalang 45 kilo grade B agak memar, es menipis",
-    );
-    expect(result.batches).toEqual([
-      { species: "tongkol", kg: 120, grade: "A", ice: "menipis" },
-      { species: "cakalang", kg: 45, grade: "B", ice: "menipis" },
-    ]);
   });
 });
 

@@ -37,6 +37,13 @@ export class ForbiddenError extends AppError {
   }
 }
 
+/** Layanan eksternal (mis. AI service) tidak tersedia. */
+export class ServiceUnavailableError extends AppError {
+  constructor(message: string) {
+    super(message, 503);
+  }
+}
+
 /** Input masuk akal sebagai tipe tapi melanggar aturan domain. */
 export class ValidationError extends AppError {
   constructor(message: string) {
