@@ -77,19 +77,6 @@ body {
     0 0 22px -6px rgba(22, 184, 179, 0.25);
 }
 
-.avisa-reveal {
-  opacity: 0;
-  transform: translateY(18px);
-  transition:
-    opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1),
-    transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.avisa-reveal.is-visible {
-  opacity: 1;
-  transform: translateY(0);
-}
-
 @keyframes avisaFloatSlow {
   0%,
   100% {
@@ -261,10 +248,5 @@ body {
   .avisa-gull-glide,
   .avisa-bubble {
     animation: none !important;
-  }
-  .avisa-reveal {
-    opacity: 1 !important;
-    transform: none !important;
-    transition: none !important;
   }
 }

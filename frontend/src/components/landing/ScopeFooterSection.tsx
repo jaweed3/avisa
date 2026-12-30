@@ -16,8 +16,11 @@ export function ScopeFooterSection({
   return (
     <section id="cakupan" className="relative z-10 pb-28 pt-12 sm:pt-16">
       <div className="mx-auto max-w-6xl space-y-8 px-4 sm:px-6 lg:px-8">
-        <div className="avisa-reveal grid grid-cols-1 gap-5 lg:grid-cols-3">
-          <div className="rounded-2xl border border-lock-green/35 bg-ocean-900/80 p-5">
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
+          <div
+            data-anim="scope-card"
+            className="rounded-2xl border border-lock-green/35 bg-ocean-900/80 p-5"
+          >
             <h3 className="flex items-center gap-2 text-sm font-extrabold uppercase tracking-wide text-emerald-300">
               <Check className="h-4 w-4" />
               Di Dalam Cakupan
@@ -32,7 +35,10 @@ export function ScopeFooterSection({
             </ul>
           </div>
 
-          <div className="rounded-2xl border border-urgency-coral/35 bg-ocean-900/80 p-5">
+          <div
+            data-anim="scope-card"
+            className="rounded-2xl border border-urgency-coral/35 bg-ocean-900/80 p-5"
+          >
             <h3 className="flex items-center gap-2 text-sm font-extrabold uppercase tracking-wide text-rose-300">
               <XCircle className="h-4 w-4" />
               Di Luar Cakupan (Terkunci)
@@ -47,7 +53,10 @@ export function ScopeFooterSection({
             </ul>
           </div>
 
-          <div className="rounded-2xl border border-teal-bright/35 bg-ocean-900/80 p-5">
+          <div
+            data-anim="scope-card"
+            className="rounded-2xl border border-teal-bright/35 bg-ocean-900/80 p-5"
+          >
             <h3 className="flex items-center gap-2 text-sm font-extrabold uppercase tracking-wide text-teal-bright">
               <ShieldCheck className="h-4 w-4" />
               Transparansi Mode Demo
@@ -63,7 +72,10 @@ export function ScopeFooterSection({
           </div>
         </div>
 
-        <div className="avisa-reveal flex flex-col items-start justify-between gap-5 rounded-3xl border border-ocean-200/25 bg-gradient-to-br from-ocean-600/90 to-ocean-900/95 p-7 shadow-2xl md:flex-row md:items-center">
+        <div
+          data-anim="closing-cta"
+          className="flex flex-col items-start justify-between gap-5 rounded-3xl border border-ocean-200/25 bg-gradient-to-br from-ocean-600/90 to-ocean-900/95 p-7 shadow-2xl md:flex-row md:items-center"
+        >
           <div>
             <h3 className="text-2xl font-black text-white">Siap Menguji Alur Lengkap Avisa?</h3>
             <p className="mt-1.5 max-w-xl text-sm text-ocean-100/90">

@@ -5,7 +5,7 @@ export function RolesSection() {
   return (
     <section id="peran" className="relative z-10 py-16 sm:py-20">
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-        <div className="avisa-reveal mb-10 text-center">
+        <div data-anim="section-heading" className="mb-10 text-center">
           <span className="inline-block rounded-full border border-ocean-200/30 bg-ocean-900/75 px-4 py-1 text-xs font-extrabold uppercase tracking-wider text-ocean-100">
             Dua Tampilan Sesuai Peran
           </span>
@@ -15,7 +15,7 @@ export function RolesSection() {
         </div>
 
         <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-          <div className="avisa-glass-card avisa-reveal rounded-3xl p-6 sm:p-7">
+          <div data-anim="role-left" className="avisa-glass-card rounded-3xl p-6 sm:p-7">
             <div className="flex items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-ocean-bright px-3 py-1 text-[11px] font-extrabold uppercase text-white">
                 <LayoutDashboard className="h-3.5 w-3.5" />
@@ -40,7 +40,7 @@ export function RolesSection() {
             </div>
           </div>
 
-          <div className="avisa-glass-card avisa-reveal rounded-3xl p-6 sm:p-7">
+          <div data-anim="role-right" className="avisa-glass-card rounded-3xl p-6 sm:p-7">
             <div className="flex items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-lagoon-teal px-3 py-1 text-[11px] font-extrabold uppercase text-white">
                 <Smartphone className="h-3.5 w-3.5" />

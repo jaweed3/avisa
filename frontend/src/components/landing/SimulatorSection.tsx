@@ -8,7 +8,7 @@ export function SimulatorSection({ primaryCtaTo }: SimulatorSectionProps) {
   return (
     <section id="simulator" className="relative z-10 py-16 sm:py-20">
       <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
-        <div className="avisa-reveal mb-7 text-center">
+        <div data-anim="section-heading" className="mb-7 text-center">
           <span className="inline-block rounded-full border border-teal-bright/40 bg-ocean-900/75 px-4 py-1 text-xs font-extrabold uppercase tracking-wider text-teal-bright">
             Uji Coba Interaktif
           </span>
@@ -24,7 +24,7 @@ export function SimulatorSection({ primaryCtaTo }: SimulatorSectionProps) {
           </p>
         </div>
 
-        <div className="avisa-reveal">
+        <div data-anim="sim-box">
           <ApprovalGateSimulator primaryCtaTo={primaryCtaTo} />
         </div>
       </div>

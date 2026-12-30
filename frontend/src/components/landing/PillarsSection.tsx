@@ -5,7 +5,7 @@ export function PillarsSection() {
   return (
     <section id="alur" className="relative z-10 py-16 sm:py-20">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="avisa-reveal mb-10 text-center">
+        <div data-anim="section-heading" className="mb-10 text-center">
           <span className="inline-block rounded-full border border-ocean-200/30 bg-ocean-900/75 px-4 py-1 text-xs font-extrabold uppercase tracking-wider text-ocean-100">
             Loop Operasional Terkunci
           </span>
@@ -18,7 +18,8 @@ export function PillarsSection() {
           {LOOP_PILLARS.map((pillar) => (
             <article
               key={pillar.code}
-              className="avisa-glass-card avisa-reveal grid grid-cols-1 overflow-hidden rounded-2xl sm:grid-cols-12"
+              data-anim="pillar-card"
+              className="avisa-glass-card grid grid-cols-1 overflow-hidden rounded-2xl sm:grid-cols-12"
             >
               <div className="min-h-[180px] overflow-hidden bg-ocean-800 sm:col-span-5">
                 <img

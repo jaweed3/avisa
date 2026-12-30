@@ -1,14 +1,29 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { gsap, useGSAP } from "../../lib/gsap";
 import { GUARDRAILS, type GuardrailItem } from "./landingData";
 
 export function GuardrailsSection() {
   const [activeGuardrail, setActiveGuardrail] = useState<GuardrailItem["id"]>("gate");
+  const cardRef = useRef<HTMLDivElement>(null);
   const currentGuardrail = GUARDRAILS.find((g) => g.id === activeGuardrail) ?? GUARDRAILS[1];
+
+  useGSAP(
+    () => {
+      if (!cardRef.current) return;
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      gsap.fromTo(
+        cardRef.current,
+        { y: 10, opacity: 0.25 },
+        { y: 0, opacity: 1, duration: 0.35, ease: "power2.out" },
+      );
+    },
+    { dependencies: [activeGuardrail] },
+  );
 
   return (
     <section id="guardrail" className="relative z-10 py-16 sm:py-20">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="avisa-reveal mb-10 text-center">
+        <div data-anim="section-heading" className="mb-10 text-center">
           <span className="inline-block rounded-full border border-ocean-200/30 bg-ocean-900/75 px-4 py-1 text-xs font-extrabold uppercase tracking-wider text-teal-bright">
             Kenapa Bukan Sekadar Chatbot?
           </span>
@@ -22,12 +37,13 @@ export function GuardrailsSection() {
         </div>
 
         <div className="grid grid-cols-1 items-center gap-6 lg:grid-cols-12">
-          <div className="avisa-reveal space-y-3 lg:col-span-4">
+          <div className="space-y-3 lg:col-span-4">
             {GUARDRAILS.map((item) => {
               const active = item.id === activeGuardrail;
               return (
                 <button
                   key={item.id}
+                  data-anim="guardrail-item"
                   type="button"
                   onClick={() => setActiveGuardrail(item.id)}
                   className={`flex w-full items-center gap-3.5 rounded-2xl border p-4 text-left transition ${
@@ -52,7 +68,7 @@ export function GuardrailsSection() {
             })}
           </div>
 
-          <div className="avisa-reveal lg:col-span-4">
+          <div data-anim="guardrail-media" className="lg:col-span-4">
             <div className="overflow-hidden rounded-3xl border-2 border-ocean-200/30 bg-ocean-800 shadow-2xl">
               <img
                 src="/assets/images/spot-approval-gate.jpg"
@@ -62,8 +78,11 @@ export function GuardrailsSection() {
             </div>
           </div>
 
-          <div className="avisa-reveal lg:col-span-4">
-            <div className="relative overflow-hidden rounded-3xl border border-teal-bright/35 bg-gradient-to-br from-lagoon-teal to-[#076e78] p-6 shadow-2xl">
+          <div data-anim="guardrail-card" className="lg:col-span-4">
+            <div
+              ref={cardRef}
+              className="relative overflow-hidden rounded-3xl border border-teal-bright/35 bg-gradient-to-br from-lagoon-teal to-[#076e78] p-6 shadow-2xl"
+            >
               <div className="pointer-events-none absolute -right-10 -top-10 h-32 w-32 rounded-full bg-white/10" />
               <span className="inline-block rounded-full bg-white/20 px-3 py-1 text-[11px] font-bold uppercase tracking-wide text-white">
                 {currentGuardrail.badgeText}
