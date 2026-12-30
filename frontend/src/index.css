@@ -148,17 +148,29 @@ body {
 
 @keyframes avisaBubbleRise {
   0% {
-    transform: translateY(0) scale(0.78);
+    top: 102%;
+    transform: translateX(0) scale(0.75);
     opacity: 0;
   }
-  20% {
-    opacity: 0.36;
+  8% {
+    opacity: var(--alpha, 0.42);
   }
-  80% {
-    opacity: 0.25;
+  25% {
+    transform: translateX(var(--sway, 16px)) scale(0.9);
+  }
+  50% {
+    transform: translateX(calc(var(--sway, 16px) * -0.8)) scale(1.02);
+    opacity: var(--alpha, 0.42);
+  }
+  75% {
+    transform: translateX(calc(var(--sway, 16px) * 0.6)) scale(1.1);
+  }
+  92% {
+    opacity: calc(var(--alpha, 0.42) * 0.65);
   }
   100% {
-    transform: translateY(-320px) scale(1.12);
+    top: -4%;
+    transform: translateX(0) scale(1.18);
     opacity: 0;
   }
 }
@@ -190,16 +202,19 @@ body {
 
 .avisa-bubble {
   position: absolute;
-  bottom: -20px;
+  top: 102%;
   border-radius: 9999px;
   background: radial-gradient(
-    circle at 30% 30%,
-    rgba(255, 255, 255, 0.72),
-    rgba(185, 226, 245, 0.14)
+    circle at 30% 28%,
+    rgba(255, 255, 255, 0.85) 0%,
+    rgba(185, 226, 245, 0.28) 42%,
+    rgba(22, 184, 179, 0.08) 100%
   );
-  border: 1px solid rgba(185, 226, 245, 0.3);
+  border: 1px solid rgba(226, 243, 252, 0.45);
+  box-shadow: inset -2px -2px 6px rgba(11, 79, 138, 0.25);
   pointer-events: none;
-  animation: avisaBubbleRise var(--dur, 11s) linear infinite;
+  will-change: top, transform, opacity;
+  animation: avisaBubbleRise var(--dur, 18s) linear infinite;
   animation-delay: var(--delay, 0s);
 }
 
