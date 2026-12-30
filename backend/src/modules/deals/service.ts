@@ -39,12 +39,13 @@ export async function reserveStock(exec: Executor, input: ReserveStockInput): Pr
   const { offer, kg, pricePerKg } = input;
   await lockBatchRow(exec, offer.batchId);
   const batch = await findBatch(exec, offer.batchId);
-  if (!batch) throw new NotFoundError("Batch tidak ditemukan.");
+  if (!batch) throw new NotFoundError("Batch tidak ditemukan.", "BATCH_NOT_FOUND");
   const locked = await findLockedDealsByBatch(exec, offer.batchId);
   const reserved = locked.reduce((sum, d) => sum + d.kg, 0);
   if (reserved + kg > batch.kg + STOCK_EPSILON) {
     throw new ConflictError(
       `Stok tidak cukup: batch ${batch.kg} kg, sudah terkunci ${reserved} kg, diminta ${kg} kg.`,
+      "INSUFFICIENT_STOCK",
     );
   }
   return insertDeal(exec, {
@@ -71,9 +72,12 @@ export async function settleDeal(
 ): Promise<SettledDeal> {
   return getDb().transaction(async (tx) => {
     const deal = await findDealForUpdate(tx, dealId);
-    if (!deal) throw new NotFoundError("Deal tidak ditemukan.");
+    if (!deal) throw new NotFoundError("Deal tidak ditemukan.", "DEAL_NOT_FOUND");
     if (deal.status !== "locked") {
-      throw new ConflictError(`Deal berstatus ${deal.status}, tidak bisa settle.`);
+      throw new ConflictError(
+        `Deal berstatus ${deal.status}, tidak bisa settle.`,
+        "DEAL_ALREADY_SETTLED",
+      );
     }
     const receivable = Math.round(actualKg * deal.pricePerKg);
     await markDealSettled(tx, dealId, { actualKg, receivable, paidAmount });

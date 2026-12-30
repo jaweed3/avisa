@@ -1,6 +1,13 @@
 import { env } from "../config/env";
-import { ServiceUnavailableError } from "../shared/errors";
+import { ServiceUnavailableError, UpstreamError, type ErrorCode } from "../shared/errors";
 import type { BatchInput } from "../shared/schemas";
+
+interface AiEnvelope<T> {
+  success: boolean;
+  message: string;
+  data?: T;
+  code?: ErrorCode;
+}
 
 export interface IntakeParseResponse {
   batches: BatchInput[];
@@ -21,8 +28,8 @@ export interface ParsedPartnerReply {
 export interface AgentRunPayload {
   goal: string;
   role: "pelelang" | "mitra" | "agent";
-  actorId: string;
-  runId: string;
+  actor_id: string;
+  run_id: string;
   tasks?: Array<{ label: string; tool: string }>;
 }
 
@@ -40,15 +47,24 @@ async function requestAi<T>(path: string, init: RequestInit): Promise<T> {
   } catch {
     throw new ServiceUnavailableError(
       `AI service tidak dapat dihubungi di ${env.AI_SERVICE_URL}. Pastikan ai-service sudah berjalan.`,
+      "AI_SERVICE_UNAVAILABLE",
     );
   }
-  const data = (await response.json()) as T & { error?: string };
-  if (!response.ok) {
+  const envelope = (await response.json()) as AiEnvelope<T>;
+  if (!response.ok || !envelope.success || envelope.data === undefined) {
+    if (response.status === 429 || response.status === 502) {
+      throw new UpstreamError(
+        envelope.message || `AI service ${path} mengembalikan status ${response.status}.`,
+        response.status,
+        envelope.code ?? (response.status === 429 ? "LLM_RATE_LIMITED" : "LLM_UPSTREAM_ERROR"),
+      );
+    }
     throw new ServiceUnavailableError(
-      data.error ?? `AI service ${path} mengembalikan status ${response.status}.`,
+      envelope.message || `AI service ${path} mengembalikan status ${response.status}.`,
+      "AI_SERVICE_UNAVAILABLE",
     );
   }
-  return data;
+  return envelope.data;
 }
 
 export async function checkAiHealth(): Promise<{ ok: boolean; llm: boolean }> {
@@ -57,8 +73,8 @@ export async function checkAiHealth(): Promise<{ ok: boolean; llm: boolean }> {
       signal: AbortSignal.timeout(1500),
     });
     if (!response.ok) return { ok: false, llm: false };
-    const data = (await response.json()) as { ok?: boolean; llm?: boolean };
-    return { ok: Boolean(data.ok), llm: Boolean(data.llm) };
+    const envelope = (await response.json()) as AiEnvelope<{ llm_available?: boolean }>;
+    return { ok: Boolean(envelope.success), llm: Boolean(envelope.data?.llm_available) };
   } catch {
     return { ok: false, llm: false };
   }
@@ -86,12 +102,19 @@ export async function parsePartnerReply(
   text: string,
   referencePricePerKg?: number,
 ): Promise<ParsedPartnerReply | null> {
-  const data = await requestAi<{ reply: ParsedPartnerReply | null }>("/reply/parse", {
+  const data = await requestAi<{
+    reply: { action: "accept" | "reject" | "negotiate"; price_per_kg?: number; kg?: number } | null;
+  }>("/reply/parse", {
     method: "POST",
     headers: internalHeaders("application/json"),
-    body: JSON.stringify({ text, referencePricePerKg }),
+    body: JSON.stringify({ text, reference_price_per_kg: referencePricePerKg }),
   });
-  return data.reply;
+  if (!data.reply) return null;
+  return {
+    action: data.reply.action,
+    ...(data.reply.price_per_kg !== undefined ? { pricePerKg: data.reply.price_per_kg } : {}),
+    ...(data.reply.kg !== undefined ? { kg: data.reply.kg } : {}),
+  };
 }
 
 export async function runAgentTask(payload: AgentRunPayload): Promise<unknown> {

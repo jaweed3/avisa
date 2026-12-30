@@ -68,12 +68,14 @@ export function assertCapacityAvailable(
   }
   for (const [partnerId, kg] of wanted) {
     const partner = partners.find((p) => p.id === partnerId);
-    if (!partner) throw new ConflictError(`Mitra ${partnerId} tidak ditemukan.`);
+    if (!partner)
+      throw new ConflictError(`Mitra ${partnerId} tidak ditemukan.`, "PARTNER_NOT_FOUND");
     const free = partner.capacityKg - (used.get(partnerId) ?? 0);
     if (kg > free + EPSILON) {
       throw new ConflictError(
         `Kapasitas ${partner.name} hari ini tersisa ${Math.max(0, free)} kg, ` +
           `rencana butuh ${kg} kg. Susun ulang rencana alokasi.`,
+        "CAPACITY_EXCEEDED",
       );
     }
   }

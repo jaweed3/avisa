@@ -3,6 +3,7 @@ import { Elysia } from "elysia";
 import { ZodError } from "zod";
 import { env } from "./config/env";
 import { getAuth } from "./lib/auth";
+import { fail } from "./lib/response";
 import { apiRoutes } from "./routes";
 import { AppError } from "./shared/errors";
 
@@ -19,15 +20,22 @@ export function createApp() {
     .onError(({ error, set }) => {
       if (error instanceof AppError) {
         set.status = error.httpStatus;
-        return { error: error.message };
+        return fail(error.message, error.code, error.errors);
       }
       if (error instanceof ZodError) {
         set.status = 400;
-        return { error: error.issues.map((issue) => issue.message).join("; ") };
+        return fail(
+          "Validasi gagal pada input yang dikirim.",
+          "VALIDATION_ERROR",
+          error.issues.map((issue) => ({
+            field: issue.path.join(".") || "body",
+            message: issue.message,
+          })),
+        );
       }
-      const message = error instanceof Error ? error.message : String(error);
-      set.status = 400;
-      return { error: message };
+      console.error("[backend]", error);
+      set.status = 500;
+      return fail("Terjadi kesalahan internal pada server.", "INTERNAL_ERROR");
     })
     .all("/api/auth/*", ({ request }) => getAuth().handler(request))
     .use(apiRoutes);

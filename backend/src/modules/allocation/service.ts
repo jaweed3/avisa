@@ -93,7 +93,7 @@ export async function planAllocation(batchIds: string[]): Promise<AllocationPlan
     await lockPartnerRows(tx);
     const batchRows = await findBatchesByIds(tx, batchIds);
     if (batchRows.length !== batchIds.length) {
-      throw new NotFoundError("Ada batchId yang tidak ditemukan.");
+      throw new NotFoundError("Ada batch_id yang tidak ditemukan.", "BATCH_NOT_FOUND");
     }
     const used = await usedPartnerCapacity(tx);
     const lines: AllocationLineDraft[] = [];
@@ -194,9 +194,12 @@ export async function getAllocation(id: string): Promise<AllocationDetail | null
 export async function approveAllocation(id: string): Promise<AllocationApproval> {
   return getDb().transaction(async (tx) => {
     const alloc = await findAllocationForUpdate(tx, id);
-    if (!alloc) throw new NotFoundError("Alokasi tidak ditemukan.");
+    if (!alloc) throw new NotFoundError("Alokasi tidak ditemukan.", "ALLOCATION_NOT_FOUND");
     if (alloc.status !== "draft") {
-      throw new ConflictError(`Alokasi berstatus ${alloc.status}, tidak bisa approve.`);
+      throw new ConflictError(
+        `Alokasi berstatus ${alloc.status}, tidak bisa approve.`,
+        "INVALID_STATE_TRANSITION",
+      );
     }
     // Cek ulang di titik komitmen: kapasitas bisa berubah sejak draft disusun.
     await lockPartnerRows(tx);

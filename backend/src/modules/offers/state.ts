@@ -21,6 +21,9 @@ export function canTransition(from: OfferStatus, to: OfferStatus): boolean {
 
 export function assertTransition(from: OfferStatus, to: OfferStatus): void {
   if (!canTransition(from, to)) {
-    throw new ConflictError(`Penawaran berstatus ${from} tidak bisa menjadi ${to}.`);
+    throw new ConflictError(
+      `Penawaran berstatus ${from} tidak bisa menjadi ${to}.`,
+      "INVALID_STATE_TRANSITION",
+    );
   }
 }

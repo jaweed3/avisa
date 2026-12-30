@@ -1,26 +1,52 @@
 import { Elysia } from "elysia";
 import { parseIntakeAudio, parseIntakeText } from "../infra/ai-client";
 import { requireRole } from "../lib/auth-guard";
+import { httpConfirmBatchesSchema, httpIntakeSchema, toBatchInput } from "../lib/http-schemas";
+import { ok } from "../lib/response";
+import { serializeBatch, serializeSupplyItem } from "../lib/serializers";
 import { confirmBatches, listSupply } from "../modules/allocation/service";
 import { ValidationError } from "../shared/errors";
-import { confirmBatchesSchema, intakeSchema } from "../shared/schemas";
 
 export const batchesRoutes = new Elysia()
   .post("/batches/intake", async ({ request, body }) => {
     await requireRole(request.headers, ["pelelang"]);
-    return parseIntakeText(intakeSchema.parse(body).text);
+    const result = await parseIntakeText(httpIntakeSchema.parse(body).text);
+    const message =
+      result.source === "fallback"
+        ? "Hasil ekstraksi dari mode cadangan deterministik."
+        : "Hasil ekstraksi batch siap diperiksa pelelang.";
+    return ok(message, {
+      batches: result.batches,
+      warnings: result.warnings,
+      source: result.source,
+    });
   })
   .post("/batches/intake-audio", async ({ request, body }) => {
     await requireRole(request.headers, ["pelelang"]);
     const file = (body as { file?: File } | null)?.file;
-    if (!file) throw new ValidationError("Field file audio wajib ada.");
-    return parseIntakeAudio(file);
+    if (!file) throw new ValidationError("Field file audio wajib ada.", "AUDIO_FILE_REQUIRED");
+    const result = await parseIntakeAudio(file);
+    return ok("Audio berhasil ditranskripsi dan diekstrak.", {
+      text: result.text,
+      batches: result.batches,
+      warnings: result.warnings,
+      source: result.source,
+    });
   })
-  .post("/batches", async ({ request, body }) => {
+  .post("/batches", async ({ request, body, set }) => {
     await requireRole(request.headers, ["pelelang"]);
-    return { batches: await confirmBatches(confirmBatchesSchema.parse(body).batches) };
+    const parsed = httpConfirmBatchesSchema.parse(body);
+    const created = await confirmBatches(parsed.batches.map(toBatchInput));
+    set.status = 201;
+    return ok(`${created.length} batch berhasil dikonfirmasi.`, {
+      batches: created.map(serializeBatch),
+    });
   })
   .get("/supply", async ({ request }) => {
     await requireRole(request.headers, ["pelelang"]);
-    return { items: await listSupply() };
+    const now = new Date();
+    const items = await listSupply(now);
+    return ok("Daftar supply hari ini berhasil dimuat.", {
+      items: items.map((item) => serializeSupplyItem(item, now)),
+    });
   });

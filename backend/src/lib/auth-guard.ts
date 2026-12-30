@@ -29,7 +29,7 @@ export async function requireSession(headers: Headers): Promise<AuthActor> {
   const role = normalizeRole(user.role);
   const partnerId = user.partnerId ?? null;
   if (role === "mitra" && !partnerId) {
-    throw new ForbiddenError("Akun mitra belum terhubung ke data mitra.");
+    throw new ForbiddenError("Akun mitra belum terhubung ke data mitra.", "PARTNER_NOT_LINKED");
   }
   return {
     userId: user.id,
@@ -46,7 +46,10 @@ export async function requireRole(
 ): Promise<AuthActor> {
   const actor = await requireSession(headers);
   if (!allowed.includes(actor.role)) {
-    throw new ForbiddenError(`Akses ditolak: endpoint ini khusus ${allowed.join("/")}.`);
+    throw new ForbiddenError(
+      `Akses ditolak: endpoint ini khusus ${allowed.join("/")}.`,
+      "FORBIDDEN_ROLE",
+    );
   }
   return actor;
 }

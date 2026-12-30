@@ -1,8 +1,9 @@
 import { getDb } from "../../db/client";
 import { findDemands, saveDemand } from "../../db/repo/demands";
 import type { BatchRecord } from "../../db/repo/mappers";
-import { findPartners } from "../../db/repo/partners";
+import { findPartner, findPartners } from "../../db/repo/partners";
 import type { Executor } from "../../db/types";
+import { NotFoundError } from "../../shared/errors";
 import type { DemandInput, Partner, PartnerDemand } from "../../shared/schemas";
 import { usedPartnerCapacity } from "../partners/capacity";
 import { canServe, demandWindowFor, offerPriceFor, type SupplyBatch } from "./demand";
@@ -91,5 +92,8 @@ export async function listDemandBoard(now = new Date()): Promise<DemandBoardRow[
 }
 
 export async function savePartnerDemand(input: DemandInput): Promise<PartnerDemand> {
-  return saveDemand(getDb(), input);
+  const db = getDb();
+  const partner = await findPartner(db, input.partnerId);
+  if (!partner) throw new NotFoundError("Mitra tidak ditemukan.", "PARTNER_NOT_FOUND");
+  return saveDemand(db, input);
 }

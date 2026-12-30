@@ -79,10 +79,11 @@ export async function dispatchOffers(exec: Executor, allocationId: string): Prom
 export async function sendOffers(allocationId: string): Promise<OfferRecord[]> {
   return getDb().transaction(async (tx) => {
     const alloc = await findAllocationForUpdate(tx, allocationId);
-    if (!alloc) throw new NotFoundError("Alokasi tidak ditemukan.");
+    if (!alloc) throw new NotFoundError("Alokasi tidak ditemukan.", "ALLOCATION_NOT_FOUND");
     if (alloc.status !== "approved") {
       throw new ConflictError(
         "Approval gate: alokasi belum di-approve pelelang, penawaran tidak dikirim.",
+        "APPROVAL_GATE_LOCKED",
       );
     }
     return dispatchOffers(tx, allocationId);
@@ -106,7 +107,7 @@ async function acceptOffer(
 ): Promise<OfferOutcome> {
   const deal = await getDb().transaction(async (tx) => {
     const fresh = await findOfferForUpdate(tx, offer.id);
-    if (!fresh) throw new NotFoundError("Penawaran tidak ditemukan.");
+    if (!fresh) throw new NotFoundError("Penawaran tidak ditemukan.", "OFFER_NOT_FOUND");
     assertTransition(fresh.status, "accepted");
     const created = await reserveStock(tx, { offer: fresh, kg, pricePerKg });
     await setOfferStatus(tx, offer.id, "accepted");
@@ -125,7 +126,7 @@ async function acceptOffer(
 async function rejectOffer(offer: OfferRecord, input: RespondInput): Promise<OfferOutcome> {
   const redistributed = await getDb().transaction(async (tx) => {
     const fresh = await findOfferForUpdate(tx, offer.id);
-    if (!fresh) throw new NotFoundError("Penawaran tidak ditemukan.");
+    if (!fresh) throw new NotFoundError("Penawaran tidak ditemukan.", "OFFER_NOT_FOUND");
     assertTransition(fresh.status, "rejected");
     await setOfferStatus(tx, offer.id, "rejected");
     await logEvent(tx, "offer.rejected", offer.id, input);
@@ -139,14 +140,16 @@ async function negotiateOffer(offer: OfferRecord, input: RespondInput): Promise<
   const db = getDb();
   const price = input.pricePerKg ?? offer.pricePerKg;
   const kg = input.kg ?? offer.kg;
-  if (kg > offer.kg) throw new ValidationError("Kilo nego melebihi kilo penawaran.");
+  if (kg > offer.kg) {
+    throw new ValidationError("Kilo nego melebihi kilo penawaran.", "EXCEEDED_OFFER_KG");
+  }
   const partner = await findPartner(db, offer.partnerId);
   const floor = negoFloor(offer.pricePerKg, partner?.tengkulakPrice ?? 0);
   if (price >= floor) return acceptOffer(offer, kg, price, "negotiate");
 
   await db.transaction(async (tx) => {
     const fresh = await findOfferForUpdate(tx, offer.id);
-    if (!fresh) throw new NotFoundError("Penawaran tidak ditemukan.");
+    if (!fresh) throw new NotFoundError("Penawaran tidak ditemukan.", "OFFER_NOT_FOUND");
     assertTransition(fresh.status, "negotiating");
     await markOfferNegotiating(tx, offer.id, { pricePerKg: price, kg });
     await logEvent(tx, "offer.negotiate_escalated", offer.id, { price, floor });
@@ -171,9 +174,12 @@ export async function respondOffer(
   actorPartnerId?: string,
 ): Promise<OfferOutcome> {
   const offer = await findOffer(getDb(), offerId);
-  if (!offer) throw new NotFoundError("Penawaran tidak ditemukan.");
+  if (!offer) throw new NotFoundError("Penawaran tidak ditemukan.", "OFFER_NOT_FOUND");
   if (actorPartnerId && actorPartnerId !== offer.partnerId) {
-    throw new ForbiddenError("Mitra hanya bisa merespons penawarannya sendiri.");
+    throw new ForbiddenError(
+      "Mitra hanya bisa merespons penawarannya sendiri.",
+      "FORBIDDEN_OFFER_OWNER",
+    );
   }
   if (input.action === "reject") return rejectOffer(offer, input);
   if (input.action === "negotiate") return negotiateOffer(offer, input);
@@ -183,6 +189,7 @@ export async function respondOffer(
   if (offer.status === "negotiating" && !input.approvedByPelelang) {
     throw new ConflictError(
       "Offer sedang nego di luar batas izin, butuh approval eksplisit pelelang sebelum diterima.",
+      "ESCALATED_NEGOTIATION_LOCKED",
     );
   }
   // Offer yang sudah nego di luar batas: deal memakai harga dan kilo hasil nego
@@ -194,8 +201,11 @@ export async function respondOffer(
   if (input.pricePerKg !== undefined && input.pricePerKg !== pricePerKg) {
     throw new ValidationError(
       "Harga accept berbeda dari harga penawaran. Pakai action negotiate untuk usul harga baru.",
+      "INVALID_ACCEPT_PRICE",
     );
   }
-  if (kg > offer.kg) throw new ValidationError("Kilo accept melebihi kilo penawaran.");
+  if (kg > offer.kg) {
+    throw new ValidationError("Kilo accept melebihi kilo penawaran.", "EXCEEDED_OFFER_KG");
+  }
   return acceptOffer(offer, kg, pricePerKg, input.approvedByPelelang ? "pelelang" : "accept");
 }
