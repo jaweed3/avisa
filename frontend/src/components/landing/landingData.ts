@@ -35,6 +35,14 @@ export interface SimOffer {
   note?: string;
 }
 
+export const SECTION_LINKS = [
+  { id: "guardrail", label: "Guardrail" },
+  { id: "alur", label: "4 Pilar" },
+  { id: "simulator", label: "Simulasi" },
+  { id: "peran", label: "Peran" },
+  { id: "cakupan", label: "Cakupan" },
+] as const;
+
 export const GUARDRAILS: readonly [GuardrailItem, GuardrailItem, GuardrailItem] = [
   {
     id: "readback",
