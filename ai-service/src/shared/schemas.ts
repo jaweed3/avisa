@@ -12,24 +12,24 @@ export const batchInputSchema = z.object({
   kg: z.number().positive(),
   grade: gradeSchema,
   ice: iceSchema.default("aman"),
-  askPricePerKg: z.preprocess(nullToUndefined, z.number().int().positive().optional()),
+  ask_price_per_kg: z.preprocess(nullToUndefined, z.number().int().positive().optional()),
 });
 export type BatchInput = z.output<typeof batchInputSchema>;
 
 export const intakeRequestSchema = z.object({
-  text: z.string().min(1),
+  text: z.string().min(1, "Field text wajib diisi."),
 });
 
 export const replyParseRequestSchema = z.object({
-  text: z.string().min(1),
-  referencePricePerKg: z.preprocess(nullToUndefined, z.number().positive().optional()),
+  text: z.string().min(1, "Field text wajib diisi."),
+  reference_price_per_kg: z.preprocess(nullToUndefined, z.number().positive().optional()),
 });
 
 export const agentRunRequestSchema = z.object({
-  goal: z.string().min(1),
+  goal: z.string().min(1, "Field goal wajib diisi."),
   role: z.enum(["pelelang", "mitra", "agent"]).default("pelelang"),
-  actorId: z.string().min(1).default("pelelang"),
-  runId: z.string().min(1).optional(),
+  actor_id: z.string().min(1).default("pelelang"),
+  run_id: z.string().min(1).optional(),
   tasks: z
     .array(
       z.object({

@@ -5,10 +5,17 @@ import { runAgent } from "./agent/loop";
 import { TOOL_SPECS } from "./agent/tool-specs";
 import { env } from "./config/env";
 import { parseIntake } from "./intake/service";
+import { fail, ok } from "./lib/response";
 import { FakeLlmClient, hasLlmKey, OpenAiCompatibleClient } from "./llm/client";
 import { GroqStt } from "./llm/stt";
 import { parseReply } from "./reply/parse";
-import { AppError, ForbiddenError, ValidationError } from "./shared/errors";
+import {
+  AppError,
+  ForbiddenError,
+  RateLimitError,
+  UpstreamError,
+  ValidationError,
+} from "./shared/errors";
 import {
   agentRunRequestSchema,
   intakeRequestSchema,
@@ -18,7 +25,7 @@ import {
 function checkInternalKey(headers: Headers): void {
   if (!env.AI_SERVICE_KEY) return;
   if (headers.get("x-internal-key") !== env.AI_SERVICE_KEY) {
-    throw new ForbiddenError("Header x-internal-key tidak valid.");
+    throw new ForbiddenError("Header x-internal-key tidak valid.", "INVALID_INTERNAL_KEY");
   }
 }
 
@@ -35,60 +42,140 @@ export function createApp() {
     .onError(({ error, set }) => {
       if (error instanceof AppError) {
         set.status = error.httpStatus;
-        return { error: error.message };
+        return fail(error.message, error.code, error.errors);
       }
       if (error instanceof ZodError) {
         set.status = 400;
-        return { error: error.issues.map((issue) => issue.message).join("; ") };
+        return fail(
+          "Validasi gagal pada input yang dikirim.",
+          "VALIDATION_ERROR",
+          error.issues.map((issue) => ({
+            field: issue.path.join(".") || "body",
+            message: issue.message,
+          })),
+        );
       }
-      set.status = 400;
-      return { error: error instanceof Error ? error.message : String(error) };
+      console.error("[ai-service]", error);
+      set.status = 500;
+      return fail("Terjadi kesalahan internal pada ai-service.", "INTERNAL_ERROR");
     })
-    .get("/health", () => ({
-      ok: true,
-      service: "ai-service",
-      llm: hasLlmKey(),
-      model: env.LLM_MODEL,
-    }))
+    .get("/health", () => {
+      const llmAvailable = hasLlmKey();
+      return ok(
+        llmAvailable ? "AI service aktif." : "AI service aktif dalam mode cadangan deterministik.",
+        {
+          service: "ai-service",
+          llm_available: llmAvailable,
+          model: env.LLM_MODEL,
+          stt_model: env.STT_MODEL,
+        },
+      );
+    })
     .post("/intake/parse", async ({ request, body }) => {
       checkInternalKey(request.headers);
-      return parseIntake(intakeRequestSchema.parse(body).text);
+      const parsed = await parseIntake(intakeRequestSchema.parse(body).text);
+      const message =
+        parsed.batches.length === 0
+          ? "Tidak ada batch yang dapat diekstrak."
+          : parsed.source === "fallback"
+            ? "Ekstraksi batch berhasil lewat fallback deterministik."
+            : "Ekstraksi batch berhasil.";
+      return ok(message, {
+        batches: parsed.batches,
+        warnings: parsed.warnings,
+        source: parsed.source,
+      });
     })
     .post("/intake/audio", async ({ request, body }) => {
       checkInternalKey(request.headers);
       const file = (body as { file?: File } | null)?.file;
-      if (!file) throw new ValidationError("Field file audio wajib ada.");
-      const text = await new GroqStt().transcribe(file, file.name || "audio.webm");
-      return { text, ...(await parseIntake(text)) };
+      if (!file) {
+        throw new ValidationError("Field file audio wajib ada.", "AUDIO_FILE_REQUIRED");
+      }
+      let text: string;
+      try {
+        text = await new GroqStt().transcribe(file, file.name || "audio.webm");
+      } catch {
+        throw new UpstreamError(
+          "Transkripsi audio gagal diproses oleh provider STT.",
+          "STT_UPSTREAM_ERROR",
+        );
+      }
+      const parsed = await parseIntake(text);
+      return ok("Audio berhasil ditranskripsi dan diekstrak.", {
+        text,
+        batches: parsed.batches,
+        warnings: parsed.warnings,
+        source: parsed.source,
+      });
     })
     .post("/reply/parse", async ({ request, body }) => {
       checkInternalKey(request.headers);
       const input = replyParseRequestSchema.parse(body);
-      const reply = await parseReply(input.text, {
-        referencePricePerKg: input.referencePricePerKg,
+      const parsed = await parseReply(input.text, {
+        referencePricePerKg: input.reference_price_per_kg,
       });
-      return { reply, source: hasLlmKey() ? "llm" : "fallback" };
+      const reply = parsed
+        ? {
+            action: parsed.action,
+            ...(parsed.pricePerKg !== undefined ? { price_per_kg: parsed.pricePerKg } : {}),
+            ...(parsed.kg !== undefined ? { kg: parsed.kg } : {}),
+          }
+        : null;
+      return ok(
+        reply
+          ? "Balasan mitra berhasil dipahami."
+          : "Balasan mitra tidak dapat dikenali secara meyakinkan.",
+        {
+          reply,
+          source: hasLlmKey() ? "llm" : "fallback",
+        },
+      );
     })
     .get("/agent/tools", ({ request }) => {
       checkInternalKey(request.headers);
-      return { items: TOOL_SPECS };
+      return ok("Daftar spesifikasi tool berhasil dimuat.", { items: TOOL_SPECS });
     })
     .post("/agent/run", async ({ request, body }) => {
       checkInternalKey(request.headers);
       const input = agentRunRequestSchema.parse(body);
-      const llm = hasLlmKey()
+      const llmAvailable = hasLlmKey();
+      const llm = llmAvailable
         ? new OpenAiCompatibleClient()
         : new FakeLlmClient(() => ({
             text: "LLM_API_KEY kosong di ai-service. Gunakan endpoint parsing deterministik atau isi LLM_API_KEY untuk orkestrasi penuh.",
             toolCalls: [],
           }));
-      // Adapter HTTP tool dieksekusi di backend-client.ts oleh tim AI Service.
-      return runAgent(
-        input.goal,
-        [],
-        llm,
-        { role: input.role, actorId: input.actorId, runId: input.runId ?? crypto.randomUUID() },
-        { tasks: input.tasks },
-      );
+      try {
+        const result = await runAgent(
+          input.goal,
+          [],
+          llm,
+          {
+            role: input.role,
+            actorId: input.actor_id,
+            runId: input.run_id ?? crypto.randomUUID(),
+          },
+          { tasks: input.tasks },
+        );
+        return ok(
+          llmAvailable
+            ? "Orkestrasi agen selesai."
+            : "LLM_API_KEY kosong; jalankan melalui alur deterministik.",
+          {
+            run_id: result.runId,
+            steps: result.steps,
+            text: result.text,
+            source: llmAvailable ? "llm" : "fallback",
+            tasks: result.tasks,
+          },
+        );
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        if (msg.includes("429") || msg.toLowerCase().includes("rate limit")) {
+          throw new RateLimitError("Kuota LLM tercapai saat menjalankan loop agen.");
+        }
+        throw new UpstreamError("Gagal berkomunikasi dengan provider LLM.", "LLM_UPSTREAM_ERROR");
+      }
     });
 }

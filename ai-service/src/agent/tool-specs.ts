@@ -3,9 +3,9 @@ import type { Permission } from "./registry";
 export interface ToolSpec {
   name: string;
   permission: Permission;
-  sideEffect: "read" | "write" | "external";
+  side_effect: "read" | "write" | "external";
   description: string;
-  backendEndpoint?: string;
+  backend_endpoint: string | null;
 }
 
 /**
@@ -16,96 +16,99 @@ export const TOOL_SPECS: ToolSpec[] = [
   {
     name: "intake.parse",
     permission: "pelelang",
-    sideEffect: "read",
+    side_effect: "read",
     description: "Ubah teks/transkrip suara menjadi batch ikan terstruktur.",
+    backend_endpoint: null,
   },
   {
     name: "intake.confirm",
     permission: "pelelang",
-    sideEffect: "write",
+    side_effect: "write",
     description: "Simpan batch terverifikasi ke database melalui backend.",
-    backendEndpoint: "POST /api/batches",
+    backend_endpoint: "POST /api/batches",
   },
   {
     name: "supply.list",
     permission: "pelelang",
-    sideEffect: "read",
+    side_effect: "read",
     description: "Daftar stok tangkapan hari ini beserta sisa kg yang belum dialokasikan.",
-    backendEndpoint: "GET /api/supply",
+    backend_endpoint: "GET /api/supply",
   },
   {
     name: "demand.list",
     permission: "pelelang",
-    sideEffect: "read",
+    side_effect: "read",
     description: "Daftar kebutuhan harian mitra dan sisa kapasitas.",
-    backendEndpoint: "GET /api/demands",
+    backend_endpoint: "GET /api/demands",
   },
   {
     name: "allocation.plan",
     permission: "pelelang",
-    sideEffect: "write",
+    side_effect: "write",
     description: "Susun usulan rencana alokasi deterministik dengan pembanding harga.",
-    backendEndpoint: "POST /api/allocations/plan",
+    backend_endpoint: "POST /api/allocations/plan",
   },
   {
     name: "allocation.approve",
     permission: "pelelang",
-    sideEffect: "write",
+    side_effect: "write",
     description: "Catat persetujuan pelelang dan terbitkan penawaran.",
-    backendEndpoint: "POST /api/allocations/:id/approve",
+    backend_endpoint: "POST /api/allocations/{id}/approve",
   },
   {
     name: "offers.list",
     permission: "pelelang",
-    sideEffect: "read",
+    side_effect: "read",
     description: "Daftar penawaran beserta status tanggapan mitra.",
-    backendEndpoint: "GET /api/offers",
+    backend_endpoint: "GET /api/offers",
   },
   {
     name: "offers.send",
     permission: "pelelang_approved",
-    sideEffect: "external",
+    side_effect: "external",
     description: "Kirim penawaran ke mitra (wajib alokasi sudah approved).",
+    backend_endpoint: null,
   },
   {
     name: "offers.respond",
     permission: "partner_own_offer",
-    sideEffect: "write",
+    side_effect: "write",
     description: "Catat respons terima/tolak/nego mitra.",
-    backendEndpoint: "POST /api/offers/:id/respond",
+    backend_endpoint: "POST /api/offers/{id}/respond",
   },
   {
     name: "offers.expire",
     permission: "pelelang",
-    sideEffect: "write",
+    side_effect: "write",
     description: "Tandai penawaran lewat batas waktu dan alihkan stok.",
-    backendEndpoint: "POST /api/offers/expire",
+    backend_endpoint: "POST /api/offers/expire",
   },
   {
     name: "offers.redistribute",
     permission: "pelelang_approved",
-    sideEffect: "write",
+    side_effect: "write",
     description: "Alihkan stok dari offer ditolak/kedaluwarsa ke mitra alternatif.",
+    backend_endpoint: "POST /api/offers/{id}/redistribute",
   },
   {
     name: "deals.list",
     permission: "pelelang",
-    sideEffect: "read",
+    side_effect: "read",
     description: "Daftar transaksi terkunci dan piutang.",
-    backendEndpoint: "GET /api/deals",
+    backend_endpoint: "GET /api/deals",
   },
   {
     name: "deals.settle",
     permission: "pelelang",
-    sideEffect: "write",
+    side_effect: "write",
     description: "Catat timbang aktual dan pelunasan transaksi.",
-    backendEndpoint: "POST /api/deals/:id/settle",
+    backend_endpoint: "POST /api/deals/{id}/settle",
   },
   {
     name: "report.daily",
     permission: "pelelang",
-    sideEffect: "read",
+    side_effect: "read",
     description: "Ringkasan KPI harian.",
-    backendEndpoint: "GET /api/reports/daily",
+    backend_endpoint: "GET /api/reports/daily",
   },
 ];
