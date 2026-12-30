@@ -3,6 +3,7 @@ import { Cpu, Lock, ShieldCheck } from "lucide-react";
 export function HeroHarborArtwork() {
   return (
     <svg
+      data-harbor-svg
       className="pointer-events-none absolute inset-x-0 bottom-0 z-0 h-[320px] w-full overflow-visible sm:h-[420px] lg:h-[520px]"
       viewBox="0 -30 1440 510"
       fill="none"

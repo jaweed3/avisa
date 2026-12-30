@@ -75,34 +75,70 @@ export function HeroSection({ isAuthenticated, primaryCtaTo, primaryCtaLabel }: 
           scrollTrigger: parallaxBase,
         });
 
-        // Harbor patrol boat timeline: enter off-screen left -> pull right beside pier -> dock ~4.2s -> turn -> exit off-screen left -> reset
+        // Harbor patrol boat timeline: enter from actual off-screen left -> dock beside pier ~4.2s -> turn -> exit off-screen left -> flip out of view
+        const harborSvg = heroRef.current?.querySelector<SVGSVGElement>("svg[data-harbor-svg]");
         const boatPatrol = heroRef.current?.querySelector('[data-boat="patrol"]');
         const boatFlip = heroRef.current?.querySelector('[data-boat="flip"]');
         const boatBob = heroRef.current?.querySelector('[data-boat="bob"]');
 
-        if (boatPatrol && boatFlip) {
-          const boatTl = gsap.timeline({ repeat: -1 });
-          boatTl
-            .set(boatFlip, { scaleX: 1, transformOrigin: "50% 100%" })
-            .fromTo(boatPatrol, { x: -180 }, { x: 685, duration: 8.5, ease: "power1.out" })
+        const dockX = 685;
+        let boatTl: gsap.core.Timeline | null = null;
+        let resizeTimer = 0;
+
+        const getOffscreenLeftX = () => {
+          const ctm = harborSvg?.getScreenCTM();
+          if (!ctm || ctm.a === 0) return -260;
+          const visibleLeftSvgX = -ctm.e / ctm.a;
+          return Math.min(-240, visibleLeftSvgX - 240);
+        };
+
+        const buildBoatTimeline = (seekRatio: number) => {
+          if (!boatPatrol || !boatFlip) return;
+          boatTl?.kill();
+          const startX = getOffscreenLeftX();
+          const travelDuration = Math.max(7.5, Math.min(13, (dockX - startX) / 108));
+
+          const tl = gsap.timeline({ repeat: -1 });
+          tl.set(boatFlip, { scaleX: 1, transformOrigin: "50% 100%" })
+            .fromTo(
+              boatPatrol,
+              { x: startX },
+              { x: dockX, duration: travelDuration, ease: "power1.out" },
+            )
             .to(boatPatrol, { duration: 4.2 })
             .to(boatFlip, { scaleX: -1, duration: 0.45, ease: "power2.inOut" })
-            .to(boatPatrol, { x: -180, duration: 8.8, ease: "power1.in" })
+            .to(boatPatrol, { x: startX, duration: travelDuration + 0.4, ease: "power1.in" })
             .set(boatFlip, { scaleX: 1 })
-            .to(boatPatrol, { duration: 1.5 });
-          boatTl.time(6.2);
-        }
+            .to(boatPatrol, { duration: 1.0 });
+          tl.time(travelDuration * seekRatio);
+          boatTl = tl;
+        };
 
-        if (boatBob) {
-          gsap.to(boatBob, {
-            y: -5,
-            rotation: 1.2,
-            transformOrigin: "50% 100%",
-            duration: 2.0,
-            ease: "sine.inOut",
-            repeat: -1,
-            yoyo: true,
-          });
+        if (boatPatrol && boatFlip) {
+          buildBoatTimeline(0.72);
+          const onResize = () => {
+            window.clearTimeout(resizeTimer);
+            resizeTimer = window.setTimeout(() => buildBoatTimeline(0.72), 200);
+          };
+          window.addEventListener("resize", onResize);
+
+          if (boatBob) {
+            gsap.to(boatBob, {
+              y: -5,
+              rotation: 1.2,
+              transformOrigin: "50% 100%",
+              duration: 2.0,
+              ease: "sine.inOut",
+              repeat: -1,
+              yoyo: true,
+            });
+          }
+
+          return () => {
+            window.clearTimeout(resizeTimer);
+            window.removeEventListener("resize", onResize);
+            boatTl?.kill();
+          };
         }
       });
     },
