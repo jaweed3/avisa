@@ -33,6 +33,7 @@ examples:
             "data": {
               "service": "ai-service",
               "llm_available": true,
+              "internal_key_required": false,
               "provider": "opencode-go",
               "model": "hy4-flash",
               "fallback_models": [
@@ -63,6 +64,7 @@ examples:
             "data": {
               "service": "ai-service",
               "llm_available": false,
+              "internal_key_required": false,
               "provider": "opencode-go",
               "model": "hy4-flash",
               "fallback_models": [

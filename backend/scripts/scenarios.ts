@@ -174,53 +174,60 @@ await scenario("6 grade B es habis ke pengolah", async () => {
   );
 });
 
-await scenario("7 batal ambil mengoreksi stok dan piutang", async () => {
+await scenario("7 batal ambil (keputusan manusia) mengoreksi stok dan piutang", async () => {
   const offer = await setupOffer("tongkol", 200, "A", "partner-pasar-segar");
   const accepted = await respondOffer(offer.id, { action: "accept" });
   if (accepted.status !== "accepted") throw new Error("accept gagal, deal tidak terkunci");
   const dealId = accepted.deal.id;
+  // Batal ambil = keputusan manusia: tidak pernah jadi tool agent.
+  console.log(`[human]: pelelang membatalkan deal ${dealId} (deals.cancel bukan tool agent)`);
+  await cancelDeal(dealId, "mitra tidak jadi ambil");
   return runPhase(
-    `Mitra tidak jadi ambil untuk deal ${dealId}. Batalkan deal itu lalu laporkan sisa stok dan piutang.`,
+    `Deal ${dealId} sudah dibatalkan pelelang. Cek daftar deal lalu laporkan sisa stok dan piutang.`,
     [
-      { label: "Batalkan deal", tool: "deals.cancel" },
+      { label: "Lihat daftar deal", tool: "deals.list" },
       { label: "Laporan akhir hari", tool: "report.daily" },
     ],
-    ["deals.cancel", "report.daily"],
+    ["deals.list", "report.daily"],
     async () => {
       const deal = (await listDeals()).find((item) => item.id === dealId);
       return deal?.status === "cancelled" && deal.receivable === 0;
     },
-    async () => {
-      await cancelDeal(dealId, "mitra tidak jadi ambil");
-    },
+    async () => {},
   );
 });
 
-await scenario("8 mutu jatuh: turun grade dan alihkan ke pengolah", async () => {
-  const offer = await setupOffer("tongkol", 100, "A", "partner-resto-bahari");
-  const batchId = offer.batchId;
-  return runPhase(
-    `Batch ${batchId} mutunya jatuh. Turunkan grade batch itu ke B dan alihkan penawarannya ke pengolah.`,
-    [{ label: "Turunkan grade batch", tool: "batch.downgrade" }],
-    ["batch.downgrade"],
-    async () => {
-      const rows = await db.select().from(batches).where(eq(batches.id, batchId));
-      const offers = await listOffers();
-      return (
-        rows[0]?.grade === "B" &&
-        offers.some(
-          (item) =>
-            item.batchId === batchId &&
-            item.partnerId.startsWith("partner-pengolah") &&
-            item.status === "sent",
-        )
-      );
-    },
-    async () => {
-      await downgradeBatch(batchId);
-    },
-  );
-});
+await scenario(
+  "8 mutu jatuh: turun grade (keputusan manusia) lalu alihkan ke pengolah",
+  async () => {
+    const offer = await setupOffer("tongkol", 100, "A", "partner-resto-bahari");
+    const batchId = offer.batchId;
+    // Turun grade = keputusan mutu oleh manusia, bukan tool agent.
+    console.log(
+      `[human]: pelelang menurunkan grade batch ${batchId} (batch.downgrade bukan tool agent)`,
+    );
+    await downgradeBatch(batchId);
+    return runPhase(
+      `Grade batch ${batchId} sudah diturunkan pelelang ke B. Cek penawaran yang aktif dan laporkan ke pengolah mana jatahnya dialihkan.`,
+      [{ label: "Lihat daftar penawaran", tool: "offers.list" }],
+      ["offers.list"],
+      async () => {
+        const rows = await db.select().from(batches).where(eq(batches.id, batchId));
+        const offers = await listOffers();
+        return (
+          rows[0]?.grade === "B" &&
+          offers.some(
+            (item) =>
+              item.batchId === batchId &&
+              item.partnerId.startsWith("partner-pengolah") &&
+              item.status === "sent",
+          )
+        );
+      },
+      async () => {},
+    );
+  },
+);
 
 await scenario("9 batch terikat langganan tidak dialokasikan bebas", async () => {
   const rows = await confirmBatches([

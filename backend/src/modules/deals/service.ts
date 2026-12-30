@@ -14,6 +14,7 @@ import { logEvent } from "../../db/repo/events";
 import type { Executor } from "../../db/types";
 import { enqueueNotification } from "../notifications/service";
 import { ConflictError, NotFoundError, ValidationError } from "../../shared/errors";
+import type { AuditContext } from "../../shared/agent";
 import { newId } from "../../shared/id";
 
 /** Toleransi pembulatan kilo floating point sebelum stok dianggap kurang. */
@@ -78,7 +79,11 @@ export type CancelledDeal = Omit<DealRecord, "status" | "receivable"> & {
  * dinolkan, mitra dikabari lewat outbox. Deal yang sudah ada pembayaran atau
  * sudah settle wajib lewat settle dengan kilo timbang asli.
  */
-export async function cancelDeal(dealId: string, reason?: string): Promise<CancelledDeal> {
+export async function cancelDeal(
+  dealId: string,
+  reason?: string,
+  ctx?: AuditContext,
+): Promise<CancelledDeal> {
   return getDb().transaction(async (tx) => {
     const deal = await findDealForUpdate(tx, dealId);
     if (!deal) throw new NotFoundError("Deal tidak ditemukan.", "DEAL_NOT_FOUND");
@@ -95,7 +100,7 @@ export async function cancelDeal(dealId: string, reason?: string): Promise<Cance
       );
     }
     await markDealCancelled(tx, dealId);
-    await logEvent(tx, "deal.cancelled", dealId, { reason: reason ?? null });
+    await logEvent(tx, "deal.cancelled", dealId, { reason: reason ?? null }, ctx);
     await enqueueNotification(tx, {
       partnerId: deal.partnerId,
       text:
@@ -111,6 +116,7 @@ export async function settleDeal(
   dealId: string,
   actualKg: number,
   paidAmount: number,
+  ctx?: AuditContext,
 ): Promise<SettledDeal> {
   return getDb().transaction(async (tx) => {
     const deal = await findDealForUpdate(tx, dealId);
@@ -123,7 +129,7 @@ export async function settleDeal(
     }
     const receivable = Math.round(actualKg * deal.pricePerKg);
     await markDealSettled(tx, dealId, { actualKg, receivable, paidAmount });
-    await logEvent(tx, "deal.settled", dealId, { actualKg, receivable, paidAmount });
+    await logEvent(tx, "deal.settled", dealId, { actualKg, receivable, paidAmount }, ctx);
     return {
       ...deal,
       actualKg,

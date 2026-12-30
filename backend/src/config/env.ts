@@ -9,7 +9,10 @@ const booleanFlag = (fallback: boolean) =>
       return v !== "0" && v.toLowerCase() !== "false";
     });
 
+export const DEV_AUTH_SECRET = "avisa-dev-secret-ganti-di-produksi-32chars";
+
 const envSchema = z.object({
+  NODE_ENV: z.string().default("development"),
   DB_HOST: z.string().min(1).default("127.0.0.1"),
   DB_PORT: z.coerce.number().int().positive().default(3306),
   DB_NAME: z.string().min(1).default("avisa"),
@@ -19,7 +22,7 @@ const envSchema = z.object({
   BETTER_AUTH_SECRET: z
     .string()
     .min(16, "BETTER_AUTH_SECRET minimal 16 karakter.")
-    .default("avisa-dev-secret-ganti-di-produksi-32chars"),
+    .default(DEV_AUTH_SECRET),
   BETTER_AUTH_URL: z.string().url().default("http://localhost:3000"),
   CORS_ORIGINS: z
     .string()
@@ -31,6 +34,7 @@ const envSchema = z.object({
         .filter(Boolean),
     ),
   AUTO_MIGRATE: booleanFlag(true),
+  /** Akun demo sintetis (password demo1234). Wajib 0 di produksi. */
   DEMO_SEED_AUTH: booleanFlag(true),
   PORT: z.coerce.number().int().positive().default(3000),
   /** Endpoint service AI terpisah (ai-service/). */
@@ -43,6 +47,12 @@ const envSchema = z.object({
   WA_REMINDER_MINUTES: z.coerce.number().int().positive().default(15),
   SCHEDULER: booleanFlag(true),
   SCHEDULER_INTERVAL_MS: z.coerce.number().int().positive().default(15000),
+  /** Kill switch agent: 0 = /api/agent/run mati (503). */
+  AGENT_ENABLED: booleanFlag(true),
+  /** Batas harian (Asia/Jakarta) run agent per user. */
+  AGENT_DAILY_MAX_RUNS: z.coerce.number().int().positive().default(200),
+  /** Retensi jejak agent di agent_trace (hari); 0 = tidak dibersihkan. */
+  AGENT_TRACE_RETENTION_DAYS: z.coerce.number().int().nonnegative().default(30),
 });
 
 export type AppEnv = z.output<typeof envSchema>;
@@ -52,3 +62,31 @@ export function loadEnv(source: Record<string, string | undefined> = process.env
 }
 
 export const env = loadEnv();
+
+/**
+ * Fail-closed di produksi: tolak start kalau konfigurasi masih memakai nilai
+ * pengembangan (secret default, akun demo, internal key kosong, CORS localhost).
+ */
+export function assertSafeRuntimeConfig(loaded: AppEnv = env): string[] {
+  if (loaded.NODE_ENV !== "production") return [];
+  const problems: string[] = [];
+  if (loaded.BETTER_AUTH_SECRET === DEV_AUTH_SECRET || loaded.BETTER_AUTH_SECRET.length < 32) {
+    problems.push("BETTER_AUTH_SECRET wajib diisi minimal 32 karakter (bukan default dev).");
+  }
+  if (loaded.DEMO_SEED_AUTH) {
+    problems.push("DEMO_SEED_AUTH wajib 0 di produksi (jangan seeding akun demo).");
+  }
+  if (loaded.AI_SERVICE_KEY.length < 32) {
+    problems.push("AI_SERVICE_KEY wajib diisi minimal 32 karakter di produksi.");
+  }
+  if (loaded.CORS_ORIGINS.some((origin) => /localhost|127\.0\.0\.1/.test(origin))) {
+    problems.push("CORS_ORIGINS produksi tidak boleh berisi localhost/127.0.0.1.");
+  }
+  if (!loaded.DB_PASSWORD || loaded.DB_PASSWORD === "avisa_dev") {
+    problems.push("DB_PASSWORD produksi tidak boleh kosong atau default dev.");
+  }
+  if (problems.length > 0) {
+    throw new Error(`Konfigurasi produksi tidak aman:\n- ${problems.join("\n- ")}`);
+  }
+  return problems;
+}

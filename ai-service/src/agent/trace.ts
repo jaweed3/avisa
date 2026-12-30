@@ -19,12 +19,33 @@ export interface RunState {
   trace: TraceRecord[];
 }
 
+/** Batas ukuran yang disimpan di trace (DB TEXT). */
+export const TRACE_OUTPUT_MAX_CHARS = 8_000;
+const SENSITIVE_KEYS = /(phone|token|key|password|secret|authorization|cookie)/i;
+
+function clamp(text: string, max: number): string {
+  return text.length <= max
+    ? text
+    : `${text.slice(0, max)}… (terpotong ${text.length - max} karakter)`;
+}
+
+/** Redaksi field sensitif di input trace; agent tidak boleh meninggalkan rahasia di log. */
+export function redactInput(value: unknown): unknown {
+  if (value === null || typeof value !== "object") return value;
+  if (Array.isArray(value)) return value.map(redactInput);
+  const result: Record<string, unknown> = {};
+  for (const [key, item] of Object.entries(value as Record<string, unknown>)) {
+    result[key] = SENSITIVE_KEYS.test(key) ? "***" : redactInput(item);
+  }
+  return result;
+}
+
 const runs = new Map<string, RunState>();
 
 /**
  * Pencatat trace in-memory untuk ai-service.
- * Service ini tidak menyentuh DB secara langsung; integrasi persistensi
- * ke endpoint backend dapat ditambahkan oleh pemilik ai-service.
+ * Service ini tidak menyentuh DB secara langsung; backend menyalin run + trace
+ * ke tabel agent_runs/agent_trace setelah panggilan selesai.
  */
 export const trace = {
   startRun: async (runId: string, goal: string, tasks: AgentTask[]) => {
@@ -51,9 +72,9 @@ export const trace = {
     existing.trace.push({
       step,
       tool,
-      input,
-      output,
-      thinking,
+      input: redactInput(input),
+      output: clamp(output, TRACE_OUTPUT_MAX_CHARS),
+      thinking: clamp(thinking, TRACE_OUTPUT_MAX_CHARS),
       createdAt: new Date().toISOString(),
     });
   },

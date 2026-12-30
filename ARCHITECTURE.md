@@ -5,7 +5,7 @@ Keputusan terkunci: **tiga komponen, satu bahasa (TypeScript), satu repo, satu d
 | Komponen | Port | Tugas | Tidak boleh |
 |---|---|---|---|
 | `backend/` | 3000 | domain deterministik, state machine, transaksi InnoDB, auth Better Auth, worker WhatsApp, scheduler | memanggil LLM langsung; menyimpan prompt |
-| `ai-service/` | 3001 | LLM, STT, parser intake & balasan mitra, orkestrasi agent (loop + 16 tool) | menyentuh MySQL/Drizzle; punya aturan harga/stok sendiri |
+| `ai-service/` | 3001 | LLM, STT, parser intake & balasan mitra, orkestrasi agent (loop + 12 tool agent; 4 tool human-only hanya dokumentasi) | menyentuh MySQL/Drizzle; punya aturan harga/stok sendiri; menjalankan keputusan manusia |
 | `frontend/` | 5173 | React SPA: login, dashboard, board pelelang, halaman mitra | memanggil `ai-service` langsung |
 
 `api-spec/` adalah SSOT kontrak HTTP v1 (envelope `{success, message, data}` / `{success:false, message, code}`, `snake_case`) untuk ketiga komponen.
@@ -82,6 +82,7 @@ offers/redistribute → demand/service        alihan juga mengikuti kebutuhan mi
 demand/service      → partners/capacity     sisa kebutuhan memperhitungkan pemakaian hari ini
 offers/*            → notifications/service notifikasi keluar lewat antrean outbox
 deals/service       → notifications/service notifikasi pembatalan deal lewat outbox
+allocation/service  → notifications/service notifikasi auto-approve aturan cadangan
 ```
 
 Larangan: `offers → allocation/service` (siklus), `infra → modules` (balik arah), `routes` memanggil repo langsung untuk use case, `shared → apa pun` selain zod.
@@ -156,7 +157,12 @@ Status inti (`backend/src/shared/status.ts`):
 - Penawaran: `sent` -> `accepted` / `rejected` / `negotiating` / `expired`
 - Deal: `locked` -> `settled` / `cancelled`
 
-## 16 tool agent (`ai-service/src/agent/tools/`)
+## Katalog 16 tool (12 agent + 4 human-only)
+
+Tool `human` tidak pernah dikirim ke LLM dan ditolak loop; dipicu manusia lewat route masing-masing.
+Lihat [GUARDRAILS.md](GUARDRAILS.md).
+
+### 12 tool agent (`ai-service/src/agent/tools/`)
 
 | Tool | Endpoint backend |
 |---|---|
@@ -171,17 +177,24 @@ Status inti (`backend/src/shared/status.ts`):
 | `offers.respond` | `POST /api/offers/{id}/respond` |
 | `offers.expire` | `POST /api/offers/expire` |
 | `offers.redistribute` | `POST /api/offers/{id}/redistribute` |
-| `batch.downgrade` | `POST /api/batches/{id}/downgrade` |
 | `deals.list` | `GET /api/deals` |
+| `report.daily` | `GET /api/reports/daily` |
+
+### 4 tool human-only (tidak dikirim ke LLM)
+
+| Tool | Endpoint |
+|---|---|
+| `allocation.approve` | `POST /api/allocations/{id}/approve` |
+| `batch.downgrade` | `POST /api/batches/{id}/downgrade` |
 | `deals.settle` | `POST /api/deals/{id}/settle` |
 | `deals.cancel` | `POST /api/deals/{id}/cancel` |
-| `report.daily` | `GET /api/reports/daily` |
+| (nego eskalasi) | `POST /api/offers/{id}/approve-negotiation` `{decision, confirm:true}` |
 
 ## Aturan adapt (`AGENT.md`) yang dipegang domain
 
 - **Batal ambil & selisih timbang**: `settleDeal(actualKg, paidAmount)` mengoreksi piutang; `cancelDeal` membatalkan deal `locked` (status `cancelled`, `receivable` 0, stok dilepas, mitra dikabari lewat outbox). Deal yang sudah ada pembayaran harus lewat `settleDeal`.
 - **Mutu jatuh**: `downgradeBatch` menurunkan grade A jadi B, meng-expire penawaran aktif batch itu, lalu mengalihkan jatahnya ke kandidat grade B (pengolah) lewat jalur redistribusi yang sama.
-- **Aturan cadangan saat pelelang diam**: draft alokasi yang lebih tua dari `ALLOCATION_AUTO_APPROVE_MINUTES` (default 60, `0` = mati) di-approve otomatis oleh scheduler (`approveStaleAllocations`).
+- **Aturan cadangan saat pelelang diam**: draft alokasi yang lebih tua dari `ALLOCATION_AUTO_APPROVE_MINUTES` (default **0 = mati**) di-approve otomatis oleh scheduler (`approveStaleAllocations`), maks 5/putaran, dengan event `allocation.auto_approved` + notifikasi ke pelelang.
 - **Batch terikat utang/langganan**: `batches.bound_partner_id` + `bound_reason` mengunci kandidat alokasi ke mitra itu saja; batch tidak pernah dialokasikan bebas.
 - **Urutan kesegaran**: `planAllocation` memproses batch paling cepat turun mutu lebih dulu (`byUrgency`) dan menuliskan urgensi di alasan baris alokasi.
 - **Susun ulang di tengah proses**: kg batch yang sudah terikat (draft, offer aktif, deal locked/settled) dihitung `sumCommittedKgByBatch`; `planAllocation` dan `supply.list` hanya memakai sisa kg yang bebas, dan kg dari deal `cancelled` atau offer `rejected`/`expired` otomatis bebas lagi.
@@ -190,3 +203,13 @@ Status inti (`backend/src/shared/status.ts`):
 ## Kontrak antar peran
 
 Peran A pegang `ai-service/` (agent + AI) dan `backend/src/modules` (domain). Peran B pegang `backend/src/routes`, `backend/src/db`, `backend/src/infra`, `frontend/`. Ketemu di tiga tempat: `ai-service/src/agent/tools` + `api-spec/ai-service`, `backend/src/routes` + `api-spec/backend`, dan `backend/src/shared` + `ai-service/src/shared` (bentuk envelope & error code yang sama). Tidak ada yang menunggu service sebelah jadi.
+
+## Guardrail runtime (ringkas — detail di `GUARDRAILS.md`)
+
+- **Keputusan manusia** (`authority: "human"`): `allocation.approve`, `batch.downgrade`, `deals.settle`, `deals.cancel`; agent hanya punya 12 tool operasional. Nego eskalasi diputuskan lewat `POST /api/offers/{id}/approve-negotiation` (`confirm: true`).
+- **Batas run agent**: 16 langkah, 4 tool call/langkah, `AGENT_MAX_TOOL_CALLS` (24), `AGENT_MAX_TOKENS_PER_RUN` (50000), cache bacaan, idempotensi per run, output dibungkus `<tool_output>` & dipotong 4000 char, trace dipotong 8000 char + redaksi field sensitif.
+- **Rate limit & idempotensi HTTP**: `lib/rate-limit.ts` + `lib/rate-limit-policy.ts` (login 5/15m, agent 10/5m + 3 bersamaan + kuota harian, intake/expire 30/m, WA 20/m/nomor); `Idempotency-Key` di middleware `routes/index.ts` (tabel `idempotency_keys`, `409 IDEMPOTENCY_CONFLICT` untuk key beda route).
+- **Audit**: `events` menyimpan `actor_role/actor_id/run_id`; tool agent mengirim header `x-agent-run-id`; `agent_runs` menyimpan aktor + `token_usage`; retensi trace dibersihkan scheduler (`AGENT_TRACE_RETENTION_DAYS=30`).
+- **Validasi & ukuran**: schema `strict()` + max length; `maxRequestBodySize` 10 MB; audio ≤ 10 MB + whitelist MIME (`AUDIO_INVALID`).
+- **Fail-closed produksi**: `assertSafeRuntimeConfig()` di kedua service menolak start bila secret default, `DEMO_SEED_AUTH` aktif, `AI_SERVICE_KEY` < 32, CORS localhost, atau DB password default; `x-internal-key` dibandingkan `timingSafeEqual`; ai-service bind `HOST` default `127.0.0.1`.
+- **Kill switch**: `AGENT_ENABLED=0`, `WA_MODE=simulated`.

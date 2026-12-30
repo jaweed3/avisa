@@ -3,6 +3,7 @@ import { findAllocationForUpdate } from "../../db/repo/allocations";
 import { findBatch } from "../../db/repo/batches";
 import { logEvent } from "../../db/repo/events";
 import type { OfferRecord } from "../../db/repo/mappers";
+import type { AuditContext } from "../../shared/agent";
 import {
   findExpirableOffers,
   findOfferForUpdate,
@@ -39,6 +40,7 @@ export async function expireOffersForBatchInTx(
   exec: Executor,
   batchId: string,
   reason = "batch_downgraded",
+  ctx?: AuditContext,
 ): Promise<BatchOfferExpiry[]> {
   const rows = await findOffers(exec, { batchId });
   const active = rows.filter((offer) => offer.status === "sent" || offer.status === "negotiating");
@@ -48,8 +50,8 @@ export async function expireOffersForBatchInTx(
     if (!fresh) continue;
     assertTransition(fresh.status, "expired");
     await setOfferStatus(exec, fresh.id, "expired");
-    await logEvent(exec, "offer.expired", fresh.id, { reason });
-    results.push({ expired: fresh.id, redistributed: await redistributeInTx(exec, fresh) });
+    await logEvent(exec, "offer.expired", fresh.id, { reason }, ctx);
+    results.push({ expired: fresh.id, redistributed: await redistributeInTx(exec, fresh, ctx) });
   }
   return results;
 }
@@ -58,6 +60,7 @@ export async function expireOffersForBatchInTx(
 export async function redistributeInTx(
   exec: Executor,
   offer: OfferRecord,
+  ctx?: AuditContext,
 ): Promise<RedistributedOffer | null> {
   const batch = await findBatch(exec, offer.batchId);
   if (!batch) return null;
@@ -104,11 +107,14 @@ export async function redistributeInTx(
     }),
     dedupeKey: `offer:${row.id}`,
   });
-  await logEvent(exec, "offer.redistributed", row.id, { from: offer.id, ...row });
+  await logEvent(exec, "offer.redistributed", row.id, { from: offer.id, ...row }, ctx);
   return { ...row, partnerName: line.partnerName };
 }
 
-export async function redistributeOffer(offerId: string): Promise<RedistributedOffer | null> {
+export async function redistributeOffer(
+  offerId: string,
+  ctx?: AuditContext,
+): Promise<RedistributedOffer | null> {
   return getDb().transaction(async (tx) => {
     const offer = await findOfferForUpdate(tx, offerId);
     if (!offer) throw new NotFoundError("Penawaran tidak ditemukan.", "OFFER_NOT_FOUND");
@@ -126,12 +132,15 @@ export async function redistributeOffer(offerId: string): Promise<RedistributedO
         "INVALID_STATE_TRANSITION",
       );
     }
-    return redistributeInTx(tx, offer);
+    return redistributeInTx(tx, offer, ctx);
   });
 }
 
 /** Poller kedaluwarsa: offer lewat deadline jadi expired lalu redistribusi. */
-export async function expireOffers(now = new Date()): Promise<ExpiredOfferResult[]> {
+export async function expireOffers(
+  now = new Date(),
+  ctx?: AuditContext,
+): Promise<ExpiredOfferResult[]> {
   const db = getDb();
   const stale = await findExpirableOffers(db, now);
   const results: ExpiredOfferResult[] = [];
@@ -141,8 +150,8 @@ export async function expireOffers(now = new Date()): Promise<ExpiredOfferResult
       if (!fresh) return null;
       assertTransition(fresh.status, "expired");
       await setOfferStatus(tx, offer.id, "expired");
-      await logEvent(tx, "offer.expired", offer.id, {});
-      return { expired: offer.id, redistributed: await redistributeInTx(tx, fresh) };
+      await logEvent(tx, "offer.expired", offer.id, {}, ctx);
+      return { expired: offer.id, redistributed: await redistributeInTx(tx, fresh, ctx) };
     });
     if (result) results.push(result);
   }

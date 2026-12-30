@@ -23,6 +23,8 @@ export interface BackendRequestOptions {
   body?: unknown;
   /** Cookie session asli pelelang/mitra yang diteruskan apa adanya ke backend. */
   cookie?: string;
+  /** Id run agent untuk korelasi audit (header x-agent-run-id), bukan autentikasi. */
+  runId?: string;
 }
 
 /** Status backend dipetakan ke error domain ai-service supaya loop memperlakukan
@@ -54,6 +56,7 @@ export async function callBackend<T>(
   const headers: Record<string, string> = {};
   if (options.body !== undefined) headers["Content-Type"] = "application/json";
   if (options.cookie) headers.cookie = options.cookie;
+  if (options.runId) headers["x-agent-run-id"] = options.runId;
 
   let response: Response;
   try {

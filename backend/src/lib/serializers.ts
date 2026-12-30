@@ -232,6 +232,9 @@ export function serializeAgentRun(run: AgentRunRecord) {
     goal: run.goal,
     tasks: run.tasks ?? [],
     status: run.status,
+    actor_role: run.actorRole ?? null,
+    actor_id: run.actorId ?? null,
+    usage: run.usage ?? null,
     created_at: iso(run.createdAt),
     finished_at: iso(run.finishedAt),
   };

@@ -1,4 +1,7 @@
 import { getDb } from "../../db/client";
+import { PELELANG_ID } from "../../infra/whatsapp/mode";
+import { enqueueNotification } from "../notifications/service";
+import type { AuditContext } from "../../shared/agent";
 import {
   findAllocation,
   findAllocationForUpdate,
@@ -40,8 +43,13 @@ import {
 import { allocate, type AllocationLineDraft } from "./allocate";
 import { byUrgency, remainingMinutes, urgency } from "./freshness";
 
-/** Batas waktu diam pelelang sebelum aturan cadangan membuka approval gate (menit). */
-export const AUTO_APPROVE_MINUTES_DEFAULT = 60;
+/**
+ * Aturan cadangan saat pelelang diam (menit). Default 0 = MATI: auto-approve
+ * harus diaktifkan eksplisit lewat env ALLOCATION_AUTO_APPROVE_MINUTES.
+ */
+export const AUTO_APPROVE_MINUTES_DEFAULT = 0;
+/** Batas aman auto-approve per putaran scheduler. */
+export const MAX_AUTO_APPROVE_PER_TICK = 5;
 
 export interface AllocationPlan {
   id: string;
@@ -64,7 +72,10 @@ export interface AllocationApproval {
   offers: OfferRecord[];
 }
 
-export async function confirmBatches(inputs: BatchInput[]): Promise<NewBatchRow[]> {
+export async function confirmBatches(
+  inputs: BatchInput[],
+  ctx?: AuditContext,
+): Promise<NewBatchRow[]> {
   const rows: NewBatchRow[] = inputs.map((b) => ({
     id: newId(),
     species: b.species,
@@ -79,7 +90,7 @@ export async function confirmBatches(inputs: BatchInput[]): Promise<NewBatchRow[
   }));
   return getDb().transaction(async (tx) => {
     await insertBatches(tx, rows);
-    for (const row of rows) await logEvent(tx, "batch.confirmed", row.id, row);
+    for (const row of rows) await logEvent(tx, "batch.confirmed", row.id, row, ctx);
     return rows;
   });
 }
@@ -98,7 +109,10 @@ function toLineRow(allocationId: string, line: AllocationLineDraft): NewAllocati
   };
 }
 
-export async function planAllocation(batchIds: string[]): Promise<AllocationPlan> {
+export async function planAllocation(
+  batchIds: string[],
+  ctx?: AuditContext,
+): Promise<AllocationPlan> {
   return getDb().transaction(async (tx) => {
     // Mutex kapasitas dulu: draft, offer aktif, dan deal hari ini ikut dihitung,
     // bukan cuma baris di rencana ini.
@@ -142,7 +156,7 @@ export async function planAllocation(batchIds: string[]): Promise<AllocationPlan
       tx,
       lines.map((line) => toLineRow(allocationId, line)),
     );
-    await logEvent(tx, "allocation.planned", allocationId, { lines });
+    await logEvent(tx, "allocation.planned", allocationId, { lines }, ctx);
     return { id: allocationId, status: "draft" as const, items: lines };
   });
 }
@@ -233,6 +247,7 @@ export interface AllocationLineRevision {
 export async function reviseAllocationLines(
   allocationId: string,
   edits: AllocationLineRevision[],
+  ctx?: AuditContext,
 ): Promise<AllocationDetail> {
   await getDb().transaction(async (tx) => {
     const alloc = await findAllocationForUpdate(tx, allocationId);
@@ -278,7 +293,7 @@ export async function reviseAllocationLines(
         });
       }
     }
-    await logEvent(tx, "allocation.revised", allocationId, { edits });
+    await logEvent(tx, "allocation.revised", allocationId, { edits }, ctx);
   });
 
   const detail = await getAllocation(allocationId);
@@ -287,7 +302,10 @@ export async function reviseAllocationLines(
 }
 
 /** Approve rencana lalu terbitkan penawaran, satu transaksi: tidak ada alokasi approved tanpa offer. */
-export async function approveAllocation(id: string): Promise<AllocationApproval> {
+export async function approveAllocation(
+  id: string,
+  ctx?: AuditContext,
+): Promise<AllocationApproval> {
   return getDb().transaction(async (tx) => {
     const alloc = await findAllocationForUpdate(tx, id);
     if (!alloc) throw new NotFoundError("Alokasi tidak ditemukan.", "ALLOCATION_NOT_FOUND");
@@ -304,8 +322,8 @@ export async function approveAllocation(id: string): Promise<AllocationApproval>
     const used = await usedPartnerCapacity(tx, { excludeAllocationId: id });
     assertCapacityAvailable(partnerList, used, lines);
     await markAllocationApproved(tx, id, new Date());
-    await logEvent(tx, "allocation.approved", id, {});
-    const offers = await dispatchOffers(tx, id);
+    await logEvent(tx, "allocation.approved", id, {}, ctx);
+    const offers = await dispatchOffers(tx, id, ctx);
     return { id, status: "approved" as const, offers };
   });
 }
@@ -321,7 +339,10 @@ export interface DowngradeResult {
  * masih menggantung di-expire, lalu jatahnya dialihkan ke kandidat grade B
  * (pengolah) lewat jalur redistribusi yang sama.
  */
-export async function downgradeBatch(batchId: string): Promise<DowngradeResult> {
+export async function downgradeBatch(
+  batchId: string,
+  ctx?: AuditContext,
+): Promise<DowngradeResult> {
   return getDb().transaction(async (tx) => {
     await lockBatchRow(tx, batchId);
     const batch = await findBatch(tx, batchId);
@@ -333,8 +354,8 @@ export async function downgradeBatch(batchId: string): Promise<DowngradeResult> 
       );
     }
     await updateBatchGrade(tx, batchId, "B");
-    await logEvent(tx, "batch.downgraded", batchId, { from: batch.grade, to: "B" });
-    const expired = await expireOffersForBatchInTx(tx, batchId, "batch.downgraded");
+    await logEvent(tx, "batch.downgraded", batchId, { from: batch.grade, to: "B" }, ctx);
+    const expired = await expireOffersForBatchInTx(tx, batchId, "batch.downgraded", ctx);
     const fresh = await findBatch(tx, batchId);
     if (!fresh) throw new NotFoundError("Batch tidak ditemukan.", "BATCH_NOT_FOUND");
     return {
@@ -368,8 +389,24 @@ export async function approveStaleAllocations(
   const approved: string[] = [];
   const skipped: Array<{ allocationId: string; reason: string }> = [];
   for (const alloc of stale) {
+    if (approved.length >= MAX_AUTO_APPROVE_PER_TICK) {
+      skipped.push({ allocationId: alloc.id, reason: "batas auto-approve per putaran tercapai" });
+      continue;
+    }
     try {
-      await approveAllocation(alloc.id);
+      await approveAllocation(alloc.id, {
+        actorRole: "system",
+        actorId: "scheduler",
+        runId: undefined,
+      });
+      await logEvent(getDb(), "allocation.auto_approved", alloc.id, { minutes });
+      await enqueueNotification(getDb(), {
+        partnerId: PELELANG_ID,
+        text:
+          `Aturan cadangan aktif: rencana alokasi ${alloc.id} disetujui otomatis karena ` +
+          `tidak ada keputusan pelelang dalam ${minutes} menit. Penawaran sudah dikirim ke mitra.`,
+        dedupeKey: `auto-approve:${alloc.id}`,
+      });
       approved.push(alloc.id);
     } catch (error) {
       if (!(error instanceof ConflictError) && !(error instanceof ValidationError)) throw error;

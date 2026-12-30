@@ -1,0 +1,18 @@
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Placeholder pengembangan, contoh dokumentasi, dan akun demo sintetis"
+paths = [
+  '''\.env\.example$''',
+  '''^api-spec/''',
+  '''^backend/tests/''',
+  '''^ai-service/tests/''',
+  '''\.md$''',
+]
+regexes = [
+  '''demo1234''',
+  '''avisa_dev''',
+  '''sk-test''',
+  '''test-token''',
+]

@@ -1,4 +1,4 @@
-import { asc, desc, eq, sql } from "drizzle-orm";
+import { asc, desc, eq, lt, sql } from "drizzle-orm";
 import type { AgentTask } from "../../shared/agent";
 import { newId } from "../../shared/id";
 import { agentRuns, agentTrace } from "../schema";
@@ -23,28 +23,55 @@ function allocationIdOf(input: unknown): string | null {
   return typeof value === "string" ? value : null;
 }
 
+export interface AgentRunMeta {
+  actorRole?: string;
+  actorId?: string;
+  usage?: { input_tokens: number; output_tokens: number } | null;
+}
+
 export async function insertAgentRun(
   exec: Executor,
   runId: string,
   goal: string,
   tasks: AgentTask[],
+  meta: AgentRunMeta = {},
 ): Promise<void> {
-  await exec.insert(agentRuns).values({ id: runId, goal, tasks, status: "running" });
+  await exec.insert(agentRuns).values({
+    id: runId,
+    goal,
+    tasks,
+    status: "running",
+    actorRole: meta.actorRole ?? null,
+    actorId: meta.actorId ?? null,
+    usage: meta.usage ?? null,
+  });
 }
 
 export async function patchAgentRun(
   exec: Executor,
   runId: string,
-  patch: { tasks?: AgentTask[]; status?: string },
+  patch: { tasks?: AgentTask[]; status?: string; usage?: AgentRunMeta["usage"] },
 ): Promise<void> {
   await exec
     .update(agentRuns)
     .set({
       ...(patch.tasks ? { tasks: patch.tasks } : {}),
       ...(patch.status ? { status: patch.status } : {}),
+      ...(patch.usage !== undefined ? { usage: patch.usage } : {}),
       ...(patch.status && patch.status !== "running" ? { finishedAt: new Date() } : {}),
     })
     .where(eq(agentRuns.id, runId));
+}
+
+/** Hapus jejak agent yang lebih tua dari batas retensi: log tidak boleh tumbuh selamanya. */
+export async function deleteTraceOlderThan(exec: Executor, before: Date): Promise<number> {
+  const rows = await exec
+    .select({ id: agentTrace.id })
+    .from(agentTrace)
+    .where(lt(agentTrace.createdAt, before));
+  if (rows.length === 0) return 0;
+  await exec.delete(agentTrace).where(lt(agentTrace.createdAt, before));
+  return rows.length;
 }
 
 export async function insertTrace(exec: Executor, row: NewTraceRow): Promise<void> {

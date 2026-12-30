@@ -17,13 +17,16 @@ interface ConfirmBatchesResponse {
   }>;
 }
 
-const cookie = (ctx: ToolContext) => (ctx.sessionCookie ? { cookie: ctx.sessionCookie } : {});
+const cookie = (ctx: ToolContext) => ({
+  ...(ctx.sessionCookie ? { cookie: ctx.sessionCookie } : {}),
+  runId: ctx.runId,
+});
 
 export const intakeTools: AnyTool[] = [
   defineTool({
     name: "intake.parse",
     description: "Parse teks pelelang jadi batch terstruktur untuk baca ulang, belum tersimpan.",
-    input: z.object({ text: z.string().min(1) }),
+    input: z.object({ text: z.string().min(1).max(2000) }).strict(),
     parameters: obj({ text: { type: "string" } }, ["text"]),
     permission: "pelelang",
     sideEffect: "read",
@@ -35,7 +38,7 @@ export const intakeTools: AnyTool[] = [
   defineTool({
     name: "intake.confirm",
     description: "Simpan batch hasil koreksi pelelang.",
-    input: z.object({ batches: z.array(batchInputSchema).min(1) }),
+    input: z.object({ batches: z.array(batchInputSchema).min(1).max(50) }).strict(),
     parameters: obj({ batches: { type: "array" } }, ["batches"]),
     permission: "pelelang",
     sideEffect: "write",

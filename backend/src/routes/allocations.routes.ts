@@ -1,4 +1,5 @@
 import { Elysia } from "elysia";
+import { auditContext } from "../lib/audit";
 import { requireRole } from "../lib/auth-guard";
 import { httpPlanSchema, httpReviseLinesSchema } from "../lib/http-schemas";
 import { ok } from "../lib/response";
@@ -35,15 +36,18 @@ export const allocationsRoutes = new Elysia()
     });
   })
   .post("/allocations/plan", async ({ request, body, set }) => {
-    await requireRole(request.headers, ["pelelang"]);
-    const plan = await planAllocation(httpPlanSchema.parse(body).batch_ids);
+    const actor = await requireRole(request.headers, ["pelelang"]);
+    const plan = await planAllocation(
+      httpPlanSchema.parse(body).batch_ids,
+      auditContext(request, actor),
+    );
     set.status = 201;
     return ok("Rencana alokasi draft berhasil disusun.", {
       allocation: serializeAllocationPlan(plan),
     });
   })
   .patch("/allocations/:id/lines", async ({ request, params, body }) => {
-    await requireRole(request.headers, ["pelelang"]);
+    const actor = await requireRole(request.headers, ["pelelang"]);
     const parsed = httpReviseLinesSchema.parse(body);
     const updated = await reviseAllocationLines(
       params.id,
@@ -52,21 +56,22 @@ export const allocationsRoutes = new Elysia()
         kg: item.kg,
         pricePerKg: item.price_per_kg,
       })),
+      auditContext(request, actor),
     );
     return ok("Revisi rencana alokasi berhasil disimpan.", {
       allocation: serializeAllocationDetail(updated),
     });
   })
   .post("/allocations/:id/approve", async ({ request, params }) => {
-    await requireRole(request.headers, ["pelelang"]);
-    const approval = await approveAllocation(params.id);
+    const actor = await requireRole(request.headers, ["pelelang"]);
+    const approval = await approveAllocation(params.id, auditContext(request, actor));
     return ok(
       "Alokasi disetujui dan penawaran berhasil diterbitkan.",
       serializeAllocationApproval(approval),
     );
   })
   .post("/allocations/:id/offers/send", async ({ request, params }) => {
-    await requireRole(request.headers, ["pelelang"]);
-    const offers = await sendOffers(params.id);
+    const actor = await requireRole(request.headers, ["pelelang"]);
+    const offers = await sendOffers(params.id, auditContext(request, actor));
     return ok("Penawaran berhasil dikirim ke mitra.", { items: offers.map(serializeOffer) });
   });

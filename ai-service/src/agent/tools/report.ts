@@ -25,13 +25,16 @@ interface DailyReportResponse {
   }>;
 }
 
-const cookie = (ctx: ToolContext) => (ctx.sessionCookie ? { cookie: ctx.sessionCookie } : {});
+const cookie = (ctx: ToolContext) => ({
+  ...(ctx.sessionCookie ? { cookie: ctx.sessionCookie } : {}),
+  runId: ctx.runId,
+});
 
 export const reportTools: AnyTool[] = [
   defineTool({
     name: "report.daily",
     description: "Laporan akhir hari: kg, nilai, piutang, penawaran gagal.",
-    input: z.object({}),
+    input: z.object({}).strict(),
     parameters: obj({}, []),
     permission: "pelelang",
     sideEffect: "read",

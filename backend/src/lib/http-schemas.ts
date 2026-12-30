@@ -8,24 +8,42 @@ import {
 } from "../shared/schemas";
 
 const nullToUndefined = (v: unknown) => (v === null ? undefined : v);
+const MAX_MONEY = 1_000_000_000;
+const MAX_KG = 1_000_000;
+const MAX_ID = 64;
 
-export const httpIntakeSchema = z.object({
-  text: z.string().min(1, "Field text wajib diisi."),
-});
+export const httpIntakeSchema = z
+  .object({
+    text: z
+      .string()
+      .min(1, "Field text wajib diisi.")
+      .max(2000, "Teks intake maksimal 2000 karakter."),
+  })
+  .strict();
 
-export const httpBatchInputSchema = z.object({
-  species: z.string().min(1, "Jenis ikan wajib diisi."),
-  kg: z.number().positive("Berat batch harus lebih dari 0."),
-  grade: gradeSchema,
-  ice: iceSchema.default("aman"),
-  ask_price_per_kg: z.preprocess(nullToUndefined, z.number().int().positive().optional()),
-  bound_partner_id: z.preprocess(nullToUndefined, z.string().min(1).optional()),
-  bound_reason: z.preprocess(nullToUndefined, z.enum(["utang", "langganan"]).optional()),
-});
+export const httpBatchInputSchema = z
+  .object({
+    species: z.string().min(1, "Jenis ikan wajib diisi.").max(60),
+    kg: z.number().positive("Berat batch harus lebih dari 0.").max(MAX_KG),
+    grade: gradeSchema,
+    ice: iceSchema.default("aman"),
+    ask_price_per_kg: z.preprocess(
+      nullToUndefined,
+      z.number().int().positive().max(MAX_MONEY).optional(),
+    ),
+    bound_partner_id: z.preprocess(nullToUndefined, z.string().min(1).max(MAX_ID).optional()),
+    bound_reason: z.preprocess(nullToUndefined, z.enum(["utang", "langganan"]).optional()),
+  })
+  .strict();
 
-export const httpConfirmBatchesSchema = z.object({
-  batches: z.array(httpBatchInputSchema).min(1, "Minimal satu batch wajib diisi."),
-});
+export const httpConfirmBatchesSchema = z
+  .object({
+    batches: z
+      .array(httpBatchInputSchema)
+      .min(1, "Minimal satu batch wajib diisi.")
+      .max(50, "Maksimal 50 batch per permintaan."),
+  })
+  .strict();
 
 export function toBatchInput(row: z.output<typeof httpBatchInputSchema>): BatchInput {
   return {
@@ -39,18 +57,21 @@ export function toBatchInput(row: z.output<typeof httpBatchInputSchema>): BatchI
   };
 }
 
-export const httpDemandInputSchema = z.object({
-  partner_id: z.string().min(1, "partner_id wajib diisi."),
-  species: z
-    .string()
-    .min(1)
-    .nullish()
-    .transform((v) => v ?? null),
-  grade: gradeSchema,
-  kg_per_day: z.number().positive("Kebutuhan harian harus lebih dari 0."),
-  max_price_per_kg: z.number().int().positive("Plafon harga harus lebih dari 0."),
-  active: z.boolean().default(true),
-});
+export const httpDemandInputSchema = z
+  .object({
+    partner_id: z.string().min(1, "partner_id wajib diisi.").max(MAX_ID),
+    species: z
+      .string()
+      .min(1)
+      .max(60)
+      .nullish()
+      .transform((v) => v ?? null),
+    grade: gradeSchema,
+    kg_per_day: z.number().positive("Kebutuhan harian harus lebih dari 0.").max(MAX_KG),
+    max_price_per_kg: z.number().int().positive("Plafon harga harus lebih dari 0.").max(MAX_MONEY),
+    active: z.boolean().default(true),
+  })
+  .strict();
 
 export function toDemandInput(row: z.output<typeof httpDemandInputSchema>): DemandInput {
   return {
@@ -63,31 +84,52 @@ export function toDemandInput(row: z.output<typeof httpDemandInputSchema>): Dema
   };
 }
 
-export const httpPlanSchema = z.object({
-  batch_ids: z.array(z.string().min(1)).min(1, "batch_ids wajib berisi minimal satu UUID batch."),
-});
+export const httpPlanSchema = z
+  .object({
+    batch_ids: z
+      .array(z.string().min(1).max(MAX_ID))
+      .min(1, "batch_ids wajib berisi minimal satu UUID batch.")
+      .max(50),
+  })
+  .strict();
 
-export const httpReviseLinesSchema = z.object({
-  items: z
-    .array(
-      z.object({
-        line_id: z.string().min(1, "line_id wajib diisi."),
-        kg: z.number().positive("Berat harus lebih dari 0.").optional(),
-        price_per_kg: z.number().int().positive("Harga harus lebih dari 0.").optional(),
-      }),
-    )
-    .min(1, "Minimal satu baris revisi wajib diisi."),
-});
+export const httpReviseLinesSchema = z
+  .object({
+    items: z
+      .array(
+        z
+          .object({
+            line_id: z.string().min(1, "line_id wajib diisi.").max(MAX_ID),
+            kg: z.number().positive("Berat harus lebih dari 0.").max(MAX_KG).optional(),
+            price_per_kg: z
+              .number()
+              .int()
+              .positive("Harga harus lebih dari 0.")
+              .max(MAX_MONEY)
+              .optional(),
+          })
+          .strict(),
+      )
+      .min(1, "Minimal satu baris revisi wajib diisi.")
+      .max(50),
+  })
+  .strict();
 
-const optionalPositive = z.preprocess(nullToUndefined, z.number().positive().optional());
+const optionalPositive = z.preprocess(
+  nullToUndefined,
+  z.number().positive().max(MAX_MONEY).optional(),
+);
+const optionalKg = z.preprocess(nullToUndefined, z.number().positive().max(MAX_KG).optional());
 
-export const httpRespondSchema = z.object({
-  action: z.enum(["accept", "reject", "negotiate"]),
-  price_per_kg: optionalPositive,
-  kg: optionalPositive,
-  note: z.preprocess(nullToUndefined, z.string().optional()),
-  approved_by_pelelang: z.boolean().optional(),
-});
+export const httpRespondSchema = z
+  .object({
+    action: z.enum(["accept", "reject", "negotiate"]),
+    price_per_kg: optionalPositive,
+    kg: optionalKg,
+    note: z.preprocess(nullToUndefined, z.string().max(300).optional()),
+    approved_by_pelelang: z.boolean().optional(),
+  })
+  .strict();
 
 export function toRespondInput(row: z.output<typeof httpRespondSchema>): RespondInput {
   return {
@@ -99,11 +141,29 @@ export function toRespondInput(row: z.output<typeof httpRespondSchema>): Respond
   };
 }
 
-export const httpSettleSchema = z.object({
-  actual_kg: z.number().nonnegative("Berat aktual tidak boleh negatif."),
-  paid_amount: z.number().nonnegative("Nominal bayar tidak boleh negatif.").default(0),
-});
+export const httpSettleSchema = z
+  .object({
+    actual_kg: z.number().nonnegative("Berat aktual tidak boleh negatif.").max(MAX_KG),
+    paid_amount: z
+      .number()
+      .nonnegative("Nominal bayar tidak boleh negatif.")
+      .max(MAX_MONEY)
+      .default(0),
+  })
+  .strict();
 
-export const httpCancelDealSchema = z.object({
-  reason: z.preprocess(nullToUndefined, z.string().min(1).max(200).optional()),
-});
+export const httpCancelDealSchema = z
+  .object({
+    reason: z.preprocess(nullToUndefined, z.string().min(1).max(200).optional()),
+  })
+  .strict();
+
+/** Keputusan manusia atas nego yang naik ke pelelang: wajib konfirmasi eksplisit. */
+export const httpApproveNegotiationSchema = z
+  .object({
+    decision: z.enum(["accept", "reject"]),
+    confirm: z.literal(true, {
+      message: "Field confirm wajib true untuk keputusan nego yang dieskalasi.",
+    }),
+  })
+  .strict();

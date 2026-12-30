@@ -1,6 +1,12 @@
 import { Elysia } from "elysia";
+import { auditContext } from "../lib/audit";
 import { requireRole, sanitizeOfferRespondInput } from "../lib/auth-guard";
-import { httpRespondSchema, toRespondInput } from "../lib/http-schemas";
+import {
+  httpApproveNegotiationSchema,
+  httpRespondSchema,
+  toRespondInput,
+} from "../lib/http-schemas";
+import { enforceActorRate } from "../lib/rate-limit-policy";
 import { ok } from "../lib/response";
 import {
   serializeDeal,
@@ -10,6 +16,7 @@ import {
 } from "../lib/serializers";
 import { offerOutcomeMessage } from "../modules/offers/outcome";
 import {
+  decideEscalatedOffer,
   expireOffers,
   listOffers,
   redistributeOffer,
@@ -43,6 +50,7 @@ export const offersRoutes = new Elysia()
       params.id,
       input,
       actor.role === "mitra" ? (actor.partnerId ?? undefined) : undefined,
+      auditContext(request, actor),
     );
     const message =
       outcome.status === "accepted"
@@ -62,16 +70,37 @@ export const offersRoutes = new Elysia()
         outcome.status === "rejected" ? serializeRedistributedOffer(outcome.redistributed) : null,
     });
   })
+  .post("/offers/:id/approve-negotiation", async ({ request, params, body }) => {
+    const actor = await requireRole(request.headers, ["pelelang"]);
+    const parsed = httpApproveNegotiationSchema.parse(body);
+    const outcome = await decideEscalatedOffer(
+      params.id,
+      parsed.decision,
+      auditContext(request, actor),
+    );
+    const message =
+      parsed.decision === "accept"
+        ? "Keputusan pelelang dicatat: nego disetujui dan transaksi dikunci di harga nego."
+        : "Keputusan pelelang dicatat: nego ditolak dan stok dialihkan.";
+    return ok(message, {
+      offer: { id: outcome.offerId, status: outcome.status },
+      deal: outcome.status === "accepted" ? serializeDeal(outcome.deal) : null,
+      next: offerOutcomeMessage(outcome),
+      redistributed:
+        outcome.status === "rejected" ? serializeRedistributedOffer(outcome.redistributed) : null,
+    });
+  })
   .post("/offers/expire", async ({ request }) => {
-    await requireRole(request.headers, ["pelelang"]);
-    const results = await expireOffers();
+    const actor = await requireRole(request.headers, ["pelelang"]);
+    enforceActorRate(actor, "expire");
+    const results = await expireOffers(new Date(), auditContext(request, actor));
     return ok("Proses kedaluwarsa penawaran selesai.", {
       items: results.map(serializeExpiredResult),
     });
   })
   .post("/offers/:id/redistribute", async ({ request, params }) => {
-    await requireRole(request.headers, ["pelelang"]);
-    const redistributed = await redistributeOffer(params.id);
+    const actor = await requireRole(request.headers, ["pelelang"]);
+    const redistributed = await redistributeOffer(params.id, auditContext(request, actor));
     return ok(
       redistributed
         ? "Stok berhasil dialihkan ke mitra alternatif."

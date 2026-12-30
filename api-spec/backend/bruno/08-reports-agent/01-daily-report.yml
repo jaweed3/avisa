@@ -44,7 +44,8 @@ examples:
               "absorption_rate_pct": 100,
               "avg_diff_vs_yesterday": 1200,
               "avg_diff_vs_tengkulak": 4500,
-              "unapproved_offers_sent": 0
+              "unapproved_offers_sent": 0,
+              "auto_approved_allocations": 0
             }
           }
   - name: 401 Unauthorized
@@ -101,7 +102,7 @@ docs: |-
   - **Autentikasi / Akses:** Cookie Session (`pelelang`)
   - **Referensi Proposal:** Fitur #5, §F Indikator Dampak, Gambar I.6
   
-  Menggabungkan KPI transaksi aktual dengan usulan 5 field indikator dampak dari Proposal §F (`allocation_speed_minutes`, `absorption_rate_pct`, `avg_diff_vs_yesterday`, `avg_diff_vs_tengkulak`, `unapproved_offers_sent`).
+  Menggabungkan KPI transaksi aktual dengan usulan 5 field indikator dampak dari Proposal §F (`allocation_speed_minutes`, `absorption_rate_pct`, `avg_diff_vs_yesterday`, `avg_diff_vs_tengkulak`, `unapproved_offers_sent`, `auto_approved_allocations`).
   
   ### Daftar Kode Response
   | HTTP | Kode (`code`) | Keterangan |

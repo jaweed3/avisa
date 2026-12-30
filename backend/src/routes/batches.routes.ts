@@ -1,7 +1,9 @@
 import { Elysia } from "elysia";
 import { parseIntakeAudio, parseIntakeText } from "../infra/ai-client";
+import { auditContext } from "../lib/audit";
 import { requireRole } from "../lib/auth-guard";
 import { httpConfirmBatchesSchema, httpIntakeSchema, toBatchInput } from "../lib/http-schemas";
+import { enforceActorRate } from "../lib/rate-limit-policy";
 import { ok } from "../lib/response";
 import {
   serializeBatch,
@@ -11,9 +13,23 @@ import {
 import { confirmBatches, downgradeBatch, listSupply } from "../modules/allocation/service";
 import { ValidationError } from "../shared/errors";
 
+const MAX_AUDIO_BYTES = 10 * 1024 * 1024;
+const AUDIO_TYPES = new Set([
+  "audio/webm",
+  "video/webm",
+  "audio/ogg",
+  "audio/mpeg",
+  "audio/mp3",
+  "audio/wav",
+  "audio/x-wav",
+  "audio/mp4",
+  "audio/m4a",
+]);
+
 export const batchesRoutes = new Elysia()
   .post("/batches/intake", async ({ request, body }) => {
-    await requireRole(request.headers, ["pelelang"]);
+    const actor = await requireRole(request.headers, ["pelelang"]);
+    enforceActorRate(actor, "intake");
     const result = await parseIntakeText(httpIntakeSchema.parse(body).text);
     const message =
       result.source === "fallback"
@@ -26,9 +42,22 @@ export const batchesRoutes = new Elysia()
     });
   })
   .post("/batches/intake-audio", async ({ request, body }) => {
-    await requireRole(request.headers, ["pelelang"]);
+    const actor = await requireRole(request.headers, ["pelelang"]);
+    enforceActorRate(actor, "intake");
     const file = (body as { file?: File } | null)?.file;
     if (!file) throw new ValidationError("Field file audio wajib ada.", "AUDIO_FILE_REQUIRED");
+    if (file.size > MAX_AUDIO_BYTES) {
+      throw new ValidationError("Ukuran audio melebihi batas 10 MB.", "AUDIO_INVALID", [
+        { field: "file", message: "Ukuran audio maksimal 10 MB." },
+      ]);
+    }
+    if (file.type && !AUDIO_TYPES.has(file.type)) {
+      throw new ValidationError(
+        `Tipe audio ${file.type} tidak didukung (gunakan webm/ogg/mpeg/wav/mp4).`,
+        "AUDIO_INVALID",
+        [{ field: "file", message: "Format audio tidak didukung." }],
+      );
+    }
     const result = await parseIntakeAudio(file);
     return ok("Audio berhasil ditranskripsi dan diekstrak.", {
       text: result.text,
@@ -38,9 +67,12 @@ export const batchesRoutes = new Elysia()
     });
   })
   .post("/batches", async ({ request, body, set }) => {
-    await requireRole(request.headers, ["pelelang"]);
+    const actor = await requireRole(request.headers, ["pelelang"]);
     const parsed = httpConfirmBatchesSchema.parse(body);
-    const created = await confirmBatches(parsed.batches.map(toBatchInput));
+    const created = await confirmBatches(
+      parsed.batches.map(toBatchInput),
+      auditContext(request, actor),
+    );
     set.status = 201;
     return ok(`${created.length} batch berhasil dikonfirmasi.`, {
       batches: created.map(serializeBatch),
@@ -55,8 +87,8 @@ export const batchesRoutes = new Elysia()
     });
   })
   .post("/batches/:id/downgrade", async ({ request, params }) => {
-    await requireRole(request.headers, ["pelelang"]);
-    const result = await downgradeBatch(params.id);
+    const actor = await requireRole(request.headers, ["pelelang"]);
+    const result = await downgradeBatch(params.id, auditContext(request, actor));
     return ok("Grade batch diturunkan; penawaran aktif dialihkan ke pengolah.", {
       batch: serializeBatch(result.batch),
       expired_offers: result.expiredOffers,

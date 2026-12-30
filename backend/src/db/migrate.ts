@@ -48,12 +48,18 @@ const DDL = [
   ) ENGINE=InnoDB`,
   `CREATE TABLE IF NOT EXISTS events (
     id VARCHAR(36) PRIMARY KEY, type VARCHAR(60) NOT NULL, entity_id VARCHAR(36) NOT NULL,
-    payload JSON NULL, created_at DATETIME NOT NULL
+    payload JSON NULL, actor_role VARCHAR(20) NULL, actor_id VARCHAR(36) NULL,
+    run_id VARCHAR(36) NULL, created_at DATETIME NOT NULL
   ) ENGINE=InnoDB`,
   `CREATE TABLE IF NOT EXISTS agent_runs (
     id VARCHAR(36) PRIMARY KEY, goal TEXT NOT NULL, tasks JSON NULL,
     status VARCHAR(20) NOT NULL DEFAULT 'running',
+    actor_role VARCHAR(20) NULL, actor_id VARCHAR(36) NULL, token_usage JSON NULL,
     created_at DATETIME NOT NULL, finished_at DATETIME NULL
+  ) ENGINE=InnoDB`,
+  `CREATE TABLE IF NOT EXISTS idempotency_keys (
+    idem_key VARCHAR(120) PRIMARY KEY, route VARCHAR(160) NOT NULL, method VARCHAR(10) NOT NULL,
+    status INT NOT NULL, response JSON NULL, created_at DATETIME NOT NULL
   ) ENGINE=InnoDB`,
   `CREATE TABLE IF NOT EXISTS agent_trace (
     id VARCHAR(36) PRIMARY KEY, run_id VARCHAR(36) NOT NULL, allocation_id VARCHAR(36) NULL,
@@ -146,6 +152,12 @@ const ALTERS = [
   "ALTER TABLE batches ADD COLUMN ask_price_per_kg INT NULL",
   "ALTER TABLE batches ADD COLUMN bound_partner_id VARCHAR(36) NULL",
   "ALTER TABLE batches ADD COLUMN bound_reason VARCHAR(20) NULL",
+  "ALTER TABLE events ADD COLUMN actor_role VARCHAR(20) NULL",
+  "ALTER TABLE events ADD COLUMN actor_id VARCHAR(36) NULL",
+  "ALTER TABLE events ADD COLUMN run_id VARCHAR(36) NULL",
+  "ALTER TABLE agent_runs ADD COLUMN actor_role VARCHAR(20) NULL",
+  "ALTER TABLE agent_runs ADD COLUMN actor_id VARCHAR(36) NULL",
+  "ALTER TABLE agent_runs ADD COLUMN token_usage JSON NULL",
 ];
 
 /** Kolom atau index yang sudah ada di database lama bukan error. */

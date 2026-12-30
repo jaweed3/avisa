@@ -2,6 +2,7 @@ import { getDb } from "../../db/client";
 import { findAllocationForUpdate, findAllocationLines } from "../../db/repo/allocations";
 import { logEvent } from "../../db/repo/events";
 import type { OfferRecord } from "../../db/repo/mappers";
+import type { AuditContext } from "../../shared/agent";
 import {
   findOffer,
   findOfferForUpdate,
@@ -35,7 +36,11 @@ export { OFFER_DEADLINE_MINUTES } from "./state";
  * Terbitkan offer untuk satu alokasi di dalam transaksi pemanggil. Idempoten:
  * kalau offer alokasi itu sudah ada, itu yang dikembalikan, tidak dobel kirim.
  */
-export async function dispatchOffers(exec: Executor, allocationId: string): Promise<OfferRecord[]> {
+export async function dispatchOffers(
+  exec: Executor,
+  allocationId: string,
+  ctx?: AuditContext,
+): Promise<OfferRecord[]> {
   const existing = await findOffers(exec, { allocationId });
   if (existing.length > 0) return existing;
   const items = await findAllocationLines(exec, allocationId);
@@ -70,13 +75,13 @@ export async function dispatchOffers(exec: Executor, allocationId: string): Prom
       }),
       dedupeKey: `offer:${row.id}`,
     });
-    await logEvent(exec, "offer.sent", row.id, row);
+    await logEvent(exec, "offer.sent", row.id, row, ctx);
   }
   return findOffers(exec, { allocationId });
 }
 
 /** Kirim penawaran hanya untuk alokasi yang sudah approved (approval gate di server). */
-export async function sendOffers(allocationId: string): Promise<OfferRecord[]> {
+export async function sendOffers(allocationId: string, ctx?: AuditContext): Promise<OfferRecord[]> {
   return getDb().transaction(async (tx) => {
     const alloc = await findAllocationForUpdate(tx, allocationId);
     if (!alloc) throw new NotFoundError("Alokasi tidak ditemukan.", "ALLOCATION_NOT_FOUND");
@@ -86,7 +91,7 @@ export async function sendOffers(allocationId: string): Promise<OfferRecord[]> {
         "APPROVAL_GATE_LOCKED",
       );
     }
-    return dispatchOffers(tx, allocationId);
+    return dispatchOffers(tx, allocationId, ctx);
   });
 }
 
@@ -104,6 +109,7 @@ async function acceptOffer(
   kg: number,
   pricePerKg: number,
   via: "accept" | "negotiate" | "pelelang",
+  ctx?: AuditContext,
 ): Promise<OfferOutcome> {
   const deal = await getDb().transaction(async (tx) => {
     const fresh = await findOfferForUpdate(tx, offer.id);
@@ -111,7 +117,7 @@ async function acceptOffer(
     assertTransition(fresh.status, "accepted");
     const created = await reserveStock(tx, { offer: fresh, kg, pricePerKg });
     await setOfferStatus(tx, offer.id, "accepted");
-    await logEvent(tx, "deal.locked", created.id, created);
+    await logEvent(tx, "deal.locked", created.id, created, ctx);
     await enqueueNotification(tx, {
       partnerId: offer.partnerId,
       text: dealMessage(created),
@@ -123,20 +129,28 @@ async function acceptOffer(
 }
 
 /** Tolak offer lalu alihkan jatahnya ke mitra berikutnya, satu transaksi. */
-async function rejectOffer(offer: OfferRecord, input: RespondInput): Promise<OfferOutcome> {
+async function rejectOffer(
+  offer: OfferRecord,
+  input: RespondInput,
+  ctx?: AuditContext,
+): Promise<OfferOutcome> {
   const redistributed = await getDb().transaction(async (tx) => {
     const fresh = await findOfferForUpdate(tx, offer.id);
     if (!fresh) throw new NotFoundError("Penawaran tidak ditemukan.", "OFFER_NOT_FOUND");
     assertTransition(fresh.status, "rejected");
     await setOfferStatus(tx, offer.id, "rejected");
-    await logEvent(tx, "offer.rejected", offer.id, input);
-    return redistributeInTx(tx, fresh);
+    await logEvent(tx, "offer.rejected", offer.id, input, ctx);
+    return redistributeInTx(tx, fresh, ctx);
   });
   return { status: "rejected", offerId: offer.id, redistributed };
 }
 
 /** Nego di dalam batas izin langsung jadi deal; di bawah batas naik ke approval pelelang. */
-async function negotiateOffer(offer: OfferRecord, input: RespondInput): Promise<OfferOutcome> {
+async function negotiateOffer(
+  offer: OfferRecord,
+  input: RespondInput,
+  ctx?: AuditContext,
+): Promise<OfferOutcome> {
   const db = getDb();
   const price = input.pricePerKg ?? offer.pricePerKg;
   const kg = input.kg ?? offer.kg;
@@ -145,14 +159,14 @@ async function negotiateOffer(offer: OfferRecord, input: RespondInput): Promise<
   }
   const partner = await findPartner(db, offer.partnerId);
   const floor = negoFloor(offer.pricePerKg, partner?.tengkulakPrice ?? 0);
-  if (price >= floor) return acceptOffer(offer, kg, price, "negotiate");
+  if (price >= floor) return acceptOffer(offer, kg, price, "negotiate", ctx);
 
   await db.transaction(async (tx) => {
     const fresh = await findOfferForUpdate(tx, offer.id);
     if (!fresh) throw new NotFoundError("Penawaran tidak ditemukan.", "OFFER_NOT_FOUND");
     assertTransition(fresh.status, "negotiating");
     await markOfferNegotiating(tx, offer.id, { pricePerKg: price, kg });
-    await logEvent(tx, "offer.negotiate_escalated", offer.id, { price, floor });
+    await logEvent(tx, "offer.negotiate_escalated", offer.id, { price, floor }, ctx);
     await enqueueNotification(tx, {
       partnerId: PELELANG_ID,
       text: escalationMessage({
@@ -172,6 +186,7 @@ export async function respondOffer(
   offerId: string,
   input: RespondInput,
   actorPartnerId?: string,
+  ctx?: AuditContext,
 ): Promise<OfferOutcome> {
   const offer = await findOffer(getDb(), offerId);
   if (!offer) throw new NotFoundError("Penawaran tidak ditemukan.", "OFFER_NOT_FOUND");
@@ -181,8 +196,8 @@ export async function respondOffer(
       "FORBIDDEN_OFFER_OWNER",
     );
   }
-  if (input.action === "reject") return rejectOffer(offer, input);
-  if (input.action === "negotiate") return negotiateOffer(offer, input);
+  if (input.action === "reject") return rejectOffer(offer, input, ctx);
+  if (input.action === "negotiate") return negotiateOffer(offer, input, ctx);
 
   // Guardrail: offer yang sedang nego di luar batas tidak boleh diterima
   // agent/mitra sendiri. Hanya approval eksplisit pelelang yang membuka.
@@ -207,5 +222,30 @@ export async function respondOffer(
   if (kg > offer.kg) {
     throw new ValidationError("Kilo accept melebihi kilo penawaran.", "EXCEEDED_OFFER_KG");
   }
-  return acceptOffer(offer, kg, pricePerKg, input.approvedByPelelang ? "pelelang" : "accept");
+  return acceptOffer(offer, kg, pricePerKg, input.approvedByPelelang ? "pelelang" : "accept", ctx);
+}
+
+/**
+ * Keputusan manusia atas nego yang dieskalasi (di bawah batas izin).
+ * Hanya dipanggil dari endpoint pelelang dengan konfirmasi eksplisit; agent
+ * tidak punya tool untuk ini. Deal memakai harga & kilo nego yang tersimpan.
+ */
+export async function decideEscalatedOffer(
+  offerId: string,
+  decision: "accept" | "reject",
+  ctx?: AuditContext,
+): Promise<OfferOutcome> {
+  const offer = await findOffer(getDb(), offerId);
+  if (!offer) throw new NotFoundError("Penawaran tidak ditemukan.", "OFFER_NOT_FOUND");
+  if (offer.status !== "negotiating") {
+    throw new ConflictError(
+      `Penawaran berstatus ${offer.status}, tidak ada nego yang menunggu keputusan pelelang.`,
+      "INVALID_STATE_TRANSITION",
+    );
+  }
+  await logEvent(getDb(), "offer.negotiation_decided", offerId, { decision }, ctx);
+  if (decision === "reject") return rejectOffer(offer, { action: "reject" }, ctx);
+  const kg = offer.negotiatedKg ?? offer.kg;
+  const pricePerKg = offer.negotiatedPricePerKg ?? offer.pricePerKg;
+  return acceptOffer(offer, kg, pricePerKg, "pelelang", ctx);
 }

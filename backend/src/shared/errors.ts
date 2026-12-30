@@ -18,6 +18,13 @@ export type ErrorCode =
   | "PARTNER_NOT_FOUND"
   | "APPROVAL_GATE_LOCKED"
   | "INVALID_STATE_TRANSITION"
+  | "RATE_LIMITED"
+  | "AUDIO_INVALID"
+  | "BUDGET_EXCEEDED"
+  | "IDEMPOTENCY_CONFLICT"
+  | "AGENT_DISABLED"
+  | "AGENT_BUDGET_EXCEEDED"
+  | "AGENT_TOOL_BUDGET_EXCEEDED"
   | "INSUFFICIENT_STOCK"
   | "CAPACITY_EXCEEDED"
   | "DEAL_ALREADY_SETTLED"
@@ -67,6 +74,16 @@ export class UnauthorizedError extends AppError {
 export class ForbiddenError extends AppError {
   constructor(message: string, code: ErrorCode = "FORBIDDEN_ROLE") {
     super(message, 403, code);
+  }
+}
+
+/** Rate limit / budget permintaan habis. */
+export class RateLimitError extends AppError {
+  constructor(
+    message = "Terlalu banyak permintaan. Coba lagi sebentar lagi.",
+    code: ErrorCode = "RATE_LIMITED",
+  ) {
+    super(message, 429, code);
   }
 }
 

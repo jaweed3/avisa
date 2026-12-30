@@ -9,14 +9,17 @@ export type Ice = z.infer<typeof iceSchema>;
 const nullToUndefined = (v: unknown) => (v === null ? undefined : v);
 
 export const batchInputSchema = z.object({
-  species: z.string().min(1),
-  kg: z.number().positive(),
+  species: z.string().min(1).max(60),
+  kg: z.number().positive().max(1_000_000),
   grade: gradeSchema,
   ice: iceSchema.default("aman"),
   /** Harga minta pengepul per kg. Kosong = pakai harga dasar mitra seperti sebelumnya. */
-  askPricePerKg: z.preprocess(nullToUndefined, z.number().int().positive().optional()),
+  askPricePerKg: z.preprocess(
+    nullToUndefined,
+    z.number().int().positive().max(1_000_000_000).optional(),
+  ),
   /** Batch terikat utang/langganan ke satu mitra: tidak dialokasikan bebas. */
-  boundPartnerId: z.preprocess(nullToUndefined, z.string().min(1).optional()),
+  boundPartnerId: z.preprocess(nullToUndefined, z.string().min(1).max(64).optional()),
   boundReason: z.preprocess(nullToUndefined, z.enum(["utang", "langganan"]).optional()),
 });
 export type BatchInput = z.output<typeof batchInputSchema>;
@@ -24,12 +27,15 @@ export type BatchInput = z.output<typeof batchInputSchema>;
 export const intakeSchema = z.object({ text: z.string().min(1) });
 export const confirmBatchesSchema = z.object({ batches: z.array(batchInputSchema).min(1) });
 export const planSchema = z.object({ batchIds: z.array(z.string().min(1)).min(1) });
-const optionalPositive = z.preprocess(nullToUndefined, z.number().positive().optional());
+const optionalPositive = z.preprocess(
+  nullToUndefined,
+  z.number().positive().max(1_000_000_000).optional(),
+);
 export const respondSchema = z.object({
   action: z.enum(["accept", "reject", "negotiate"]),
   pricePerKg: optionalPositive,
   kg: optionalPositive,
-  note: z.preprocess(nullToUndefined, z.string().optional()),
+  note: z.preprocess(nullToUndefined, z.string().max(300).optional()),
   /** Hanya true kalau pelelang sendiri yang approve nego yang sudah naik. */
   approvedByPelelang: z.boolean().optional(),
 });

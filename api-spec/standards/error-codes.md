@@ -11,6 +11,8 @@ Semua error pada endpoint bisnis (kecuali `/api/auth/*` native Better Auth) waji
 | `400` | `INVALID_ACCEPT_PRICE` | BE | `action: "accept"` membawa `price_per_kg` berbeda dari harga penawaran/hasil nego. Perubahan harga wajib memakai `action: "negotiate"`. |
 | `400` | `EXCEEDED_OFFER_KG` | BE | `kg` pada `accept`/`negotiate` melebihi `offer.kg`. |
 | `400` | `AUDIO_FILE_REQUIRED` | BE, AI | Multipart upload pada `/intake-audio` atau `/intake/audio` tidak menyertakan field `file`. |
+| `400` | `AUDIO_INVALID` | BE, AI | File audio melebihi 10 MB atau tipe MIME tidak didukung (webm/ogg/mpeg/wav/mp4). |
+| `400` | `VALIDATION_ERROR` (tugas agent) | BE | `tasks[].tool` bukan tool agent (mis. tool keputusan manusia seperti `allocation.approve`), goal > 2000 karakter, atau tasks > 10. |
 | `401` | `UNAUTHENTICATED` | BE | Tidak ada cookie session Better Auth yang valid / sudah kedaluwarsa. |
 | `403` | `FORBIDDEN_ROLE` | BE | Role session tidak berwenang (mis. `mitra` mengakses endpoint khusus `pelelang`). |
 | `403` | `FORBIDDEN_OFFER_OWNER` | BE | `mitra` mencoba merespons penawaran milik mitra lain (Proposal Guardrail #3). |
@@ -29,9 +31,15 @@ Semua error pada endpoint bisnis (kecuali `/api/auth/*` native Better Auth) waji
 | `409` | `CAPACITY_EXCEEDED` | BE | Rencana/revisi/approval melebihi sisa kapasitas harian mitra (Asia/Jakarta). |
 | `409` | `DEAL_ALREADY_SETTLED` | BE | Deal bukan berstatus `locked` sehingga tidak bisa di-`settle` ulang. |
 | `409` | `ESCALATED_NEGOTIATION_LOCKED` | BE | Offer sedang `negotiating` di luar batas izin dan belum ada approval eksplisit dari `pelelang`. |
-| `429` | `LLM_RATE_LIMITED` | AI | Kuota/rate limit Groq tercapai (mis. 10 RPM / 8000 TPM) dan retry habis. |
+| `409` | `IDEMPOTENCY_CONFLICT` | BE | `Idempotency-Key` yang sama dikirim ulang untuk method/route berbeda. |
+| `409` | `AGENT_TOOL_BUDGET_EXCEEDED` | AI, BE | Run agent melewati batas panggilan tool per run (`AGENT_MAX_TOOL_CALLS`, default 24). |
+| `429` | `RATE_LIMITED` | BE | Rate limit per aktor terlampaui: login gagal 5x/15 menit, `/api/agent/run` 10x/5 menit, intake/expire 30x/menit, pesan WA masuk 20x/menit per nomor. |
+| `429` | `LLM_RATE_LIMITED` | AI | Semua model (utama + `LLM_FALLBACK_MODELS`) kena rate limit provider dan retry habis. |
+| `429` | `BUDGET_EXCEEDED` | BE | Kuota harian run agent per user habis (`AGENT_DAILY_MAX_RUNS`, default 200). |
+| `429` | `AGENT_BUDGET_EXCEEDED` | AI, BE | Batas token per run terlampaui (`AGENT_MAX_TOKENS_PER_RUN`, default 50000). |
 | `500` | `INTERNAL_ERROR` | BE, AI | Kesalahan tak terduga di server (detail stack trace hanya di log server). |
 | `502` | `LLM_UPSTREAM_ERROR` | AI | Respons provider OpenAI-compatible/Groq gagal atau di luar skema JSON. |
 | `502` | `STT_UPSTREAM_ERROR` | AI, BE | Transkripsi audio Groq `whisper-large-v3-turbo` gagal. |
 | `503` | `AI_SERVICE_UNAVAILABLE` | BE | `ai-service` (`AI_SERVICE_URL`) mati, timeout, atau tidak terjangkau. |
 | `503` | `DATABASE_UNAVAILABLE` | BE | MySQL tidak dapat dihubungi saat health check atau transaksi. |
+| `503` | `AGENT_DISABLED` | BE | Kill switch `AGENT_ENABLED=0`: `/api/agent/run` dimatikan. |

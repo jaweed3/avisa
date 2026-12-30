@@ -53,3 +53,54 @@ Keamanan **tidak** bergantung pada prompt LLM; seluruh pengaman ditegakkan deter
 | `/api/deals*`, `GET /api/reports/daily`, `/api/agent/*` | — | — | ✓ | — |
 | `ai-service`: `GET /health` | ✓ | — | — | — |
 | `ai-service`: `/intake/*`, `/reply/*`, `/agent/*` | — | — | — | ✓ (bila diset) |
+
+---
+
+## 4. Guardrail Lapis Agent & Runtime (implementasi terkini)
+
+### Tool keputusan manusia (`authority: "human"`)
+
+Empat aksi adalah wewenang manusia, tidak pernah dikirim ke LLM dan ditolak loop agent:
+
+| Tool katalog | Endpoint | Alasan |
+|---|---|---|
+| `allocation.approve` | `POST /api/allocations/{id}/approve` | Approval Gate (stok & komitmen komersial) |
+| `batch.downgrade` | `POST /api/batches/{id}/downgrade` | Keputusan mutu → mengubah harga jual |
+| `deals.settle` | `POST /api/deals/{id}/settle` | Uang, timbang aktual, pelunasan |
+| `deals.cancel` | `POST /api/deals/{id}/cancel` | Pembatalan stok & piutang |
+
+Nego di luar batas izin diputuskan lewat `POST /api/offers/{id}/approve-negotiation` dengan body `{decision, confirm: true}` (khusus pelelang). Agent hanya punya 12 tool operasional (`intake.parse`, `intake.confirm`, `supply.list`, `demand.list`, `allocation.plan`, `offers.list`, `offers.send`, `offers.respond`, `offers.expire`, `offers.redistribute`, `deals.list`, `report.daily`).
+
+### Batas run agent
+
+- `MAX_AGENT_STEPS=16`, `MAX_TOOL_CALLS_PER_STEP=4`, `AGENT_MAX_TOOL_CALLS` (default 24 per run), `AGENT_MAX_TOKENS_PER_RUN` (default 50000).
+- Disiplin rencana: aksi `write`/`external` di luar tugas tertunda ditolak; tool `read` bebas tapi identik dipakai ulang dari cache.
+- Idempotensi per run lewat `idempotencyKey` tool (approve/send/redistribute tidak dobel).
+- Output tool dipotong 4000 karakter sebelum masuk konteks LLM; trace dipotong 8000 karakter + input sensitif diredaksi; retensi trace `AGENT_TRACE_RETENTION_DAYS` (default 30).
+- Kill switch `AGENT_ENABLED=0` → `503 AGENT_DISABLED`; kuota harian `AGENT_DAILY_MAX_RUNS`; maks 3 run bersamaan per user.
+
+### Rate limit & idempotensi HTTP
+
+| Aksi | Batas |
+|---|---|
+| Login gagal (`POST /api/auth/sign-in/email`) | 5 kegagalan / 15 menit per IP+email |
+| `POST /api/agent/run` | 10 / 5 menit per user + 3 bersamaan + kuota harian |
+| `POST /api/batches/intake*`, `POST /api/offers/expire` | 30 / menit per user |
+| Pesan WhatsApp masuk | 20 / menit per nomor |
+
+Semua request mutasi menerima header opsional `Idempotency-Key`: respons sukses pertama disimpan (tabel `idempotency_keys`), request ulang dengan key sama mengembalikan respons yang sama; key yang dipakai untuk route berbeda → `409 IDEMPOTENCY_CONFLICT`.
+
+### Validasi & batas ukuran
+
+- Body JSON maksimal 10 MB (limit body Elysia); audio maksimal 10 MB dengan MIME whitelist → `400 AUDIO_INVALID`.
+- Semua schema `strict()` (field asing ditolak `400 VALIDATION_ERROR`) dan dibatasi panjang: goal ≤ 2000, teks intake/reply ≤ 2000, species ≤ 60, note ≤ 300, batches ≤ 50, batch_ids ≤ 50, tasks ≤ 10.
+
+### Audit & korelasi
+
+- Tabel `events` menyimpan `actor_role`, `actor_id`, `run_id`; tool agent mengirim header `x-agent-run-id` (korelasi, bukan autentikasi) sehingga tiap aksi bisa ditelusuri ke run agent-nya.
+- `agent_runs` menyimpan `actor_role`, `actor_id`, `usage` (`token_usage` di DB) untuk budget & audit.
+- Aturan cadangan saat pelelang diam **mati secara default** (`ALLOCATION_AUTO_APPROVE_MINUTES=0`); kalau diaktifkan, tiap auto-approve mencatat event `allocation.auto_approved`, mengirim notifikasi ke pelelang, maks 5 per putaran scheduler, dan dihitung di laporan (`auto_approved_allocations`).
+
+### Fail-closed konfigurasi
+
+`NODE_ENV=production` mewajibkan `BETTER_AUTH_SECRET` ≥ 32 (bukan default dev), `DEMO_SEED_AUTH=0`, `AI_SERVICE_KEY` ≥ 32, `CORS_ORIGINS` tanpa localhost, dan `DB_PASSWORD` bukan default. `ai-service` juga wajib `AI_SERVICE_KEY` ≥ 32 di produksi dan bind ke `HOST` (default `127.0.0.1`). Perbandingan `x-internal-key` memakai `timingSafeEqual`.

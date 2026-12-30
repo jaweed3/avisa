@@ -14,11 +14,17 @@ export interface LlmToolSchema {
   description: string;
   parameters: Record<string, unknown>;
 }
+export interface LlmUsage {
+  inputTokens: number;
+  outputTokens: number;
+}
 export interface LlmReply {
   text: string;
   /** Reasoning asli provider kalau ada, kosong kalau tidak dikembalikan. */
   thinking?: string;
   toolCalls: LlmToolCall[];
+  /** Pemakaian token dari provider, untuk budget per run. */
+  usage?: LlmUsage;
 }
 export interface LlmClient {
   chat(
@@ -179,8 +185,17 @@ export class OpenAiCompatibleClient implements LlmClient {
         tool_calls?: Array<{ id: string; function: { name: string; arguments: string } }>;
       };
     }>;
+    usage?: { prompt_tokens?: number; completion_tokens?: number };
   }): LlmReply {
     const msg = data.choices?.[0]?.message;
+    const usage =
+      data.usage &&
+      (data.usage.prompt_tokens !== undefined || data.usage.completion_tokens !== undefined)
+        ? {
+            inputTokens: Number(data.usage.prompt_tokens ?? 0),
+            outputTokens: Number(data.usage.completion_tokens ?? 0),
+          }
+        : undefined;
     return {
       text: msg?.content ?? "",
       thinking: msg?.reasoning ?? msg?.reasoning_content ?? "",
@@ -189,6 +204,7 @@ export class OpenAiCompatibleClient implements LlmClient {
         name: c.function.name,
         arguments: JSON.parse(c.function.arguments || "{}") as Record<string, unknown>,
       })),
+      ...(usage ? { usage } : {}),
     };
   }
 

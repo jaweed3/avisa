@@ -1,3 +1,4 @@
+import { timingSafeEqual } from "node:crypto";
 import { cors } from "@elysiajs/cors";
 import { Elysia } from "elysia";
 import { ZodError } from "zod";
@@ -5,6 +6,7 @@ import { runAgent } from "./agent/loop";
 import { trace as agentTrace } from "./agent/trace";
 import { TOOL_SPECS } from "./agent/tool-specs";
 import { tools as agentTools } from "./agent/tools";
+import { toolsForAgent } from "./agent/registry";
 import { env } from "./config/env";
 import { parseIntake } from "./intake/service";
 import { fail, ok } from "./lib/response";
@@ -24,15 +26,35 @@ import {
   replyParseRequestSchema,
 } from "./shared/schemas";
 
+const MAX_AUDIO_BYTES = 10 * 1024 * 1024;
+const AUDIO_TYPES = new Set([
+  "audio/webm",
+  "video/webm",
+  "audio/ogg",
+  "audio/mpeg",
+  "audio/mp3",
+  "audio/wav",
+  "audio/x-wav",
+  "audio/mp4",
+  "audio/m4a",
+]);
+
+function sameKey(a: string, b: string): boolean {
+  const left = Buffer.from(a);
+  const right = Buffer.from(b);
+  return left.length === right.length && timingSafeEqual(left, right);
+}
+
 function checkInternalKey(headers: Headers): void {
   if (!env.AI_SERVICE_KEY) return;
-  if (headers.get("x-internal-key") !== env.AI_SERVICE_KEY) {
+  const provided = headers.get("x-internal-key") ?? "";
+  if (!sameKey(provided, env.AI_SERVICE_KEY)) {
     throw new ForbiddenError("Header x-internal-key tidak valid.", "INVALID_INTERNAL_KEY");
   }
 }
 
 export function createApp() {
-  return new Elysia()
+  return new Elysia({ serve: { maxRequestBodySize: MAX_AUDIO_BYTES } })
     .use(
       cors({
         origin: env.CORS_ORIGINS,
@@ -57,7 +79,7 @@ export function createApp() {
           })),
         );
       }
-      console.error("[ai-service]", error);
+      console.error("[ai-service]", error instanceof Error ? error.name : "error");
       set.status = 500;
       return fail("Terjadi kesalahan internal pada ai-service.", "INTERNAL_ERROR");
     })
@@ -69,6 +91,7 @@ export function createApp() {
         {
           service: "ai-service",
           llm_available: llmAvailable,
+          internal_key_required: Boolean(env.AI_SERVICE_KEY),
           provider: cfg.provider,
           model: cfg.model,
           fallback_models: cfg.models.slice(1),
@@ -96,6 +119,18 @@ export function createApp() {
       const file = (body as { file?: File } | null)?.file;
       if (!file) {
         throw new ValidationError("Field file audio wajib ada.", "AUDIO_FILE_REQUIRED");
+      }
+      if (file.size > MAX_AUDIO_BYTES) {
+        throw new ValidationError("Ukuran audio melebihi batas 10 MB.", "AUDIO_INVALID", [
+          { field: "file", message: "Ukuran audio maksimal 10 MB." },
+        ]);
+      }
+      if (file.type && !AUDIO_TYPES.has(file.type)) {
+        throw new ValidationError(
+          `Tipe audio ${file.type} tidak didukung (gunakan webm/ogg/mpeg/wav/mp4).`,
+          "AUDIO_INVALID",
+          [{ field: "file", message: "Format audio tidak didukung." }],
+        );
       }
       let text: string;
       try {
@@ -155,7 +190,7 @@ export function createApp() {
         const cookie = request.headers.get("cookie") ?? undefined;
         const result = await runAgent(
           input.goal,
-          agentTools,
+          toolsForAgent(agentTools),
           llm,
           {
             role: input.role,
@@ -176,6 +211,10 @@ export function createApp() {
             text: result.text,
             source: llmAvailable ? "llm" : "fallback",
             tasks: result.tasks,
+            usage: {
+              input_tokens: result.usage.inputTokens,
+              output_tokens: result.usage.outputTokens,
+            },
             trace: (run?.trace ?? []).map((item) => ({
               step: item.step,
               tool: item.tool,
@@ -186,6 +225,7 @@ export function createApp() {
           },
         );
       } catch (err) {
+        if (err instanceof AppError) throw err;
         const msg = err instanceof Error ? err.message : String(err);
         if (msg.includes("429") || msg.toLowerCase().includes("rate limit")) {
           throw new RateLimitError("Kuota LLM tercapai saat menjalankan loop agen.");

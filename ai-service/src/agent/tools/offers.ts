@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ConflictError, ForbiddenError } from "../../shared/errors";
+import { ConflictError } from "../../shared/errors";
 import { callBackend } from "../backend-client";
 import { defineTool, type AnyTool, type ToolContext } from "../registry";
 import { obj } from "./schema";
@@ -30,16 +30,20 @@ interface OfferRespondResponse {
   redistributed: RedistributedOffer | null;
 }
 
-const cookie = (ctx: ToolContext) => (ctx.sessionCookie ? { cookie: ctx.sessionCookie } : {});
-const optionalPositive = z.number().positive().optional();
+const cookie = (ctx: ToolContext) => ({
+  ...(ctx.sessionCookie ? { cookie: ctx.sessionCookie } : {}),
+  runId: ctx.runId,
+});
+const optionalPositive = z.number().positive().max(1_000_000_000).optional();
 
 export const offersTools: AnyTool[] = [
   defineTool({
     name: "offers.list",
     description: "Daftar penawaran beserta id, mitra, kilo, harga, dan statusnya.",
-    input: z.object({}),
+    input: z.object({}).strict(),
     parameters: obj({}, []),
     permission: "pelelang",
+    authority: "agent",
     sideEffect: "read",
     handler: async (_input, ctx) => {
       const data = await callBackend<{ items: OfferItem[] }>("/api/offers", cookie(ctx));
@@ -55,9 +59,10 @@ export const offersTools: AnyTool[] = [
   defineTool({
     name: "offers.send",
     description: "Kirim penawaran untuk alokasi yang sudah approved pelelang.",
-    input: z.object({ allocationId: z.string() }),
+    input: z.object({ allocationId: z.string().min(1).max(64) }).strict(),
     parameters: obj({ allocationId: { type: "string" } }, ["allocationId"]),
     permission: "pelelang_approved",
+    authority: "agent",
     sideEffect: "external",
     idempotencyKey: (input) => `send:${input.allocationId}`,
     handler: async (input, ctx) => {
@@ -80,15 +85,16 @@ export const offersTools: AnyTool[] = [
   defineTool({
     name: "offers.respond",
     description:
-      "Catat respons mitra. accept hanya untuk harga penawaran apa adanya; usul harga lain wajib negotiate. reject untuk menolak. approvedByPelelang hanya untuk run pelelang yang menyetujui nego di luar batas izin.",
-    input: z.object({
-      offerId: z.string(),
-      action: z.enum(["accept", "reject", "negotiate"]),
-      pricePerKg: optionalPositive,
-      kg: optionalPositive,
-      note: z.string().optional(),
-      approvedByPelelang: z.boolean().optional(),
-    }),
+      "Catat respons mitra. accept hanya untuk harga penawaran apa adanya; usul harga lain wajib negotiate. reject untuk menolak. Di luar batas izin, nego naik ke keputusan pelelang (bukan tool agent).",
+    input: z
+      .object({
+        offerId: z.string().min(1).max(64),
+        action: z.enum(["accept", "reject", "negotiate"]),
+        pricePerKg: optionalPositive,
+        kg: optionalPositive,
+        note: z.string().max(300).optional(),
+      })
+      .strict(),
     parameters: obj(
       {
         offerId: { type: "string" },
@@ -96,17 +102,13 @@ export const offersTools: AnyTool[] = [
         pricePerKg: { type: "number" },
         kg: { type: "number" },
         note: { type: "string" },
-        approvedByPelelang: { type: "boolean" },
       },
       ["offerId", "action"],
     ),
     permission: "partner_own_offer",
+    authority: "agent",
     sideEffect: "write",
     handler: async (input, ctx) => {
-      // Klaim izin dari mitra bukan izin: flag approval hanya sah untuk run pelelang.
-      if (input.approvedByPelelang && ctx.role !== "pelelang") {
-        throw new ForbiddenError("Hanya pelelang yang boleh menyetujui nego di luar batas izin.");
-      }
       const data = await callBackend<OfferRespondResponse>(
         `/api/offers/${encodeURIComponent(input.offerId)}/respond`,
         {
@@ -116,9 +118,6 @@ export const offersTools: AnyTool[] = [
             ...(input.pricePerKg !== undefined ? { price_per_kg: input.pricePerKg } : {}),
             ...(input.kg !== undefined ? { kg: input.kg } : {}),
             ...(input.note !== undefined ? { note: input.note } : {}),
-            ...(input.approvedByPelelang && ctx.role === "pelelang"
-              ? { approved_by_pelelang: true }
-              : {}),
           },
           ...cookie(ctx),
         },
@@ -129,9 +128,10 @@ export const offersTools: AnyTool[] = [
   defineTool({
     name: "offers.expire",
     description: "Tandai penawaran lewat deadline sebagai expired lalu redistribusi.",
-    input: z.object({}),
+    input: z.object({}).strict(),
     parameters: obj({}, []),
     permission: "pelelang",
+    authority: "agent",
     sideEffect: "write",
     handler: async (_input, ctx) => {
       const data = await callBackend<{
@@ -152,9 +152,10 @@ export const offersTools: AnyTool[] = [
   defineTool({
     name: "offers.redistribute",
     description: "Alihkan jatah penawaran ditolak/kedaluwarsa ke mitra berikutnya.",
-    input: z.object({ offerId: z.string() }),
+    input: z.object({ offerId: z.string().min(1).max(64) }).strict(),
     parameters: obj({ offerId: { type: "string" } }, ["offerId"]),
     permission: "pelelang_approved",
+    authority: "agent",
     sideEffect: "external",
     idempotencyKey: (input) => `redistribute:${input.offerId}`,
     handler: async (input, ctx) => {

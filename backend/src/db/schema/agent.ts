@@ -11,6 +11,10 @@ export const events = mysqlTable("events", {
   type: varchar("type", { length: 60 }).notNull(),
   entityId: varchar("entity_id", { length: 36 }).notNull(),
   payload: json("payload"),
+  /** Korelasi audit: siapa yang memicu aksi dan run agent mana. */
+  actorRole: varchar("actor_role", { length: 20 }),
+  actorId: varchar("actor_id", { length: 36 }),
+  runId: varchar("run_id", { length: 36 }),
   createdAt: createdAt(),
 });
 
@@ -19,8 +23,21 @@ export const agentRuns = mysqlTable("agent_runs", {
   goal: text("goal").notNull(),
   tasks: json("tasks"),
   status: varchar("status", { length: 20 }).notNull().default("running"),
+  actorRole: varchar("actor_role", { length: 20 }),
+  actorId: varchar("actor_id", { length: 36 }),
+  /** Pemakaian token per run: { input_tokens, output_tokens }. (kolom token_usage: `usage` reserved di MySQL) */
+  usage: json("token_usage"),
   createdAt: createdAt(),
   finishedAt: datetime("finished_at"),
+});
+
+export const idempotencyKeys = mysqlTable("idempotency_keys", {
+  key: varchar("idem_key", { length: 120 }).primaryKey(),
+  route: varchar("route", { length: 160 }).notNull(),
+  method: varchar("method", { length: 10 }).notNull(),
+  status: int("status").notNull(),
+  response: json("response"),
+  createdAt: createdAt(),
 });
 
 export const agentTrace = mysqlTable(

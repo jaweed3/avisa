@@ -1,18 +1,21 @@
 import { z } from "zod";
 
 const envSchema = z.object({
+  NODE_ENV: z.string().default("development"),
+  /** Bind address: default loopback supaya ai-service tidak terbuka ke jaringan. */
+  HOST: z.string().default("127.0.0.1"),
   PORT: z.coerce.number().int().positive().default(3001),
   BACKEND_URL: z.string().url().default("http://localhost:3000"),
   CORS_ORIGINS: z
     .string()
-    .default("http://localhost:3000,http://localhost:5173")
+    .default("http://localhost:3000")
     .transform((v) =>
       v
         .split(",")
         .map((s) => s.trim())
         .filter(Boolean),
     ),
-  /** Opsional: bila diisi, semua request selain /health wajib membawa header x-internal-key. */
+  /** Bila diisi, semua request selain /health wajib membawa header x-internal-key. */
   AI_SERVICE_KEY: z.string().default(""),
   /** Provider chat: opencode-go (default) | groq | openrouter | custom. */
   LLM_PROVIDER: z.enum(["opencode-go", "groq", "openrouter", "custom"]).default("opencode-go"),
@@ -35,3 +38,19 @@ const envSchema = z.object({
 
 export type AiEnv = z.output<typeof envSchema>;
 export const env = envSchema.parse(process.env);
+
+/**
+ * Fail-closed di produksi: ai-service tidak boleh jalan tanpa internal key,
+ * dan tidak boleh menerima CORS dari origin publik sembarangan.
+ */
+export function assertSafeRuntimeConfig(
+  source: { NODE_ENV?: string; AI_SERVICE_KEY?: string } = process.env,
+): void {
+  if (source.NODE_ENV !== "production") return;
+  const key = source.AI_SERVICE_KEY ?? "";
+  if (key.length < 32) {
+    throw new Error(
+      "Konfigurasi produksi tidak aman: AI_SERVICE_KEY wajib diisi minimal 32 karakter.",
+    );
+  }
+}

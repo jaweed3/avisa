@@ -22,6 +22,7 @@ export const reportsRoutes = new Elysia().get("/reports/daily", async ({ request
     avg_diff_vs_yesterday: report.avgDiffVsYesterday,
     avg_diff_vs_tengkulak: report.avgDiffVsTengkulak,
     unapproved_offers_sent: report.unapprovedOffersSent,
+    auto_approved_allocations: report.autoApprovedAllocations,
     failed_batch_count: report.failedBatches.length,
     failed_batches: report.failedBatches.map(serializeFailedBatch),
   });

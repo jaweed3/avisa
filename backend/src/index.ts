@@ -1,10 +1,12 @@
 import { createApp } from "./app";
-import { env } from "./config/env";
+import { assertSafeRuntimeConfig, env } from "./config/env";
 import { migrate } from "./db/migrate";
 import { seedAuthUsers, seedPartners } from "./db/seed";
 import { waMode } from "./infra/whatsapp/mode";
 import { startScheduler } from "./workers/scheduler";
 import { startWhatsAppWorker } from "./workers/whatsapp";
+
+assertSafeRuntimeConfig();
 
 if (env.AUTO_MIGRATE) {
   await migrate();

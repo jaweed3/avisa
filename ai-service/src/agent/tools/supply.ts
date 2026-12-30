@@ -32,14 +32,17 @@ interface DemandBoardRow {
   remaining_demand_kg: number;
 }
 
-const cookie = (ctx: ToolContext) => (ctx.sessionCookie ? { cookie: ctx.sessionCookie } : {});
+const cookie = (ctx: ToolContext) => ({
+  ...(ctx.sessionCookie ? { cookie: ctx.sessionCookie } : {}),
+  runId: ctx.runId,
+});
 
 export const supplyTools: AnyTool[] = [
   defineTool({
     name: "supply.list",
     description:
       "Daftar batch yang masuk hari ini: id, jenis ikan, kg, grade, kondisi es, harga minta pengepul, sisa kg yang belum masuk rencana alokasi, dan sisa jam kesegarannya.",
-    input: z.object({}),
+    input: z.object({}).strict(),
     parameters: obj({}, []),
     permission: "pelelang",
     sideEffect: "read",
@@ -64,7 +67,7 @@ export const supplyTools: AnyTool[] = [
     name: "demand.list",
     description:
       "Kebutuhan harian tiap mitra: spesies yang dicari, grade, kg per hari, harga tertinggi yang mau dibayar, dan sisa yang masih bisa dipenuhi hari ini.",
-    input: z.object({}),
+    input: z.object({}).strict(),
     parameters: obj({}, []),
     permission: "pelelang",
     sideEffect: "read",

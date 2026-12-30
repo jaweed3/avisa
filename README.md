@@ -87,9 +87,16 @@ API spec lengkap di [api-spec/](api-spec/): `bun run api-spec/scripts/generate.t
 - Approval gate di kode server: `POST /api/allocations/:id/approve` (pelelang) dan
   `POST /api/allocations/:id/offers/send` menolak alokasi `draft` dengan `409 APPROVAL_GATE_LOCKED`.
 - Klaim mitra soal izin pelelang tidak pernah jadi izin: `approved_by_pelelang` dari mitra
-  dipaksa `false` di server, dan tool `offers.respond` menolak flag itu untuk run non-pelelang.
-- Nego di luar batas izin menyimpan harga/kilo nego dan naik ke pelelang; approval pelelang
-  mengunci deal di harga nego itu.
+  dipaksa `false` di server, dan tool `offers.respond` tidak punya input itu lagi.
+- Nego di luar batas izin menyimpan harga/kilo nego dan naik ke pelelang; keputusan manusia
+  lewat `POST /api/offers/:id/approve-negotiation` (`{decision, confirm:true}`) yang mengunci deal
+  di harga nego. Agent hanya punya 12 tool operasional; 4 keputusan manusia
+  (`allocation.approve`, `batch.downgrade`, `deals.settle`, `deals.cancel`) tidak pernah dikirim ke LLM.
+- Batas agent: 16 langkah, 4 tool call/langkah, `AGENT_MAX_TOOL_CALLS` (24/run),
+  `AGENT_MAX_TOKENS_PER_RUN` (50000), cache bacaan, idempotensi per run, kill switch `AGENT_ENABLED=0`.
+- Rate limit: login gagal 5/15 menit, `/api/agent/run` 10/5 menit per user + 3 bersamaan,
+  intake/expire 30/menit; `Idempotency-Key` opsional untuk request mutasi.
+- Semua detail + cara verifikasi ada di [GUARDRAILS.md](GUARDRAILS.md).
 
 ## WhatsApp asli (Baileys)
 
@@ -137,3 +144,16 @@ Kapasitas mitra dihitung per hari (Asia/Jakarta) lintas alokasi: draft, offer ak
 membebaskannya. Reservasi stok diputuskan database (`SELECT ... FOR UPDATE` pada batch) di dalam
 transaksi, bukan oleh LLM, jadi dua mitra yang bilang "ambil" bersamaan tidak bisa dapat batch
 yang sama.
+
+## Konfigurasi penting
+
+| Env | Default | Fungsi |
+|---|---|---|
+| `AGENT_ENABLED` | `1` | Kill switch agent; `0` → `/api/agent/run` 503 `AGENT_DISABLED` |
+| `AGENT_DAILY_MAX_RUNS` | `200` | Kuota harian run agent per user |
+| `AGENT_TRACE_RETENTION_DAYS` | `30` | Retensi `agent_trace`, dibersihkan scheduler (`0` = tidak dibersihkan) |
+| `ALLOCATION_AUTO_APPROVE_MINUTES` | `0` | Aturan cadangan pelelang diam; default **mati**, isi menit untuk mengaktifkan |
+| `NODE_ENV=production` | — | Menolak start bila secret default/demo seed/internal key kosong/CORS localhost |
+
+Di `ai-service`: `AGENT_MAX_TOOL_CALLS` (24), `AGENT_MAX_TOKENS_PER_RUN` (50000), `AI_SERVICE_KEY`
+(wajib ≥ 32 karakter saat produksi; perbandingan `timingSafeEqual`), `HOST` (default `127.0.0.1`).

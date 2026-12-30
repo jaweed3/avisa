@@ -1,4 +1,5 @@
 import { Elysia } from "elysia";
+import { auditContext } from "../lib/audit";
 import { requireRole } from "../lib/auth-guard";
 import { httpCancelDealSchema, httpSettleSchema } from "../lib/http-schemas";
 import { ok } from "../lib/response";
@@ -12,9 +13,14 @@ export const dealsRoutes = new Elysia()
     return ok("Daftar transaksi berhasil dimuat.", { items: items.map(serializeDeal) });
   })
   .post("/deals/:id/settle", async ({ request, params, body }) => {
-    await requireRole(request.headers, ["pelelang"]);
+    const actor = await requireRole(request.headers, ["pelelang"]);
     const input = httpSettleSchema.parse(body);
-    const deal = await settleDeal(params.id, input.actual_kg, input.paid_amount);
+    const deal = await settleDeal(
+      params.id,
+      input.actual_kg,
+      input.paid_amount,
+      auditContext(request, actor),
+    );
     return ok(
       input.actual_kg === 0
         ? "Transaksi ditutup sebagai batal ambil."
@@ -23,9 +29,9 @@ export const dealsRoutes = new Elysia()
     );
   })
   .post("/deals/:id/cancel", async ({ request, params, body }) => {
-    await requireRole(request.headers, ["pelelang"]);
+    const actor = await requireRole(request.headers, ["pelelang"]);
     const input = httpCancelDealSchema.parse(body ?? {});
-    const deal = await cancelDeal(params.id, input.reason);
+    const deal = await cancelDeal(params.id, input.reason, auditContext(request, actor));
     return ok("Transaksi dibatalkan; stok dan piutang sudah dikoreksi.", {
       deal: serializeCancelledDeal(deal),
     });

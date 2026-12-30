@@ -47,6 +47,7 @@ export interface AgentRunResult {
   text: string;
   source: "llm" | "fallback";
   tasks: Array<{ label: string; tool: string; status: string }>;
+  usage?: { input_tokens: number; output_tokens: number };
   trace: AgentRunTraceRecord[];
 }
 

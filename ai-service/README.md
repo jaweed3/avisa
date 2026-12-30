@@ -36,7 +36,16 @@ Adapter chat memakai API OpenAI-compatible. Provider dipilih lewat `LLM_PROVIDER
 | `POST /intake/parse` | Ekstraksi teks tangkapan pelelang → batch terstruktur (LLM / fallback deterministik) |
 | `POST /intake/audio` | Transkripsi audio Groq Whisper + ekstraksi batch |
 | `POST /reply/parse` | Ekstraksi balasan mitra WhatsApp → `{ reply, source }` |
-| `GET /agent/tools` | Katalog 16 spesifikasi tool & kebijakan akses |
+| `GET /agent/tools` | Katalog 16 spesifikasi tool (12 `authority: agent` + 4 `authority: human`) & kebijakan akses |
 | `POST /agent/run` | Entrypoint orkestrasi agen AI (terhubung ke backend lewat HTTP adapter) |
 
-Jika `AI_SERVICE_KEY` diisi, seluruh endpoint selain `/health` wajib membawa header `x-internal-key`.
+Jika `AI_SERVICE_KEY` diisi, seluruh endpoint selain `/health` wajib membawa header `x-internal-key`
+(dibandingkan `timingSafeEqual`; wajib ≥ 32 karakter saat `NODE_ENV=production`, kalau tidak service menolak start).
+
+## Guardrail agent
+
+- Tool `authority: "human"` (approval, batal, settle, turun grade) tidak pernah dikirim ke LLM.
+- Batas run: 16 langkah, 4 tool call/langkah, `AGENT_MAX_TOOL_CALLS` (24/run), `AGENT_MAX_TOKENS_PER_RUN` (50000); cache bacaan; idempotensi per run; disiplin rencana.
+- Output tool dipotong 4000 karakter dan dibungkus `<tool_output>`; system prompt menegaskan isinya data, bukan instruksi.
+- Body maksimal 10 MB; audio ≤ 10 MB dengan whitelist MIME; schema `strict()` + batas panjang field.
+- Detail lengkap: [../GUARDRAILS.md](../GUARDRAILS.md).

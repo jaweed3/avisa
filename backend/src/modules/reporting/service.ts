@@ -1,11 +1,13 @@
 import { getDb } from "../../db/client";
 import { findAllBatches } from "../../db/repo/batches";
+import { countEventsSince } from "../../db/repo/events";
 import { findDeals } from "../../db/repo/deals";
 import type { OfferRecord } from "../../db/repo/mappers";
 import { findOffers } from "../../db/repo/offers";
 import { reportSnapshot } from "../../db/repo/report";
 import type { Executor } from "../../db/types";
 import type { Grade } from "../../shared/schemas";
+import { jakartaDayRange } from "../partners/capacity";
 
 /** Satu batch yang belum terserap penuh beserta alasan gagalnya. */
 export interface FailedBatch {
@@ -32,6 +34,7 @@ export interface DailyReport {
   avgDiffVsYesterday: number;
   avgDiffVsTengkulak: number;
   unapprovedOffersSent: number;
+  autoApprovedAllocations: number;
   failedBatches: FailedBatch[];
 }
 
@@ -102,6 +105,11 @@ export async function dailyReport(): Promise<DailyReport> {
     avgDiffVsYesterday: snapshot.avgDiffVsYesterday,
     avgDiffVsTengkulak: snapshot.avgDiffVsTengkulak,
     unapprovedOffersSent: snapshot.unapprovedOffersSent,
+    autoApprovedAllocations: await countEventsSince(
+      getDb(),
+      "allocation.auto_approved",
+      jakartaDayRange().start,
+    ),
     failedBatches: await listFailedBatches(getDb()),
   };
 }

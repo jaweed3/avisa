@@ -1527,6 +1527,78 @@ export const backendSpec: ServiceSpec = {
       ],
     },
 
+    {
+      folder: "06-offers",
+      folderTitle: "06 Offers & Negotiation",
+      folderSeq: 6,
+      file: "05-approve-negotiation.yml",
+      seq: 5,
+      name: "Keputusan Pelelang atas Nego yang Dieskalasi",
+      method: "POST",
+      path: "/api/offers/{id}/approve-negotiation",
+      brunoPath: "/api/offers/{{offerId}}/approve-negotiation",
+      auth: "Cookie Session (`pelelang`)",
+      contractStatus: "SYNC_REQUIRED",
+      proposalRef: "Guardrail #3 (keputusan manusia), Fitur #4",
+      summary: "Setujui atau tolak nego di luar batas izin; keputusan manusia, bukan tool agent",
+      description:
+        "Nego yang turun di bawah batas izin disimpan berstatus `negotiating` dan hanya bisa diputuskan lewat endpoint ini oleh session pelelang dengan `confirm: true`. Agent tidak punya tool untuk memanggilnya; `approved_by_pelelang` pada `/respond` hanya jalur kompatibilitas UI. `accept` mengunci deal di harga & kilo nego yang tersimpan, `reject` menolak lalu mengalihkan stok.",
+      tags: ["06-offers"],
+      requestBody: { decision: "accept", confirm: true },
+      assertions: [
+        { expression: "res.status", operator: "eq", value: 200 },
+        { expression: "res.body.data.offer.status", operator: "eq", value: "accepted" },
+      ],
+      examples: [
+        {
+          name: "200 OK (Setujui Nego)",
+          status: 200,
+          statusText: "OK",
+          description: "Pelelang menyetujui nego; deal terkunci di harga nego.",
+          body: ok("Keputusan pelelang dicatat: nego disetujui dan transaksi dikunci di harga nego.", {
+            offer: { id: "fc7246a3-4385-4b45-a108-266d04dfb88d", status: "accepted" },
+            deal: {
+              id: "575f20f2-54f8-4051-808a-be78970b9d14",
+              offer_id: "fc7246a3-4385-4b45-a108-266d04dfb88d",
+              batch_id: "2bd136e4-a772-43d2-9fb0-16c30717bb8f",
+              partner_id: "partner-pasar-segar",
+              kg: 6,
+              actual_kg: null,
+              price_per_kg: 20000,
+              receivable: 120000,
+              paid_amount: 0,
+              status: "locked",
+              created_at: "2026-12-30T07:45:00.000Z",
+            },
+            next: "Sudah disetujui pelelang, transaksi dikunci di harga nego.",
+            redistributed: null,
+          }),
+        },
+        VALIDATION_EX("confirm", "Field confirm wajib true untuk keputusan nego yang dieskalasi."),
+        UNAUTH_EX,
+        FORBIDDEN_ROLE_EX("pelelang"),
+        {
+          name: "404 Offer Not Found",
+          status: 404,
+          statusText: "Not Found",
+          code: "OFFER_NOT_FOUND",
+          description: "ID penawaran tidak ditemukan.",
+          body: fail("Penawaran tidak ditemukan.", "OFFER_NOT_FOUND"),
+        },
+        {
+          name: "409 Tidak Ada Nego Menunggu",
+          status: 409,
+          statusText: "Conflict",
+          code: "INVALID_STATE_TRANSITION",
+          description: "Penawaran tidak berstatus negotiating.",
+          body: fail(
+            "Penawaran berstatus sent, tidak ada nego yang menunggu keputusan pelelang.",
+            "INVALID_STATE_TRANSITION",
+          ),
+        },
+      ],
+    },
+
     // 07 Deals
     {
       folder: "07-deals",
@@ -1828,7 +1900,7 @@ export const backendSpec: ServiceSpec = {
       proposalRef: "Fitur #5, §F Indikator Dampak, Gambar I.6",
       summary: "KPI harian transaksi, piutang, dan tolok ukur proposal §F",
       description:
-        "Menggabungkan KPI transaksi aktual dengan usulan 5 field indikator dampak dari Proposal §F (`allocation_speed_minutes`, `absorption_rate_pct`, `avg_diff_vs_yesterday`, `avg_diff_vs_tengkulak`, `unapproved_offers_sent`).",
+        "Menggabungkan KPI transaksi aktual dengan usulan 5 field indikator dampak dari Proposal §F (`allocation_speed_minutes`, `absorption_rate_pct`, `avg_diff_vs_yesterday`, `avg_diff_vs_tengkulak`, `unapproved_offers_sent`, `auto_approved_allocations`).",
       tags: ["08-reports-agent"],
       assertions: [
         { expression: "res.status", operator: "eq", value: 200 },
@@ -1855,6 +1927,7 @@ export const backendSpec: ServiceSpec = {
             avg_diff_vs_yesterday: 1200,
             avg_diff_vs_tengkulak: 4500,
             unapproved_offers_sent: 0,
+            auto_approved_allocations: 0,
           }),
         },
         UNAUTH_EX,

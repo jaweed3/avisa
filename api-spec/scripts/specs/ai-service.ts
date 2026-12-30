@@ -69,6 +69,7 @@ export const aiServiceSpec: ServiceSpec = {
           body: ok("AI service aktif.", {
             service: "ai-service",
             llm_available: true,
+            internal_key_required: false,
             provider: "opencode-go",
             model: "hy4-flash",
             fallback_models: ["glm-5.3-flash", "beam-contributor", "iceman-contributor-free"],
@@ -83,6 +84,7 @@ export const aiServiceSpec: ServiceSpec = {
           body: ok("AI service aktif dalam mode cadangan deterministik.", {
             service: "ai-service",
             llm_available: false,
+            internal_key_required: false,
             provider: "opencode-go",
             model: "hy4-flash",
             fallback_models: ["glm-5.3-flash", "beam-contributor", "iceman-contributor-free"],
@@ -346,6 +348,7 @@ export const aiServiceSpec: ServiceSpec = {
               {
                 name: "intake.parse",
                 permission: "pelelang",
+                authority: "agent",
                 side_effect: "read",
                 description: "Ubah teks/transkrip suara menjadi batch ikan terstruktur.",
                 backend_endpoint: null,
@@ -353,6 +356,7 @@ export const aiServiceSpec: ServiceSpec = {
               {
                 name: "intake.confirm",
                 permission: "pelelang",
+                authority: "agent",
                 side_effect: "write",
                 description: "Simpan batch terverifikasi ke database melalui backend.",
                 backend_endpoint: "POST /api/batches",
@@ -360,6 +364,7 @@ export const aiServiceSpec: ServiceSpec = {
               {
                 name: "supply.list",
                 permission: "pelelang",
+                authority: "agent",
                 side_effect: "read",
                 description: "Daftar stok tangkapan hari ini beserta sisa kg.",
                 backend_endpoint: "GET /api/supply",
@@ -367,6 +372,7 @@ export const aiServiceSpec: ServiceSpec = {
               {
                 name: "demand.list",
                 permission: "pelelang",
+                authority: "agent",
                 side_effect: "read",
                 description: "Daftar kebutuhan harian mitra dan sisa kapasitas.",
                 backend_endpoint: "GET /api/demands",
@@ -374,6 +380,7 @@ export const aiServiceSpec: ServiceSpec = {
               {
                 name: "allocation.plan",
                 permission: "pelelang",
+                authority: "agent",
                 side_effect: "write",
                 description: "Susun usulan rencana alokasi deterministik.",
                 backend_endpoint: "POST /api/allocations/plan",
@@ -381,6 +388,7 @@ export const aiServiceSpec: ServiceSpec = {
               {
                 name: "allocation.approve",
                 permission: "pelelang",
+                authority: "human",
                 side_effect: "write",
                 description: "Catat persetujuan pelelang dan terbitkan penawaran.",
                 backend_endpoint: "POST /api/allocations/{id}/approve",
@@ -388,6 +396,7 @@ export const aiServiceSpec: ServiceSpec = {
               {
                 name: "batch.downgrade",
                 permission: "pelelang",
+                authority: "human",
                 side_effect: "external",
                 description:
                   "Turunkan grade batch yang mutunya jatuh lalu alihkan penawaran aktif ke pengolah.",
@@ -396,6 +405,7 @@ export const aiServiceSpec: ServiceSpec = {
               {
                 name: "offers.list",
                 permission: "pelelang",
+                authority: "agent",
                 side_effect: "read",
                 description: "Daftar penawaran beserta status tanggapan mitra.",
                 backend_endpoint: "GET /api/offers",
@@ -403,6 +413,7 @@ export const aiServiceSpec: ServiceSpec = {
               {
                 name: "offers.send",
                 permission: "pelelang_approved",
+                authority: "agent",
                 side_effect: "external",
                 description: "Kirim penawaran ke mitra (wajib alokasi sudah approved).",
                 backend_endpoint: "POST /api/allocations/{id}/offers/send",
@@ -410,6 +421,7 @@ export const aiServiceSpec: ServiceSpec = {
               {
                 name: "offers.respond",
                 permission: "partner_own_offer",
+                authority: "agent",
                 side_effect: "write",
                 description: "Catat respons terima/tolak/nego mitra.",
                 backend_endpoint: "POST /api/offers/{id}/respond",
@@ -417,6 +429,7 @@ export const aiServiceSpec: ServiceSpec = {
               {
                 name: "offers.expire",
                 permission: "pelelang",
+                authority: "agent",
                 side_effect: "write",
                 description: "Tandai penawaran lewat batas waktu dan alihkan stok.",
                 backend_endpoint: "POST /api/offers/expire",
@@ -424,6 +437,7 @@ export const aiServiceSpec: ServiceSpec = {
               {
                 name: "offers.redistribute",
                 permission: "pelelang_approved",
+                authority: "agent",
                 side_effect: "write",
                 description: "Alihkan stok ke mitra alternatif.",
                 backend_endpoint: "POST /api/offers/{id}/redistribute",
@@ -431,6 +445,7 @@ export const aiServiceSpec: ServiceSpec = {
               {
                 name: "deals.list",
                 permission: "pelelang",
+                authority: "agent",
                 side_effect: "read",
                 description: "Daftar transaksi terkunci dan piutang.",
                 backend_endpoint: "GET /api/deals",
@@ -438,6 +453,7 @@ export const aiServiceSpec: ServiceSpec = {
               {
                 name: "deals.settle",
                 permission: "pelelang",
+                authority: "human",
                 side_effect: "write",
                 description: "Catat timbang aktual dan pelunasan transaksi.",
                 backend_endpoint: "POST /api/deals/{id}/settle",
@@ -445,6 +461,7 @@ export const aiServiceSpec: ServiceSpec = {
               {
                 name: "deals.cancel",
                 permission: "pelelang",
+                authority: "human",
                 side_effect: "write",
                 description:
                   "Batalkan deal terkunci karena mitra tidak jadi ambil: stok dan piutang dikoreksi.",
@@ -453,6 +470,7 @@ export const aiServiceSpec: ServiceSpec = {
               {
                 name: "report.daily",
                 permission: "pelelang",
+                authority: "agent",
                 side_effect: "read",
                 description: "Ringkasan KPI harian.",
                 backend_endpoint: "GET /api/reports/daily",

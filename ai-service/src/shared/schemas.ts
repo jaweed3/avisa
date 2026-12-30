@@ -8,36 +8,51 @@ export type Ice = z.infer<typeof iceSchema>;
 const nullToUndefined = (v: unknown) => (v === null ? undefined : v);
 
 export const batchInputSchema = z.object({
-  species: z.string().min(1),
-  kg: z.number().positive(),
+  species: z.string().min(1).max(60),
+  kg: z.number().positive().max(1_000_000),
   grade: gradeSchema,
   ice: iceSchema.default("aman"),
-  ask_price_per_kg: z.preprocess(nullToUndefined, z.number().int().positive().optional()),
-  bound_partner_id: z.preprocess(nullToUndefined, z.string().min(1).optional()),
+  ask_price_per_kg: z.preprocess(
+    nullToUndefined,
+    z.number().int().positive().max(1_000_000_000).optional(),
+  ),
+  bound_partner_id: z.preprocess(nullToUndefined, z.string().min(1).max(64).optional()),
   bound_reason: z.preprocess(nullToUndefined, z.enum(["utang", "langganan"]).optional()),
 });
 export type BatchInput = z.output<typeof batchInputSchema>;
 
-export const intakeRequestSchema = z.object({
-  text: z.string().min(1, "Field text wajib diisi."),
-});
+export const intakeRequestSchema = z
+  .object({
+    text: z.string().min(1, "Field text wajib diisi.").max(2000),
+  })
+  .strict();
 
-export const replyParseRequestSchema = z.object({
-  text: z.string().min(1, "Field text wajib diisi."),
-  reference_price_per_kg: z.preprocess(nullToUndefined, z.number().positive().optional()),
-});
+export const replyParseRequestSchema = z
+  .object({
+    text: z.string().min(1, "Field text wajib diisi.").max(2000),
+    reference_price_per_kg: z.preprocess(
+      nullToUndefined,
+      z.number().positive().max(1_000_000_000).optional(),
+    ),
+  })
+  .strict();
 
-export const agentRunRequestSchema = z.object({
-  goal: z.string().min(1, "Field goal wajib diisi."),
-  role: z.enum(["pelelang", "mitra", "agent"]).default("pelelang"),
-  actor_id: z.string().min(1).default("pelelang"),
-  run_id: z.string().min(1).optional(),
-  tasks: z
-    .array(
-      z.object({
-        label: z.string().min(1),
-        tool: z.string().min(1),
-      }),
-    )
-    .optional(),
-});
+export const agentRunRequestSchema = z
+  .object({
+    goal: z.string().min(3, "Field goal minimal 3 karakter.").max(2000),
+    role: z.enum(["pelelang", "mitra", "agent"]).default("pelelang"),
+    actor_id: z.string().min(1).max(64).default("pelelang"),
+    run_id: z.string().min(1).max(64).optional(),
+    tasks: z
+      .array(
+        z
+          .object({
+            label: z.string().min(1).max(200),
+            tool: z.string().min(1).max(64),
+          })
+          .strict(),
+      )
+      .max(10)
+      .optional(),
+  })
+  .strict();

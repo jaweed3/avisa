@@ -12,6 +12,8 @@ import type { Executor } from "../../db/types";
 import { parsePartnerReply, type ParsedPartnerReply } from "../../infra/ai-client";
 import { enqueueNotification } from "../notifications/service";
 import { normalizePhone } from "../../infra/whatsapp/phone";
+import { isRateLimited, recordRateLimitHit } from "../../lib/rate-limit";
+import { RATE_LIMITS } from "../../lib/rate-limit-policy";
 import { AppError } from "../../shared/errors";
 import type { RespondInput } from "../../shared/schemas";
 import { extractOfferCode, offerCode } from "./code";
@@ -72,6 +74,21 @@ export async function handleInboundMessage(
     text: input.text,
   });
   if (!inserted) return { status: "duplicate", inboundId: id };
+
+  if (input.text.length > 2000) {
+    const reason = "Pesan terlalu panjang (maksimal 2000 karakter).";
+    await markInboundIgnored(db, id, reason);
+    return { status: "ignored", inboundId: id, reason };
+  }
+  const inboundKey = `inbound:${fromPhone}`;
+  if (
+    isRateLimited(inboundKey, RATE_LIMITS.inboundMessage.limit, RATE_LIMITS.inboundMessage.windowMs)
+  ) {
+    const reason = "Terlalu banyak pesan masuk dalam waktu singkat.";
+    await markInboundIgnored(db, id, reason);
+    return { status: "ignored", inboundId: id, reason };
+  }
+  recordRateLimitHit(inboundKey);
 
   const partnerId = await findPartnerIdByPhone(db, fromPhone);
   if (!partnerId) {

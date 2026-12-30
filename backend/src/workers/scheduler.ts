@@ -1,4 +1,5 @@
 import { getDb } from "../db/client";
+import { deleteTraceOlderThan } from "../db/repo/agent";
 import { findBatch } from "../db/repo/batches";
 import { findOffersDueSoon } from "../db/repo/offers";
 import {
@@ -17,6 +18,8 @@ export interface SchedulerOptions {
   reminderMinutes?: number;
   /** Batas diam pelelang sebelum draft di-approve otomatis; 0 = aturan cadangan mati. */
   autoApproveMinutes?: number;
+  /** Retensi jejak agent (hari); 0 = tidak dibersihkan. */
+  traceRetentionDays?: number;
   intervalMs?: number;
   /** Waktu acuan; default sekarang. Dipakai test supaya deterministik. */
   now?: Date;
@@ -27,6 +30,7 @@ export interface SchedulerTickResult {
   redistributed: number;
   reminders: number;
   autoApproved: number;
+  tracePurged: number;
   sent: number;
   failed: number;
 }
@@ -79,6 +83,12 @@ export async function runSchedulerTick(
     });
   }
 
+  const retentionDays = options.traceRetentionDays ?? envNumber("AGENT_TRACE_RETENTION_DAYS", 30);
+  const tracePurged =
+    retentionDays > 0
+      ? await deleteTraceOlderThan(db, new Date(now.getTime() - retentionDays * 24 * 60 * 60_000))
+      : 0;
+
   const flush = options.sender
     ? await flushOutbox(options.sender)
     : { sent: 0, failed: 0, pending: 0 };
@@ -88,6 +98,7 @@ export async function runSchedulerTick(
     redistributed: expired.filter((item) => item.redistributed).length,
     reminders: due.length,
     autoApproved: auto.approved.length,
+    tracePurged,
     ...flush,
   };
 }

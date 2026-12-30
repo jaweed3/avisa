@@ -44,6 +44,9 @@ export interface SaveAgentRunInput {
   tasks: AgentTask[];
   status: "running" | "done" | "failed";
   trace: AgentRunTraceInput[];
+  actorRole?: string;
+  actorId?: string;
+  usage?: { input_tokens: number; output_tokens: number } | null;
 }
 
 /**
@@ -53,7 +56,11 @@ export interface SaveAgentRunInput {
  */
 export async function saveAgentRun(input: SaveAgentRunInput): Promise<void> {
   await getDb().transaction(async (tx) => {
-    await insertAgentRun(tx, input.runId, input.goal, input.tasks);
+    await insertAgentRun(tx, input.runId, input.goal, input.tasks, {
+      actorRole: input.actorRole,
+      actorId: input.actorId,
+      usage: input.usage ?? null,
+    });
     for (const item of input.trace) {
       await insertTrace(tx, {
         runId: input.runId,
@@ -64,7 +71,11 @@ export async function saveAgentRun(input: SaveAgentRunInput): Promise<void> {
         output: item.output,
       });
     }
-    await patchAgentRun(tx, input.runId, { tasks: input.tasks, status: input.status });
+    await patchAgentRun(tx, input.runId, {
+      tasks: input.tasks,
+      status: input.status,
+      usage: input.usage ?? null,
+    });
   });
 }
 
