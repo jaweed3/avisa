@@ -1,5 +1,7 @@
 import { ArrowDown, ArrowRight } from "lucide-react";
+import { useRef } from "react";
 import { Link } from "react-router";
+import { gsap, useGSAP } from "../../lib/gsap";
 import { HeroHarborArtwork, HeroMetricsStrip } from "./HeroHarborScene";
 
 interface HeroSectionProps {
@@ -9,8 +11,97 @@ interface HeroSectionProps {
 }
 
 export function HeroSection({ isAuthenticated, primaryCtaTo, primaryCtaLabel }: HeroSectionProps) {
+  const heroRef = useRef<HTMLElement>(null);
+
+  useGSAP(
+    () => {
+      const mm = gsap.matchMedia();
+
+      mm.add("(prefers-reduced-motion: reduce)", () => {
+        gsap.set('[data-boat="patrol"]', { x: 420 });
+        gsap.set('[data-boat="flip"]', { scaleX: 1 });
+      });
+
+      mm.add("(prefers-reduced-motion: no-preference)", () => {
+        // Entrance stagger for hero copy and bottom strip cards
+        gsap.from("[data-hero-intro]", {
+          y: 22,
+          opacity: 0,
+          duration: 0.72,
+          stagger: 0.09,
+          ease: "power3.out",
+          clearProps: "transform",
+        });
+        gsap.from("[data-hero-metric]", {
+          y: 18,
+          opacity: 0,
+          duration: 0.6,
+          delay: 0.25,
+          stagger: 0.08,
+          ease: "power2.out",
+          clearProps: "transform",
+        });
+
+        // Scroll-scrubbed maritime parallax across sky, islands, and copy
+        const parallaxBase = {
+          trigger: heroRef.current,
+          start: "top top",
+          end: "bottom top",
+          scrub: true,
+        };
+        gsap.to('[data-parallax="clouds"]', { y: -45, ease: "none", scrollTrigger: parallaxBase });
+        gsap.to('[data-parallax="island-back"]', {
+          y: 42,
+          ease: "none",
+          scrollTrigger: parallaxBase,
+        });
+        gsap.to('[data-parallax="island-main"]', {
+          y: 22,
+          ease: "none",
+          scrollTrigger: parallaxBase,
+        });
+        gsap.to("[data-hero-copy]", {
+          y: -52,
+          opacity: 0.22,
+          ease: "none",
+          scrollTrigger: parallaxBase,
+        });
+
+        // Harbor patrol boat timeline: enter left -> slow & dock ~4s -> turn -> exit left -> turn off-screen
+        const boatPatrol = heroRef.current?.querySelector('[data-boat="patrol"]');
+        const boatFlip = heroRef.current?.querySelector('[data-boat="flip"]');
+        const boatBob = heroRef.current?.querySelector('[data-boat="bob"]');
+
+        if (boatPatrol && boatFlip) {
+          const boatTl = gsap.timeline({ repeat: -1 });
+          boatTl
+            .set(boatFlip, { scaleX: 1, transformOrigin: "50% 100%" })
+            .fromTo(boatPatrol, { x: -160 }, { x: 585, duration: 8, ease: "power1.out" })
+            .to(boatPatrol, { duration: 4 })
+            .to(boatFlip, { scaleX: -1, duration: 0.45, ease: "power2.inOut" })
+            .to(boatPatrol, { x: -160, duration: 8.5, ease: "power1.in" })
+            .set(boatFlip, { scaleX: 1 })
+            .to(boatPatrol, { duration: 1.5 });
+          boatTl.time(5.2);
+        }
+
+        if (boatBob) {
+          gsap.to(boatBob, {
+            y: -4,
+            duration: 2.2,
+            ease: "sine.inOut",
+            repeat: -1,
+            yoyo: true,
+          });
+        }
+      });
+    },
+    { scope: heroRef },
+  );
+
   return (
     <section
+      ref={heroRef}
       id="hero"
       className="avisa-sky-hero relative flex min-h-[100svh] flex-col justify-between overflow-hidden pt-16"
     >
@@ -18,6 +109,7 @@ export function HeroSection({ isAuthenticated, primaryCtaTo, primaryCtaLabel }: 
       <div className="relative flex flex-1 items-center overflow-hidden">
         {/* Drifting morning clouds */}
         <svg
+          data-parallax="clouds"
           className="pointer-events-none absolute inset-x-0 top-6 h-48 w-full opacity-85"
           viewBox="0 0 1200 200"
           fill="none"
@@ -43,26 +135,38 @@ export function HeroSection({ isAuthenticated, primaryCtaTo, primaryCtaLabel }: 
           </g>
         </svg>
 
-        {/* Big coastal island, lighthouse, docked boats & approaching boat */}
+        {/* Big coastal island, lighthouse, docked boats & GSAP patrol boat */}
         <HeroHarborArtwork />
 
         {/* Hero Copy left-aligned above waterline */}
-        <div className="relative z-10 mx-auto w-full max-w-7xl px-4 pb-80 pt-10 sm:px-6 sm:pb-80 lg:px-8 lg:pb-36 lg:pt-6">
+        <div
+          data-hero-copy
+          className="relative z-10 mx-auto w-full max-w-7xl px-4 pb-80 pt-10 sm:px-6 sm:pb-80 lg:px-8 lg:pb-36 lg:pt-6"
+        >
           <div className="max-w-xl xl:max-w-2xl">
-            <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-ocean-200 bg-white/85 px-3.5 py-1 text-[11px] font-bold uppercase tracking-wider text-ocean-600 shadow-sm">
+            <div
+              data-hero-intro
+              className="mb-4 inline-flex items-center gap-2 rounded-full border border-ocean-200 bg-white/85 px-3.5 py-1 text-[11px] font-bold uppercase tracking-wider text-ocean-600 shadow-sm"
+            >
               <span className="h-2 w-2 animate-pulse rounded-full bg-lagoon-teal" />
               AI Agent Alokasi TPI · Human-in-the-Loop
             </div>
-            <h1 className="text-3xl font-black leading-[1.05] tracking-tight text-ocean-800 sm:text-5xl lg:text-[3.25rem]">
+            <h1
+              data-hero-intro
+              className="text-3xl font-black leading-[1.05] tracking-tight text-ocean-800 sm:text-5xl lg:text-[3.25rem]"
+            >
               Jangan Biarkan Tangkapan Pagi Turun Mutu Karena Koordinasi Lambat.
             </h1>
-            <p className="mt-4 max-w-lg text-sm font-medium leading-relaxed text-ocean-700 sm:text-base">
+            <p
+              data-hero-intro
+              className="mt-4 max-w-lg text-sm font-medium leading-relaxed text-ocean-700 sm:text-base"
+            >
               Pelelang di TPI cukup input batch sekali lewat ketik atau suara—dengan konfirmasi baca
               ulang sebelum jalan. <strong>Avisa</strong> menyusun alokasi sesuai kesegaran dan
               kapasitas mitra, menunggu <strong>Approval Gate</strong> pelelang, lalu menangani
               penawaran, nego, kunci deal, sampai redistribusi saat mitra diam.
             </p>
-            <div className="mt-6 flex flex-wrap items-center gap-3">
+            <div data-hero-intro className="mt-6 flex flex-wrap items-center gap-3">
               <Link
                 to={primaryCtaTo}
                 className="inline-flex items-center gap-2 rounded-full bg-ocean-600 px-6 py-3 text-xs font-extrabold text-white shadow-md transition hover:bg-ocean-700 sm:text-sm"

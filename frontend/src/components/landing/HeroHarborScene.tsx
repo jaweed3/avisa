@@ -56,79 +56,82 @@ export function HeroHarborArtwork() {
 
       {/* Distant ridge behind main island */}
       <path
+        data-parallax="island-back"
         d="M875 410 Q975 290 1118 308 Q1218 228 1365 278 Q1415 294 1450 282 L1450 440 L875 440 Z"
         fill="url(#avisaIslandBack)"
         opacity="0.52"
       />
 
       {/* Lighthouse warm beam sweep */}
-      <g className="avisa-beacon">
-        <polygon points="1202,94 780,22 780,168" fill="url(#avisaBeamLeft)" />
-        <polygon points="1224,94 1450,48 1450,152" fill="url(#avisaBeamRight)" />
-      </g>
+      <g data-parallax="island-main">
+        <g className="avisa-beacon">
+          <polygon points="1202,94 780,22 780,168" fill="url(#avisaBeamLeft)" />
+          <polygon points="1224,94 1450,48 1450,152" fill="url(#avisaBeamRight)" />
+        </g>
 
-      {/* Large Main Coastal Island (right bottom) */}
-      <path
-        d="M930 416 Q970 322 1075 292 Q1142 232 1245 234 Q1332 236 1400 292 Q1432 312 1450 304 L1450 445 L925 445 Z"
-        fill="url(#avisaIslandHill)"
-      />
-      {/* Sunlit cliff ridge */}
-      <path
-        d="M1095 282 Q1162 234 1244 238 Q1292 242 1330 280 Q1265 266 1200 272 Q1142 276 1095 282 Z"
-        fill="#26B0AA"
-        opacity="0.48"
-      />
-      {/* Warm sandy beach shoreline */}
-      <path
-        d="M925 410 Q1048 390 1190 398 Q1332 406 1450 388 L1450 440 L920 440 Z"
-        fill="#EFE5CE"
-      />
-      <path
-        d="M930 420 Q1075 404 1225 412 Q1348 418 1450 404 L1450 445 L925 445 Z"
-        fill="#D7C7A3"
-        opacity="0.68"
-      />
+        {/* Large Main Coastal Island (right bottom) */}
+        <path
+          d="M930 416 Q970 322 1075 292 Q1142 232 1245 234 Q1332 236 1400 292 Q1432 312 1450 304 L1450 445 L925 445 Z"
+          fill="url(#avisaIslandHill)"
+        />
+        {/* Sunlit cliff ridge */}
+        <path
+          d="M1095 282 Q1162 234 1244 238 Q1292 242 1330 280 Q1265 266 1200 272 Q1142 276 1095 282 Z"
+          fill="#26B0AA"
+          opacity="0.48"
+        />
+        {/* Warm sandy beach shoreline */}
+        <path
+          d="M925 410 Q1048 390 1190 398 Q1332 406 1450 388 L1450 440 L920 440 Z"
+          fill="#EFE5CE"
+        />
+        <path
+          d="M930 420 Q1075 404 1225 412 Q1348 418 1450 404 L1450 445 L925 445 Z"
+          fill="#D7C7A3"
+          opacity="0.68"
+        />
 
-      {/* Coastal trees & TPI harbor shed next to pier */}
-      <g>
-        <path d="M1035 322 Q1048 276 1062 322 Z" fill="#0B5763" />
-        <path d="M1060 328 Q1076 268 1092 328 Z" fill="#0E6D76" />
-        <path d="M1292 302 Q1308 250 1326 302 Z" fill="#0B5763" />
-        <path d="M1320 312 Q1334 268 1348 312 Z" fill="#0E6D76" />
-        {/* TPI Shed */}
-        <rect x="1014" y="348" width="76" height="44" rx="2" fill="#E2F3FC" />
-        <polygon points="1004,350 1052,320 1100,350" fill="#0B4F8A" />
-        <rect x="1038" y="366" width="22" height="26" rx="1" fill="#062C56" />
-        <rect x="1068" y="360" width="13" height="12" rx="1" fill="#1674B8" />
-      </g>
+        {/* Coastal trees & TPI harbor shed next to pier */}
+        <g>
+          <path d="M1035 322 Q1048 276 1062 322 Z" fill="#0B5763" />
+          <path d="M1060 328 Q1076 268 1092 328 Z" fill="#0E6D76" />
+          <path d="M1292 302 Q1308 250 1326 302 Z" fill="#0B5763" />
+          <path d="M1320 312 Q1334 268 1348 312 Z" fill="#0E6D76" />
+          {/* TPI Shed */}
+          <rect x="1014" y="348" width="76" height="44" rx="2" fill="#E2F3FC" />
+          <polygon points="1004,350 1052,320 1100,350" fill="#0B4F8A" />
+          <rect x="1038" y="366" width="22" height="26" rx="1" fill="#062C56" />
+          <rect x="1068" y="360" width="13" height="12" rx="1" fill="#1674B8" />
+        </g>
 
-      {/* Prominent Tall Lighthouse (gagah & besar di puncak pulau kanan) */}
-      <g>
-        <rect x="1156" y="232" width="110" height="28" rx="4" fill="#0B4F8A" />
-        <rect x="1166" y="222" width="90" height="14" rx="3" fill="#B9E2F5" />
-        {/* Tower body */}
-        <polygon points="1176,224 1194,104 1228,104 1246,224" fill="#FFFFFF" />
-        {/* Maritime coral stripes */}
-        <polygon points="1181,192 1186,162 1236,162 1241,192" fill="#EA5D4A" />
-        <polygon points="1188,138 1192,114 1230,114 1234,138" fill="#EA5D4A" />
-        {/* Depth shadow side */}
-        <polygon points="1211,224 1211,104 1228,104 1246,224" fill="#062C56" opacity="0.14" />
-        {/* Door & window */}
-        <rect x="1203" y="200" width="16" height="24" rx="8" fill="#062C56" />
-        <rect x="1206" y="146" width="10" height="12" rx="2" fill="#0B4F8A" />
-        {/* Gallery platform & rail */}
-        <rect x="1179" y="96" width="64" height="10" rx="2" fill="#062C56" />
-        <line x1="1184" y1="86" x2="1184" y2="96" stroke="#062C56" strokeWidth="2.4" />
-        <line x1="1238" y1="86" x2="1238" y2="96" stroke="#062C56" strokeWidth="2.4" />
-        <line x1="1184" y1="86" x2="1238" y2="86" stroke="#062C56" strokeWidth="2.4" />
-        {/* Glowing lantern room */}
-        <rect x="1193" y="66" width="36" height="30" rx="2" fill="#FEF08A" />
-        <rect x="1193" y="66" width="36" height="30" rx="2" stroke="#062C56" strokeWidth="2.8" />
-        <line x1="1211" y1="66" x2="1211" y2="96" stroke="#062C56" strokeWidth="2.2" />
-        {/* Dome & finial */}
-        <path d="M1188 68 Q1211 36 1234 68 Z" fill="#0B4F8A" />
-        <line x1="1211" y1="26" x2="1211" y2="44" stroke="#062C56" strokeWidth="3.2" />
-        <circle cx="1211" cy="24" r="5" fill="#EA5D4A" />
+        {/* Prominent Tall Lighthouse (gagah & besar di puncak pulau kanan) */}
+        <g>
+          <rect x="1156" y="232" width="110" height="28" rx="4" fill="#0B4F8A" />
+          <rect x="1166" y="222" width="90" height="14" rx="3" fill="#B9E2F5" />
+          {/* Tower body */}
+          <polygon points="1176,224 1194,104 1228,104 1246,224" fill="#FFFFFF" />
+          {/* Maritime coral stripes */}
+          <polygon points="1181,192 1186,162 1236,162 1241,192" fill="#EA5D4A" />
+          <polygon points="1188,138 1192,114 1230,114 1234,138" fill="#EA5D4A" />
+          {/* Depth shadow side */}
+          <polygon points="1211,224 1211,104 1228,104 1246,224" fill="#062C56" opacity="0.14" />
+          {/* Door & window */}
+          <rect x="1203" y="200" width="16" height="24" rx="8" fill="#062C56" />
+          <rect x="1206" y="146" width="10" height="12" rx="2" fill="#0B4F8A" />
+          {/* Gallery platform & rail */}
+          <rect x="1179" y="96" width="64" height="10" rx="2" fill="#062C56" />
+          <line x1="1184" y1="86" x2="1184" y2="96" stroke="#062C56" strokeWidth="2.4" />
+          <line x1="1238" y1="86" x2="1238" y2="96" stroke="#062C56" strokeWidth="2.4" />
+          <line x1="1184" y1="86" x2="1238" y2="86" stroke="#062C56" strokeWidth="2.4" />
+          {/* Glowing lantern room */}
+          <rect x="1193" y="66" width="36" height="30" rx="2" fill="#FEF08A" />
+          <rect x="1193" y="66" width="36" height="30" rx="2" stroke="#062C56" strokeWidth="2.8" />
+          <line x1="1211" y1="66" x2="1211" y2="96" stroke="#062C56" strokeWidth="2.2" />
+          {/* Dome & finial */}
+          <path d="M1188 68 Q1211 36 1234 68 Z" fill="#0B4F8A" />
+          <line x1="1211" y1="26" x2="1211" y2="44" stroke="#062C56" strokeWidth="3.2" />
+          <circle cx="1211" cy="24" r="5" fill="#EA5D4A" />
+        </g>
       </g>
 
       {/* Wooden Pier / Dermaga extending left from island */}
@@ -190,25 +193,27 @@ export function HeroHarborArtwork() {
         </g>
       </g>
 
-      {/* Animated Fishing Boat Sailing LEFT <-> RIGHT (bolak-balik tanpa hilang) */}
-      <g className="avisa-boat-patrol">
+      {/* Animated Fishing Boat Sailing LEFT <-> RIGHT (GSAP timeline) */}
+      <g data-boat="patrol">
         <g transform="translate(0, 344)">
-          <g className="avisa-boat-flip">
-            {/* Wake ripples */}
-            <path d="M-48 66 Q-22 60 2 64 Q-16 68 -42 72 Z" fill="#FFFFFF" opacity="0.62" />
-            <path d="M-84 70 Q-48 65 -18 69 Q-42 73 -76 75 Z" fill="#E2F3FC" opacity="0.46" />
-            {/* Mast, sails & pennant */}
-            <rect x="52" y="0" width="4" height="50" fill="#062C56" />
-            <polygon points="56,6 56,42 94,42" fill="#FFFFFF" opacity="0.94" />
-            <polygon points="52,12 52,42 20,42" fill="#B9E2F5" opacity="0.92" />
-            <polygon points="56,2 74,7 56,12" fill="#EA5D4A" />
-            {/* Cabin */}
-            <rect x="26" y="32" width="32" height="18" rx="3" fill="#E2F3FC" />
-            <rect x="40" y="36" width="12" height="8" rx="1" fill="#0B4F8A" />
-            {/* Hull facing right (auto-flips when sailing left) */}
-            <path d="M0 48 L110 48 L122 41 L102 68 L12 68 Z" fill="#0B4F8A" />
-            <path d="M4 54 L111 54 L106 60 L8 60 Z" fill="#16B8B3" />
-            <path d="M8 60 L106 60 L102 68 L12 68 Z" fill="#062C56" />
+          <g data-boat="bob">
+            <g data-boat="flip">
+              {/* Wake ripples */}
+              <path d="M-48 66 Q-22 60 2 64 Q-16 68 -42 72 Z" fill="#FFFFFF" opacity="0.62" />
+              <path d="M-84 70 Q-48 65 -18 69 Q-42 73 -76 75 Z" fill="#E2F3FC" opacity="0.46" />
+              {/* Mast, sails & pennant */}
+              <rect x="52" y="0" width="4" height="50" fill="#062C56" />
+              <polygon points="56,6 56,42 94,42" fill="#FFFFFF" opacity="0.94" />
+              <polygon points="52,12 52,42 20,42" fill="#B9E2F5" opacity="0.92" />
+              <polygon points="56,2 74,7 56,12" fill="#EA5D4A" />
+              {/* Cabin */}
+              <rect x="26" y="32" width="32" height="18" rx="3" fill="#E2F3FC" />
+              <rect x="40" y="36" width="12" height="8" rx="1" fill="#0B4F8A" />
+              {/* Hull facing right (auto-flips via GSAP when sailing left) */}
+              <path d="M0 48 L110 48 L122 41 L102 68 L12 68 Z" fill="#0B4F8A" />
+              <path d="M4 54 L111 54 L106 60 L8 60 Z" fill="#16B8B3" />
+              <path d="M8 60 L106 60 L102 68 L12 68 Z" fill="#062C56" />
+            </g>
           </g>
         </g>
       </g>
@@ -234,7 +239,10 @@ export function HeroMetricsStrip() {
       className="relative z-20 border-t border-ocean-200/15 bg-[#1063A6] py-4"
     >
       <div className="mx-auto grid max-w-7xl grid-cols-1 gap-3 px-4 sm:grid-cols-3 sm:px-6 lg:px-8">
-        <div className="flex items-center gap-3 rounded-2xl border border-ocean-200/25 bg-ocean-600/80 px-4 py-3">
+        <div
+          data-hero-metric
+          className="flex items-center gap-3 rounded-2xl border border-ocean-200/25 bg-ocean-600/80 px-4 py-3"
+        >
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-ocean-bright text-white">
             <Cpu className="h-4 w-4" />
           </span>
@@ -247,7 +255,10 @@ export function HeroMetricsStrip() {
             </span>
           </div>
         </div>
-        <div className="flex items-center gap-3 rounded-2xl border border-teal-bright/35 bg-ocean-600/80 px-4 py-3">
+        <div
+          data-hero-metric
+          className="flex items-center gap-3 rounded-2xl border border-teal-bright/35 bg-ocean-600/80 px-4 py-3"
+        >
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-lagoon-teal text-white">
             <ShieldCheck className="h-4 w-4" />
           </span>
@@ -260,7 +271,10 @@ export function HeroMetricsStrip() {
             </span>
           </div>
         </div>
-        <div className="flex items-center gap-3 rounded-2xl border border-lock-green/35 bg-ocean-600/80 px-4 py-3">
+        <div
+          data-hero-metric
+          className="flex items-center gap-3 rounded-2xl border border-lock-green/35 bg-ocean-600/80 px-4 py-3"
+        >
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-lock-green text-white">
             <Lock className="h-4 w-4" />
           </span>
