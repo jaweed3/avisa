@@ -1,25 +1,347 @@
 @import "tailwindcss";
 
 @theme {
-  --color-ocean-50: #eff8fb;
-  --color-ocean-100: #d6eef5;
-  --color-ocean-200: #b2dde9;
-  --color-ocean-600: #0c6b8a;
-  --color-ocean-700: #0a5670;
-  --color-ocean-800: #0d4558;
+  /* Ocean & Teal Brand Scale — diselaraskan dengan docs/branding/assets/brand/avisa-tokens.css */
+  --color-ocean-50: #e2f3fc;
+  --color-ocean-100: #b9e2f5;
+  --color-ocean-200: #8bc9e8;
+  --color-ocean-300: #55a6d6;
+  --color-ocean-600: #0b4f8a;
+  --color-ocean-700: #083e6e;
+  --color-ocean-800: #062c56;
+  --color-ocean-900: #041a36;
+
+  --color-ocean-bright: #1674b8;
+  --color-lagoon-teal: #0d9b9e;
+  --color-lagoon-teal-dark: #0a7f82;
+  --color-teal-bright: #16b8b3;
+  --color-lock-green: #57b956;
+  --color-urgency-coral: #ea5d4a;
+
   --color-sand-50: #fbf9f4;
   --color-sand-100: #f3ede0;
+
+  --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 
 :root {
   color-scheme: light;
 }
 
+html {
+  scroll-padding-top: 4.5rem;
+}
+
 body {
   font-family:
+    "Inter",
     system-ui,
     -apple-system,
     "Segoe UI",
     Roboto,
     sans-serif;
+}
+
+/* === Landing Page Ocean Visual Utilities === */
+.avisa-sky-hero {
+  background: linear-gradient(180deg, #e2f3fc 0%, #cae8f8 62%, #a6d8f2 100%);
+}
+
+.avisa-ocean-main {
+  background: linear-gradient(
+    180deg,
+    #1063a6 0%,
+    #0b4f8a 24%,
+    #073566 58%,
+    #052347 84%,
+    #041a36 100%
+  );
+}
+
+.avisa-glass-card {
+  background: linear-gradient(160deg, rgba(14, 77, 134, 0.72) 0%, rgba(6, 40, 79, 0.84) 100%);
+  backdrop-filter: blur(6px);
+  border: 1px solid rgba(185, 226, 245, 0.28);
+  box-shadow: 0 18px 40px -16px rgba(2, 16, 36, 0.65);
+  transition:
+    transform 0.28s ease,
+    border-color 0.28s ease,
+    box-shadow 0.28s ease;
+}
+
+.avisa-glass-card:hover {
+  border-color: rgba(22, 184, 179, 0.55);
+  transform: translateY(-2px);
+  box-shadow:
+    0 22px 44px -14px rgba(2, 16, 36, 0.78),
+    0 0 22px -6px rgba(22, 184, 179, 0.25);
+}
+
+@keyframes avisaFloatSlow {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes avisaWaveDrift {
+  0% {
+    transform: translateX(-90px) translateY(2px);
+  }
+  50% {
+    transform: translateX(0px) translateY(-6px);
+  }
+  100% {
+    transform: translateX(90px) translateY(3px);
+  }
+}
+
+@keyframes avisaWaveReverse {
+  0% {
+    transform: translateX(110px) translateY(3px);
+  }
+  50% {
+    transform: translateX(-10px) translateY(-5px);
+  }
+  100% {
+    transform: translateX(-110px) translateY(2px);
+  }
+}
+
+@keyframes avisaWaveFront {
+  0% {
+    transform: translateX(-75px) translateY(4px);
+  }
+  50% {
+    transform: translateX(15px) translateY(-4px);
+  }
+  100% {
+    transform: translateX(85px) translateY(3px);
+  }
+}
+
+@keyframes avisaDockedBob {
+  0%,
+  100% {
+    transform: translateY(0px) rotate(-1.1deg);
+  }
+  50% {
+    transform: translateY(-4px) rotate(1.1deg);
+  }
+}
+
+@keyframes avisaBeaconPulse {
+  0%,
+  100% {
+    opacity: 0.16;
+  }
+  50% {
+    opacity: 0.44;
+  }
+}
+
+.avisa-docked-bob {
+  animation: avisaDockedBob 4.2s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center bottom;
+}
+
+.avisa-docked-bob-slow {
+  animation: avisaDockedBob 5.3s ease-in-out infinite -1.8s;
+  transform-box: fill-box;
+  transform-origin: center bottom;
+}
+
+.avisa-docked-bob-fast {
+  animation: avisaDockedBob 3.6s ease-in-out infinite -0.9s;
+  transform-box: fill-box;
+  transform-origin: center bottom;
+}
+
+.avisa-beacon {
+  animation: avisaBeaconPulse 4.6s ease-in-out infinite;
+}
+
+@keyframes avisaCloudDrift {
+  0% {
+    transform: translateX(-10px);
+  }
+  100% {
+    transform: translateX(16px);
+  }
+}
+
+@keyframes avisaGullGlide {
+  0%,
+  100% {
+    transform: translate(0, 0);
+  }
+  50% {
+    transform: translate(8px, -5px);
+  }
+}
+
+@keyframes avisaBubbleRise {
+  0% {
+    top: 102%;
+    transform: translateX(0) scale(0.75);
+    opacity: 0;
+  }
+  8% {
+    opacity: var(--alpha, 0.42);
+  }
+  25% {
+    transform: translateX(var(--sway, 16px)) scale(0.9);
+  }
+  50% {
+    transform: translateX(calc(var(--sway, 16px) * -0.8)) scale(1.02);
+    opacity: var(--alpha, 0.42);
+  }
+  75% {
+    transform: translateX(calc(var(--sway, 16px) * 0.6)) scale(1.1);
+  }
+  92% {
+    opacity: calc(var(--alpha, 0.42) * 0.65);
+  }
+  100% {
+    top: -4%;
+    transform: translateX(0) scale(1.18);
+    opacity: 0;
+  }
+}
+
+.avisa-float-slow {
+  animation: avisaFloatSlow 6s ease-in-out infinite;
+}
+
+.avisa-wave-drift {
+  animation: avisaWaveDrift 8.2s ease-in-out infinite alternate;
+}
+
+.avisa-wave-reverse {
+  animation: avisaWaveReverse 6.4s ease-in-out infinite alternate;
+}
+
+.avisa-wave-front {
+  animation: avisaWaveFront 4.8s ease-in-out infinite alternate;
+}
+
+.avisa-cloud-drift {
+  animation: avisaCloudDrift 18s ease-in-out infinite alternate;
+}
+
+.avisa-gull-glide {
+  animation: avisaGullGlide 5.5s ease-in-out infinite;
+}
+
+.avisa-bubble {
+  position: absolute;
+  top: 102%;
+  border-radius: 9999px;
+  background: radial-gradient(
+    circle at 30% 26%,
+    rgba(255, 255, 255, 0.92) 0%,
+    rgba(185, 226, 245, 0.42) 38%,
+    rgba(22, 184, 179, 0.14) 76%,
+    rgba(226, 243, 252, 0.35) 100%
+  );
+  border: 1px solid rgba(226, 243, 252, 0.72);
+  box-shadow:
+    inset -2px -2px 6px rgba(11, 79, 138, 0.28),
+    0 0 10px rgba(185, 226, 245, 0.28);
+  pointer-events: none;
+  will-change: top, transform, opacity;
+  animation: avisaBubbleRise var(--dur, 18s) linear infinite;
+  animation-delay: var(--delay, 0s);
+}
+
+@keyframes avisaKelpSway {
+  0%,
+  100% {
+    transform: rotate(-3deg);
+  }
+  50% {
+    transform: rotate(3.5deg);
+  }
+}
+
+@keyframes avisaFishRight {
+  0% {
+    transform: translateX(-160px) translateY(0px);
+  }
+  25% {
+    transform: translateX(35vw) translateY(-10px);
+  }
+  50% {
+    transform: translateX(70vw) translateY(8px);
+  }
+  75% {
+    transform: translateX(95vw) translateY(-6px);
+  }
+  100% {
+    transform: translateX(118vw) translateY(0px);
+  }
+}
+
+@keyframes avisaFishLeft {
+  0% {
+    transform: translateX(118vw) translateY(0px);
+  }
+  30% {
+    transform: translateX(80vw) translateY(9px);
+  }
+  65% {
+    transform: translateX(35vw) translateY(-8px);
+  }
+  100% {
+    transform: translateX(-160px) translateY(0px);
+  }
+}
+
+.avisa-kelp-sway {
+  animation: avisaKelpSway 6.5s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center bottom;
+}
+
+.avisa-kelp-sway-alt {
+  animation: avisaKelpSway 8.2s ease-in-out -2.4s infinite;
+  transform-box: fill-box;
+  transform-origin: center bottom;
+}
+
+.avisa-fish-right {
+  animation: avisaFishRight 24s linear infinite;
+}
+
+.avisa-fish-right-slow {
+  animation: avisaFishRight 34s linear -12s infinite;
+}
+
+.avisa-fish-left {
+  animation: avisaFishLeft 28s linear -7s infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .avisa-float-slow,
+  .avisa-wave-drift,
+  .avisa-wave-reverse,
+  .avisa-wave-front,
+  .avisa-docked-bob,
+  .avisa-docked-bob-slow,
+  .avisa-docked-bob-fast,
+  .avisa-beacon,
+  .avisa-cloud-drift,
+  .avisa-gull-glide,
+  .avisa-bubble,
+  .avisa-kelp-sway,
+  .avisa-kelp-sway-alt,
+  .avisa-fish-right,
+  .avisa-fish-right-slow,
+  .avisa-fish-left {
+    animation: none !important;
+  }
 }

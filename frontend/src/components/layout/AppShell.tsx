@@ -1,19 +1,17 @@
 import {
   ClipboardList,
-  Fish,
   GitBranch,
   Handshake,
   LayoutDashboard,
   LogOut,
   Mic,
   Send,
-  Smartphone,
 } from "lucide-react";
-import { NavLink, Outlet, useNavigate } from "react-router";
+import { Link, NavLink, Outlet, useNavigate } from "react-router";
 import { useAuthStore } from "../../stores/auth.store";
 
 const PELELANG_NAV = [
-  { to: "/", label: "Papan Operasi", icon: LayoutDashboard, end: true },
+  { to: "/dashboard", label: "Papan Operasi", icon: LayoutDashboard, end: true },
   { to: "/intake", label: "Catat Tangkapan", icon: Mic, end: false },
   { to: "/allocations", label: "Rencana Alokasi", icon: GitBranch, end: false },
   { to: "/offers", label: "Daftar Penawaran", icon: Send, end: false },
@@ -27,23 +25,25 @@ export function AppShell() {
 
   const handleLogout = async () => {
     await signOut();
-    void navigate("/login", { replace: true });
+    void navigate("/", { replace: true });
   };
 
   if (user?.role === "mitra") {
     return (
       <div className="min-h-screen bg-slate-50">
-        <header className="sticky top-0 z-10 border-b border-slate-200 bg-white">
+        <header className="sticky top-0 z-10 border-b border-ocean-100 bg-white/95 backdrop-blur-sm">
           <div className="mx-auto flex max-w-lg items-center justify-between px-4 py-3">
-            <div className="flex items-center gap-2">
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-ocean-600 text-white">
-                <Smartphone className="h-4 w-4" />
-              </div>
+            <Link to="/" className="flex items-center gap-2.5">
+              <img
+                src="/assets/brand/favicon.svg"
+                alt="Logo Avisa"
+                className="h-8 w-8 rounded-lg shadow-sm"
+              />
               <div>
-                <p className="text-sm font-semibold leading-none text-slate-900">Avisa Mitra</p>
+                <p className="text-sm font-bold leading-none text-ocean-800">Avisa Mitra</p>
                 <p className="mt-0.5 text-xs text-slate-500">{user.name}</p>
               </div>
-            </div>
+            </Link>
             <button
               type="button"
               onClick={() => void handleLogout()}
@@ -63,16 +63,24 @@ export function AppShell() {
 
   return (
     <div className="flex min-h-screen bg-slate-50">
-      <aside className="hidden w-64 shrink-0 flex-col border-r border-slate-200 bg-white md:flex">
-        <div className="flex items-center gap-2.5 border-b border-slate-200 px-5 py-4">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-ocean-600 text-white">
-            <Fish className="h-5 w-5" />
-          </div>
+      <aside className="hidden w-64 shrink-0 flex-col border-r border-ocean-100 bg-white md:flex">
+        <Link
+          to="/"
+          className="flex items-center gap-2.5 border-b border-ocean-100 px-5 py-4 transition hover:bg-ocean-50/50"
+          title="Kembali ke beranda Avisa"
+        >
+          <img
+            src="/assets/brand/favicon.svg"
+            alt="Logo Avisa"
+            className="h-9 w-9 rounded-xl shadow-sm"
+          />
           <div>
-            <p className="text-base font-bold tracking-tight text-slate-900">Avisa</p>
-            <p className="text-xs text-slate-500">Alokasi TPI & Koperasi</p>
+            <p className="text-base font-black leading-none tracking-tight text-ocean-600">AVISA</p>
+            <p className="mt-0.5 text-[11px] font-semibold text-lagoon-teal">
+              Alokasi TPI &amp; Koperasi
+            </p>
           </div>
-        </div>
+        </Link>
         <nav className="flex-1 space-y-1 p-3">
           {PELELANG_NAV.map((item) => {
             const Icon = item.icon;
@@ -82,10 +90,10 @@ export function AppShell() {
                 to={item.to}
                 end={item.end}
                 className={({ isActive }) =>
-                  `flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition ${
+                  `flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium transition ${
                     isActive
-                      ? "bg-ocean-50 text-ocean-800"
-                      : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                      ? "bg-ocean-50 font-semibold text-ocean-600 ring-1 ring-ocean-200/70"
+                      : "text-slate-600 hover:bg-slate-100 hover:text-ocean-800"
                   }`
                 }
               >
@@ -110,12 +118,16 @@ export function AppShell() {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="border-b border-slate-200 bg-white px-4 py-3 md:hidden">
+        <header className="border-b border-ocean-100 bg-white px-4 py-3 md:hidden">
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Fish className="h-5 w-5 text-ocean-600" />
-              <span className="font-semibold text-slate-900">Avisa</span>
-            </div>
+            <Link to="/" className="flex items-center gap-2">
+              <img
+                src="/assets/brand/favicon.svg"
+                alt="Logo Avisa"
+                className="h-7 w-7 rounded-lg"
+              />
+              <span className="font-black tracking-tight text-ocean-600">AVISA</span>
+            </Link>
             <button
               type="button"
               onClick={() => void handleLogout()}

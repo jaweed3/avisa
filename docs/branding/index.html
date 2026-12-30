@@ -1,0 +1,1397 @@
+<!DOCTYPE html>
+<html lang="id" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Avisa — AI Agent Alokasi &amp; Distribusi TPI</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            skyTop: '#E2F3FC',
+            skyMid: '#B9E2F5',
+            oceanLight: '#1674B8',
+            oceanMid: '#0B4F8A',
+            oceanDeep: '#062C56',
+            oceanAbyss: '#041A36',
+            tealAccent: '#0D9B9E',
+            tealBright: '#16B8B3',
+            coralWarm: '#EA5D4A',
+            bioLeaf: '#57B956',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    :root {
+      --eb-sky-top: #E2F3FC;
+      --eb-sky-mid: #B9E2F5;
+      --eb-ocean-light: #1674B8;
+      --eb-ocean-mid: #0B4F8A;
+      --eb-ocean-deep: #062C56;
+      --eb-ocean-abyss: #041A36;
+      --eb-teal: #0D9B9E;
+      --eb-teal-bright: #16B8B3;
+      --eb-coral: #EA5D4A;
+      --eb-leaf: #57B956;
+      --nav-h: 4rem;
+    }
+
+    html {
+      scroll-padding-top: var(--nav-h);
+    }
+
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: var(--eb-ocean-abyss);
+      color: #F0F9FF;
+      overflow-x: hidden;
+    }
+
+    .sky-hero-bg {
+      background: linear-gradient(180deg, #E2F3FC 0%, #CAE8F8 64%, #A6D8F2 100%);
+    }
+
+    .ocean-main-bg {
+      background: linear-gradient(180deg, #1063A6 0%, #0B4F8A 22%, #073566 58%, #052347 85%, #041A36 100%);
+    }
+
+    /* === VIEWPORT-FITTED FLEXIBLE SCREEN SECTIONS === */
+    .screen-hero {
+      min-height: calc(100svh - var(--nav-h));
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    @media (min-width: 1024px) {
+      .screen-section {
+        min-height: calc(100svh - var(--nav-h));
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+      }
+    }
+
+    .fluid-h1 {
+      font-size: clamp(2.4rem, 4.4vw, 4.2rem);
+      line-height: 0.98;
+    }
+
+    .fluid-sub-h1 {
+      font-size: clamp(1.25rem, 2.2vw, 2rem);
+      line-height: 1.18;
+    }
+
+    /* === OCEAN & UI ANIMATIONS === */
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-8px); }
+    }
+
+    @keyframes waveDrift {
+      0% { transform: translateX(0px); }
+      100% { transform: translateX(-28px); }
+    }
+
+    @keyframes waveDriftReverse {
+      0% { transform: translateX(-16px); }
+      100% { transform: translateX(16px); }
+    }
+
+    @keyframes boatBob {
+      0%, 100% { transform: translate(1150px, 22px) rotate(-1.5deg); }
+      50% { transform: translate(1150px, 16px) rotate(2deg); }
+    }
+
+    @keyframes cloudDrift {
+      0% { transform: translateX(-12px); }
+      100% { transform: translateX(18px); }
+    }
+
+    @keyframes gullGlide {
+      0%, 100% { transform: translate(0, 0); }
+      50% { transform: translate(10px, -6px); }
+    }
+
+    @keyframes bubbleRise {
+      0% { transform: translateY(0) scale(0.75); opacity: 0; }
+      15% { opacity: 0.42; }
+      85% { opacity: 0.32; }
+      100% { transform: translateY(-340px) scale(1.15); opacity: 0; }
+    }
+
+    @keyframes shimmerSweep {
+      0% { transform: translateX(-120%) skewX(-18deg); }
+      100% { transform: translateX(220%) skewX(-18deg); }
+    }
+
+    .float-slow { animation: floatSlow 6s ease-in-out infinite; }
+    .wave-drift { animation: waveDrift 11s ease-in-out infinite alternate; }
+    .wave-drift-reverse { animation: waveDriftReverse 14s ease-in-out infinite alternate; }
+    .boat-bob { animation: boatBob 4.8s ease-in-out infinite; transform-origin: center; }
+    .cloud-drift { animation: cloudDrift 18s ease-in-out infinite alternate; }
+    .gull-glide { animation: gullGlide 5.5s ease-in-out infinite; }
+
+    .bubble-particle {
+      position: absolute;
+      bottom: -20px;
+      border-radius: 9999px;
+      background: radial-gradient(circle at 30% 30%, rgba(255, 255, 255, 0.8), rgba(125, 211, 252, 0.15));
+      border: 1px solid rgba(186, 230, 253, 0.35);
+      pointer-events: none;
+      animation: bubbleRise var(--dur, 10s) linear infinite;
+      animation-delay: var(--delay, 0s);
+    }
+
+    .reveal {
+      opacity: 0;
+      transform: translateY(20px);
+      transition: opacity 0.6s cubic-bezier(0.22, 1, 0.36, 1), transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .reveal.is-visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .reveal-delay-1 { transition-delay: 80ms; }
+    .reveal-delay-2 { transition-delay: 160ms; }
+
+    .glass-card {
+      background: linear-gradient(160deg, rgba(14, 77, 134, 0.76) 0%, rgba(6, 40, 79, 0.92) 100%);
+      border: 1px solid rgba(125, 211, 252, 0.22);
+      box-shadow: 0 18px 40px -15px rgba(2, 16, 36, 0.65);
+      transition: transform 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
+    }
+
+    .glass-card:hover {
+      border-color: rgba(45, 212, 191, 0.52);
+      transform: translateY(-3px);
+      box-shadow: 0 22px 44px -14px rgba(2, 16, 36, 0.8), 0 0 22px -6px rgba(22, 184, 179, 0.24);
+    }
+
+    .glass-card .card-img-zoom {
+      transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .glass-card:hover .card-img-zoom {
+      transform: scale(1.05);
+    }
+
+    .btn-shimmer {
+      position: relative;
+      overflow: hidden;
+    }
+
+    .btn-shimmer::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      width: 45%;
+      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.28), transparent);
+      transform: translateX(-120%) skewX(-18deg);
+      pointer-events: none;
+    }
+
+    .btn-shimmer:hover::after {
+      animation: shimmerSweep 0.85s ease-out;
+    }
+
+    .stat-badge {
+      background: linear-gradient(135deg, rgba(23, 122, 192, 0.92) 0%, rgba(11, 79, 138, 0.94) 100%);
+      border: 2px solid rgba(186, 230, 253, 0.55);
+      box-shadow: 0 12px 28px -8px rgba(3, 24, 52, 0.6);
+      transition: transform 0.25s ease, border-color 0.25s ease;
+    }
+
+    .stat-badge:hover {
+      transform: translateX(5px);
+      border-color: rgba(125, 211, 252, 0.9);
+    }
+
+    .stat-badge.active-stat {
+      border-color: #2DD4BF;
+      box-shadow: 0 0 0 4px rgba(45, 212, 191, 0.24), 0 14px 32px -8px rgba(3, 24, 52, 0.72);
+    }
+
+    .dot-nav-btn.active-dot {
+      background-color: #2DD4BF;
+      transform: scale(1.35);
+      box-shadow: 0 0 0 4px rgba(45, 212, 191, 0.25);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .float-slow, .wave-drift, .wave-drift-reverse, .boat-bob, .cloud-drift, .gull-glide, .bubble-particle {
+        animation: none !important;
+      }
+      .reveal { opacity: 1 !important; transform: none !important; transition: none !important; }
+    }
+  </style>
+  <link rel="icon" type="image/svg+xml" href="assets/brand/favicon.svg" />
+  <link rel="stylesheet" href="assets/brand/avisa-tokens.css" />
+</head>
+<body class="antialiased selection:bg-teal-400 selection:text-slate-950">
+
+  <!-- STICKY NAVIGATION -->
+  <header class="sticky top-0 z-40 backdrop-blur-md bg-[#E2F3FC]/95 border-b border-sky-200/80 h-16">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-full flex items-center justify-between gap-3">
+      <a href="#hero" id="nav-brand-home" class="flex items-center gap-2.5 group shrink-0">
+        <span class="w-9 h-9 rounded-xl bg-gradient-to-br from-[#0B4F8A] to-[#0D9B9E] flex items-center justify-center shadow-sm group-hover:scale-105 transition-transform">
+          <svg class="w-6 h-6" viewBox="0 0 40 40" fill="none" aria-hidden="true">
+            <path d="M7 22C11.5 14.5 21 13 29 19.5C23.5 25.5 14 27 7 22Z" fill="#E2F3FC"/>
+            <path d="M29 19.5L34 15V24L29 19.5Z" fill="#B9E2F5"/>
+            <path d="M6 29C11 26.5 16 26.5 21 29C26 31.5 31 31.5 35 29" stroke="#16B8B3" stroke-width="2.5" stroke-linecap="round"/>
+            <circle cx="29" cy="11" r="6" fill="#57B956"/>
+            <path d="M26.5 11L28.2 12.7L31.7 9.2" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </span>
+        <div>
+          <span class="font-black tracking-tight text-[#084B87] text-lg leading-none block">AVISA</span>
+          <span class="text-[10px] font-bold text-[#0D9B9E] tracking-wide uppercase block">TPI Allocation Agent</span>
+        </div>
+      </a>
+
+      <!-- View Switcher Tabs -->
+      <div class="hidden md:inline-flex items-center rounded-full bg-white/85 p-1 border border-sky-200 shadow-sm" role="tablist" aria-label="Mode Tampilan">
+        <button type="button" data-view="landing" class="view-tab px-4 py-1.5 rounded-full text-xs font-bold bg-[#0B4F8A] text-white transition-all">Landing Page</button>
+        <button type="button" data-view="brand" class="view-tab px-4 py-1.5 rounded-full text-xs font-bold text-[#0B4F8A] hover:bg-sky-100 transition-all">Brand Kit</button>
+        <button type="button" data-view="studio" class="view-tab px-4 py-1.5 rounded-full text-xs font-bold text-[#0B4F8A] hover:bg-sky-100 transition-all">Poster &amp; Thumbnail</button>
+      </div>
+
+      <!-- Right CTA -->
+      <div class="flex items-center gap-2">
+        <a href="#simulator" id="nav-sim-cta" class="hidden sm:inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#0D9B9E] hover:bg-[#0A8487] text-white text-xs font-bold tracking-wide shadow-sm transition-all btn-shimmer">
+          <i data-lucide="shield-check" class="w-3.5 h-3.5"></i>
+          <span>Coba Approval Gate</span>
+        </a>
+        <button type="button" id="mobile-menu-btn" class="md:hidden p-2 rounded-lg text-[#0B4F8A] hover:bg-sky-200/60" aria-label="Menu">
+          <i data-lucide="menu" class="w-5 h-5"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- Mobile Menu -->
+    <div id="mobile-menu" class="hidden md:hidden bg-[#E2F3FC] border-t border-sky-200 px-4 py-3 space-y-2 shadow-lg">
+      <div class="grid grid-cols-3 gap-1.5">
+        <button type="button" data-view="landing" class="view-tab-mobile py-2 rounded-xl text-xs font-bold bg-[#0B4F8A] text-white">Landing</button>
+        <button type="button" data-view="brand" class="view-tab-mobile py-2 rounded-xl text-xs font-bold bg-white/80 text-[#0B4F8A]">Brand Kit</button>
+        <button type="button" data-view="studio" class="view-tab-mobile py-2 rounded-xl text-xs font-bold bg-white/80 text-[#0B4F8A]">Poster 4:5</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- FLOATING SCREEN-BY-SCREEN QUICK JUMP DOTS (Desktop Only) -->
+  <nav id="section-dots" class="hidden xl:flex fixed right-5 top-1/2 -translate-y-1/2 z-30 flex-col gap-3 bg-[#041A36]/55 backdrop-blur-md px-2.5 py-3.5 rounded-full border border-sky-300/25 shadow-lg" aria-label="Navigasi Layar">
+    <a href="#hero" data-sec="hero" class="dot-nav-btn active-dot w-2.5 h-2.5 rounded-full bg-sky-200/60 hover:bg-white transition-all" title="01 · Beranda"></a>
+    <a href="#ringkasan" data-sec="ringkasan" class="dot-nav-btn w-2.5 h-2.5 rounded-full bg-sky-200/60 hover:bg-white transition-all" title="02 · Approval Gate"></a>
+    <a href="#pilar" data-sec="pilar" class="dot-nav-btn w-2.5 h-2.5 rounded-full bg-sky-200/60 hover:bg-white transition-all" title="03 · 4 Pilar Loop"></a>
+    <a href="#simulator" data-sec="simulator" class="dot-nav-btn w-2.5 h-2.5 rounded-full bg-sky-200/60 hover:bg-white transition-all" title="04 · Simulasi Pelelang"></a>
+    <a href="#pengguna" data-sec="pengguna" class="dot-nav-btn w-2.5 h-2.5 rounded-full bg-sky-200/60 hover:bg-white transition-all" title="05 · Pengguna & Aset"></a>
+  </nav>
+
+  <!-- ========================================================= -->
+  <!-- VIEW 1: AVISA LANDING PAGE (1-SCREEN VIEWPORT FITTED)     -->
+  <!-- ========================================================= -->
+  <div id="view-landing">
+
+    <!-- LAYAR 1: FULL-VIEWPORT HERO (PAS 1 LAYAR!) -->
+    <section id="hero" class="sky-hero-bg screen-hero relative overflow-hidden">
+      <!-- Animated Sky Clouds & Seagulls -->
+      <svg class="absolute inset-x-0 top-4 w-full h-44 pointer-events-none opacity-85" viewBox="0 0 1200 200" fill="none" preserveAspectRatio="xMidYMin slice">
+        <g class="cloud-drift">
+          <path d="M80 90 C95 65 135 65 150 85 C170 72 205 82 210 105 L65 105 C62 96 68 90 80 90Z" fill="#FFFFFF" fill-opacity="0.78" />
+          <path d="M920 75 C940 48 985 48 1005 70 C1030 58 1068 68 1074 92 L900 92 C898 82 908 75 920 75Z" fill="#FFFFFF" fill-opacity="0.78" />
+          <path d="M560 50 C575 34 605 34 618 48 C634 40 660 48 664 64 L548 64 C547 56 552 50 560 50Z" fill="#FFFFFF" fill-opacity="0.6" />
+        </g>
+        <g class="gull-glide">
+          <path d="M780 98 Q787 90 794 98 Q801 90 808 98" stroke="#1E6B9E" stroke-width="2" stroke-linecap="round" fill="none" opacity="0.65" />
+          <path d="M825 112 Q830 106 835 112 Q840 106 845 112" stroke="#1E6B9E" stroke-width="1.8" stroke-linecap="round" fill="none" opacity="0.55" />
+        </g>
+      </svg>
+
+      <!-- Main Hero Content Centered Vertically in Viewport -->
+      <div class="flex-1 flex items-center relative z-10 py-8 lg:py-6">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full">
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
+            <!-- Left Copy -->
+            <div class="lg:col-span-6 reveal is-visible">
+              <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-white/85 border border-sky-300/80 text-[#0B4F8A] text-xs font-bold uppercase tracking-wider mb-4 shadow-sm">
+                <span class="w-2 h-2 rounded-full bg-[#0D9B9E] animate-pulse"></span>
+                <span>Operasional TPI 05:30 WIB · AI Agent + Approval Gate</span>
+              </div>
+              <h1 class="font-black tracking-tight text-[#084B87] fluid-h1">AVISA</h1>
+              <p class="mt-2 font-extrabold tracking-tight text-[#0B5CA3] fluid-sub-h1">
+                Alokasi Tangkapan Cepat, Kendali Tetap di Pelelang.
+              </p>
+              <p class="mt-3.5 text-sm sm:text-base text-[#0B3B66] leading-relaxed font-medium max-w-xl">
+                Ikan pelagis cepat turun mutu jika alokasi masih lambat dan manual. Cukup input batch sekali lewat ketik atau suara—<strong>Avisa</strong> menyusun alokasi, mengirim penawaran ke mitra, nego dalam batas izin, mengunci deal anti stok dobel, hingga mengalihkan jatah otomatis saat mitra kedaluwarsa.
+              </p>
+              <div class="mt-5 flex flex-wrap items-center gap-3">
+                <a href="#simulator" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#0B4F8A] hover:bg-[#083B68] text-white text-xs sm:text-sm font-extrabold transition-all shadow-md btn-shimmer">
+                  <span>Simulasikan Batch</span>
+                  <i data-lucide="arrow-down" class="w-4 h-4"></i>
+                </a>
+                <button type="button" id="hero-open-brand" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#0D9B9E] hover:bg-[#0A8487] text-white text-xs sm:text-sm font-extrabold transition-all shadow-md btn-shimmer">
+                  <i data-lucide="palette" class="w-4 h-4"></i>
+                  <span>Lihat Brand Kit</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Right Hero Visual (Complete TPI Card Inside Screen 1) -->
+            <div class="lg:col-span-6 reveal is-visible reveal-delay-1">
+              <div class="relative float-slow">
+                <div class="rounded-3xl overflow-hidden border-2 border-white shadow-2xl bg-[#062C56]">
+                  <img
+                    src="assets/images/hero-tpi-pagi-16x9.jpg"
+                    alt="Ilustrasi Dermaga TPI Pagi Hari Avisa"
+                    class="w-full h-56 sm:h-72 lg:h-[310px] object-cover"
+                  />
+                  <div class="px-4 py-3 bg-[#041D3D]/95 border-t border-sky-300/25 flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex items-center gap-2.5">
+                      <span class="w-8 h-8 rounded-lg bg-[#0D9B9E]/25 border border-teal-300/35 flex items-center justify-center text-teal-300 shrink-0">
+                        <i data-lucide="mic" class="w-4 h-4"></i>
+                      </span>
+                      <div>
+                        <div class="text-[10px] font-bold text-sky-300 uppercase tracking-wider">Batch #TPI-04 · Input Suara</div>
+                        <div class="text-xs sm:text-sm font-extrabold text-white">120 kg Tongkol A · 45 kg Cakalang B</div>
+                      </div>
+                    </div>
+                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-400/20 border border-amber-300/40 text-amber-200 text-xs font-mono font-bold">
+                      <i data-lucide="clock" class="w-3.5 h-3.5"></i>
+                      <span id="hero-countdown">01:42:18</span>
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom Horizon Waves + Compact Key Metrics Strip Anchored Cleanly Inside Screen 1 -->
+      <div class="relative z-10 w-full">
+        <svg class="w-full h-16 sm:h-20 block pointer-events-none" viewBox="0 0 1440 120" fill="none" preserveAspectRatio="none">
+          <g class="boat-bob" transform="translate(1150, 22)">
+            <polygon points="28,0 28,44 6,44" fill="#1C7CC2" />
+            <polygon points="32,8 32,44 50,44" fill="#0E5B9A" />
+            <path d="M2,48 L56,48 L48,56 L8,56 Z" fill="#073566" />
+          </g>
+          <g transform="translate(1310, 28)">
+            <path d="M16,54 Q30,36 50,42 L58,60 L10,60 Z" fill="#1D6B68" opacity="0.85" />
+            <rect x="29" y="16" width="7" height="26" rx="1" fill="#E0F2FE" />
+            <rect x="28" y="12" width="9" height="4" fill="#0B4F8A" />
+            <polygon points="32.5,7 27,12 38,12" fill="#EA5D4A" />
+          </g>
+          <path class="wave-drift" d="M-30 68 C180 42 340 88 540 64 C740 40 920 88 1120 60 C1260 44 1360 62 1480 54 L1480 120 L-30 120 Z" fill="#2A8FD1" fill-opacity="0.72" />
+          <path class="wave-drift-reverse" d="M-30 82 C220 104 420 58 680 80 C920 102 1140 60 1480 84 L1480 120 L-30 120 Z" fill="#1674B8" />
+          <path d="M0 94 C260 76 520 112 820 90 C1060 72 1280 104 1440 90 L1440 120 L0 120 Z" fill="#1063A6" />
+        </svg>
+
+        <!-- Ocean Highlight Bar inside Screen 1 -->
+        <div class="bg-[#1063A6] border-t border-sky-300/15 py-3.5">
+          <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs sm:text-sm">
+            <div class="flex items-center gap-3 bg-[#0B4F8A]/75 border border-sky-300/25 rounded-2xl px-4 py-2.5">
+              <span class="w-8 h-8 rounded-full bg-[#1674B8] flex items-center justify-center text-white shrink-0"><i data-lucide="git-branch" class="w-4 h-4"></i></span>
+              <div><strong class="text-white block leading-tight">4 Pilar Loop</strong><span class="text-sky-200 text-[11px]">Distribute · Communicate · Lock · Adapt</span></div>
+            </div>
+            <div class="flex items-center gap-3 bg-[#0B4F8A]/75 border border-teal-300/35 rounded-2xl px-4 py-2.5">
+              <span class="w-8 h-8 rounded-full bg-[#0D9B9E] flex items-center justify-center text-white shrink-0"><i data-lucide="lock" class="w-4 h-4"></i></span>
+              <div><strong class="text-white block leading-tight">0% Stok Dobel</strong><span class="text-sky-200 text-[11px]">Kunci deal atomik + laporan akhir hari</span></div>
+            </div>
+            <div class="flex items-center gap-3 bg-[#0B4F8A]/75 border border-sky-300/25 rounded-2xl px-4 py-2.5">
+              <span class="w-8 h-8 rounded-full bg-[#57B956] flex items-center justify-center text-white shrink-0"><i data-lucide="shield-check" class="w-4 h-4"></i></span>
+              <div><strong class="text-white block leading-tight">100% Approval Gate</strong><span class="text-sky-200 text-[11px]">Harga &amp; izin tetap di tangan pelelang</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- MAIN DEEP OCEAN CONTENT -->
+    <main class="ocean-main-bg relative overflow-hidden">
+      <!-- Ambient Underwater Rising Bubbles -->
+      <div class="absolute inset-0 pointer-events-none overflow-hidden" aria-hidden="true">
+        <span class="bubble-particle" style="left: 8%; width: 10px; height: 10px; --dur: 11s; --delay: 0s;"></span>
+        <span class="bubble-particle" style="left: 22%; width: 7px; height: 7px; --dur: 9s; --delay: 2.5s;"></span>
+        <span class="bubble-particle" style="left: 44%; width: 12px; height: 12px; --dur: 13s; --delay: 1s;"></span>
+        <span class="bubble-particle" style="left: 68%; width: 9px; height: 9px; --dur: 10s; --delay: 3.5s;"></span>
+        <span class="bubble-particle" style="left: 88%; width: 13px; height: 13px; --dur: 14s; --delay: 1.8s;"></span>
+      </div>
+
+      <!-- LAYAR 2: CORE POSITIONING & APPROVAL GATE (PAS 1 LAYAR) -->
+      <section id="ringkasan" class="screen-section py-12 lg:py-8 relative z-10">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full">
+          <div class="text-center mb-7 reveal">
+            <span class="inline-block px-5 py-1.5 rounded-full bg-[#042347] border border-sky-400/30 text-teal-300 text-xs font-extrabold uppercase tracking-wider">
+              Kenapa Avisa Berbeda
+            </span>
+            <h2 class="mt-2.5 text-2xl sm:text-3xl lg:text-4xl font-black text-white tracking-tight">
+              AI Sigap di Dermaga, Kendali Penuh di Approval Gate
+            </h2>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+            <!-- Left: 3 Interactive Circular Stat Pills -->
+            <div class="lg:col-span-4 space-y-3.5 reveal">
+              <button type="button" data-stat="loop" class="stat-trigger w-full text-left flex items-center gap-3.5 p-3 rounded-full stat-badge active-stat cursor-pointer">
+                <span class="w-12 h-12 shrink-0 rounded-full bg-[#093E73] border-2 border-sky-200/80 flex items-center justify-center text-sky-200">
+                  <i data-lucide="git-branch" class="w-6 h-6"></i>
+                </span>
+                <div class="pr-2">
+                  <div class="text-xl font-black text-white leading-none">4 Pilar Loop</div>
+                  <p class="text-xs text-sky-100/95 mt-0.5">Distribute → Communicate → Lock → Adapt</p>
+                </div>
+              </button>
+
+              <button type="button" data-stat="double" class="stat-trigger w-full text-left flex items-center gap-3.5 p-3 rounded-full stat-badge cursor-pointer">
+                <span class="w-12 h-12 shrink-0 rounded-full bg-[#093E73] border-2 border-sky-200/80 flex items-center justify-center text-sky-200">
+                  <i data-lucide="lock" class="w-6 h-6"></i>
+                </span>
+                <div class="pr-2">
+                  <div class="text-xl font-black text-white leading-none">0% Stok Dobel</div>
+                  <p class="text-xs text-sky-100/95 mt-0.5">Kuota batch langsung terkunci saat deal</p>
+                </div>
+              </button>
+
+              <button type="button" data-stat="gate" class="stat-trigger w-full text-left flex items-center gap-3.5 p-3 rounded-full stat-badge cursor-pointer">
+                <span class="w-12 h-12 shrink-0 rounded-full bg-[#093E73] border-2 border-sky-200/80 flex items-center justify-center text-sky-200">
+                  <i data-lucide="shield-check" class="w-6 h-6"></i>
+                </span>
+                <div class="pr-2">
+                  <div class="text-xl font-black text-white leading-none">100% Terkendali</div>
+                  <p class="text-xs text-sky-100/95 mt-0.5">Batas nego &amp; izin di tangan pelelang</p>
+                </div>
+              </button>
+
+              <div class="rounded-2xl bg-[#062C56]/85 border border-sky-300/20 px-4 py-3 text-xs text-sky-100/90 leading-relaxed">
+                <span class="font-bold text-teal-300">Fokus Avisa:</span>
+                <span id="stat-insight-text">Bukan marketplace umum, bukan GPS melaut, dan bukan logistik truk—Avisa murni mempercepat alokasi &amp; kunci deal di dermaga TPI.</span>
+              </div>
+            </div>
+
+            <!-- Center: Approval Gate Spot Illustration -->
+            <div class="lg:col-span-4 reveal reveal-delay-1">
+              <div class="rounded-3xl overflow-hidden border-2 border-sky-300/35 shadow-2xl bg-[#062C56]">
+                <img
+                  src="assets/images/spot-approval-gate.jpg"
+                  alt="Ilustrasi Approval Gate dan Timer Kesegaran Avisa"
+                  class="w-full h-64 sm:h-72 object-cover"
+                />
+              </div>
+            </div>
+
+            <!-- Right: Signature Teal Innovation Card -->
+            <div class="lg:col-span-4 reveal reveal-delay-2">
+              <div class="rounded-3xl bg-gradient-to-br from-[#0FA3A8] to-[#0B8388] p-6 shadow-2xl border border-teal-200/30 relative overflow-hidden">
+                <div class="absolute -right-8 -top-8 w-28 h-28 rounded-full bg-white/10 pointer-events-none"></div>
+                <div class="w-11 h-11 rounded-2xl bg-white/20 flex items-center justify-center text-white mb-3.5">
+                  <i data-lucide="shield-check" class="w-6 h-6"></i>
+                </div>
+                <h3 class="text-lg font-extrabold text-white tracking-tight mb-2">Approval Gate: AI Tidak Jalan Liar</h3>
+                <p class="text-sm text-teal-50 leading-relaxed font-medium">
+                  Agent menyusun rencana alokasi dan melayani nego mitra dengan cepat, tetapi angka kuota, batas harga minimum, dan persetujuan akhir selalu dikunci oleh pelelang.
+                </p>
+                <div class="mt-4 pt-3.5 border-t border-white/20 flex items-center justify-between text-xs font-semibold text-teal-50">
+                  <span>Human-in-the-Loop</span>
+                  <span class="px-2.5 py-1 rounded-full bg-white/20">Jejak Keputusan Jelas</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- LAYAR 3: 4 PILAR ALUR OPERASIONAL (PAS 1 LAYAR — COMPACT 2x2 GRID) -->
+      <section id="pilar" class="screen-section py-12 lg:py-8 relative z-10">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full">
+          <div class="text-center mb-6 reveal">
+            <div class="inline-block px-6 sm:px-9 py-2.5 rounded-2xl bg-[#042347] border border-sky-400/30 shadow-lg">
+              <h2 class="text-base sm:text-xl font-black tracking-wide text-white uppercase">
+                4 PILAR ALUR OPERASIONAL AVISA
+              </h2>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <!-- 01 DISTRIBUTE -->
+            <article class="glass-card rounded-2xl overflow-hidden grid grid-cols-1 sm:grid-cols-12 items-stretch reveal">
+              <div class="sm:col-span-5 bg-[#083B6B] overflow-hidden min-h-[150px]">
+                <img src="assets/images/hero-tpi-pagi-16x9.jpg" alt="Distribute TPI" class="w-full h-full object-cover card-img-zoom" />
+              </div>
+              <div class="sm:col-span-7 p-4 flex flex-col justify-between">
+                <div>
+                  <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-[#1674B8] text-white text-[11px] font-extrabold uppercase">
+                    <i data-lucide="git-branch" class="w-3.5 h-3.5"></i> 01 · DISTRIBUTE
+                  </span>
+                  <h3 class="mt-2 text-sm font-extrabold text-white">Input Batch 1× (Ketik / Suara)</h3>
+                  <p class="mt-1 text-xs text-sky-100/90 leading-relaxed">
+                    Input batch pagi sekali (mis. 120 kg tongkol A, 45 kg cakalang B). Avisa langsung memetakan jatah Grade A ke Resto/Pasar dan Grade B ke Pengolah.
+                  </p>
+                </div>
+                <div class="mt-3 text-[11px] font-bold text-teal-300">Pemetaan Cepat Grade A &amp; B</div>
+              </div>
+            </article>
+
+            <!-- 02 COMMUNICATE -->
+            <article class="glass-card rounded-2xl overflow-hidden grid grid-cols-1 sm:grid-cols-12 items-stretch reveal reveal-delay-1">
+              <div class="sm:col-span-5 bg-[#073B6E] overflow-hidden min-h-[150px]">
+                <img src="assets/images/pelagic-fish-school-16x9.jpg" alt="Ikan Pelagis" class="w-full h-full object-cover card-img-zoom" />
+              </div>
+              <div class="sm:col-span-7 p-4 flex flex-col justify-between">
+                <div>
+                  <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-[#1674B8] text-white text-[11px] font-extrabold uppercase">
+                    <i data-lucide="message-square-more" class="w-3.5 h-3.5"></i> 02 · COMMUNICATE
+                  </span>
+                  <h3 class="mt-2 text-sm font-extrabold text-white">Tawar &amp; Nego Dalam Batas Izin</h3>
+                  <p class="mt-1 text-xs text-sky-100/90 leading-relaxed">
+                    Setelah lolos Approval Gate, penawaran dikirim serentak ke ponsel mitra. Mitra bisa terima, tolak, atau nego hanya dalam batas harga pelelang.
+                  </p>
+                </div>
+                <div class="mt-3 text-[11px] font-bold text-amber-300">Resto · Pasar · Pengolah</div>
+              </div>
+            </article>
+
+            <!-- 03 LOCK DEAL -->
+            <article class="glass-card rounded-2xl overflow-hidden grid grid-cols-1 sm:grid-cols-12 items-stretch reveal">
+              <div class="sm:col-span-5 bg-[#062C56] overflow-hidden min-h-[150px]">
+                <img src="assets/images/spot-approval-gate.jpg" alt="Approval Gate Lock Deal" class="w-full h-full object-cover card-img-zoom" />
+              </div>
+              <div class="sm:col-span-7 p-4 flex flex-col justify-between">
+                <div>
+                  <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-[#1674B8] text-white text-[11px] font-extrabold uppercase">
+                    <i data-lucide="shield-check" class="w-3.5 h-3.5"></i> 03 · LOCK DEAL
+                  </span>
+                  <h3 class="mt-2 text-sm font-extrabold text-white">Kunci Deal Anti Stok Dobel</h3>
+                  <p class="mt-1 text-xs text-sky-100/90 leading-relaxed">
+                    Begitu mitra menyetujui, kuota batch terkunci atomik—nol risiko terjual ganda dan langsung terekam otomatis di laporan akhir hari TPI.
+                  </p>
+                </div>
+                <div class="mt-3 text-[11px] font-bold text-emerald-300">Deal Terverifikasi · 0 Stok Dobel</div>
+              </div>
+            </article>
+
+            <!-- 04 ADAPT -->
+            <article class="glass-card rounded-2xl overflow-hidden grid grid-cols-1 sm:grid-cols-12 items-stretch reveal reveal-delay-1">
+              <div class="sm:col-span-5 bg-[#083B6B] overflow-hidden min-h-[150px]">
+                <img src="assets/images/spot-empty-state-pier.jpg" alt="Empty State Dermaga" class="w-full h-full object-cover card-img-zoom" />
+              </div>
+              <div class="sm:col-span-7 p-4 flex flex-col justify-between">
+                <div>
+                  <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-[#1674B8] text-white text-[11px] font-extrabold uppercase">
+                    <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> 04 · ADAPT
+                  </span>
+                  <h3 class="mt-2 text-sm font-extrabold text-white">Alihkan Saat Kedaluwarsa</h3>
+                  <p class="mt-1 text-xs text-sky-100/90 leading-relaxed">
+                    Jika mitra diam melewati batas waktu atau mutu mulai turun, Avisa segera mengusulkan pengalihan ke mitra cadangan atau pengolah pindang/abon/sambal.
+                  </p>
+                </div>
+                <div class="mt-3 text-[11px] font-bold text-rose-300">Realokasi Cepat · Jaga Mutu</div>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- LAYAR 4: SIMULATOR PAPAN PELELANG (PAS 1 LAYAR) -->
+      <section id="simulator" class="screen-section py-12 lg:py-8 relative z-10">
+        <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 w-full reveal">
+          <div class="text-center mb-5">
+            <span class="inline-block px-4 py-1 rounded-full bg-[#042347] border border-teal-400/35 text-teal-300 text-xs font-extrabold uppercase tracking-wider">
+              Uji Coba Interaktif
+            </span>
+            <h2 class="mt-2 text-2xl sm:text-3xl font-black text-white">Simulasi Papan Pelelang &amp; Approval Gate</h2>
+          </div>
+
+          <div class="rounded-3xl bg-[#052447]/95 border border-sky-300/30 shadow-2xl overflow-hidden">
+            <div class="px-5 py-3.5 bg-gradient-to-r from-[#0B4F8A] to-[#0D9B9E] flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2 text-white">
+                <i data-lucide="shield-check" class="w-5 h-5"></i>
+                <h3 class="text-sm sm:text-base font-extrabold">Papan Kendali · Batch #TPI-04</h3>
+              </div>
+              <span id="sim-status-pill" class="px-3 py-1 rounded-full text-[11px] font-bold bg-amber-400/20 text-amber-100 border border-amber-300/45">
+                Menunggu Approval Gate
+              </span>
+            </div>
+
+            <div class="px-5 py-3 bg-[#041D3D] border-b border-sky-300/15 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div class="text-sky-200">Input Pelelang: <strong class="text-white">“120 kg Tongkol Grade A, 45 kg Cakalang Grade B”</strong></div>
+              <span id="sim-stock-label" class="font-bold text-teal-300">Sisa belum terkunci: 165 kg</span>
+            </div>
+
+            <div class="p-5 space-y-2.5" id="sim-rows"></div>
+
+            <div class="px-5 py-3.5 bg-[#041A36] border-t border-sky-300/15 flex flex-wrap items-center justify-between gap-3">
+              <p class="text-xs text-sky-200/90" id="sim-log">Periksa batas harga &amp; jatah di atas sebelum memberi izin kirim.</p>
+              <div class="flex flex-wrap items-center gap-2">
+                <button type="button" id="sim-expire-btn" class="hidden px-3.5 py-2 rounded-full bg-rose-500/20 hover:bg-rose-500/30 text-rose-200 border border-rose-400/40 text-xs font-bold transition-all">
+                  Simulasi Mitra Diam (Adapt)
+                </button>
+                <button type="button" id="sim-primary-btn" class="px-4 py-2 rounded-full bg-[#0D9B9E] hover:bg-[#14B5B8] text-white text-xs font-extrabold shadow-sm transition-all btn-shimmer">
+                  Setujui &amp; Kirim Penawaran
+                </button>
+                <button type="button" id="sim-reset-btn" class="p-2 rounded-full bg-sky-900/70 hover:bg-sky-800 text-sky-100 border border-sky-400/25" title="Reset Simulasi" aria-label="Reset Simulasi">
+                  <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- LAYAR 5: PENGGUNA & CTA PENUTUP (PAS 1 LAYAR) -->
+      <section id="pengguna" class="screen-section pt-10 pb-24 relative overflow-hidden z-10">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 w-full space-y-6">
+          <div class="text-center reveal">
+            <h2 class="text-2xl sm:text-3xl font-black text-white">Dibangun untuk Alur Nyata Dermaga</h2>
+            <p class="mt-1.5 text-xs sm:text-sm text-sky-200/90">Dua pengalaman berbeda untuk Pelelang di papan desktop dan Mitra di ponsel.</p>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-5 reveal">
+            <div class="glass-card rounded-2xl p-6">
+              <span class="px-3 py-1 rounded-full bg-[#1674B8] text-white text-[11px] font-extrabold uppercase">Desktop Board</span>
+              <h3 class="mt-3 text-lg font-extrabold text-white">Pelelang / Koperasi TPI</h3>
+              <p class="mt-2 text-xs sm:text-sm text-sky-100/90 leading-relaxed">
+                Atur batch masuk via ketik/suara, koreksi pembacaan, setujui rencana alokasi di Approval Gate, dan pantau jejak keputusan agent sampai laporan akhir hari.
+              </p>
+            </div>
+            <div class="glass-card rounded-2xl p-6">
+              <span class="px-3 py-1 rounded-full bg-[#0D9B9E] text-white text-[11px] font-extrabold uppercase">Mobile-First</span>
+              <h3 class="mt-3 text-lg font-extrabold text-white">Mitra Pembeli (Resto · Pasar · Pengolah)</h3>
+              <p class="mt-2 text-xs sm:text-sm text-sky-100/90 leading-relaxed">
+                Resto dan Pasar menyerap Grade A segar, sementara Pengolah (pindang/abon/sambal) menyerap Grade B atau alihan cepat—cukup terima, tolak, atau nego dari ponsel.
+              </p>
+            </div>
+          </div>
+
+          <div class="rounded-3xl bg-gradient-to-br from-[#0A4177]/90 to-[#052447]/95 border border-sky-300/25 p-6 sm:p-8 shadow-2xl flex flex-col md:flex-row items-center justify-between gap-5 reveal">
+            <div>
+              <h3 class="text-xl sm:text-2xl font-black text-white">Siap Pakai untuk Presentasi, Proposal &amp; Poster 4:5</h3>
+              <p class="mt-1.5 text-xs sm:text-sm text-sky-100/90 max-w-xl">
+                Buka Brand Kit untuk salin warna resmi &amp; logo SVG Avisa, atau gunakan Studio untuk ekspor PNG Poster 4:5 (1080×1350) dan Thumbnail Video 16:9 (1280×720).
+              </p>
+            </div>
+            <div class="flex flex-wrap gap-3 shrink-0">
+              <button type="button" id="cta-open-brand" class="px-5 py-2.5 rounded-full bg-white/15 hover:bg-white/25 text-white text-xs sm:text-sm font-bold transition-all">Buka Brand Kit</button>
+              <button type="button" id="cta-open-studio" class="px-5 py-2.5 rounded-full bg-gradient-to-r from-[#12B2AE] to-[#0D9598] hover:from-[#16C5C0] hover:to-[#0FA3A8] text-white text-xs sm:text-sm font-extrabold shadow-lg btn-shimmer">Studio Poster 4:5</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Underwater Kelp & Coral Silhouette Footer Decoration -->
+        <svg class="absolute inset-x-0 bottom-0 w-full h-24 pointer-events-none opacity-65" viewBox="0 0 1440 120" fill="none" preserveAspectRatio="none">
+          <path d="M0 120 L0 70 Q20 40 35 72 Q52 30 68 78 Q88 50 105 90 L130 120 Z" fill="#07315E" />
+          <path d="M110 120 Q125 65 142 88 Q158 55 175 92 L195 120 Z" fill="#0B4A82" opacity="0.7" />
+          <path d="M1260 120 Q1278 60 1295 85 Q1315 35 1335 78 Q1360 45 1385 75 Q1410 38 1440 70 L1440 120 Z" fill="#07315E" />
+          <path d="M1160 120 Q1180 75 1198 95 Q1215 65 1235 100 L1255 120 Z" fill="#0F6B7A" opacity="0.55" />
+          <path d="M0 108 C360 88 720 118 1080 96 C1260 86 1380 100 1440 94 L1440 120 L0 120 Z" fill="#03142B" />
+        </svg>
+      </section>
+    </main>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- VIEW 2: AVISA BRAND KIT                                   -->
+  <!-- ========================================================= -->
+  <section id="view-brand" class="hidden ocean-main-bg min-h-[calc(100svh-4rem)] py-8 sm:py-10">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
+
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-sky-300/20 pb-5">
+        <div>
+          <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-teal-400/15 border border-teal-300/30 text-teal-300 text-xs font-bold uppercase tracking-wider mb-2">
+            Avisa Brand System · Ocean &amp; Teal Palette
+          </span>
+          <h1 class="text-2xl sm:text-3xl font-black text-white tracking-tight">Brand Kit &amp; Contoh Penggunaan Avisa</h1>
+        </div>
+        <button type="button" id="brand-goto-studio" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#0D9B9E] hover:bg-[#14B5B8] text-white text-xs sm:text-sm font-extrabold shadow-lg btn-shimmer self-start sm:self-auto">
+          <i data-lucide="image" class="w-4 h-4"></i>
+          <span>Buka Studio Poster &amp; Thumbnail</span>
+        </button>
+      </div>
+
+      <!-- Logo & Palette Combined Flexibly -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div class="lg:col-span-4 rounded-2xl bg-[#E2F3FC] border border-sky-200 p-5 flex flex-col items-center justify-center text-center">
+          <div class="flex items-center gap-3">
+            <svg class="w-11 h-11" viewBox="0 0 40 40" fill="none">
+              <rect width="40" height="40" rx="10" fill="#0B4F8A"/>
+              <path d="M7 22C11.5 14.5 21 13 29 19.5C23.5 25.5 14 27 7 22Z" fill="#E2F3FC"/>
+              <path d="M29 19.5L34 15V24L29 19.5Z" fill="#B9E2F5"/>
+              <path d="M6 29C11 26.5 16 26.5 21 29C26 31.5 31 31.5 35 29" stroke="#16B8B3" stroke-width="2.5" stroke-linecap="round"/>
+              <circle cx="29" cy="11" r="6" fill="#57B956"/>
+              <path d="M26.5 11L28.2 12.7L31.7 9.2" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <div class="text-left">
+              <div class="font-black text-xl text-[#084B87] leading-none">AVISA</div>
+              <div class="text-[11px] font-bold text-[#0D9B9E] mt-0.5">TPI Allocation Agent</div>
+            </div>
+          </div>
+          <div class="mt-4 text-xs font-bold text-[#0B4F8A]">Lockup Utama — Latar Terang</div>
+        </div>
+
+        <div class="lg:col-span-4 rounded-2xl bg-[#041A36] border border-sky-300/25 p-5 flex flex-col items-center justify-center text-center">
+          <div class="flex items-center gap-3">
+            <svg class="w-11 h-11" viewBox="0 0 40 40" fill="none">
+              <rect width="40" height="40" rx="10" fill="#0D9B9E"/>
+              <path d="M7 22C11.5 14.5 21 13 29 19.5C23.5 25.5 14 27 7 22Z" fill="#ffffff"/>
+              <path d="M29 19.5L34 15V24L29 19.5Z" fill="#E2F3FC"/>
+              <path d="M6 29C11 26.5 16 26.5 21 29C26 31.5 31 31.5 35 29" stroke="#B9E2F5" stroke-width="2.5" stroke-linecap="round"/>
+              <circle cx="29" cy="11" r="6" fill="#57B956"/>
+              <path d="M26.5 11L28.2 12.7L31.7 9.2" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <div class="text-left">
+              <div class="font-black text-xl text-white leading-none">AVISA</div>
+              <div class="text-[11px] font-bold text-teal-300 mt-0.5">TPI Allocation Agent</div>
+            </div>
+          </div>
+          <div class="mt-4 text-xs font-bold text-sky-200">Lockup Putih — Latar Gelap</div>
+        </div>
+
+        <div class="lg:col-span-4 rounded-2xl bg-[#062C56] border border-sky-300/25 p-5 flex flex-col items-center justify-center text-center">
+          <div class="flex items-end gap-4">
+            <svg class="w-11 h-11" viewBox="0 0 40 40" fill="none">
+              <rect width="40" height="40" rx="10" fill="#0f172a"/>
+              <path d="M7 22C11.5 14.5 21 13 29 19.5C23.5 25.5 14 27 7 22Z" fill="#ffffff"/>
+              <circle cx="29" cy="11" r="6" fill="#ffffff"/>
+              <path d="M26.5 11L28.2 12.7L31.7 9.2" stroke="#0f172a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <svg class="w-8 h-8" viewBox="0 0 40 40" fill="none">
+              <rect width="40" height="40" rx="10" fill="#0B4F8A"/>
+              <path d="M7 22C11.5 14.5 21 13 29 19.5C23.5 25.5 14 27 7 22Z" fill="#E2F3FC"/>
+              <circle cx="29" cy="11" r="6" fill="#57B956"/>
+            </svg>
+            <svg class="w-5 h-5" viewBox="0 0 40 40" fill="none">
+              <rect width="40" height="40" rx="10" fill="#0D9B9E"/>
+              <path d="M7 22C11.5 14.5 21 13 29 19.5C23.5 25.5 14 27 7 22Z" fill="#ffffff"/>
+            </svg>
+          </div>
+          <div class="mt-4 text-xs font-bold text-sky-200">Monokrom &amp; Favicon (48 · 32 · 20px)</div>
+        </div>
+      </div>
+
+      <!-- Color Swatches -->
+      <div class="space-y-3">
+        <div class="flex items-center justify-between flex-wrap gap-2">
+          <h2 class="text-base font-extrabold text-white">Palet Warna Resmi (Klik untuk Salin HEX)</h2>
+          <span id="copy-toast" class="text-xs font-bold text-teal-300 opacity-0 transition-opacity">Kode warna disalin!</span>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
+          <button type="button" data-hex="#E2F3FC" class="swatch-btn text-left rounded-2xl overflow-hidden border border-sky-300/25 bg-[#062C56] hover:-translate-y-1 transition-all">
+            <div class="h-12 w-full" style="background:#E2F3FC;"></div>
+            <div class="p-2"><div class="text-xs font-bold text-white">Sky Mist</div><div class="text-[11px] font-mono text-sky-300">#E2F3FC</div></div>
+          </button>
+          <button type="button" data-hex="#1674B8" class="swatch-btn text-left rounded-2xl overflow-hidden border border-sky-300/25 bg-[#062C56] hover:-translate-y-1 transition-all">
+            <div class="h-12 w-full" style="background:#1674B8;"></div>
+            <div class="p-2"><div class="text-xs font-bold text-white">Ocean Bright</div><div class="text-[11px] font-mono text-sky-300">#1674B8</div></div>
+          </button>
+          <button type="button" data-hex="#0B4F8A" class="swatch-btn text-left rounded-2xl overflow-hidden border border-sky-300/25 bg-[#062C56] hover:-translate-y-1 transition-all">
+            <div class="h-12 w-full" style="background:#0B4F8A;"></div>
+            <div class="p-2"><div class="text-xs font-bold text-white">Marine Core</div><div class="text-[11px] font-mono text-sky-300">#0B4F8A</div></div>
+          </button>
+          <button type="button" data-hex="#062C56" class="swatch-btn text-left rounded-2xl overflow-hidden border border-sky-300/25 bg-[#062C56] hover:-translate-y-1 transition-all">
+            <div class="h-12 w-full" style="background:#062C56;"></div>
+            <div class="p-2"><div class="text-xs font-bold text-white">Deep Navy</div><div class="text-[11px] font-mono text-sky-300">#062C56</div></div>
+          </button>
+          <button type="button" data-hex="#0D9B9E" class="swatch-btn text-left rounded-2xl overflow-hidden border border-sky-300/25 bg-[#062C56] hover:-translate-y-1 transition-all">
+            <div class="h-12 w-full" style="background:#0D9B9E;"></div>
+            <div class="p-2"><div class="text-xs font-bold text-white">Lagoon Teal</div><div class="text-[11px] font-mono text-sky-300">#0D9B9E</div></div>
+          </button>
+          <button type="button" data-hex="#57B956" class="swatch-btn text-left rounded-2xl overflow-hidden border border-sky-300/25 bg-[#062C56] hover:-translate-y-1 transition-all">
+            <div class="h-12 w-full" style="background:#57B956;"></div>
+            <div class="p-2"><div class="text-xs font-bold text-white">Lock Green</div><div class="text-[11px] font-mono text-sky-300">#57B956</div></div>
+          </button>
+          <button type="button" data-hex="#EA5D4A" class="swatch-btn text-left rounded-2xl overflow-hidden border border-sky-300/25 bg-[#062C56] hover:-translate-y-1 transition-all">
+            <div class="h-12 w-full" style="background:#EA5D4A;"></div>
+            <div class="p-2"><div class="text-xs font-bold text-white">Urgency Coral</div><div class="text-[11px] font-mono text-sky-300">#EA5D4A</div></div>
+          </button>
+        </div>
+      </div>
+
+      <!-- Asset Gallery -->
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-5">
+        <div class="md:col-span-5 glass-card rounded-2xl p-4 flex flex-col justify-between">
+          <div>
+            <div class="rounded-xl overflow-hidden border border-sky-300/20 aspect-[4/5] bg-[#041D3D]">
+              <img src="assets/images/poster-avisa-4x5.jpg" alt="Poster 4:5 Avisa" class="w-full h-full object-cover" />
+            </div>
+            <div class="mt-3 text-sm font-bold text-white">Latar Poster Final 4:5 (1080×1350)</div>
+          </div>
+          <button type="button" data-preset="poster45" class="open-preset-btn mt-3 w-full py-2 rounded-full bg-[#0D9B9E] hover:bg-[#14B5B8] text-white text-xs font-bold">Edit di Studio Poster</button>
+        </div>
+
+        <div class="md:col-span-7 flex flex-col gap-5">
+          <div class="glass-card rounded-2xl p-4">
+            <div class="rounded-xl overflow-hidden border border-sky-300/20 aspect-video bg-[#041D3D]">
+              <img src="assets/images/thumbnail-video-16x9.jpg" alt="Thumbnail Video Demo 16:9" class="w-full h-full object-cover" />
+            </div>
+            <div class="mt-3 flex items-center justify-between gap-2">
+              <div class="text-sm font-bold text-white">Template Thumbnail Video Demo (16:9)</div>
+              <button type="button" data-preset="thumb169" class="open-preset-btn px-3.5 py-2 rounded-full bg-[#0D9B9E] hover:bg-[#14B5B8] text-white text-xs font-bold shrink-0">Edit Thumbnail</button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div class="glass-card rounded-2xl p-3.5">
+              <img src="assets/images/spot-approval-gate.jpg" alt="Spot Approval Gate" class="rounded-xl w-full h-36 object-cover bg-[#062C56]" />
+              <div class="mt-2 text-xs font-bold text-sky-100">Spot: Approval Gate &amp; Timer</div>
+            </div>
+            <div class="glass-card rounded-2xl p-3.5">
+              <img src="assets/images/spot-empty-state-pier.jpg" alt="Spot Empty State" class="rounded-xl w-full h-36 object-cover" />
+              <div class="mt-2 text-xs font-bold text-sky-100">Spot: Empty State Dermaga</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ========================================================= -->
+  <!-- VIEW 3: STUDIO POSTER 4:5 & THUMBNAIL 16:9 (PAS 1 LAYAR)  -->
+  <!-- ========================================================= -->
+  <section id="view-studio" class="hidden ocean-main-bg min-h-[calc(100svh-4rem)] flex items-center py-6 sm:py-8">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+        <!-- Controls -->
+        <div class="lg:col-span-5 glass-card rounded-2xl p-5 space-y-3.5">
+          <div>
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-teal-400/15 border border-teal-300/30 text-teal-300 text-[11px] font-bold uppercase mb-1.5">
+              Generator Aset Avisa
+            </span>
+            <h1 class="text-xl sm:text-2xl font-black text-white leading-tight">Studio Poster 4:5 &amp; Thumbnail 16:9</h1>
+          </div>
+
+          <div>
+            <label for="st-format" class="block text-[11px] font-bold uppercase tracking-wider text-sky-200 mb-1">Format Deliverable</label>
+            <select id="st-format" class="w-full px-3 py-2 rounded-xl bg-[#041D3D] border border-sky-400/30 text-white text-sm focus:outline-none focus:border-teal-400">
+              <option value="poster45">Poster Final 4:5 (1080×1350 px)</option>
+              <option value="thumb169">Thumbnail Video Demo 16:9 (1280×720 px)</option>
+              <option value="cover169">Cover Proposal / Login Hero 16:9 (1280×720 px)</option>
+            </select>
+          </div>
+
+          <div>
+            <label for="st-badge" class="block text-[11px] font-bold uppercase tracking-wider text-sky-200 mb-1">Label Atas</label>
+            <input id="st-badge" type="text" value="AI AGENT ALOKASI TPI · APPROVAL GATE" class="w-full px-3 py-2 rounded-xl bg-[#041D3D] border border-sky-400/30 text-white text-sm focus:outline-none focus:border-teal-400" />
+          </div>
+
+          <div>
+            <label for="st-title" class="block text-[11px] font-bold uppercase tracking-wider text-sky-200 mb-1">Judul Utama</label>
+            <input id="st-title" type="text" value="Jaga Mutu Tangkapan. Kunci Deal Tanpa Stok Dobel." class="w-full px-3 py-2 rounded-xl bg-[#041D3D] border border-sky-400/30 text-white text-sm focus:outline-none focus:border-teal-400" />
+          </div>
+
+          <div>
+            <label for="st-sub" class="block text-[11px] font-bold uppercase tracking-wider text-sky-200 mb-1">Narasi Singkat</label>
+            <textarea id="st-sub" rows="2" class="w-full px-3 py-2 rounded-xl bg-[#041D3D] border border-sky-400/30 text-white text-sm focus:outline-none focus:border-teal-400">Ikan cepat turun mutu → Avisa bantu alokasi + Approval Gate → Nol stok dobel → Laporan akhir hari.</textarea>
+          </div>
+
+          <div class="flex flex-wrap gap-4">
+            <label class="inline-flex items-center gap-2 text-xs font-semibold text-sky-100 cursor-pointer">
+              <input id="st-show-loop" type="checkbox" checked class="accent-teal-400 w-4 h-4 rounded" />
+              <span>Strip 4 Pilar Loop</span>
+            </label>
+            <label class="inline-flex items-center gap-2 text-xs font-semibold text-sky-100 cursor-pointer">
+              <input id="st-show-brand" type="checkbox" checked class="accent-teal-400 w-4 h-4 rounded" />
+              <span>Logo Avisa</span>
+            </label>
+          </div>
+
+          <div class="pt-1 flex gap-2">
+            <button type="button" id="st-download-btn" class="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-full bg-[#0D9B9E] hover:bg-[#14B5B8] text-white text-xs sm:text-sm font-extrabold shadow-lg transition-all btn-shimmer">
+              <i data-lucide="download" class="w-4 h-4"></i>
+              <span>Unduh PNG Resolusi Asli</span>
+            </button>
+            <button type="button" id="st-reset-btn" class="px-4 py-2.5 rounded-full bg-sky-900/80 hover:bg-sky-800 text-sky-100 text-xs font-bold">Reset</button>
+          </div>
+          <p id="st-status" class="hidden text-xs font-bold text-teal-300"></p>
+        </div>
+
+        <!-- Live Canvas Preview Fitted to Viewport Height -->
+        <div class="lg:col-span-7 glass-card rounded-2xl p-4">
+          <div class="flex items-center justify-between text-xs text-sky-300 mb-2.5">
+            <span class="font-bold uppercase tracking-wider">Pratinjau Langsung</span>
+            <span id="st-dim-label" class="font-mono font-bold">1080 × 1350 px (4:5)</span>
+          </div>
+          <div class="w-full flex justify-center bg-[#041A36] rounded-xl p-2.5 border border-sky-400/20">
+            <canvas id="studioCanvas" width="1080" height="1350" class="max-w-full max-h-[calc(100svh-13.5rem)] w-auto h-auto rounded-lg shadow-2xl"></canvas>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Hidden Preloaded Assets -->
+  <div class="hidden" aria-hidden="true">
+    <img id="img-poster45" src="assets/images/poster-avisa-4x5.jpg" alt="" />
+    <img id="img-thumb169" src="assets/images/thumbnail-video-16x9.jpg" alt="" />
+    <img id="img-cover169" src="assets/images/hero-tpi-pagi-16x9.jpg" alt="" />
+  </div>
+
+  <!-- FOOTER -->
+  <footer class="bg-[#03142B] border-t border-sky-400/15 py-5 text-center text-xs text-sky-300/80">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2">
+      <div class="flex items-center gap-2 font-bold text-sky-100">
+        <i data-lucide="waves" class="w-4 h-4 text-teal-400"></i>
+        <span>AVISA — AI Agent Alokasi &amp; Distribusi TPI</span>
+      </div>
+      <div>Distribute · Communicate · Lock Deal · Adapt</div>
+    </div>
+  </footer>
+
+  <script>
+    function switchView(viewName) {
+      ['landing', 'brand', 'studio'].forEach((v) => {
+        const el = document.getElementById(`view-${v}`);
+        if (el) el.classList.toggle('hidden', v !== viewName);
+      });
+      const dots = document.getElementById('section-dots');
+      if (dots) {
+        dots.classList.toggle('xl:flex', viewName === 'landing');
+        dots.classList.toggle('xl:hidden', viewName !== 'landing');
+      }
+      document.querySelectorAll('.view-tab').forEach((btn) => {
+        const active = btn.getAttribute('data-view') === viewName;
+        btn.className = active
+          ? 'view-tab px-4 py-1.5 rounded-full text-xs font-bold bg-[#0B4F8A] text-white transition-all'
+          : 'view-tab px-4 py-1.5 rounded-full text-xs font-bold text-[#0B4F8A] hover:bg-sky-100 transition-all';
+      });
+      document.querySelectorAll('.view-tab-mobile').forEach((btn) => {
+        const active = btn.getAttribute('data-view') === viewName;
+        btn.className = active
+          ? 'view-tab-mobile py-2 rounded-xl text-xs font-bold bg-[#0B4F8A] text-white'
+          : 'view-tab-mobile py-2 rounded-xl text-xs font-bold bg-white/80 text-[#0B4F8A]';
+      });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      if (viewName === 'studio') renderStudioCanvas();
+    }
+
+    const statInsights = {
+      loop: 'Bukan marketplace umum, bukan GPS melaut, dan bukan logistik truk—Avisa murni mempercepat alokasi & kunci deal di dermaga TPI.',
+      double: 'Setiap deal yang disetujui mitra langsung mengunci kuota batch secara atomik sehingga tidak mungkin terjual ganda.',
+      gate: 'Pelelang selalu memegang kendali penuh atas angka kuota, batas nego harga, dan persetujuan akhir sebelum penawaran meluncur.'
+    };
+
+    function updateStatInsight(key) {
+      const el = document.getElementById('stat-insight-text');
+      if (el && statInsights[key]) el.textContent = statInsights[key];
+      document.querySelectorAll('.stat-trigger').forEach((b) => {
+        b.classList.toggle('active-stat', b.getAttribute('data-stat') === key);
+      });
+    }
+
+    const initialOffers = [
+      { id: 'r1', partner: 'Resto Bahari Pesisir', role: 'Resto · Grade A', item: 'Tongkol Grade A', kg: 70, price: 'Rp 34.000/kg', status: 'gate' },
+      { id: 'p1', partner: 'Lapak Ikan Pasar Pagi', role: 'Pasar · Grade A', item: 'Tongkol Grade A', kg: 50, price: 'Rp 32.500/kg', status: 'gate' },
+      { id: 'o1', partner: 'Sentra Pindang & Abon Jaya', role: 'Pengolah · Grade B', item: 'Cakalang Grade B', kg: 45, price: 'Rp 24.000/kg', status: 'gate' }
+    ];
+    let simStage = 'gate';
+    let simOffers = JSON.parse(JSON.stringify(initialOffers));
+
+    function renderSimulator() {
+      const container = document.getElementById('sim-rows');
+      const statusPill = document.getElementById('sim-status-pill');
+      const stockLabel = document.getElementById('sim-stock-label');
+      const logEl = document.getElementById('sim-log');
+      const primaryBtn = document.getElementById('sim-primary-btn');
+      const expireBtn = document.getElementById('sim-expire-btn');
+
+      const badgeMap = {
+        gate: { text: 'Menunggu Approval Gate', cls: 'bg-amber-400/20 text-amber-200 border-amber-300/40' },
+        offered: { text: 'Penawaran Aktif · Nego', cls: 'bg-sky-400/20 text-sky-100 border-sky-300/40' },
+        locked: { text: 'Deal Terkunci (0 Stok Dobel)', cls: 'bg-emerald-400/20 text-emerald-200 border-emerald-300/45' },
+        adapted: { text: 'Dialihkan Otomatis → Pengolah', cls: 'bg-rose-400/20 text-rose-200 border-rose-300/45' }
+      };
+
+      container.innerHTML = simOffers.map((o) => {
+        const b = badgeMap[o.status];
+        return `
+          <div class="rounded-2xl border border-sky-300/20 bg-[#073566]/80 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="font-extrabold text-sm text-white">${o.partner}</span>
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-[#1674B8] text-white">${o.role}</span>
+              </div>
+              <div class="text-xs text-sky-200/90 mt-0.5">${o.item} · <strong class="text-white">${o.kg} kg</strong> · Batas ${o.price}</div>
+            </div>
+            <span class="inline-flex items-center px-3 py-1 rounded-full text-[11px] font-bold border ${b.cls} self-start sm:self-center">
+              ${b.text}
+            </span>
+          </div>
+        `;
+      }).join('');
+
+      const lockedKg = simOffers.filter((o) => o.status === 'locked').reduce((s, o) => s + o.kg, 0);
+      const remaining = 165 - lockedKg;
+      stockLabel.textContent = remaining === 0 ? 'Semua 165 kg terkunci (0 stok dobel)' : `Sisa belum terkunci: ${remaining} kg`;
+
+      if (simStage === 'gate') {
+        statusPill.textContent = 'Tahap 1 · Menunggu Approval Gate';
+        logEl.textContent = 'Agent menyiapkan rencana alokasi. Klik setujui agar penawaran dikirim ke mitra.';
+        primaryBtn.textContent = 'Setujui & Kirim Penawaran';
+        primaryBtn.classList.remove('hidden');
+        expireBtn.classList.add('hidden');
+      } else if (simStage === 'offered') {
+        statusPill.textContent = 'Tahap 2 · Communicate & Nego';
+        logEl.textContent = 'Penawaran aktif di ponsel mitra. Anda bisa kunci deal atau uji skenario mitra diam.';
+        primaryBtn.textContent = 'Kunci Semua Deal (Lock)';
+        primaryBtn.classList.remove('hidden');
+        expireBtn.classList.remove('hidden');
+      } else if (simStage === 'adapted') {
+        statusPill.textContent = 'Tahap 4 · Adapt Berhasil';
+        logEl.textContent = 'Lapak Pasar diam melewati batas waktu → jatah 50 kg dialihkan cepat ke Pengolah Sambal Ikan.';
+        primaryBtn.textContent = 'Kunci Deal Hasil Adaptasi';
+        primaryBtn.classList.remove('hidden');
+        expireBtn.classList.add('hidden');
+      } else {
+        statusPill.textContent = 'Selesai · Laporan Akhir Hari Siap';
+        logEl.textContent = '100% batch (165 kg) terkunci tanpa stok dobel. Jejak keputusan agent tercatat lengkap.';
+        primaryBtn.classList.add('hidden');
+        expireBtn.classList.add('hidden');
+      }
+    }
+
+    let heroSecs = 1 * 3600 + 42 * 60 + 18;
+    function startFreshnessTicker() {
+      const el = document.getElementById('hero-countdown');
+      if (!el) return;
+      setInterval(() => {
+        heroSecs = heroSecs > 0 ? heroSecs - 1 : 6138;
+        const h = String(Math.floor(heroSecs / 3600)).padStart(2, '0');
+        const m = String(Math.floor((heroSecs % 3600) / 60)).padStart(2, '0');
+        const s = String(heroSecs % 60).padStart(2, '0');
+        el.textContent = `${h}:${m}:${s}`;
+      }, 1000);
+    }
+
+    function copyHex(hex) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(hex).catch(() => {});
+      } else {
+        const ta = document.createElement('textarea');
+        ta.value = hex;
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); } catch (e) {}
+        document.body.removeChild(ta);
+      }
+      const toast = document.getElementById('copy-toast');
+      if (toast) {
+        toast.textContent = `Disalin: ${hex}`;
+        toast.style.opacity = '1';
+        setTimeout(() => { toast.style.opacity = '0'; }, 1800);
+      }
+    }
+
+    function drawRoundRect(ctx, x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.lineTo(x + w - r, y);
+      ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+      ctx.lineTo(x + w, y + h - r);
+      ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+      ctx.lineTo(x + r, y + h);
+      ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+      ctx.lineTo(x, y + r);
+      ctx.quadraticCurveTo(x, y, x + r, y);
+      ctx.closePath();
+    }
+
+    function drawAvisaLogo(ctx, x, y, size, darkBg) {
+      drawRoundRect(ctx, x, y, size, size, size * 0.24);
+      ctx.fillStyle = darkBg ? '#0D9B9E' : '#0B4F8A';
+      ctx.fill();
+
+      ctx.fillStyle = '#E2F3FC';
+      ctx.beginPath();
+      ctx.moveTo(x + size * 0.18, y + size * 0.56);
+      ctx.quadraticCurveTo(x + size * 0.48, y + size * 0.34, x + size * 0.72, y + size * 0.50);
+      ctx.quadraticCurveTo(x + size * 0.48, y + size * 0.68, x + size * 0.18, y + size * 0.56);
+      ctx.fill();
+
+      ctx.fillStyle = '#B9E2F5';
+      ctx.beginPath();
+      ctx.moveTo(x + size * 0.72, y + size * 0.50);
+      ctx.lineTo(x + size * 0.86, y + size * 0.38);
+      ctx.lineTo(x + size * 0.86, y + size * 0.62);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.arc(x + size * 0.74, y + size * 0.26, size * 0.16, 0, Math.PI * 2);
+      ctx.fillStyle = '#57B956';
+      ctx.fill();
+
+      ctx.textBaseline = 'middle';
+      ctx.font = `900 ${Math.round(size * 0.56)}px Inter, sans-serif`;
+      ctx.fillStyle = darkBg ? '#FFFFFF' : '#084B87';
+      ctx.fillText('AVISA', x + size + 18, y + size * 0.52);
+    }
+
+    function wrapText(ctx, text, x, y, maxW, lineH) {
+      const words = text.split(' ');
+      let line = '';
+      let currY = y;
+      for (let i = 0; i < words.length; i++) {
+        const test = line + words[i] + ' ';
+        if (ctx.measureText(test).width > maxW && i > 0) {
+          ctx.fillText(line.trim(), x, currY);
+          line = words[i] + ' ';
+          currY += lineH;
+        } else {
+          line = test;
+        }
+      }
+      ctx.fillText(line.trim(), x, currY);
+      return currY + lineH;
+    }
+
+    function renderStudioCanvas() {
+      const canvas = document.getElementById('studioCanvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      const fmt = document.getElementById('st-format').value;
+      const badge = document.getElementById('st-badge').value.trim();
+      const title = document.getElementById('st-title').value.trim();
+      const sub = document.getElementById('st-sub').value.trim();
+      const showLoop = document.getElementById('st-show-loop').checked;
+      const showBrand = document.getElementById('st-show-brand').checked;
+
+      const specs = {
+        poster45: { w: 1080, h: 1350, imgId: 'img-poster45', darkBg: false, label: '1080 × 1350 px (4:5)' },
+        thumb169: { w: 1280, h: 720, imgId: 'img-thumb169', darkBg: true, label: '1280 × 720 px (16:9)' },
+        cover169: { w: 1280, h: 720, imgId: 'img-cover169', darkBg: false, label: '1280 × 720 px (16:9)' }
+      };
+      const cfg = specs[fmt] || specs.poster45;
+      canvas.width = cfg.w;
+      canvas.height = cfg.h;
+      document.getElementById('st-dim-label').textContent = cfg.label;
+
+      const bg = document.getElementById(cfg.imgId);
+      ctx.fillStyle = cfg.darkBg ? '#062C56' : '#E2F3FC';
+      ctx.fillRect(0, 0, cfg.w, cfg.h);
+
+      if (bg && bg.complete && bg.naturalWidth > 0) {
+        const scale = Math.max(cfg.w / bg.naturalWidth, cfg.h / bg.naturalHeight);
+        const dw = bg.naturalWidth * scale;
+        const dh = bg.naturalHeight * scale;
+        ctx.drawImage(bg, (cfg.w - dw) / 2, (cfg.h - dh) / 2, dw, dh);
+      }
+
+      if (fmt === 'cover169') {
+        const grad = ctx.createLinearGradient(0, 0, cfg.w * 0.72, 0);
+        grad.addColorStop(0, 'rgba(226, 243, 252, 0.94)');
+        grad.addColorStop(0.7, 'rgba(202, 232, 248, 0.72)');
+        grad.addColorStop(1, 'rgba(202, 232, 248, 0)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, cfg.w, cfg.h);
+      }
+
+      const pad = fmt === 'poster45' ? 76 : 68;
+      let y = fmt === 'poster45' ? 76 : 60;
+      const textMaxW = fmt === 'poster45' ? cfg.w - pad * 2 : cfg.w * 0.62;
+
+      if (showBrand) {
+        drawAvisaLogo(ctx, pad, y, fmt === 'poster45' ? 68 : 60, cfg.darkBg);
+        y += fmt === 'poster45' ? 104 : 88;
+      }
+
+      if (badge) {
+        ctx.font = '800 20px Inter, sans-serif';
+        const bw = Math.min(textMaxW, ctx.measureText(badge).width + 38);
+        drawRoundRect(ctx, pad, y, bw, 42, 21);
+        ctx.fillStyle = cfg.darkBg ? 'rgba(13, 155, 158, 0.35)' : '#FFFFFF';
+        ctx.fill();
+        ctx.strokeStyle = '#0D9B9E';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.fillStyle = cfg.darkBg ? '#E2F3FC' : '#0B4F8A';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(badge, pad + 19, y + 21);
+        y += 66;
+      }
+
+      ctx.textBaseline = 'top';
+      const titleSize = fmt === 'poster45' ? 66 : 56;
+      ctx.font = `900 ${titleSize}px Inter, sans-serif`;
+      ctx.fillStyle = cfg.darkBg ? '#FFFFFF' : '#084B87';
+      y = wrapText(ctx, title, pad, y, textMaxW, titleSize * 1.12);
+      y += 14;
+
+      if (sub) {
+        const subSize = fmt === 'poster45' ? 28 : 24;
+        ctx.font = `600 ${subSize}px Inter, sans-serif`;
+        ctx.fillStyle = cfg.darkBg ? '#B9E2F5' : '#0B4F8A';
+        wrapText(ctx, sub, pad, y, textMaxW, subSize * 1.4);
+      }
+
+      if (showLoop) {
+        const stripH = 82;
+        const stripY = cfg.h - pad - stripH;
+        const stripW = fmt === 'poster45' ? cfg.w - pad * 2 : cfg.w * 0.64;
+        drawRoundRect(ctx, pad, stripY, stripW, stripH, 18);
+        ctx.fillStyle = 'rgba(6, 44, 86, 0.92)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(22, 184, 179, 0.6)';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        const steps = ['01 Distribute', '02 Communicate', '03 Lock Deal', '04 Adapt'];
+        const colW = stripW / 4;
+        ctx.textBaseline = 'middle';
+        ctx.font = `800 ${fmt === 'poster45' ? 20 : 17}px Inter, sans-serif`;
+        steps.forEach((st, i) => {
+          ctx.fillStyle = i === 2 ? '#5EEAD4' : '#E2F3FC';
+          ctx.fillText(st, pad + colW * i + 20, stripY + stripH / 2);
+        });
+      }
+    }
+
+    function initScrollRevealAndDots() {
+      const obs = new IntersectionObserver((entries) => {
+        entries.forEach((e) => {
+          if (e.isIntersecting) e.target.classList.add('is-visible');
+        });
+      }, { threshold: 0.12 });
+      document.querySelectorAll('.reveal').forEach((el) => obs.observe(el));
+
+      const secObs = new IntersectionObserver((entries) => {
+        entries.forEach((e) => {
+          if (e.isIntersecting) {
+            const id = e.target.id;
+            document.querySelectorAll('.dot-nav-btn').forEach((d) => {
+              d.classList.toggle('active-dot', d.getAttribute('data-sec') === id);
+            });
+          }
+        });
+      }, { threshold: 0.45 });
+
+      ['hero', 'ringkasan', 'pilar', 'simulator', 'pengguna'].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) secObs.observe(el);
+      });
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      if (typeof lucide !== 'undefined') lucide.createIcons();
+      initScrollRevealAndDots();
+      renderSimulator();
+      startFreshnessTicker();
+
+      document.querySelectorAll('.view-tab, .view-tab-mobile').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.getElementById('mobile-menu').classList.add('hidden');
+          switchView(btn.getAttribute('data-view'));
+        });
+      });
+
+      document.getElementById('nav-brand-home').addEventListener('click', () => switchView('landing'));
+      document.getElementById('nav-sim-cta').addEventListener('click', () => switchView('landing'));
+      document.getElementById('hero-open-brand').addEventListener('click', () => switchView('brand'));
+      document.getElementById('cta-open-brand').addEventListener('click', () => switchView('brand'));
+      document.getElementById('cta-open-studio').addEventListener('click', () => switchView('studio'));
+      document.getElementById('brand-goto-studio').addEventListener('click', () => switchView('studio'));
+
+      document.querySelectorAll('.open-preset-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.getElementById('st-format').value = btn.getAttribute('data-preset');
+          switchView('studio');
+        });
+      });
+
+      document.querySelectorAll('.stat-trigger').forEach((btn) => {
+        btn.addEventListener('click', () => updateStatInsight(btn.getAttribute('data-stat')));
+      });
+
+      document.getElementById('mobile-menu-btn').addEventListener('click', () => {
+        document.getElementById('mobile-menu').classList.toggle('hidden');
+      });
+
+      document.getElementById('sim-primary-btn').addEventListener('click', () => {
+        if (simStage === 'gate') {
+          simStage = 'offered';
+          simOffers = simOffers.map((o) => ({ ...o, status: 'offered' }));
+        } else if (simStage === 'offered' || simStage === 'adapted') {
+          simStage = 'locked';
+          simOffers = simOffers.map((o) => ({ ...o, status: 'locked' }));
+        }
+        renderSimulator();
+      });
+
+      document.getElementById('sim-expire-btn').addEventListener('click', () => {
+        simStage = 'adapted';
+        simOffers[0].status = 'locked';
+        simOffers[1] = {
+          id: 'p1-adapt',
+          partner: 'Dapur Sambal Ikan Pesisir',
+          role: 'Pengolah · Alihan Cepat',
+          item: 'Tongkol Grade A→B',
+          kg: 50,
+          price: 'Rp 28.000/kg',
+          status: 'adapted'
+        };
+        simOffers[2].status = 'locked';
+        renderSimulator();
+      });
+
+      document.getElementById('sim-reset-btn').addEventListener('click', () => {
+        simStage = 'gate';
+        simOffers = JSON.parse(JSON.stringify(initialOffers));
+        renderSimulator();
+      });
+
+      document.querySelectorAll('.swatch-btn').forEach((btn) => {
+        btn.addEventListener('click', () => copyHex(btn.getAttribute('data-hex')));
+      });
+
+      ['st-format', 'st-badge', 'st-title', 'st-sub', 'st-show-loop', 'st-show-brand'].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) {
+          el.addEventListener('input', renderStudioCanvas);
+          el.addEventListener('change', renderStudioCanvas);
+        }
+      });
+
+      document.getElementById('st-reset-btn').addEventListener('click', () => {
+        document.getElementById('st-format').value = 'poster45';
+        document.getElementById('st-badge').value = 'AI AGENT ALOKASI TPI · APPROVAL GATE';
+        document.getElementById('st-title').value = 'Jaga Mutu Tangkapan. Kunci Deal Tanpa Stok Dobel.';
+        document.getElementById('st-sub').value = 'Ikan cepat turun mutu → Avisa bantu alokasi + Approval Gate → Nol stok dobel → Laporan akhir hari.';
+        document.getElementById('st-show-loop').checked = true;
+        document.getElementById('st-show-brand').checked = true;
+        renderStudioCanvas();
+      });
+
+      document.getElementById('st-download-btn').addEventListener('click', () => {
+        renderStudioCanvas();
+        const canvas = document.getElementById('studioCanvas');
+        const st = document.getElementById('st-status');
+        try {
+          const a = document.createElement('a');
+          a.href = canvas.toDataURL('image/png');
+          a.download = `avisa-${document.getElementById('st-format').value}.png`;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          st.textContent = 'File PNG resolusi asli berhasil diunduh!';
+          st.classList.remove('hidden');
+          setTimeout(() => st.classList.add('hidden'), 2600);
+        } catch (err) {
+          st.textContent = 'Jalankan lewat server lokal jika dibuka langsung dari folder komputer.';
+          st.classList.remove('hidden');
+        }
+      });
+    });
+  </script>
+</body>
+</html>
