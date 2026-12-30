@@ -1,0 +1,298 @@
+info:
+  name: Parse Intake Teks
+  type: http
+  seq: 1
+  tags:
+    - 02-intake
+http:
+  method: POST
+  url: "{{baseUrl}}/intake/parse"
+  headers:
+    - name: x-internal-key
+      value: "{{internalKey}}"
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "text": "tongkol 120 kilo grade A, cakalang 45 kilo grade B agak memar, es menipis"
+      }
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+examples:
+  - name: 200 OK (Source LLM)
+    description: Berhasil diekstrak oleh model openai/gpt-oss-20b (temp 0.2).
+    request:
+      url: "{{baseUrl}}/intake/parse"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "text": "tongkol 120 kilo grade A, cakalang 45 kilo grade B agak memar, es menipis"
+          }
+    response:
+      status: 200
+      statusText: OK
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": true,
+            "message": "Ekstraksi batch berhasil.",
+            "data": {
+              "batches": [
+                {
+                  "species": "tongkol",
+                  "kg": 120,
+                  "grade": "A",
+                  "ice": "aman"
+                },
+                {
+                  "species": "cakalang",
+                  "kg": 45,
+                  "grade": "B",
+                  "ice": "menipis"
+                }
+              ],
+              "warnings": [],
+              "source": "llm"
+            }
+          }
+  - name: 200 OK (Source Fallback)
+    description: LLM_API_KEY kosong atau Groq gangguan; hasil dari parser deterministik.
+    request:
+      url: "{{baseUrl}}/intake/parse"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "text": "tongkol 120 kilo grade A, cakalang 45 kilo grade B agak memar, es menipis"
+          }
+    response:
+      status: 200
+      statusText: OK
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": true,
+            "message": "Ekstraksi batch berhasil lewat fallback deterministik.",
+            "data": {
+              "batches": [
+                {
+                  "species": "tongkol",
+                  "kg": 120,
+                  "grade": "A",
+                  "ice": "menipis"
+                },
+                {
+                  "species": "cakalang",
+                  "kg": 45,
+                  "grade": "B",
+                  "ice": "menipis"
+                }
+              ],
+              "warnings": [
+                "LLM tidak tersedia, hasil dari fallback deterministik. Periksa angka sebelum konfirmasi."
+              ],
+              "source": "fallback"
+            }
+          }
+  - name: 200 OK (Tidak Ada Batch Terbaca)
+    description: Input tidak cocok pola fallback sehingga array kosong disertai peringatan.
+    request:
+      url: "{{baseUrl}}/intake/parse"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "text": "tongkol 120 kilo grade A, cakalang 45 kilo grade B agak memar, es menipis"
+          }
+    response:
+      status: 200
+      statusText: OK
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": true,
+            "message": "Tidak ada batch yang dapat diekstrak.",
+            "data": {
+              "batches": [],
+              "warnings": [
+                "Tidak ada batch terbaca. Format contoh: tongkol 120 kilo grade A."
+              ],
+              "source": "fallback"
+            }
+          }
+  - name: 400 Validation Error
+    description: Payload tidak lolos validasi skema input.
+    request:
+      url: "{{baseUrl}}/intake/parse"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "text": "tongkol 120 kilo grade A, cakalang 45 kilo grade B agak memar, es menipis"
+          }
+    response:
+      status: 400
+      statusText: Bad Request
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Validasi gagal pada input yang dikirim.",
+            "code": "VALIDATION_ERROR",
+            "errors": [
+              {
+                "field": "text",
+                "message": "Field text wajib diisi."
+              }
+            ]
+          }
+  - name: 403 Forbidden (Invalid Internal Key)
+    description: Header x-internal-key tidak sesuai dengan AI_SERVICE_KEY.
+    request:
+      url: "{{baseUrl}}/intake/parse"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "text": "tongkol 120 kilo grade A, cakalang 45 kilo grade B agak memar, es menipis"
+          }
+    response:
+      status: 403
+      statusText: Forbidden
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Header x-internal-key tidak valid.",
+            "code": "INVALID_INTERNAL_KEY"
+          }
+  - name: 429 Rate Limited
+    description: Kuota Groq rate limit terlampaui (pada mode ketat tanpa fallback).
+    request:
+      url: "{{baseUrl}}/intake/parse"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "text": "tongkol 120 kilo grade A, cakalang 45 kilo grade B agak memar, es menipis"
+          }
+    response:
+      status: 429
+      statusText: Too Many Requests
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Kuota LLM sementara habis. Coba beberapa saat lagi.",
+            "code": "LLM_RATE_LIMITED"
+          }
+  - name: 502 LLM Upstream Error
+    description: Respons Groq gagal atau tidak sesuai skema batch.
+    request:
+      url: "{{baseUrl}}/intake/parse"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "text": "tongkol 120 kilo grade A, cakalang 45 kilo grade B agak memar, es menipis"
+          }
+    response:
+      status: 502
+      statusText: Bad Gateway
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Output provider LLM tidak sesuai skema batch.",
+            "code": "LLM_UPSTREAM_ERROR"
+          }
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: 200
+    - expression: res.body.success
+      operator: eq
+      value: true
+docs: |-
+  ## Parse Intake Teks
+  
+  - **Endpoint:** `POST /intake/parse`
+  - **Status Kontrak:** `SYNC_REQUIRED`
+  - **Autentikasi / Akses:** Internal (`x-internal-key`)
+  - **Referensi Proposal:** Fitur #1, Tool `intake.parse`, Gambar I.2
+  
+  Mengubah catatan teks pelelang menjadi daftar batch (`species`, `kg`, `grade`, `ice`). Tidak menulis ke database; hasilnya dibaca ulang pelelang sebelum dikonfirmasi.
+  
+  ### Daftar Kode Response
+  | HTTP | Kode (`code`) | Keterangan |
+  |---|---|---|
+  | `200` | — | Berhasil diekstrak oleh model openai/gpt-oss-20b (temp 0.2). |
+  | `200` | — | LLM_API_KEY kosong atau Groq gangguan; hasil dari parser deterministik. |
+  | `200` | — | Input tidak cocok pola fallback sehingga array kosong disertai peringatan. |
+  | `400` | `VALIDATION_ERROR` | Payload tidak lolos validasi skema input. |
+  | `403` | `INVALID_INTERNAL_KEY` | Header x-internal-key tidak sesuai dengan AI_SERVICE_KEY. |
+  | `429` | `LLM_RATE_LIMITED` | Kuota Groq rate limit terlampaui (pada mode ketat tanpa fallback). |
+  | `502` | `LLM_UPSTREAM_ERROR` | Respons Groq gagal atau tidak sesuai skema batch. |

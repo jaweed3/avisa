@@ -1,0 +1,180 @@
+info:
+  name: Daftar 14 Tool Specs
+  type: http
+  seq: 1
+  tags:
+    - 04-agent
+http:
+  method: GET
+  url: "{{baseUrl}}/agent/tools"
+  headers:
+    - name: x-internal-key
+      value: "{{internalKey}}"
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+examples:
+  - name: 200 OK
+    description: Daftar lengkap 14 tool agen.
+    request:
+      url: "{{baseUrl}}/agent/tools"
+      method: GET
+    response:
+      status: 200
+      statusText: OK
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": true,
+            "message": "Daftar spesifikasi tool berhasil dimuat.",
+            "data": {
+              "items": [
+                {
+                  "name": "intake.parse",
+                  "permission": "pelelang",
+                  "side_effect": "read",
+                  "description": "Ubah teks/transkrip suara menjadi batch ikan terstruktur.",
+                  "backend_endpoint": null
+                },
+                {
+                  "name": "intake.confirm",
+                  "permission": "pelelang",
+                  "side_effect": "write",
+                  "description": "Simpan batch terverifikasi ke database melalui backend.",
+                  "backend_endpoint": "POST /api/batches"
+                },
+                {
+                  "name": "supply.list",
+                  "permission": "pelelang",
+                  "side_effect": "read",
+                  "description": "Daftar stok tangkapan hari ini beserta sisa kg.",
+                  "backend_endpoint": "GET /api/supply"
+                },
+                {
+                  "name": "demand.list",
+                  "permission": "pelelang",
+                  "side_effect": "read",
+                  "description": "Daftar kebutuhan harian mitra dan sisa kapasitas.",
+                  "backend_endpoint": "GET /api/demands"
+                },
+                {
+                  "name": "allocation.plan",
+                  "permission": "pelelang",
+                  "side_effect": "write",
+                  "description": "Susun usulan rencana alokasi deterministik.",
+                  "backend_endpoint": "POST /api/allocations/plan"
+                },
+                {
+                  "name": "allocation.approve",
+                  "permission": "pelelang",
+                  "side_effect": "write",
+                  "description": "Catat persetujuan pelelang dan terbitkan penawaran.",
+                  "backend_endpoint": "POST /api/allocations/{id}/approve"
+                },
+                {
+                  "name": "offers.list",
+                  "permission": "pelelang",
+                  "side_effect": "read",
+                  "description": "Daftar penawaran beserta status tanggapan mitra.",
+                  "backend_endpoint": "GET /api/offers"
+                },
+                {
+                  "name": "offers.send",
+                  "permission": "pelelang_approved",
+                  "side_effect": "external",
+                  "description": "Kirim penawaran ke mitra (wajib alokasi sudah approved).",
+                  "backend_endpoint": null
+                },
+                {
+                  "name": "offers.respond",
+                  "permission": "partner_own_offer",
+                  "side_effect": "write",
+                  "description": "Catat respons terima/tolak/nego mitra.",
+                  "backend_endpoint": "POST /api/offers/{id}/respond"
+                },
+                {
+                  "name": "offers.expire",
+                  "permission": "pelelang",
+                  "side_effect": "write",
+                  "description": "Tandai penawaran lewat batas waktu dan alihkan stok.",
+                  "backend_endpoint": "POST /api/offers/expire"
+                },
+                {
+                  "name": "offers.redistribute",
+                  "permission": "pelelang_approved",
+                  "side_effect": "write",
+                  "description": "Alihkan stok ke mitra alternatif.",
+                  "backend_endpoint": "POST /api/offers/{id}/redistribute"
+                },
+                {
+                  "name": "deals.list",
+                  "permission": "pelelang",
+                  "side_effect": "read",
+                  "description": "Daftar transaksi terkunci dan piutang.",
+                  "backend_endpoint": "GET /api/deals"
+                },
+                {
+                  "name": "deals.settle",
+                  "permission": "pelelang",
+                  "side_effect": "write",
+                  "description": "Catat timbang aktual dan pelunasan transaksi.",
+                  "backend_endpoint": "POST /api/deals/{id}/settle"
+                },
+                {
+                  "name": "report.daily",
+                  "permission": "pelelang",
+                  "side_effect": "read",
+                  "description": "Ringkasan KPI harian.",
+                  "backend_endpoint": "GET /api/reports/daily"
+                }
+              ]
+            }
+          }
+  - name: 403 Forbidden (Invalid Internal Key)
+    description: Header x-internal-key tidak sesuai dengan AI_SERVICE_KEY.
+    request:
+      url: "{{baseUrl}}/agent/tools"
+      method: GET
+    response:
+      status: 403
+      statusText: Forbidden
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Header x-internal-key tidak valid.",
+            "code": "INVALID_INTERNAL_KEY"
+          }
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: 200
+    - expression: res.body.success
+      operator: eq
+      value: true
+docs: |-
+  ## Daftar 14 Tool Specs
+  
+  - **Endpoint:** `GET /agent/tools`
+  - **Status Kontrak:** `SYNC_REQUIRED`
+  - **Autentikasi / Akses:** Internal (`x-internal-key`)
+  - **Referensi Proposal:** §D.3 Tabel Tool (11 proposal + 3 repo)
+  
+  Mengembalikan katalog resmi 14 tool agen (termasuk `supply.list`, `demand.list`, dan `offers.list`) beserta aturan `permission` dan endpoint HTTP backend yang akan dipanggil.
+  
+  ### Daftar Kode Response
+  | HTTP | Kode (`code`) | Keterangan |
+  |---|---|---|
+  | `200` | — | Daftar lengkap 14 tool agen. |
+  | `403` | `INVALID_INTERNAL_KEY` | Header x-internal-key tidak sesuai dengan AI_SERVICE_KEY. |
