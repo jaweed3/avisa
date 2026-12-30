@@ -14,6 +14,8 @@
     "check": "bun run lint && bun run format:check && bun run typecheck && bun test",
     "db:migrate": "bun scripts/migrate.ts",
     "db:seed": "bun scripts/seed.ts",
+    "demo": "bun scripts/demo.ts",
+    "scenarios": "bun scripts/scenarios.ts",
     "db:generate": "bunx --bun drizzle-kit generate"
   },
   "dependencies": {

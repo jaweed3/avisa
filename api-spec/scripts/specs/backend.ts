@@ -1120,6 +1120,76 @@ export const backendSpec: ServiceSpec = {
       ],
     },
 
+    {
+      folder: "05-allocations",
+      folderTitle: "05 Allocations & Approval Gate",
+      folderSeq: 5,
+      file: "06-send-offers.yml",
+      seq: 6,
+      name: "Kirim Penawaran Alokasi Approved",
+      method: "POST",
+      path: "/api/allocations/{id}/offers/send",
+      brunoPath: "/api/allocations/{{allocationId}}/offers/send",
+      auth: "Cookie Session (`pelelang`)",
+      contractStatus: "SYNC_REQUIRED",
+      proposalRef: "Fitur #4, Guardrail #2, tool `offers.send`",
+      summary: "Kirim penawaran untuk alokasi yang sudah approved (idempoten)",
+      description:
+        "Tool `offers.send` di ai-service memanggil endpoint ini. Tetap di bawah Approval Gate: alokasi `draft` ditolak `409 APPROVAL_GATE_LOCKED`, dan pengiriman ulang mengembalikan penawaran yang sudah ada tanpa membuat baris baru.",
+      tags: ["05-allocations"],
+      requestBody: {},
+      assertions: [
+        { expression: "res.status", operator: "eq", value: 200 },
+        { expression: "res.body.data.items[0].status", operator: "eq", value: "sent" },
+      ],
+      examples: [
+        {
+          name: "200 OK",
+          status: 200,
+          statusText: "OK",
+          description: "Penawaran terkirim (atau yang sudah ada dikembalikan).",
+          body: ok("Penawaran berhasil dikirim ke mitra.", {
+            items: [
+              {
+                id: "c64d2da8-a885-47da-bab4-302a2c8b7371",
+                allocation_id: "687f9fb6-7442-4401-9d30-14cd4def3768",
+                batch_id: "2bd136e4-a772-43d2-9fb0-16c30717bb8f",
+                partner_id: "partner-resto-bahari",
+                kg: 60,
+                price_per_kg: 32000,
+                negotiated_price_per_kg: null,
+                negotiated_kg: null,
+                status: "sent",
+                deadline_at: "2026-12-30T08:06:00.000Z",
+                created_at: "2026-12-30T07:36:00.000Z",
+              },
+            ],
+          }),
+        },
+        UNAUTH_EX,
+        FORBIDDEN_ROLE_EX("pelelang"),
+        {
+          name: "404 Allocation Not Found",
+          status: 404,
+          statusText: "Not Found",
+          code: "ALLOCATION_NOT_FOUND",
+          description: "ID alokasi tidak ditemukan.",
+          body: fail("Alokasi tidak ditemukan.", "ALLOCATION_NOT_FOUND"),
+        },
+        {
+          name: "409 Approval Gate Locked",
+          status: 409,
+          statusText: "Conflict",
+          code: "APPROVAL_GATE_LOCKED",
+          description: "Alokasi belum di-approve pelelang (Guardrail #2).",
+          body: fail(
+            "Approval gate: alokasi belum di-approve pelelang, penawaran tidak dikirim.",
+            "APPROVAL_GATE_LOCKED",
+          ),
+        },
+      ],
+    },
+
     // 06 Offers
     {
       folder: "06-offers",

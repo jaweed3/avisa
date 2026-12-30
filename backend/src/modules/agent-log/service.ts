@@ -5,6 +5,9 @@ import {
   findLatestAgentRun,
   findTraceByAllocation,
   findTraceByRun,
+  insertAgentRun,
+  insertTrace,
+  patchAgentRun,
   type AgentRunRecord,
   type AgentTraceRecord,
 } from "../../db/repo/agent";
@@ -25,6 +28,44 @@ export async function listAgentRuns(): Promise<AgentRunRecord[]> {
 export async function listTrace(allocationId?: string): Promise<AgentTraceRecord[]> {
   const db = getDb();
   return allocationId ? findTraceByAllocation(db, allocationId) : findAllTrace(db);
+}
+
+export interface AgentRunTraceInput {
+  step: number;
+  tool: string;
+  thinking: string;
+  input: unknown;
+  output: string;
+}
+
+export interface SaveAgentRunInput {
+  runId: string;
+  goal: string;
+  tasks: AgentTask[];
+  status: "running" | "done" | "failed";
+  trace: AgentRunTraceInput[];
+}
+
+/**
+ * Simpan satu run agen beserta jejak langkahnya dalam satu transaksi.
+ * Orkestrasi berjalan di ai-service (tanpa DB), jadi backend yang menuliskan
+ * run dan trace ke tabel agent_runs/agent_trace setelah panggilan selesai.
+ */
+export async function saveAgentRun(input: SaveAgentRunInput): Promise<void> {
+  await getDb().transaction(async (tx) => {
+    await insertAgentRun(tx, input.runId, input.goal, input.tasks);
+    for (const item of input.trace) {
+      await insertTrace(tx, {
+        runId: input.runId,
+        step: item.step,
+        tool: item.tool,
+        thinking: item.thinking,
+        input: item.input,
+        output: item.output,
+      });
+    }
+    await patchAgentRun(tx, input.runId, { tasks: input.tasks, status: input.status });
+  });
 }
 
 /** Log lengkap satu run: goal, task list, thinking dan tool call per langkah. */

@@ -1,10 +1,38 @@
 import { Elysia } from "elysia";
-import { runAgentTask } from "../infra/ai-client";
+import { runAgentTask, type AgentRunTraceRecord } from "../infra/ai-client";
 import { requireRole } from "../lib/auth-guard";
 import { ok } from "../lib/response";
 import { serializeAgentRun, serializeAgentTrace } from "../lib/serializers";
-import { getAgentLog, listAgentRuns, listTrace } from "../modules/agent-log/service";
+import {
+  getAgentLog,
+  listAgentRuns,
+  listTrace,
+  saveAgentRun,
+  type AgentTask,
+} from "../modules/agent-log/service";
 import { ValidationError } from "../shared/errors";
+
+const TASK_STATUSES = new Set<AgentTask["status"]>(["pending", "running", "done", "failed"]);
+
+function toAgentTask(task: { label: string; tool: string; status: string }): AgentTask {
+  return {
+    label: task.label,
+    tool: task.tool,
+    status: TASK_STATUSES.has(task.status as AgentTask["status"])
+      ? (task.status as AgentTask["status"])
+      : "done",
+  };
+}
+
+function toRunTrace(records: AgentRunTraceRecord[] | undefined): AgentRunTraceRecord[] {
+  return (records ?? []).map((record) => ({
+    step: record.step,
+    tool: record.tool,
+    thinking: record.thinking ?? "",
+    input: record.input ?? {},
+    output: record.output,
+  }));
+}
 
 export const agentRoutes = new Elysia()
   .get("/agent/runs", async ({ request }) => {
@@ -42,12 +70,30 @@ export const agentRoutes = new Elysia()
     const tasks = Array.isArray(payload.tasks)
       ? (payload.tasks as Array<{ label: string; tool: string }>)
       : undefined;
-    const result = await runAgentTask({
-      goal,
-      role: actor.role,
-      actor_id: actor.userId,
-      run_id: crypto.randomUUID(),
-      tasks,
-    });
-    return ok("Orkestrasi agen selesai.", result);
+    const runId = crypto.randomUUID();
+    try {
+      // Orkestrasi ada di ai-service; cookie session diteruskan supaya tiap
+      // tool call ke backend tetap berjalan sebagai aktor yang sah.
+      const result = await runAgentTask(
+        { goal, role: actor.role, actor_id: actor.userId, run_id: runId, tasks },
+        request.headers.get("cookie") ?? undefined,
+      );
+      await saveAgentRun({
+        runId,
+        goal,
+        tasks: result.tasks.map(toAgentTask),
+        status: "done",
+        trace: toRunTrace(result.trace),
+      }).catch((error) => {
+        console.error(
+          `Gagal menyimpan trace agen: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      });
+      return ok("Orkestrasi agen selesai.", result);
+    } catch (error) {
+      await saveAgentRun({ runId, goal, tasks: [], status: "failed", trace: [] }).catch(() => {
+        // pencatatan run gagal tidak menutupi error aslinya
+      });
+      throw error;
+    }
   });

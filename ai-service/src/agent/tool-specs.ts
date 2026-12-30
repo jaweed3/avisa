@@ -67,7 +67,7 @@ export const TOOL_SPECS: ToolSpec[] = [
     permission: "pelelang_approved",
     side_effect: "external",
     description: "Kirim penawaran ke mitra (wajib alokasi sudah approved).",
-    backend_endpoint: null,
+    backend_endpoint: "POST /api/allocations/{id}/offers/send",
   },
   {
     name: "offers.respond",

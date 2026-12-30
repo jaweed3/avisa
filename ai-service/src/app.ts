@@ -2,7 +2,9 @@ import { cors } from "@elysiajs/cors";
 import { Elysia } from "elysia";
 import { ZodError } from "zod";
 import { runAgent } from "./agent/loop";
+import { trace as agentTrace } from "./agent/trace";
 import { TOOL_SPECS } from "./agent/tool-specs";
+import { tools as agentTools } from "./agent/tools";
 import { env } from "./config/env";
 import { parseIntake } from "./intake/service";
 import { fail, ok } from "./lib/response";
@@ -147,17 +149,20 @@ export function createApp() {
             toolCalls: [],
           }));
       try {
+        const cookie = request.headers.get("cookie") ?? undefined;
         const result = await runAgent(
           input.goal,
-          [],
+          agentTools,
           llm,
           {
             role: input.role,
             actorId: input.actor_id,
             runId: input.run_id ?? crypto.randomUUID(),
+            ...(cookie ? { sessionCookie: cookie } : {}),
           },
           { tasks: input.tasks },
         );
+        const run = agentTrace.getRun(result.runId);
         return ok(
           llmAvailable
             ? "Orkestrasi agen selesai."
@@ -168,6 +173,13 @@ export function createApp() {
             text: result.text,
             source: llmAvailable ? "llm" : "fallback",
             tasks: result.tasks,
+            trace: (run?.trace ?? []).map((item) => ({
+              step: item.step,
+              tool: item.tool,
+              thinking: item.thinking,
+              input: item.input,
+              output: item.output,
+            })),
           },
         );
       } catch (err) {

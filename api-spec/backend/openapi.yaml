@@ -1185,6 +1185,95 @@ paths:
         content:
           application/json:
             example: {}
+  "/api/allocations/{id}/offers/send":
+    post:
+      operationId: post_api_allocations_id_offers_send
+      summary: "Kirim Penawaran Alokasi Approved [SYNC_REQUIRED]"
+      description: "Tool `offers.send` di ai-service memanggil endpoint ini. Tetap di bawah Approval Gate: alokasi `draft` ditolak `409 APPROVAL_GATE_LOCKED`, dan pengiriman ulang mengembalikan penawaran yang sudah ada tanpa membuat baris baru.\n\n- **Status Kontrak:** `SYNC_REQUIRED`\n- **Autentikasi / Akses:** Cookie Session (`pelelang`)\n- **Referensi Proposal:** Fitur #4, Guardrail #2, tool `offers.send`"
+      tags:
+        - 05-allocations
+      responses:
+        "200":
+          description: Penawaran terkirim (atau yang sudah ada dikembalikan).
+          content:
+            application/json:
+              examples:
+                200_ok:
+                  summary: 200 OK
+                  description: Penawaran terkirim (atau yang sudah ada dikembalikan).
+                  value:
+                    success: true
+                    message: Penawaran berhasil dikirim ke mitra.
+                    data:
+                      items:
+                        - id: c64d2da8-a885-47da-bab4-302a2c8b7371
+                          allocation_id: 687f9fb6-7442-4401-9d30-14cd4def3768
+                          batch_id: 2bd136e4-a772-43d2-9fb0-16c30717bb8f
+                          partner_id: partner-resto-bahari
+                          kg: 60
+                          price_per_kg: 32000
+                          negotiated_price_per_kg: null
+                          negotiated_kg: null
+                          status: sent
+                          deadline_at: 2026-12-30T08:06:00.000Z
+                          created_at: 2026-12-30T07:36:00.000Z
+        "401":
+          description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+          content:
+            application/json:
+              examples:
+                401_unauthorized:
+                  summary: 401 Unauthorized
+                  description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+                  value:
+                    *value
+        "403":
+          description: "Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1)."
+          content:
+            application/json:
+              examples:
+                403_forbidden_role:
+                  summary: 403 Forbidden (Role)
+                  description: "Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1)."
+                  value:
+                    success: false
+                    message: "Akses ditolak: endpoint ini khusus pelelang."
+                    code: FORBIDDEN_ROLE
+        "404":
+          description: ID alokasi tidak ditemukan.
+          content:
+            application/json:
+              examples:
+                404_allocation_not_found:
+                  summary: 404 Allocation Not Found
+                  description: ID alokasi tidak ditemukan.
+                  value:
+                    success: false
+                    message: Alokasi tidak ditemukan.
+                    code: ALLOCATION_NOT_FOUND
+        "409":
+          description: "Alokasi belum di-approve pelelang (Guardrail #2)."
+          content:
+            application/json:
+              examples:
+                409_approval_gate_locked:
+                  summary: 409 Approval Gate Locked
+                  description: "Alokasi belum di-approve pelelang (Guardrail #2)."
+                  value:
+                    success: false
+                    message: "Approval gate: alokasi belum di-approve pelelang, penawaran tidak dikirim."
+                    code: APPROVAL_GATE_LOCKED
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example: {}
   /api/offers:
     get:
       operationId: get_api_offers

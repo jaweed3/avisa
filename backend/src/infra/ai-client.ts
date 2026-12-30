@@ -33,6 +33,23 @@ export interface AgentRunPayload {
   tasks?: Array<{ label: string; tool: string }>;
 }
 
+export interface AgentRunTraceRecord {
+  step: number;
+  tool: string;
+  thinking: string;
+  input: unknown;
+  output: string;
+}
+
+export interface AgentRunResult {
+  run_id: string;
+  steps: number;
+  text: string;
+  source: "llm" | "fallback";
+  tasks: Array<{ label: string; tool: string; status: string }>;
+  trace: AgentRunTraceRecord[];
+}
+
 function internalHeaders(contentType?: string): Record<string, string> {
   const headers: Record<string, string> = {};
   if (contentType) headers["Content-Type"] = contentType;
@@ -117,10 +134,16 @@ export async function parsePartnerReply(
   };
 }
 
-export async function runAgentTask(payload: AgentRunPayload): Promise<unknown> {
-  return requestAi<unknown>("/agent/run", {
+export async function runAgentTask(
+  payload: AgentRunPayload,
+  cookie?: string,
+): Promise<AgentRunResult> {
+  return requestAi<AgentRunResult>("/agent/run", {
     method: "POST",
-    headers: internalHeaders("application/json"),
+    headers: {
+      ...internalHeaders("application/json"),
+      ...(cookie ? { cookie } : {}),
+    },
     body: JSON.stringify(payload),
   });
 }

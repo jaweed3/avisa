@@ -6,7 +6,7 @@ Folder ini adalah **Single Source of Truth (SSOT)** kesepakatan kontrak API **Av
 - **Backend Core API** (`backend/`, `:3000`)
 - **AI Service** (`ai-service/`, `:3001`)
 
-> **Status migrasi kode:** Seluruh spesifikasi di `api-spec/` merupakan **kontrak target v1** (envelope seragam + `snake_case`) untuk disepakati bersama tim AI sebelum kode `backend/`, `ai-service/`, dan `frontend/` disinkronkan. Folder `api-collection/` lama tetap dibiarkan utuh sebagai referensi.
+> **Status migrasi kode:** Seluruh spesifikasi di `api-spec/` adalah **kontrak v1** (envelope seragam + `snake_case`) yang sudah disinkronkan dengan kode `backend/`, `ai-service/`, dan `frontend/`. Folder lama `api-collection/` dan `src/` (monolith awal) sudah dihapus setelah PR arsitektur 3 komponen di-merge.
 
 ---
 
@@ -22,7 +22,7 @@ api-spec/
 │   ├── proposal-traceability.md       # Keterlacakan Fitur 1–5, Gambar 1–2, 14 tool, §F, Lampiran I.1–I.6
 │   └── service-boundary.md            # Batas BE (:3000) <-> AI Service (:3001) & alur fallback
 ├── backend/
-│   ├── README.md                      # Panduan kontrak Backend (27 endpoint)
+│   ├── README.md                      # Panduan kontrak Backend (28 endpoint)
 │   ├── openapi.yaml                   # OpenAPI 3.1.0 lengkap (schemas + examples)
 │   └── bruno/                         # Koleksi Bruno OpenCollection siap pakai
 ├── ai-service/

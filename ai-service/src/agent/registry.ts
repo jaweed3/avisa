@@ -5,6 +5,8 @@ export interface ToolContext {
   actorId: string;
   role: "pelelang" | "mitra" | "agent";
   runId: string;
+  /** Cookie session Better Auth yang diteruskan ke backend saat tool memanggil HTTP. */
+  sessionCookie?: string;
 }
 
 export type Permission = "public" | "pelelang" | "pelelang_approved" | "partner_own_offer";

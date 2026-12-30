@@ -6,6 +6,7 @@ import {
   serializeAllocationApproval,
   serializeAllocationDetail,
   serializeAllocationPlan,
+  serializeOffer,
 } from "../lib/serializers";
 import {
   approveAllocation,
@@ -14,6 +15,7 @@ import {
   planAllocation,
   reviseAllocationLines,
 } from "../modules/allocation/service";
+import { sendOffers } from "../modules/offers/service";
 import { NotFoundError } from "../shared/errors";
 
 export const allocationsRoutes = new Elysia()
@@ -62,4 +64,9 @@ export const allocationsRoutes = new Elysia()
       "Alokasi disetujui dan penawaran berhasil diterbitkan.",
       serializeAllocationApproval(approval),
     );
+  })
+  .post("/allocations/:id/offers/send", async ({ request, params }) => {
+    await requireRole(request.headers, ["pelelang"]);
+    const offers = await sendOffers(params.id);
+    return ok("Penawaran berhasil dikirim ke mitra.", { items: offers.map(serializeOffer) });
   });

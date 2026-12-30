@@ -1,0 +1,157 @@
+import { env } from "../src/config/env";
+import { getDb } from "../src/db/client";
+import { migrate } from "../src/db/migrate";
+import { DEMO_PASSWORD, seedAuthUsers, seedPartners } from "../src/db/seed";
+import {
+  agentRuns,
+  agentTrace,
+  allocationLines,
+  allocations,
+  batches,
+  deals,
+  events,
+  offers,
+  outbox,
+} from "../src/db/schema";
+import { checkAiHealth, parseIntakeText } from "../src/infra/ai-client";
+import type { BatchInput } from "../src/shared/schemas";
+
+export const PELELANG_DEMO_EMAIL = "pelelang@avisa.demo";
+
+export function backendUrl(): string {
+  return `http://localhost:${env.PORT}`;
+}
+
+/** Kosongkan tabel domain lalu seed ulang mitra + akun demo Better Auth. */
+export async function resetDemoData(): Promise<void> {
+  await migrate();
+  await seedPartners();
+  await seedAuthUsers();
+  const db = getDb();
+  const tables = [
+    agentTrace,
+    agentRuns,
+    outbox,
+    events,
+    deals,
+    offers,
+    allocationLines,
+    allocations,
+    batches,
+  ];
+  for (const table of tables) await db.delete(table);
+}
+
+/** Login akun pelelang demo lewat Better Auth untuk dapat cookie session. */
+export async function loginPelelang(): Promise<string> {
+  const res = await fetch(`${backendUrl()}/api/auth/sign-in/email`, {
+    method: "POST",
+    headers: { "content-type": "application/json", origin: "http://localhost:5173" },
+    body: JSON.stringify({ email: PELELANG_DEMO_EMAIL, password: DEMO_PASSWORD }),
+  });
+  if (!res.ok) {
+    throw new Error(`Login demo gagal (${res.status}): ${await res.text()}`);
+  }
+  const cookies = res.headers.getSetCookie?.() ?? [];
+  if (cookies.length > 0) return cookies.map((cookie) => cookie.split(";")[0]).join("; ");
+  const single = res.headers.get("set-cookie");
+  if (!single) throw new Error("Set-Cookie session tidak dikembalikan oleh Better Auth.");
+  return single.split(";")[0] ?? "";
+}
+
+/** Parse intake lewat ai-service (fallback deterministik) dan petakan ke BatchInput backend. */
+export async function parseIntakeBatches(text: string): Promise<BatchInput[]> {
+  const result = await parseIntakeText(text);
+  return result.batches.map((batch) => {
+    const raw = batch as unknown as { ask_price_per_kg?: number | null };
+    return {
+      species: batch.species,
+      kg: batch.kg,
+      grade: batch.grade,
+      ice: batch.ice,
+      askPricePerKg: batch.askPricePerKg ?? raw.ask_price_per_kg ?? undefined,
+    };
+  });
+}
+
+const short = (text: string, max = 320) =>
+  text.replace(/\s+/g, " ").trim().slice(0, max) + (text.length > max ? "…" : "");
+
+export interface PhaseResult {
+  ok: boolean;
+  fallbacks: string[];
+  toolsUsed: string[];
+}
+
+interface AgentRunResponse {
+  run_id: string;
+  steps: number;
+  text: string;
+  source: "llm" | "fallback";
+  tasks: Array<{ label: string; tool: string; status: string }>;
+  trace: Array<{ step: number; tool: string; thinking: string; output: string }>;
+}
+
+/**
+ * Jalankan satu fase goal lewat backend POST /api/agent/run (orkestrasi di
+ * ai-service). Kalau ai-service mati, LLM tidak ada, atau tugasnya tidak
+ * tuntas, fallback deterministik yang disediakan pemanggil mengambil alih dan
+ * titik fallback-nya dicatat jujur di log.
+ */
+export async function runPhase(
+  goal: string,
+  tasks: Array<{ label: string; tool: string }>,
+  _toolNames: string[],
+  verify: () => Promise<boolean>,
+  fallback: () => Promise<void>,
+): Promise<PhaseResult> {
+  const fallbacks: string[] = [];
+  const toolsUsed: string[] = [];
+  const ai = await checkAiHealth();
+  if (!ai.ok || !ai.llm) {
+    console.log(`\nGOAL: ${goal}`);
+    console.log(
+      `  FALLBACK: ${ai.ok ? "LLM_API_KEY kosong di ai-service" : `ai-service tidak terjangkau di ${env.AI_SERVICE_URL}`}, fase dijalankan deterministik.`,
+    );
+    fallbacks.push(ai.ok ? "tanpa LLM key" : "ai-service mati");
+    await fallback();
+    return { ok: await verify(), fallbacks, toolsUsed };
+  }
+  try {
+    const cookie = await loginPelelang();
+    const res = await fetch(`${backendUrl()}/api/agent/run`, {
+      method: "POST",
+      headers: { "content-type": "application/json", cookie },
+      body: JSON.stringify({ goal, tasks }),
+    });
+    const body = (await res.json()) as {
+      success: boolean;
+      message?: string;
+      data?: AgentRunResponse;
+    };
+    if (!res.ok || !body.success || !body.data) {
+      throw new Error(body.message ?? `agent run gagal (${res.status})`);
+    }
+    console.log(`\nGOAL: ${goal}`);
+    for (const item of body.data.trace ?? []) {
+      if (item.tool === "agent.final") continue;
+      if (item.thinking) console.log(`  THINKING (langkah ${item.step}): ${short(item.thinking)}`);
+      console.log(`  ACTION ${item.tool} -> ${short(item.output)}`);
+      toolsUsed.push(item.tool);
+    }
+    if (body.data.source === "fallback") {
+      fallbacks.push("ai-service tanpa LLM key");
+    }
+    console.log(`  FINAL: ${short(body.data.text)}`);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.log(`  FALLBACK: agent gagal (${short(message, 160)}), deterministik mengambil alih.`);
+    fallbacks.push(message);
+  }
+  if (!(await verify())) {
+    console.log("  FALLBACK: hasil agent belum tuntas, deterministik menyelesaikan sisanya.");
+    fallbacks.push("hasil agent belum tuntas");
+    await fallback();
+  }
+  return { ok: await verify(), fallbacks, toolsUsed };
+}

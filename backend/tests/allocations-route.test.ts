@@ -17,6 +17,7 @@ import {
   confirmBatches,
   planAllocation,
 } from "../src/modules/allocation/service";
+import { saveAgentRun } from "../src/modules/agent-log/service";
 import { loginCookie } from "./helpers/auth";
 
 const dbUp = await pingDb();
@@ -279,5 +280,85 @@ describe.skipIf(!dbUp)("RBAC, endpoint [PLANNED], dan metrik Proposal §F", () =
     };
     expect(traceBody.success).toBe(true);
     expect(Array.isArray(traceBody.data.trace)).toBe(true);
+  });
+
+  test("POST /api/allocations/:id/offers/send menghormati approval gate dan idempoten", async () => {
+    const pelelangCookie = await loginCookie(app, "pelelang@avisa.demo");
+    const [batch] = await confirmBatches([
+      { species: "tongkol", kg: 100, grade: "A", ice: "aman" },
+    ]);
+    if (!batch) throw new Error("batch kosong");
+    const plan = await planAllocation([batch.id]);
+
+    const blocked = await app.handle(
+      new Request(`http://localhost/api/allocations/${plan.id}/offers/send`, {
+        method: "POST",
+        headers: { cookie: pelelangCookie },
+      }),
+    );
+    expect(blocked.status).toBe(409);
+    expect(((await blocked.json()) as { code: string }).code).toBe("APPROVAL_GATE_LOCKED");
+
+    await approveAllocation(plan.id);
+    const first = await app.handle(
+      new Request(`http://localhost/api/allocations/${plan.id}/offers/send`, {
+        method: "POST",
+        headers: { cookie: pelelangCookie },
+      }),
+    );
+    expect(first.status).toBe(200);
+    const firstBody = (await first.json()) as {
+      success: boolean;
+      data: { items: Array<{ id: string }> };
+    };
+    expect(firstBody.success).toBe(true);
+    expect(firstBody.data.items.length).toBeGreaterThan(0);
+
+    const second = await app.handle(
+      new Request(`http://localhost/api/allocations/${plan.id}/offers/send`, {
+        method: "POST",
+        headers: { cookie: pelelangCookie },
+      }),
+    );
+    expect(second.status).toBe(200);
+    const secondBody = (await second.json()) as { data: { items: Array<{ id: string }> } };
+    expect(secondBody.data.items.map((offer) => offer.id)).toEqual(
+      firstBody.data.items.map((offer) => offer.id),
+    );
+  });
+
+  test("trace run agen yang ditulis backend tersimpan dan terbaca lewat agent/trace", async () => {
+    const pelelangCookie = await loginCookie(app, "pelelang@avisa.demo");
+    const runId = crypto.randomUUID();
+    await saveAgentRun({
+      runId,
+      goal: "cek supply",
+      tasks: [{ label: "Lihat supply", tool: "supply.list", status: "done" }],
+      status: "done",
+      trace: [
+        {
+          step: 1,
+          tool: "supply.list",
+          thinking: "Cek stok hari ini.",
+          input: {},
+          output: "batchId=batch-1",
+        },
+      ],
+    });
+
+    const res = await app.handle(
+      new Request(`http://localhost/api/agent/trace?run_id=${runId}`, {
+        headers: { cookie: pelelangCookie },
+      }),
+    );
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as {
+      success: boolean;
+      data: { run: { id: string; status: string } | null; trace: Array<{ tool: string }> };
+    };
+    expect(body.success).toBe(true);
+    expect(body.data.run?.id).toBe(runId);
+    expect(body.data.run?.status).toBe("done");
+    expect(body.data.trace.map((item) => item.tool)).toEqual(["supply.list"]);
   });
 });

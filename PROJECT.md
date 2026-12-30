@@ -4,7 +4,7 @@ Target: submit Tech League GDGoC IPB sebelum karya terkunci **Rabu 6 Januari 202
 Finalis diumumkan 11 Januari,
 final daring 17 Januari.
 
-Dokumen pegangan: `AGENT.md` scope fitur terkunci, `ARCHITECTURE.md` monolith modular, struktur, dan aturan dependensi, `api-collection/` spec API. Pembagian peran A/B/C ada di bagian bawah dokumen ini.
+Dokumen pegangan: `AGENT.md` scope fitur terkunci, `ARCHITECTURE.md` arsitektur 3 komponen (backend/ai-service/frontend), struktur, dan aturan dependensi, `api-spec/` spec API v1 (SSOT). Pembagian peran A/B/C ada di bagian bawah dokumen ini.
 
 ## Skenario demo, satu-satunya
 
