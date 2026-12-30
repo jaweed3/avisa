@@ -1,0 +1,41 @@
+import { z } from "zod";
+
+export const gradeSchema = z.enum(["A", "B"]);
+export const iceSchema = z.enum(["aman", "menipis", "habis"]);
+export type Grade = z.infer<typeof gradeSchema>;
+export type Ice = z.infer<typeof iceSchema>;
+
+const nullToUndefined = (v: unknown) => (v === null ? undefined : v);
+
+export const batchInputSchema = z.object({
+  species: z.string().min(1),
+  kg: z.number().positive(),
+  grade: gradeSchema,
+  ice: iceSchema.default("aman"),
+  askPricePerKg: z.preprocess(nullToUndefined, z.number().int().positive().optional()),
+});
+export type BatchInput = z.output<typeof batchInputSchema>;
+
+export const intakeRequestSchema = z.object({
+  text: z.string().min(1),
+});
+
+export const replyParseRequestSchema = z.object({
+  text: z.string().min(1),
+  referencePricePerKg: z.preprocess(nullToUndefined, z.number().positive().optional()),
+});
+
+export const agentRunRequestSchema = z.object({
+  goal: z.string().min(1),
+  role: z.enum(["pelelang", "mitra", "agent"]).default("pelelang"),
+  actorId: z.string().min(1).default("pelelang"),
+  runId: z.string().min(1).optional(),
+  tasks: z
+    .array(
+      z.object({
+        label: z.string().min(1),
+        tool: z.string().min(1),
+      }),
+    )
+    .optional(),
+});
