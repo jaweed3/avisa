@@ -8,13 +8,20 @@ export type Db = MySql2Database<typeof relations>;
 let pool: mysql.Pool | undefined;
 let db: Db | undefined;
 
-export function databaseUrl(): string {
-  return process.env.DATABASE_URL ?? env.DATABASE_URL;
+export function mysqlConnectionConfig(): mysql.PoolOptions {
+  return {
+    host: env.DB_HOST,
+    port: env.DB_PORT,
+    user: env.DB_USER,
+    password: env.DB_PASSWORD,
+    database: env.DB_NAME,
+    ...(env.DB_ALLOW_PUBLIC_KEY_RETRIEVAL ? { allowPublicKeyRetrieval: true } : {}),
+  };
 }
 
 export function getDb(): Db {
   if (!db) {
-    pool = mysql.createPool({ uri: databaseUrl(), connectionLimit: 10 });
+    pool = mysql.createPool({ ...mysqlConnectionConfig(), connectionLimit: 10 });
     db = drizzle({ client: pool, relations });
   }
   return db;
@@ -28,7 +35,7 @@ export async function closeDb(): Promise<void> {
 
 export async function pingDb(): Promise<boolean> {
   try {
-    const conn = await mysql.createConnection(databaseUrl());
+    const conn = await mysql.createConnection(mysqlConnectionConfig());
     await conn.ping();
     await conn.end();
     return true;

@@ -10,7 +10,12 @@ const booleanFlag = (fallback: boolean) =>
     });
 
 const envSchema = z.object({
-  DATABASE_URL: z.string().min(1).default("mysql://avisa:avisa_dev@localhost:3306/avisa"),
+  DB_HOST: z.string().min(1).default("127.0.0.1"),
+  DB_PORT: z.coerce.number().int().positive().default(3306),
+  DB_NAME: z.string().min(1).default("avisa"),
+  DB_USER: z.string().min(1).default("avisa"),
+  DB_PASSWORD: z.string().default(""),
+  DB_ALLOW_PUBLIC_KEY_RETRIEVAL: booleanFlag(false),
   BETTER_AUTH_SECRET: z
     .string()
     .min(16, "BETTER_AUTH_SECRET minimal 16 karakter.")

@@ -1,5 +1,5 @@
 import mysql from "mysql2/promise";
-import { databaseUrl } from "./client";
+import { mysqlConnectionConfig } from "./client";
 
 const DDL = [
   // Domain (12 tabel)
@@ -150,7 +150,7 @@ const ALTERS = [
 const ALREADY_EXISTS = new Set(["ER_DUP_FIELDNAME", "ER_DUP_KEYNAME"]);
 
 export async function migrate(): Promise<void> {
-  const conn = await mysql.createConnection(databaseUrl());
+  const conn = await mysql.createConnection(mysqlConnectionConfig());
   for (const ddl of DDL) await conn.query(ddl);
   for (const alter of ALTERS) {
     try {
