@@ -1,0 +1,63 @@
+import { ForbiddenError, UnauthorizedError } from "../shared/errors";
+import type { RespondInput } from "../shared/schemas";
+import { getAuth } from "./auth";
+
+export type UserRole = "pelelang" | "mitra";
+
+export interface AuthActor {
+  userId: string;
+  email: string;
+  name: string;
+  role: UserRole;
+  partnerId: string | null;
+}
+
+export function normalizeRole(raw: unknown): UserRole {
+  return raw === "pelelang" ? "pelelang" : "mitra";
+}
+
+export async function requireSession(headers: Headers): Promise<AuthActor> {
+  const session = await getAuth().api.getSession({ headers });
+  if (!session) throw new UnauthorizedError();
+  const user = session.user as {
+    id: string;
+    email: string;
+    name: string;
+    role?: string | null;
+    partnerId?: string | null;
+  };
+  const role = normalizeRole(user.role);
+  const partnerId = user.partnerId ?? null;
+  if (role === "mitra" && !partnerId) {
+    throw new ForbiddenError("Akun mitra belum terhubung ke data mitra.");
+  }
+  return {
+    userId: user.id,
+    email: user.email,
+    name: user.name,
+    role,
+    partnerId,
+  };
+}
+
+export async function requireRole(
+  headers: Headers,
+  allowed: readonly UserRole[],
+): Promise<AuthActor> {
+  const actor = await requireSession(headers);
+  if (!allowed.includes(actor.role)) {
+    throw new ForbiddenError(`Akses ditolak: endpoint ini khusus ${allowed.join("/")}.`);
+  }
+  return actor;
+}
+
+/**
+ * Pengaman klaim verbal/body: mitra tidak pernah bisa menyetel approvedByPelelang
+ * lewat payload HTTP. Flag tersebut hanya sah bila pengirimnya pelelang terautentikasi.
+ */
+export function sanitizeOfferRespondInput(actor: AuthActor, input: RespondInput): RespondInput {
+  if (actor.role === "mitra") {
+    return { ...input, approvedByPelelang: false };
+  }
+  return input;
+}

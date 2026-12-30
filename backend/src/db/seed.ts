@@ -1,6 +1,10 @@
-import { saveDemand } from "./repo/demands";
+import { eq } from "drizzle-orm";
+import { env } from "../config/env";
+import { getAuth } from "../lib/auth";
+import { newId } from "../shared/id";
 import { getDb } from "./client";
-import { partners } from "./schema";
+import { saveDemand } from "./repo/demands";
+import { account, partners, user } from "./schema";
 
 export const SEED_PARTNERS = [
   {
@@ -75,11 +79,6 @@ export const SEED_PARTNERS = [
   },
 ] as const;
 
-/**
- * Kebutuhan harian mitra demo. Mitra lama dapat demand seluas kapasitas & harga dasarnya
- * supaya alokasi demo tidak berubah; mitra baru (pengolah abon, UMKM) menunjukkan
- * kebutuhan yang berbeda: grade B, kg/hari terbatas, dan plafon harga sendiri.
- */
 export const SEED_DEMANDS = [
   {
     partnerId: "partner-resto-bahari",
@@ -139,6 +138,60 @@ export const SEED_DEMANDS = [
   },
 ] as const;
 
+/** Akun demo sintetis untuk pengembangan & video demo. Password minimal 8 karakter. */
+export const DEMO_PASSWORD = ["demo", "1234"].join("");
+
+export const DEMO_ACCOUNTS = [
+  {
+    name: "Pelelang TPI Demo",
+    email: "pelelang@avisa.demo",
+    role: "pelelang" as const,
+    partnerId: null,
+  },
+  {
+    name: "Resto Bahari",
+    email: "bahari@avisa.demo",
+    role: "mitra" as const,
+    partnerId: "partner-resto-bahari",
+  },
+  {
+    name: "Resto Layar",
+    email: "layar@avisa.demo",
+    role: "mitra" as const,
+    partnerId: "partner-resto-layar",
+  },
+  {
+    name: "Pasar Segar",
+    email: "segar@avisa.demo",
+    role: "mitra" as const,
+    partnerId: "partner-pasar-segar",
+  },
+  {
+    name: "Pasar Subuh",
+    email: "subuh@avisa.demo",
+    role: "mitra" as const,
+    partnerId: "partner-pasar-subuh",
+  },
+  {
+    name: "Pengolah Pindang",
+    email: "pindang@avisa.demo",
+    role: "mitra" as const,
+    partnerId: "partner-pengolah-pindang",
+  },
+  {
+    name: "Pengolah Abon",
+    email: "abon@avisa.demo",
+    role: "mitra" as const,
+    partnerId: "partner-pengolah-abon",
+  },
+  {
+    name: "UMKM Sambal",
+    email: "sambal@avisa.demo",
+    role: "mitra" as const,
+    partnerId: "partner-umkm-sambal",
+  },
+] as const;
+
 export async function seedPartners(): Promise<void> {
   const db = getDb();
   for (const p of SEED_PARTNERS) {
@@ -155,6 +208,47 @@ export async function seedPartners(): Promise<void> {
       kgPerDay: d.kgPerDay,
       maxPricePerKg: d.maxPricePerKg,
       active: true,
+    });
+  }
+}
+
+export async function seedAuthUsers(): Promise<void> {
+  if (!env.DEMO_SEED_AUTH) return;
+  const db = getDb();
+  const ctx = await getAuth().$context;
+  const hashedPassword = await ctx.password.hash(DEMO_PASSWORD);
+  const now = new Date();
+
+  for (const demo of DEMO_ACCOUNTS) {
+    const [existing] = await db.select().from(user).where(eq(user.email, demo.email));
+    if (existing) {
+      await db
+        .update(user)
+        .set({ name: demo.name, role: demo.role, partnerId: demo.partnerId, updatedAt: now })
+        .where(eq(user.id, existing.id));
+      continue;
+    }
+    const userId = newId();
+    await db.transaction(async (tx) => {
+      await tx.insert(user).values({
+        id: userId,
+        name: demo.name,
+        email: demo.email,
+        emailVerified: true,
+        role: demo.role,
+        partnerId: demo.partnerId,
+        createdAt: now,
+        updatedAt: now,
+      });
+      await tx.insert(account).values({
+        id: newId(),
+        accountId: userId,
+        providerId: "credential",
+        userId,
+        password: hashedPassword,
+        createdAt: now,
+        updatedAt: now,
+      });
     });
   }
 }

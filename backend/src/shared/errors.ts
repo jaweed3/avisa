@@ -23,6 +23,13 @@ export class ConflictError extends AppError {
   }
 }
 
+/** Sesi autentikasi tidak ada atau sudah kedaluwarsa. */
+export class UnauthorizedError extends AppError {
+  constructor(message = "Silakan login terlebih dahulu.") {
+    super(message, 401);
+  }
+}
+
 /** Aktor tidak berhak atas aksi atau data itu. */
 export class ForbiddenError extends AppError {
   constructor(message: string) {
