@@ -23,24 +23,32 @@ export function HeroSection({ isAuthenticated, primaryCtaTo, primaryCtaLabel }: 
       });
 
       mm.add("(prefers-reduced-motion: no-preference)", () => {
-        // Entrance stagger for hero copy and bottom strip cards
-        gsap.from("[data-hero-intro]", {
-          y: 22,
-          opacity: 0,
-          duration: 0.72,
-          stagger: 0.09,
-          ease: "power3.out",
-          clearProps: "transform",
-        });
-        gsap.from("[data-hero-metric]", {
-          y: 18,
-          opacity: 0,
-          duration: 0.6,
-          delay: 0.25,
-          stagger: 0.08,
-          ease: "power2.out",
-          clearProps: "transform",
-        });
+        // Entrance stagger for hero copy and bottom strip cards (explicit fromTo safe under StrictMode)
+        gsap.fromTo(
+          "[data-hero-intro]",
+          { y: 22, opacity: 0 },
+          {
+            y: 0,
+            opacity: 1,
+            duration: 0.72,
+            stagger: 0.09,
+            ease: "power3.out",
+            clearProps: "transform,opacity",
+          },
+        );
+        gsap.fromTo(
+          "[data-hero-metric]",
+          { y: 18, opacity: 0 },
+          {
+            y: 0,
+            opacity: 1,
+            duration: 0.6,
+            delay: 0.25,
+            stagger: 0.08,
+            ease: "power2.out",
+            clearProps: "transform,opacity",
+          },
+        );
 
         // Scroll-scrubbed maritime parallax across sky, islands, and copy
         const parallaxBase = {

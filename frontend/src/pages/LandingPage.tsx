@@ -74,96 +74,143 @@ export function LandingPage() {
           },
         });
 
-        // Shared section headings
+        // Shared section headings (explicit fromTo prevents StrictMode stuck opacity)
         gsap.utils.toArray<HTMLElement>('[data-anim="section-heading"]').forEach((heading) => {
-          gsap.from(heading, {
-            y: 22,
-            opacity: 0,
-            duration: 0.65,
-            ease: "power3.out",
-            scrollTrigger: { trigger: heading, start: "top 86%", once: true },
-          });
+          gsap.fromTo(
+            heading,
+            { y: 22, opacity: 0 },
+            {
+              y: 0,
+              opacity: 1,
+              duration: 0.65,
+              ease: "power3.out",
+              clearProps: "transform,opacity",
+              scrollTrigger: { trigger: heading, start: "top 88%", once: true },
+            },
+          );
         });
 
         // Guardrails 3-column choreography
-        gsap.from('[data-anim="guardrail-item"]', {
-          x: -24,
-          opacity: 0,
-          duration: 0.6,
-          stagger: 0.1,
-          ease: "power2.out",
-          scrollTrigger: { trigger: "#guardrail", start: "top 78%", once: true },
-        });
-        gsap.from('[data-anim="guardrail-media"]', {
-          scale: 0.94,
-          opacity: 0,
-          duration: 0.65,
-          ease: "power2.out",
-          scrollTrigger: { trigger: "#guardrail", start: "top 78%", once: true },
-        });
-        gsap.from('[data-anim="guardrail-card"]', {
-          x: 24,
-          opacity: 0,
-          duration: 0.65,
-          ease: "power2.out",
-          scrollTrigger: { trigger: "#guardrail", start: "top 78%", once: true },
-        });
+        gsap.fromTo(
+          '[data-anim="guardrail-item"]',
+          { x: -24, opacity: 0 },
+          {
+            x: 0,
+            opacity: 1,
+            duration: 0.55,
+            stagger: 0.1,
+            ease: "power2.out",
+            clearProps: "transform,opacity",
+            scrollTrigger: { trigger: "#guardrail", start: "top 84%", once: true },
+          },
+        );
+        gsap.fromTo(
+          '[data-anim="guardrail-media"]',
+          { scale: 0.94, opacity: 0 },
+          {
+            scale: 1,
+            opacity: 1,
+            duration: 0.6,
+            ease: "power2.out",
+            clearProps: "transform,opacity",
+            scrollTrigger: { trigger: "#guardrail", start: "top 84%", once: true },
+          },
+        );
+        gsap.fromTo(
+          '[data-anim="guardrail-card"]',
+          { x: 24, opacity: 0 },
+          {
+            x: 0,
+            opacity: 1,
+            duration: 0.6,
+            ease: "power2.out",
+            clearProps: "transform,opacity",
+            scrollTrigger: { trigger: "#guardrail", start: "top 84%", once: true },
+          },
+        );
 
         // 4 Pillars staggered reveal
-        gsap.from('[data-anim="pillar-card"]', {
-          y: 28,
-          opacity: 0,
-          duration: 0.65,
-          stagger: 0.12,
-          ease: "power3.out",
-          clearProps: "transform",
-          scrollTrigger: { trigger: "#alur", start: "top 78%", once: true },
-        });
+        gsap.fromTo(
+          '[data-anim="pillar-card"]',
+          { y: 28, opacity: 0 },
+          {
+            y: 0,
+            opacity: 1,
+            duration: 0.65,
+            stagger: 0.12,
+            ease: "power3.out",
+            clearProps: "transform,opacity",
+            scrollTrigger: { trigger: "#alur", start: "top 82%", once: true },
+          },
+        );
 
         // Interactive simulator reveal
-        gsap.from('[data-anim="sim-box"]', {
-          y: 26,
-          scale: 0.97,
-          opacity: 0,
-          duration: 0.7,
-          ease: "power3.out",
-          scrollTrigger: { trigger: "#simulator", start: "top 82%", once: true },
-        });
+        gsap.fromTo(
+          '[data-anim="sim-box"]',
+          { y: 26, scale: 0.97, opacity: 0 },
+          {
+            y: 0,
+            scale: 1,
+            opacity: 1,
+            duration: 0.7,
+            ease: "power3.out",
+            clearProps: "transform,opacity",
+            scrollTrigger: { trigger: "#simulator", start: "top 84%", once: true },
+          },
+        );
 
         // Role cards slide gently from opposite sides
-        gsap.from('[data-anim="role-left"]', {
-          x: -22,
-          opacity: 0,
-          duration: 0.65,
-          ease: "power2.out",
-          clearProps: "transform",
-          scrollTrigger: { trigger: "#peran", start: "top 80%", once: true },
-        });
-        gsap.from('[data-anim="role-right"]', {
-          x: 22,
-          opacity: 0,
-          duration: 0.65,
-          ease: "power2.out",
-          clearProps: "transform",
-          scrollTrigger: { trigger: "#peran", start: "top 80%", once: true },
-        });
+        gsap.fromTo(
+          '[data-anim="role-left"]',
+          { x: -22, opacity: 0 },
+          {
+            x: 0,
+            opacity: 1,
+            duration: 0.65,
+            ease: "power2.out",
+            clearProps: "transform,opacity",
+            scrollTrigger: { trigger: "#peran", start: "top 84%", once: true },
+          },
+        );
+        gsap.fromTo(
+          '[data-anim="role-right"]',
+          { x: 22, opacity: 0 },
+          {
+            x: 0,
+            opacity: 1,
+            duration: 0.65,
+            ease: "power2.out",
+            clearProps: "transform,opacity",
+            scrollTrigger: { trigger: "#peran", start: "top 84%", once: true },
+          },
+        );
 
         // Scope cards stagger + closing CTA lift
-        gsap.from('[data-anim="scope-card"]', {
-          y: 24,
-          opacity: 0,
-          duration: 0.6,
-          stagger: 0.1,
-          ease: "power2.out",
-          scrollTrigger: { trigger: "#cakupan", start: "top 82%", once: true },
-        });
-        gsap.from('[data-anim="closing-cta"]', {
-          y: 24,
-          opacity: 0,
-          duration: 0.68,
-          ease: "power3.out",
-          scrollTrigger: { trigger: '[data-anim="closing-cta"]', start: "top 88%", once: true },
-        });
+        gsap.fromTo(
+          '[data-anim="scope-card"]',
+          { y: 24, opacity: 0 },
+          {
+            y: 0,
+            opacity: 1,
+            duration: 0.6,
+            stagger: 0.1,
+            ease: "power2.out",
+            clearProps: "transform,opacity",
+            scrollTrigger: { trigger: "#cakupan", start: "top 86%", once: true },
+          },
+        );
+        gsap.fromTo(
+          '[data-anim="closing-cta"]',
+          { y: 24, opacity: 0 },
+          {
+            y: 0,
+            opacity: 1,
+            duration: 0.68,
+            ease: "power3.out",
+            clearProps: "transform,opacity",
+            scrollTrigger: { trigger: '[data-anim="closing-cta"]', start: "top 90%", once: true },
+          },
+        );
       });
     },
     { scope: pageRef },

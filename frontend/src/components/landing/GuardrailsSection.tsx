@@ -46,7 +46,7 @@ export function GuardrailsSection() {
                   data-anim="guardrail-item"
                   type="button"
                   onClick={() => setActiveGuardrail(item.id)}
-                  className={`flex w-full items-center gap-3.5 rounded-2xl border p-4 text-left transition ${
+                  className={`flex w-full items-center gap-3.5 rounded-2xl border p-4 text-left transition-colors ${
                     active
                       ? "border-teal-bright bg-ocean-bright/35 shadow-[0_0_0_3px_rgba(22,184,179,0.22)]"
                       : "border-ocean-200/20 bg-ocean-800/70 hover:border-ocean-200/50 hover:bg-ocean-600/55"
