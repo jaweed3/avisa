@@ -9,12 +9,26 @@ avisa-brand-kit/
 ├── brand-kit.html                       # Panduan Brand + Studio Poster 4:5 & Thumbnail 16:9
 ├── README.md                            # Panduan paket
 └── assets/
-    ├── brand/
+    ├── logos/                           # Logo Resmi Terbaru — Tuna Minimalis (PNG & Favicons)
+    │   ├── png/
+    │   │   ├── logo-avisa-primary.png        # Utama (Cerulean + Deep Navy + Marine Teal, 905×453)
+    │   │   ├── logo-avisa-alt-navy-top.png   # Alternatif punggung Deep Navy (901×451)
+    │   │   ├── logo-avisa-white.png          # Putih bersih untuk latar gelap (905×453)
+    │   │   ├── logo-avisa-mono-navy.png      # Monokrom #012D5A dokumen resmi (905×453)
+    │   │   ├── logo-avisa-mono-black.png     # Monokrom #0F172A cetak/stempel (905×453)
+    │   │   ├── logo-avisa-on-light-master.jpg
+    │   │   └── logo-avisa-on-dark-preview.png
+    │   └── favicons/
+    │       ├── favicon-32x32.png
+    │       ├── favicon-64x64.png
+    │       ├── favicon-192x192.png
+    │       └── apple-touch-icon-512x512.png
+    ├── brand/                           # Arsip SVG lama & token warna
     │   ├── avisa-tokens.css             # Variabel warna Ocean & Teal
-    │   ├── logo-primary.svg             # Logo utama (#0B4F8A / #0D9B9E)
-    │   ├── logo-white.svg               # Logo putih untuk latar gelap
-    │   ├── logo-mono.svg                # Logo monokrom
-    │   └── favicon.svg                  # App Icon / Favicon geometris
+    │   ├── logo-primary.svg             # Arsip SVG lama (direferensikan brand-kit.html)
+    │   ├── logo-white.svg               # Arsip SVG lama
+    │   ├── logo-mono.svg                # Arsip SVG lama
+    │   └── favicon.svg                  # Arsip SVG lama
     └── images/
         ├── hero-tpi-pagi-16x9.jpg       # Ilustrasi TPI pagi hari (Hero / Login / Cover Proposal)
         ├── pelagic-fish-school-16x9.jpg # Ilustrasi ikan pelagis tongkol & cakalang
