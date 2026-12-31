@@ -1,144 +1,110 @@
-import {
-  ClipboardList,
-  GitBranch,
-  Handshake,
-  LayoutDashboard,
-  LogOut,
-  Mic,
-  Send,
-} from "lucide-react";
-import { Link, NavLink, Outlet, useNavigate } from "react-router";
+import { Menu } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Outlet, useLocation, useNavigate } from "react-router";
 import { useAuthStore } from "../../stores/auth.store";
-import { BrandLogo } from "../ui/BrandLogo";
-
-const PELELANG_NAV = [
-  { to: "/dashboard", label: "Papan Operasi", icon: LayoutDashboard, end: true },
-  { to: "/intake", label: "Catat Tangkapan", icon: Mic, end: false },
-  { to: "/allocations", label: "Rencana Alokasi", icon: GitBranch, end: false },
-  { to: "/offers", label: "Daftar Penawaran", icon: Send, end: false },
-  { to: "/deals", label: "Transaksi & Piutang", icon: Handshake, end: false },
-  { to: "/reports", label: "Laporan & Trace", icon: ClipboardList, end: false },
-] as const;
+import { useBoardStore } from "../../stores/board.store";
+import { getActiveNavMeta, getNavGroups } from "./nav";
+import { Sidebar } from "./Sidebar";
 
 export function AppShell() {
   const { user, signOut } = useAuthStore();
+  const { offers } = useBoardStore();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const [drawerOpen, setDrawerOpen] = useState(false);
+
+  useEffect(() => {
+    setDrawerOpen(false);
+  }, [pathname]);
+
+  if (!user) return null;
+
+  const isMitra = user.role === "mitra";
+  const navGroups = getNavGroups(user.role);
+  const activeMeta = getActiveNavMeta(user.role, pathname);
+
+  const badges = isMitra
+    ? { mitraPendingOffers: offers.filter((o) => o.status === "sent").length }
+    : { tpiEscalatedOffers: offers.filter((o) => o.status === "negotiating").length };
 
   const handleLogout = async () => {
     await signOut();
     void navigate("/", { replace: true });
   };
 
-  if (user?.role === "mitra") {
-    return (
-      <div className="min-h-screen bg-slate-50">
-        <header className="sticky top-0 z-10 border-b border-ocean-100 bg-white/95 backdrop-blur-sm">
-          <div className="mx-auto flex max-w-lg items-center justify-between px-4 py-3">
-            <Link to="/" className="group flex items-center gap-2.5">
-              <img
-                src="/assets/logos/png/logo-avisa-primary.png"
-                alt="Logo Avisa"
-                className="h-6 w-auto shrink-0 object-contain transition-transform group-hover:scale-105"
-              />
-              <div>
-                <p className="text-sm font-bold leading-none text-ocean-800">Avisa Mitra</p>
-                <p className="mt-0.5 text-xs text-slate-500">{user.name}</p>
-              </div>
-            </Link>
-            <button
-              type="button"
-              onClick={() => void handleLogout()}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
-            >
-              <LogOut className="h-3.5 w-3.5" />
-              Keluar
-            </button>
-          </div>
-        </header>
-        <main className="mx-auto max-w-lg px-4 py-5">
-          <Outlet />
-        </main>
-      </div>
-    );
-  }
-
   return (
     <div className="flex min-h-screen bg-slate-50">
-      <aside className="hidden w-64 shrink-0 flex-col border-r border-ocean-100 bg-white md:flex">
-        <Link
-          to="/"
-          className="group flex items-center border-b border-ocean-100 px-5 py-4 transition hover:bg-ocean-50/50"
-          title="Kembali ke beranda Avisa"
-        >
-          <BrandLogo variant="primary" size="md" subtitle="Alokasi TPI & Koperasi" />
-        </Link>
-        <nav className="flex-1 space-y-1 p-3">
-          {PELELANG_NAV.map((item) => {
-            const Icon = item.icon;
-            return (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                end={item.end}
-                className={({ isActive }) =>
-                  `flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium transition ${
-                    isActive
-                      ? "bg-ocean-50 font-semibold text-ocean-600 ring-1 ring-ocean-200/70"
-                      : "text-slate-600 hover:bg-slate-100 hover:text-ocean-800"
-                  }`
-                }
-              >
-                <Icon className="h-4 w-4 shrink-0" />
-                {item.label}
-              </NavLink>
-            );
-          })}
-        </nav>
-        <div className="border-t border-slate-200 p-4">
-          <p className="text-xs font-medium text-slate-900">{user?.name}</p>
-          <p className="truncate text-xs text-slate-500">{user?.email}</p>
-          <button
-            type="button"
-            onClick={() => void handleLogout()}
-            className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
-          >
-            <LogOut className="h-3.5 w-3.5" />
-            Keluar
-          </button>
-        </div>
+      {/* Desktop sidebar */}
+      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 border-r border-ocean-800/40 lg:block">
+        <Sidebar
+          user={user}
+          groups={navGroups}
+          badges={badges}
+          onLogout={() => void handleLogout()}
+        />
       </aside>
 
+      {/* Mobile slide-over drawer */}
+      {drawerOpen && (
+        <div className="fixed inset-0 z-50 flex lg:hidden">
+          <button
+            type="button"
+            aria-label="Tutup latar menu"
+            className="fixed inset-0 bg-ocean-900/60 backdrop-blur-xs"
+            onClick={() => setDrawerOpen(false)}
+          />
+          <aside className="relative z-10 h-full w-72 max-w-[85vw] shadow-2xl">
+            <Sidebar
+              user={user}
+              groups={navGroups}
+              badges={badges}
+              showClose
+              onClose={() => setDrawerOpen(false)}
+              onNavigate={() => setDrawerOpen(false)}
+              onLogout={() => void handleLogout()}
+            />
+          </aside>
+        </div>
+      )}
+
+      {/* Main area */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="border-b border-ocean-100 bg-white px-4 py-3 md:hidden">
-          <div className="flex items-center justify-between">
-            <Link to="/" className="group flex items-center">
-              <BrandLogo variant="primary" size="sm" />
-            </Link>
-            <button
-              type="button"
-              onClick={() => void handleLogout()}
-              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs text-slate-700"
-            >
-              <LogOut className="h-3.5 w-3.5" />
-              Keluar
-            </button>
-          </div>
-          <nav className="mt-3 flex gap-1.5 overflow-x-auto pb-1">
-            {PELELANG_NAV.map((item) => (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                end={item.end}
-                className={({ isActive }) =>
-                  `shrink-0 rounded-full px-3 py-1 text-xs font-medium ${
-                    isActive ? "bg-ocean-600 text-white" : "bg-slate-100 text-slate-700"
-                  }`
-                }
+        <header className="sticky top-0 z-20 border-b border-slate-200/80 bg-white/90 px-4 py-3 backdrop-blur-md sm:px-6 lg:px-8">
+          <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-3">
+              <button
+                type="button"
+                onClick={() => setDrawerOpen(true)}
+                aria-label="Buka menu navigasi"
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-ocean-800 transition hover:bg-ocean-50 lg:hidden"
               >
-                {item.label}
-              </NavLink>
-            ))}
-          </nav>
+                <Menu className="h-5 w-5" />
+              </button>
+              <div className="min-w-0">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-lagoon-teal">
+                  {activeMeta.group}
+                </p>
+                <p className="truncate font-display text-sm font-bold leading-tight text-ocean-900">
+                  {activeMeta.label}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex shrink-0 items-center gap-2.5">
+              <span
+                className={`hidden items-center rounded-full border px-2.5 py-1 text-[11px] font-bold sm:inline-flex ${
+                  isMitra
+                    ? "border-teal-bright/35 bg-ocean-50 text-ocean-800"
+                    : "border-ocean-200 bg-ocean-50 text-ocean-700"
+                }`}
+              >
+                {isMitra ? "Portal Mitra" : "Pelelang TPI"}
+              </span>
+              <span className="max-w-[140px] truncate text-xs font-semibold text-slate-700 sm:max-w-[200px]">
+                {user.name}
+              </span>
+            </div>
+          </div>
         </header>
 
         <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 lg:px-8">
