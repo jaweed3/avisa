@@ -8,7 +8,7 @@ Repo ini tiga komponen + satu spec:
 
 ```text
 backend/     (:3000)  Elysia + Drizzle + MySQL + Better Auth, domain & state machine, worker WhatsApp
-ai-service/  (:3001)  LLM, STT, parser intake/balasan, orkestrasi agent (16 tool) — tanpa akses DB
+ai-service/  (:3001)  LLM, STT lokal (TinyASR WASM), parser intake/balasan, orkestrasi agent (21 tool) — tanpa akses DB
 frontend/    (:5173)  React 19 + Vite + Tailwind, board pelelang & halaman mitra
 api-spec/             SSOT kontrak API v1 (envelope + snake_case), generator & validator
 ```
@@ -34,6 +34,7 @@ bun run dev                   # http://localhost:3000
 cd ai-service
 cp .env.example .env          # isi OPENCODE_GO_API_KEY (default) atau provider lain; lihat tabel di ai-service/README.md
 bun install
+bun run fetch:tinyasr         # unduh model STT lokal TinyASR sekali (butuh ffmpeg di PATH)
 bun run dev                   # http://localhost:3001
 
 # 3. frontend (terminal lain)
@@ -82,7 +83,7 @@ API spec lengkap di [api-spec/](api-spec/): `bun run api-spec/scripts/generate.t
 ## Agent dan approval gate
 
 - Scope kapabilitas agent terkunci di [AGENT.md](AGENT.md): distribute, communicate, lock deal, adapt.
-- Semua aksi agent lewat 16 tool di `ai-service/src/agent/tools/` yang memanggil endpoint
+- Semua aksi agent lewat 21 tool di `ai-service/src/agent/tools/` yang memanggil endpoint
   backend. Angka (kilo, harga, batas nego, kapasitas, kesegaran) lahir dari domain di backend,
   bukan dari LLM.
 - Approval gate di kode server: `POST /api/allocations/:id/approve` (pelelang) dan
@@ -133,7 +134,8 @@ WA_MODE=baileys bun run dev                # server + worker WhatsApp + schedule
   Contoh: `laporan hari ini` (pelelang), `cek piutang saya` (mitra), `bantuan` (tanpa LLM).
   Nomor belum terverifikasi → `wa_accounts.status='pending'` (OTP menyusul lewat adapter).
 - Voice note WhatsApp: diunduh worker Baileys lalu ditranskripsi ai-service (`POST /intake/audio`,
-  Groq Whisper) dan diteruskan ke alur yang sama seperti pesan ketik (mitra: bisa berisi balasan
+  STT lokal TinyASR in-process WASM — audio tidak keluar server; fallback Groq Whisper opsional via
+  `STT_PROVIDER=groq`) dan diteruskan ke alur yang sama seperti pesan ketik (mitra: bisa berisi balasan
   penawaran; pelelang: intake/agent). Uji tanpa nomor asli:
   `bun run wa:sim --from 6281299998888 --audio /path/pesan.m4a`. Foto/gambar belum didukung.
 - Aksi yang hanya boleh diputuskan manusia (approve alokasi, settle, catat pelunasan, batal deal,

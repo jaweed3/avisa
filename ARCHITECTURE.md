@@ -5,7 +5,7 @@ Keputusan terkunci: **tiga komponen, satu bahasa (TypeScript), satu repo, satu d
 | Komponen      | Port | Tugas                                                                                                                 | Tidak boleh                                                                             |
 | ------------- | ---- | --------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
 | `backend/`    | 3000 | domain deterministik, state machine, transaksi InnoDB, auth Better Auth, worker WhatsApp, scheduler                   | memanggil LLM langsung; menyimpan prompt                                                |
-| `ai-service/` | 3001 | LLM, STT, parser intake & balasan mitra, orkestrasi agent (loop + 12 tool agent; 4 tool human-only hanya dokumentasi) | menyentuh MySQL/Drizzle; punya aturan harga/stok sendiri; menjalankan keputusan manusia |
+| `ai-service/` | 3001 | LLM, STT, parser intake & balasan mitra, orkestrasi agent (loop + 15 tool agent; 6 tool human-only hanya dokumentasi) | menyentuh MySQL/Drizzle; punya aturan harga/stok sendiri; menjalankan keputusan manusia |
 | `frontend/`   | 5173 | React SPA: login, dashboard, board pelelang, halaman mitra                                                            | memanggil `ai-service` langsung                                                         |
 
 `api-spec/` adalah SSOT kontrak HTTP v1 (envelope `{success, message, data}` / `{success:false, message, code}`, `snake_case`) untuk ketiga komponen.
@@ -14,7 +14,7 @@ Keputusan terkunci: **tiga komponen, satu bahasa (TypeScript), satu repo, satu d
 
 - **Runtime**: Bun
 - **Backend**: Elysia, Zod, Drizzle ORM (MySQL), Better Auth (email+password, cookie session, role `pelelang`/`mitra`), oxlint, prettier, `tsc --noEmit`
-- **AI Service**: Elysia, Zod, adapter OpenAI-compatible yang provider-nya bisa digonta-ganti lewat env (`LLM_PROVIDER`: opencode-go default / groq / openrouter / custom, plus `LLM_FALLBACK_MODELS`), Groq Whisper untuk STT (kredensial sendiri), oxlint, prettier, `tsc --noEmit` — tanpa DB
+- **AI Service**: Elysia, Zod, adapter OpenAI-compatible yang provider-nya bisa digonta-ganti lewat env (`LLM_PROVIDER`: opencode-go default / groq / openrouter / custom, plus `LLM_FALLBACK_MODELS`), STT lokal TinyASR in-process WASM (model INT4 ID/MS via `bun run fetch:tinyasr` + ffmpeg; fallback Groq Whisper opsional lewat `STT_PROVIDER=groq`), oxlint, prettier, `tsc --noEmit` — tanpa DB
 - **Frontend**: React 19, Vite, React Router, Zustand, Axios, Tailwind CSS
 - **Database**: MySQL/MariaDB; migrasi lewat DDL idempoten di `backend/src/db/migrate.ts` (`CREATE TABLE IF NOT EXISTS` + `ALTER` toleran kolom/index yang sudah ada), `schema/` dan `migrate.ts` diubah bersamaan
 
@@ -43,11 +43,17 @@ backend/
   tests/                    domain murni + test lawan database (skip kalau DB mati)
 ai-service/
   src/
-    app.ts                  createApp: /health, /intake/*, /reply/parse, /agent/tools, /agent/run
+    app.ts                  createApp: cors + pemetaan error domain + komposisi route
+    routes/                 health.routes.ts, intake.routes.ts, reply.routes.ts, agent.routes.ts
+    http/                   audio.ts (batas/mime audio), internal-key.ts (x-internal-key)
     intake/                 parse.ts (murni, fallback deterministik), service.ts
     reply/                  parse.ts (paham balasan mitra, tahan klaim izin), code.ts
-    llm/                    client.ts (adapter OpenAI-compatible: preset provider, rantai model cadangan, retry 429, timeout), stt.ts (Groq Whisper, kredensial sendiri)
-    agent/                  loop.ts, policy.ts, registry.ts, trace.ts (in-memory), tool-specs.ts,
+    llm/                    client.ts (adapter OpenAI-compatible: rantai model cadangan, retry 429, timeout),
+                            config.ts (preset provider + llmConfig), types.ts,
+                            stt/ (tinyasr.ts WASM lokal in-process, groq.ts fallback, glossary.ts,
+                            normalize.ts, ports.ts, index.ts)
+    agent/                  loop.ts, tool-call.ts, feedback.ts, final-answer.ts, prompt.ts, limits.ts,
+                            types.ts, policy.ts, registry.ts, trace.ts, tool-specs.ts,
                             backend-client.ts (HTTP ke backend), tools/ satu file per domain
     config/env.ts, lib/response.ts, shared/ (schemas, errors, agent)
   tests/                    loop, tools lewat backend tiruan, kontrak HTTP
@@ -141,7 +147,7 @@ Larangan: `offers → allocation/service` (siklus), `infra → modules` (balik a
   dikirim ke ai-service sebagai `history` (DATA, bukan instruksi) supaya balasan pendek seperti
   "ya lanjut" nyambung. Balasan agent masuk outbox dengan `dedupe_key = wa-agent:<inboundId>`.
 - Voice note (`audioMessage`) diunduh socket Baileys hanya untuk nomor terdaftar (maks 10 MB) -> `modules/wa/inbound.ts`
-  mentranskripsi lewat ai-service (`POST /intake/audio`, Groq Whisper) -> transkrip disimpan di
+  mentranskripsi lewat ai-service (`POST /intake/audio`, STT lokal TinyASR in-process WASM; fallback Groq Whisper opsional) -> transkrip disimpan di
   `inbound_messages.text` dan diproses seperti pesan ketik (mitra: balasan penawaran/agent,
   pelelang: agent). Transkripsi gagal/kosong dibalas jujur. Foto/gambar belum ditangani
   (non-teks lain dilewati socket Baileys).
