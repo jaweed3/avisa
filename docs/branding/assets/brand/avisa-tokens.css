@@ -12,4 +12,15 @@
   --eb-teal-bright: #16B8B3;
   --eb-lock-green: #57B956;
   --eb-urgency-coral: #EA5D4A;
+
+  /* Circular Ocean Wave Logo (1:1) */
+  --avisa-wave-cyan: #04DCE4;
+  --avisa-wave-cerulean: #0098D0;
+  --avisa-wave-navy: #003C80;
+  --avisa-wave-dark-core: #E2F3FC;
+
+  /* Official 3-Font Typography System */
+  --font-display: "Bricolage Grotesque", "Montserrat", system-ui, -apple-system, sans-serif;
+  --font-sans: "Montserrat", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
