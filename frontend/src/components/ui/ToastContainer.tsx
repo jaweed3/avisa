@@ -6,7 +6,6 @@ const TONE_STYLES: Record<
   ToastTone,
   {
     border: string;
-    accent: string;
     iconWrap: string;
     iconColor: string;
     titleColor: string;
@@ -16,7 +15,6 @@ const TONE_STYLES: Record<
 > = {
   success: {
     border: "border-emerald-200/90",
-    accent: "bg-emerald-500",
     iconWrap: "bg-emerald-50",
     iconColor: "text-emerald-600",
     titleColor: "text-emerald-950",
@@ -25,7 +23,6 @@ const TONE_STYLES: Record<
   },
   error: {
     border: "border-rose-200/90",
-    accent: "bg-rose-500",
     iconWrap: "bg-rose-50",
     iconColor: "text-rose-600",
     titleColor: "text-rose-950",
@@ -34,7 +31,6 @@ const TONE_STYLES: Record<
   },
   warning: {
     border: "border-amber-200/90",
-    accent: "bg-amber-500",
     iconWrap: "bg-amber-50",
     iconColor: "text-amber-600",
     titleColor: "text-amber-950",
@@ -43,7 +39,6 @@ const TONE_STYLES: Record<
   },
   info: {
     border: "border-ocean-200/90",
-    accent: "bg-ocean-bright",
     iconWrap: "bg-ocean-50",
     iconColor: "text-ocean-bright",
     titleColor: "text-ocean-900",
@@ -112,9 +107,7 @@ function ToastCard({ item, onDismiss }: { item: ToastItem; onDismiss: (id: strin
       onBlur={() => setPaused(false)}
       className={`avisa-toast-in pointer-events-auto relative overflow-hidden rounded-2xl border bg-white/95 shadow-lg shadow-ocean-900/10 backdrop-blur-md ${style.border}`}
     >
-      <span aria-hidden="true" className={`absolute inset-y-0 left-0 w-1 ${style.accent}`} />
-
-      <div className="flex items-start gap-3 py-3 pl-4 pr-3">
+      <div className="flex items-start gap-3 p-3">
         <div
           className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-xl ${style.iconWrap}`}
         >
