@@ -19,6 +19,14 @@ import type {
   SupplyItem,
 } from "../types/api";
 
+export interface ManualAllocationLineInput {
+  batch_id: string;
+  partner_id: string;
+  kg: number;
+  price_per_kg: number;
+  reason?: string;
+}
+
 interface BoardState {
   health: HealthData | null;
   partners: Partner[];
@@ -44,6 +52,14 @@ interface BoardState {
   deleteBatch: (id: string) => Promise<void>;
   loadPelelangOverview: () => Promise<void>;
   loadAllocations: () => Promise<void>;
+  planAllocation: (batchIds: string[]) => Promise<AllocationDetail | null>;
+  createManualAllocation: (items: ManualAllocationLineInput[]) => Promise<AllocationDetail | null>;
+  reviseAllocationLines: (
+    allocationId: string,
+    items: Array<{ line_id: string; kg: number; price_per_kg: number }>,
+  ) => Promise<void>;
+  approveAllocation: (allocationId: string) => Promise<void>;
+  deleteDraftAllocation: (allocationId: string) => Promise<void>;
   loadOffers: (status?: OfferStatus | "") => Promise<void>;
   loadDeals: () => Promise<void>;
   loadReportsAndTrace: (runId?: string) => Promise<void>;
@@ -148,20 +164,110 @@ export const useBoardStore = create<BoardState>((set) => ({
   loadAllocations: async () => {
     set({ loading: true, error: null });
     try {
-      const [allocRes, supplyRes, partnersRes] = await Promise.all([
+      const [allocRes, supplyRes, partnersRes, demandsRes, healthRes] = await Promise.all([
         api.get<ApiEnvelope<{ items: AllocationDetail[] }>>("/api/allocations"),
         api.get<ApiEnvelope<{ items: SupplyItem[] }>>("/api/supply"),
         api.get<ApiEnvelope<{ items: Partner[] }>>("/api/partners"),
+        api.get<ApiEnvelope<{ items: DemandBoardRow[] }>>("/api/demands"),
+        api.get<ApiEnvelope<HealthData>>("/api/health").catch(() => null),
       ]);
       set({
         allocations: unwrap(allocRes).items,
         supply: unwrap(supplyRes).items,
         partners: unwrap(partnersRes).items,
+        demands: unwrap(demandsRes).items,
+        ...(healthRes ? { health: unwrap(healthRes) } : {}),
         loading: false,
       });
     } catch (error) {
       set({ error: extractApiError(error), loading: false });
     }
+  },
+
+  planAllocation: async (batchIds) => {
+    const res = await api.post<ApiEnvelope<{ allocation?: AllocationDetail } | AllocationDetail>>(
+      "/api/allocations/plan",
+      { batch_ids: batchIds },
+    );
+    const payload = unwrap(res);
+    const allocation =
+      payload && typeof payload === "object" && "allocation" in payload
+        ? (payload.allocation ?? null)
+        : (payload as AllocationDetail | null);
+    const [allocRes, supplyRes, demandsRes] = await Promise.all([
+      api.get<ApiEnvelope<{ items: AllocationDetail[] }>>("/api/allocations"),
+      api.get<ApiEnvelope<{ items: SupplyItem[] }>>("/api/supply"),
+      api.get<ApiEnvelope<{ items: DemandBoardRow[] }>>("/api/demands"),
+    ]);
+    set({
+      allocations: unwrap(allocRes).items,
+      supply: unwrap(supplyRes).items,
+      demands: unwrap(demandsRes).items,
+    });
+    return allocation;
+  },
+
+  createManualAllocation: async (items) => {
+    const res = await api.post<ApiEnvelope<{ allocation: AllocationDetail }>>(
+      "/api/allocations/manual",
+      { items },
+    );
+    const allocation = unwrap(res).allocation ?? null;
+    const [allocRes, supplyRes, demandsRes] = await Promise.all([
+      api.get<ApiEnvelope<{ items: AllocationDetail[] }>>("/api/allocations"),
+      api.get<ApiEnvelope<{ items: SupplyItem[] }>>("/api/supply"),
+      api.get<ApiEnvelope<{ items: DemandBoardRow[] }>>("/api/demands"),
+    ]);
+    set({
+      allocations: unwrap(allocRes).items,
+      supply: unwrap(supplyRes).items,
+      demands: unwrap(demandsRes).items,
+    });
+    return allocation;
+  },
+
+  reviseAllocationLines: async (allocationId, items) => {
+    await api.patch(`/api/allocations/${allocationId}/lines`, { items });
+    const [allocRes, supplyRes, demandsRes] = await Promise.all([
+      api.get<ApiEnvelope<{ items: AllocationDetail[] }>>("/api/allocations"),
+      api.get<ApiEnvelope<{ items: SupplyItem[] }>>("/api/supply"),
+      api.get<ApiEnvelope<{ items: DemandBoardRow[] }>>("/api/demands"),
+    ]);
+    set({
+      allocations: unwrap(allocRes).items,
+      supply: unwrap(supplyRes).items,
+      demands: unwrap(demandsRes).items,
+    });
+  },
+
+  approveAllocation: async (allocationId) => {
+    await api.post(`/api/allocations/${allocationId}/approve`, {});
+    const [allocRes, supplyRes, demandsRes, offersRes] = await Promise.all([
+      api.get<ApiEnvelope<{ items: AllocationDetail[] }>>("/api/allocations"),
+      api.get<ApiEnvelope<{ items: SupplyItem[] }>>("/api/supply"),
+      api.get<ApiEnvelope<{ items: DemandBoardRow[] }>>("/api/demands"),
+      api.get<ApiEnvelope<{ items: OfferRecord[] }>>("/api/offers"),
+    ]);
+    set({
+      allocations: unwrap(allocRes).items,
+      supply: unwrap(supplyRes).items,
+      demands: unwrap(demandsRes).items,
+      offers: unwrap(offersRes).items,
+    });
+  },
+
+  deleteDraftAllocation: async (allocationId) => {
+    await api.delete(`/api/allocations/${allocationId}`);
+    const [allocRes, supplyRes, demandsRes] = await Promise.all([
+      api.get<ApiEnvelope<{ items: AllocationDetail[] }>>("/api/allocations"),
+      api.get<ApiEnvelope<{ items: SupplyItem[] }>>("/api/supply"),
+      api.get<ApiEnvelope<{ items: DemandBoardRow[] }>>("/api/demands"),
+    ]);
+    set({
+      allocations: unwrap(allocRes).items,
+      supply: unwrap(supplyRes).items,
+      demands: unwrap(demandsRes).items,
+    });
   },
 
   loadOffers: async (status) => {

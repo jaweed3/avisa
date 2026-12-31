@@ -177,6 +177,59 @@ function createInitialState(): MockState {
 
 // State mutasi disimpan in-memory saja: refresh browser otomatis kembali ke JSON awal.
 const state: MockState = createInitialState();
+// Draft baru hasil /plan atau /manual langsung mereservasi stok & kapasitas mitra.
+// Seed draft (a1d4f2-draft) belum dipotong dari supply.json, sehingga dipotong sekali saat revisi/approve.
+const reservedDraftIds = new Set<string>();
+
+function getPartnerFreeKg(partnerId: string): number {
+  const row = state.demands.find((d) => d.demand.partner_id === partnerId);
+  if (row) return Math.max(0, Number(row.capacity_free_kg.toFixed(2)));
+  const partner = state.partners.find((p) => p.id === partnerId);
+  return partner ? partner.capacity_kg : 0;
+}
+
+function adjustPartnerFreeKg(partnerId: string, deltaKg: number): void {
+  const partner = state.partners.find((p) => p.id === partnerId);
+  const maxCap = partner?.capacity_kg ?? Number.MAX_SAFE_INTEGER;
+  for (const row of state.demands) {
+    if (row.demand.partner_id !== partnerId) continue;
+    const nextFree = Math.max(
+      0,
+      Math.min(maxCap, Number((row.capacity_free_kg + deltaKg).toFixed(2))),
+    );
+    row.capacity_free_kg = nextFree;
+    row.remaining_demand_kg = row.demand.active
+      ? Math.max(0, Math.min(nextFree, row.demand.kg_per_day))
+      : 0;
+  }
+}
+
+function adjustSupplyAllocated(batchId: string, deltaAllocatedKg: number): void {
+  const item = state.supply.find((s) => s.batch.id === batchId);
+  if (!item) return;
+  item.allocated_kg = Math.max(
+    0,
+    Math.min(item.batch.kg, Number((item.allocated_kg + deltaAllocatedKg).toFixed(2))),
+  );
+  item.remaining_kg = Math.max(0, Number((item.batch.kg - item.allocated_kg).toFixed(2)));
+  if (item.batch.status !== "expired") {
+    item.batch.status = item.remaining_kg === 0 ? "allocated" : "confirmed";
+  }
+}
+
+function reserveAllocationLines(lines: AllocationDetail["items"]): void {
+  for (const line of lines) {
+    adjustSupplyAllocated(line.batch_id, line.kg);
+    adjustPartnerFreeKg(line.partner_id, -line.kg);
+  }
+}
+
+function releaseAllocationLines(lines: AllocationDetail["items"]): void {
+  for (const line of lines) {
+    adjustSupplyAllocated(line.batch_id, -line.kg);
+    adjustPartnerFreeKg(line.partner_id, line.kg);
+  }
+}
 
 function readMockUser(): AuthUser | null {
   try {
@@ -746,29 +799,95 @@ export const mockAdapter: AxiosAdapter = async (config) => {
   }
 
   if (method === "POST" && path === "/api/allocations/plan") {
+    if (user.role !== "pelelang") {
+      throwMockError(config, 403, "FORBIDDEN_ROLE", "Endpoint ini khusus role pelelang.");
+    }
     const batchIds = Array.isArray(body.batch_ids) ? (body.batch_ids as string[]) : [];
+    if (batchIds.length === 0) {
+      throwMockError(config, 400, "VALIDATION_ERROR", "Pilih minimal 1 batch untuk dialokasikan.");
+    }
+    const uniqueBatchIds = [...new Set(batchIds)];
+    const selectedSupply = uniqueBatchIds
+      .map((id) => state.supply.find((s) => s.batch.id === id))
+      .filter((item): item is SupplyItem => Boolean(item));
+    if (selectedSupply.length !== uniqueBatchIds.length) {
+      throwMockError(config, 404, "BATCH_NOT_FOUND", "Ada batch_id yang tidak ditemukan.");
+    }
+    const expiredBatch = selectedSupply.find((s) => s.batch.status === "expired");
+    if (expiredBatch) {
+      throwMockError(
+        config,
+        409,
+        "INVALID_STATE_TRANSITION",
+        `Batch ${expiredBatch.batch.species} sudah kedaluwarsa dan tidak boleh dialokasikan.`,
+      );
+    }
+
     const allocId = randomId("alloc");
-    const items = batchIds.map((batchId, idx) => {
-      const supplyItem = state.supply.find((s) => s.batch.id === batchId);
-      const grade = supplyItem?.batch.grade ?? "A";
-      const partner = state.partners.find((p) => p.grades.includes(grade)) ?? state.partners[0]!;
-      const kg = Math.min(supplyItem?.remaining_kg ?? 20, partner.capacity_kg);
-      return {
-        id: randomId(`line-${idx}`),
-        allocation_id: allocId,
-        batch_id: batchId,
-        partner_id: partner.id,
-        partner_name: partner.name,
-        species: supplyItem?.batch.species ?? null,
-        grade,
-        batch_kg: supplyItem?.batch.kg ?? null,
-        kg,
-        price_per_kg: supplyItem?.batch.ask_price_per_kg ?? partner.base_price,
-        yesterday_price: partner.yesterday_price,
-        tengkulak_price: partner.tengkulak_price,
-        reason: "Rencana otomatis mode mock sesuai kecocokan grade & kapasitas.",
-      };
-    });
+    const items: AllocationDetail["items"] = [];
+    const tempPartnerFree = new Map<string, number>();
+    for (const p of state.partners) {
+      tempPartnerFree.set(p.id, getPartnerFreeKg(p.id));
+    }
+
+    const ordered = [...selectedSupply].sort(
+      (a, b) => a.freshness_minutes_left - b.freshness_minutes_left,
+    );
+    let lineIndex = 0;
+    for (const supplyItem of ordered) {
+      let needKg = supplyItem.remaining_kg;
+      if (needKg <= 0) continue;
+
+      const compatible = state.partners
+        .filter((p) => p.grades.includes(supplyItem.batch.grade))
+        .map((partner) => {
+          const speciesMatch = state.demands.some(
+            (d) =>
+              d.demand.active &&
+              d.demand.partner_id === partner.id &&
+              d.demand.grade === supplyItem.batch.grade &&
+              d.demand.species?.toLowerCase() === supplyItem.batch.species.toLowerCase(),
+          );
+          const freeKg = tempPartnerFree.get(partner.id) ?? 0;
+          return { partner, speciesMatch, freeKg };
+        })
+        .filter((c) => c.freeKg > 0)
+        .sort((a, b) => {
+          if (a.speciesMatch !== b.speciesMatch) return a.speciesMatch ? -1 : 1;
+          return b.partner.base_price - a.partner.base_price;
+        });
+
+      for (const candidate of compatible) {
+        if (needKg <= 0) break;
+        const takeKg = Math.min(needKg, candidate.freeKg);
+        if (takeKg <= 0) continue;
+        tempPartnerFree.set(candidate.partner.id, Number((candidate.freeKg - takeKg).toFixed(2)));
+        needKg = Number((needKg - takeKg).toFixed(2));
+        const price = supplyItem.batch.ask_price_per_kg ?? candidate.partner.base_price;
+        const reasonParts = [
+          candidate.speciesMatch
+            ? `Cocok demand ${supplyItem.batch.species} Grade ${supplyItem.batch.grade}.`
+            : `Cocok Grade ${supplyItem.batch.grade} (sisa kapasitas ${candidate.freeKg} kg).`,
+          `Kesegaran: ${supplyItem.urgency} (sisa ${supplyItem.freshness_minutes_left} menit).`,
+        ];
+        items.push({
+          id: randomId(`line-${lineIndex++}`),
+          allocation_id: allocId,
+          batch_id: supplyItem.batch.id,
+          partner_id: candidate.partner.id,
+          partner_name: candidate.partner.name,
+          species: supplyItem.batch.species,
+          grade: supplyItem.batch.grade,
+          batch_kg: supplyItem.batch.kg,
+          kg: Number(takeKg.toFixed(2)),
+          price_per_kg: price,
+          yesterday_price: candidate.partner.yesterday_price,
+          tengkulak_price: candidate.partner.tengkulak_price,
+          reason: reasonParts.join(" "),
+        });
+      }
+    }
+
     const newAlloc: AllocationDetail = {
       id: allocId,
       status: "draft",
@@ -777,22 +896,225 @@ export const mockAdapter: AxiosAdapter = async (config) => {
       items,
     };
     state.allocations.unshift(newAlloc);
-    return makeResponse(config, 200, okBody("Draft alokasi disusun (mock).", newAlloc));
+    reserveAllocationLines(items);
+    reservedDraftIds.add(allocId);
+    return makeResponse(
+      config,
+      201,
+      okBody(
+        items.length > 0
+          ? "Draft alokasi berhasil disusun (mock)."
+          : "Tidak ada mitra dengan sisa kapasitas cocok. Gunakan Susun Manual bila perlu.",
+        { allocation: newAlloc },
+      ),
+    );
+  }
+
+  if (method === "POST" && path === "/api/allocations/manual") {
+    if (user.role !== "pelelang") {
+      throwMockError(config, 403, "FORBIDDEN_ROLE", "Endpoint ini khusus role pelelang.");
+    }
+    const rawItems = Array.isArray(body.items)
+      ? (body.items as Array<{
+          batch_id?: string;
+          partner_id?: string;
+          kg?: number;
+          price_per_kg?: number;
+          reason?: string;
+        }>)
+      : [];
+    if (rawItems.length === 0) {
+      throwMockError(config, 400, "VALIDATION_ERROR", "Tambahkan minimal 1 baris alokasi manual.");
+    }
+
+    const allocId = randomId("alloc");
+    const batchUsed = new Map<string, number>();
+    const partnerUsed = new Map<string, number>();
+    const items: AllocationDetail["items"] = [];
+
+    for (let idx = 0; idx < rawItems.length; idx++) {
+      const entry = rawItems[idx]!;
+      const supplyItem = state.supply.find((s) => s.batch.id === entry.batch_id);
+      if (!supplyItem) {
+        throwMockError(config, 404, "BATCH_NOT_FOUND", `Baris ${idx + 1}: batch tidak ditemukan.`);
+      }
+      if (supplyItem.batch.status === "expired") {
+        throwMockError(
+          config,
+          409,
+          "INVALID_STATE_TRANSITION",
+          `Baris ${idx + 1}: batch ${supplyItem.batch.species} sudah kedaluwarsa.`,
+        );
+      }
+      const partner = state.partners.find((p) => p.id === entry.partner_id);
+      if (!partner) {
+        throwMockError(
+          config,
+          404,
+          "PARTNER_NOT_FOUND",
+          `Baris ${idx + 1}: mitra tidak ditemukan.`,
+        );
+      }
+      if (!partner.grades.includes(supplyItem.batch.grade)) {
+        throwMockError(
+          config,
+          400,
+          "VALIDATION_ERROR",
+          `Baris ${idx + 1}: ${partner.name} tidak menerima Grade ${supplyItem.batch.grade}.`,
+        );
+      }
+      const kg = Number(entry.kg);
+      const pricePerKg = Math.round(Number(entry.price_per_kg));
+      if (!Number.isFinite(kg) || kg <= 0) {
+        throwMockError(config, 400, "VALIDATION_ERROR", `Baris ${idx + 1}: berat harus > 0 kg.`);
+      }
+      if (!Number.isFinite(pricePerKg) || pricePerKg <= 0) {
+        throwMockError(
+          config,
+          400,
+          "VALIDATION_ERROR",
+          `Baris ${idx + 1}: harga tawaran harus > 0.`,
+        );
+      }
+
+      const nextBatchKg = Number(((batchUsed.get(supplyItem.batch.id) ?? 0) + kg).toFixed(2));
+      if (nextBatchKg > supplyItem.remaining_kg) {
+        throwMockError(
+          config,
+          409,
+          "CAPACITY_EXCEEDED",
+          `Baris ${idx + 1}: total ${supplyItem.batch.species} (${nextBatchKg} kg) melebihi sisa stok (${supplyItem.remaining_kg} kg).`,
+        );
+      }
+      const nextPartnerKg = Number(((partnerUsed.get(partner.id) ?? 0) + kg).toFixed(2));
+      const freeKg = getPartnerFreeKg(partner.id);
+      if (nextPartnerKg > freeKg) {
+        throwMockError(
+          config,
+          409,
+          "CAPACITY_EXCEEDED",
+          `Baris ${idx + 1}: total alokasi ${partner.name} (${nextPartnerKg} kg) melebihi sisa kapasitas (${freeKg} kg).`,
+        );
+      }
+
+      batchUsed.set(supplyItem.batch.id, nextBatchKg);
+      partnerUsed.set(partner.id, nextPartnerKg);
+
+      items.push({
+        id: randomId(`line-${idx}`),
+        allocation_id: allocId,
+        batch_id: supplyItem.batch.id,
+        partner_id: partner.id,
+        partner_name: partner.name,
+        species: supplyItem.batch.species,
+        grade: supplyItem.batch.grade,
+        batch_kg: supplyItem.batch.kg,
+        kg,
+        price_per_kg: pricePerKg,
+        yesterday_price: partner.yesterday_price,
+        tengkulak_price: partner.tengkulak_price,
+        reason: entry.reason?.trim() || "Disusun manual oleh pelelang (tanpa LLM).",
+      });
+    }
+
+    const newAlloc: AllocationDetail = {
+      id: allocId,
+      status: "draft",
+      created_at: new Date().toISOString(),
+      approved_at: null,
+      items,
+    };
+    state.allocations.unshift(newAlloc);
+    reserveAllocationLines(items);
+    reservedDraftIds.add(allocId);
+    return makeResponse(
+      config,
+      201,
+      okBody("Draft alokasi manual berhasil disimpan (mock).", { allocation: newAlloc }),
+    );
   }
 
   const patchLinesMatch = path.match(/^\/api\/allocations\/([^/]+)\/lines$/);
   if (method === "PATCH" && patchLinesMatch) {
+    if (user.role !== "pelelang") {
+      throwMockError(config, 403, "FORBIDDEN_ROLE", "Endpoint ini khusus role pelelang.");
+    }
     const alloc = state.allocations.find((a) => a.id === patchLinesMatch[1]);
     if (!alloc) throwMockError(config, 404, "ALLOCATION_NOT_FOUND", "Alokasi tidak ditemukan.");
+    if (alloc.status !== "draft") {
+      throwMockError(
+        config,
+        409,
+        "INVALID_STATE_TRANSITION",
+        `Alokasi berstatus ${alloc.status}, tidak bisa direvisi.`,
+      );
+    }
     const updates = Array.isArray(body.items)
       ? (body.items as Array<{ line_id: string; kg?: number; price_per_kg?: number }>)
       : [];
-    for (const u of updates) {
-      const line = alloc.items.find((l) => l.id === u.line_id);
-      if (!line) continue;
-      if (typeof u.kg === "number") line.kg = u.kg;
-      if (typeof u.price_per_kg === "number") line.price_per_kg = u.price_per_kg;
+    const updateMap = new Map(updates.map((u) => [u.line_id, u]));
+    const wasReserved = reservedDraftIds.has(alloc.id);
+
+    const proposedLines = alloc.items.map((line) => {
+      const u = updateMap.get(line.id);
+      const nextKg = u && typeof u.kg === "number" ? u.kg : line.kg;
+      const nextPrice =
+        u && typeof u.price_per_kg === "number" ? Math.round(u.price_per_kg) : line.price_per_kg;
+      if (!Number.isFinite(nextKg) || nextKg <= 0) {
+        throwMockError(config, 400, "VALIDATION_ERROR", "Berat baris alokasi harus > 0 kg.");
+      }
+      if (!Number.isFinite(nextPrice) || nextPrice <= 0) {
+        throwMockError(config, 400, "VALIDATION_ERROR", "Harga tawaran harus > 0.");
+      }
+      return { line, nextKg, nextPrice };
+    });
+
+    // Cek batas sisa batch dan kapasitas mitra dengan mengembalikan reservasi lama dulu jika sudah direservasi.
+    const batchAvailable = new Map<string, number>();
+    const partnerAvailable = new Map<string, number>();
+    for (const s of state.supply) batchAvailable.set(s.batch.id, s.remaining_kg);
+    for (const p of state.partners) partnerAvailable.set(p.id, getPartnerFreeKg(p.id));
+    if (wasReserved) {
+      for (const old of alloc.items) {
+        batchAvailable.set(old.batch_id, (batchAvailable.get(old.batch_id) ?? 0) + old.kg);
+        partnerAvailable.set(old.partner_id, (partnerAvailable.get(old.partner_id) ?? 0) + old.kg);
+      }
     }
+    const batchReq = new Map<string, number>();
+    const partnerReq = new Map<string, number>();
+    for (const { line, nextKg } of proposedLines) {
+      const nextBatch = Number(((batchReq.get(line.batch_id) ?? 0) + nextKg).toFixed(2));
+      const maxBatch = batchAvailable.get(line.batch_id) ?? 0;
+      if (nextBatch > maxBatch) {
+        throwMockError(
+          config,
+          409,
+          "CAPACITY_EXCEEDED",
+          `Total ${line.species ?? line.batch_id} (${nextBatch} kg) melebihi sisa stok (${maxBatch} kg).`,
+        );
+      }
+      const nextPartner = Number(((partnerReq.get(line.partner_id) ?? 0) + nextKg).toFixed(2));
+      const maxPartner = partnerAvailable.get(line.partner_id) ?? 0;
+      if (nextPartner > maxPartner) {
+        throwMockError(
+          config,
+          409,
+          "CAPACITY_EXCEEDED",
+          `Total alokasi ${line.partner_name} (${nextPartner} kg) melebihi sisa kapasitas (${maxPartner} kg).`,
+        );
+      }
+      batchReq.set(line.batch_id, nextBatch);
+      partnerReq.set(line.partner_id, nextPartner);
+    }
+
+    if (wasReserved) releaseAllocationLines(alloc.items);
+    for (const { line, nextKg, nextPrice } of proposedLines) {
+      line.kg = nextKg;
+      line.price_per_kg = nextPrice;
+    }
+    reserveAllocationLines(alloc.items);
+    reservedDraftIds.add(alloc.id);
+
     return makeResponse(
       config,
       200,
@@ -800,10 +1122,57 @@ export const mockAdapter: AxiosAdapter = async (config) => {
     );
   }
 
+  const deleteAllocMatch = path.match(/^\/api\/allocations\/([^/]+)$/);
+  if (method === "DELETE" && deleteAllocMatch) {
+    if (user.role !== "pelelang") {
+      throwMockError(config, 403, "FORBIDDEN_ROLE", "Endpoint ini khusus role pelelang.");
+    }
+    const idx = state.allocations.findIndex((a) => a.id === deleteAllocMatch[1]);
+    if (idx === -1) throwMockError(config, 404, "ALLOCATION_NOT_FOUND", "Alokasi tidak ditemukan.");
+    const alloc = state.allocations[idx]!;
+    if (alloc.status !== "draft") {
+      throwMockError(
+        config,
+        409,
+        "INVALID_STATE_TRANSITION",
+        `Alokasi berstatus ${alloc.status} tidak bisa dihapus.`,
+      );
+    }
+    if (reservedDraftIds.has(alloc.id)) {
+      releaseAllocationLines(alloc.items);
+      reservedDraftIds.delete(alloc.id);
+    }
+    state.allocations.splice(idx, 1);
+    return makeResponse(
+      config,
+      200,
+      okBody("Draft alokasi dihapus dan stok dikembalikan (mock).", { id: alloc.id }),
+    );
+  }
+
   const approveAllocMatch = path.match(/^\/api\/allocations\/([^/]+)\/approve$/);
   if (method === "POST" && approveAllocMatch) {
+    if (user.role !== "pelelang") {
+      throwMockError(config, 403, "FORBIDDEN_ROLE", "Endpoint ini khusus role pelelang.");
+    }
     const alloc = state.allocations.find((a) => a.id === approveAllocMatch[1]);
     if (!alloc) throwMockError(config, 404, "ALLOCATION_NOT_FOUND", "Alokasi tidak ditemukan.");
+    if (alloc.status !== "draft") {
+      throwMockError(
+        config,
+        409,
+        "INVALID_STATE_TRANSITION",
+        `Alokasi berstatus ${alloc.status}, tidak bisa disetujui ulang.`,
+      );
+    }
+    if (alloc.items.length === 0) {
+      throwMockError(config, 400, "VALIDATION_ERROR", "Draft alokasi kosong tidak bisa disetujui.");
+    }
+    if (!reservedDraftIds.has(alloc.id)) {
+      reserveAllocationLines(alloc.items);
+    } else {
+      reservedDraftIds.delete(alloc.id);
+    }
     alloc.status = "approved";
     alloc.approved_at = new Date().toISOString();
     const createdOffers: OfferRecord[] = alloc.items.map((line) => {

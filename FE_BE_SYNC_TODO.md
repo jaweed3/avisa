@@ -29,6 +29,12 @@ Daftar item yang saat ini sudah berjalan di **Frontend (`VITE_USE_MOCK=true`)** 
 - [ ] Isi kredensial provider LLM/STT di `ai-service/.env` (`OPENCODE_GO_API_KEY` / `GROQ_API_KEY` / `OPENROUTER_API_KEY`) agar `llm_available: true`.
 - [ ] Saat deploy/uji backend asli: set `frontend/.env` ke `VITE_USE_MOCK=false`, `VITE_APP_ENV=prod`, dan isi `VITE_API_BASE_URL` bila FE & BE berbeda domain.
 
+## 6. Rencana Alokasi & Mode Manual (`/tpi/allocations`)
+- [ ] `POST /api/allocations/manual` — buat draft alokasi manual multi-baris (`{ items: [{ batch_id, partner_id, kg, price_per_kg, reason? }] }`) agar operasional tetap jalan 100% walau AI offline atau pelelang ingin override mitra. Validasi server: role `pelelang`, batch bukan `expired`, total `kg` per batch `<= remaining_kg`, partner cocok grade & `<= capacity_free_kg`.
+- [ ] `DELETE /api/allocations/:id` — hapus draft alokasi (khusus `status === "draft"` & role `pelelang`) dan lepas reservasi stok/kapasitas.
+- [ ] Filter `batch.status !== "expired"` di `backend/src/modules/allocation/service.ts:133` (`planAllocation`) agar batch kedaluwarsa tidak ikut direncanakan.
+- [ ] Selaraskan `PATCH /api/allocations/:id/lines` agar ikut memvalidasi `kg <= remaining_kg` batch (bukan hanya kapasitas mitra).
+
 ---
 
 > **Catatan:** Jika seluruh item di atas sudah terpenuhi dan terverifikasi terhadap backend & ai-service asli, **file `FE_BE_SYNC_TODO.md` ini bisa dihapus**.
