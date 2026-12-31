@@ -9,6 +9,7 @@ import { StatCard } from "../components/ui/StatCard";
 import { api, extractApiError, unwrap } from "../lib/api";
 import { formatKg, formatRupiah } from "../lib/format";
 import { useBoardStore } from "../stores/board.store";
+import { toast } from "../stores/toast.store";
 import type { ApiEnvelope, OfferRespondData } from "../types/api";
 
 export function PartnerDashboardPage() {
@@ -16,7 +17,6 @@ export function PartnerDashboardPage() {
     useBoardStore();
   const [nowMs, setNowMs] = useState(Date.now());
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [notice, setNotice] = useState<{ tone: "success" | "error"; message: string } | null>(null);
 
   useEffect(() => {
     void loadMitraBoard();
@@ -40,16 +40,15 @@ export function PartnerDashboardPage() {
     payload: { action: "accept" | "reject" | "negotiate"; price_per_kg?: number; kg?: number },
   ) => {
     setBusyId(offerId);
-    setNotice(null);
     try {
       const res = await api.post<ApiEnvelope<OfferRespondData>>(
         `/api/offers/${offerId}/respond`,
         payload,
       );
-      setNotice({ tone: "success", message: unwrap(res).next });
+      toast.success(unwrap(res).next);
       await loadMitraBoard();
     } catch (err) {
-      setNotice({ tone: "error", message: extractApiError(err) });
+      toast.error(extractApiError(err));
     } finally {
       setBusyId(null);
     }
@@ -82,9 +81,6 @@ export function PartnerDashboardPage() {
       />
 
       {error && <AlertBanner tone="error" message={error} onClose={clearError} />}
-      {notice && (
-        <AlertBanner tone={notice.tone} message={notice.message} onClose={() => setNotice(null)} />
-      )}
 
       {partnerProfile && !partnerProfile.phone && (
         <div className="mb-5 flex flex-col gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 sm:flex-row sm:items-center sm:justify-between">

@@ -13,6 +13,7 @@ import { extractApiError } from "../lib/api";
 import { USE_MOCK } from "../lib/env";
 import { formatKg, shortCode } from "../lib/format";
 import { useBoardStore } from "../stores/board.store";
+import { toast } from "../stores/toast.store";
 import type { BatchInput, SupplyItem } from "../types/api";
 
 type StockFilter = "all" | "gradeA" | "gradeB" | "remaining" | "critical" | "allocated" | "expired";
@@ -67,7 +68,6 @@ export function StockPage() {
   const [filter, setFilter] = useState<StockFilter>("all");
   const [sortBy, setSortBy] = useState<StockSort>("urgency");
   const [query, setQuery] = useState("");
-  const [notice, setNotice] = useState<{ tone: "success" | "error"; message: string } | null>(null);
   const [busy, setBusy] = useState(false);
 
   const [formState, setFormState] = useState<{ mode: "create" | "edit"; item?: SupplyItem } | null>(
@@ -126,7 +126,6 @@ export function StockPage() {
     if (!formState) return;
     setBusy(true);
     setFormError(null);
-    setNotice(null);
     try {
       if (formState.mode === "create") {
         const clean: BatchInput = {
@@ -142,10 +141,7 @@ export function StockPage() {
           ...(payload.photos && payload.photos.length > 0 ? { photos: payload.photos } : {}),
         };
         await createBatch(clean);
-        setNotice({
-          tone: "success",
-          message: `Batch ${payload.species} (${formatKg(payload.kg)}) berhasil ditambahkan.`,
-        });
+        toast.success(`Batch ${payload.species} (${formatKg(payload.kg)}) berhasil ditambahkan.`);
       } else if (formState.item) {
         await updateBatch(formState.item.batch.id, {
           species: payload.species,
@@ -156,10 +152,9 @@ export function StockPage() {
           condition_note: payload.condition_note,
           photos: payload.photos,
         });
-        setNotice({
-          tone: "success",
-          message: `Batch ${payload.species} (${shortCode(formState.item.batch.id)}) berhasil diperbarui.`,
-        });
+        toast.success(
+          `Batch ${payload.species} (${shortCode(formState.item.batch.id)}) berhasil diperbarui.`,
+        );
       }
       setFormState(null);
     } catch (err) {
@@ -172,13 +167,12 @@ export function StockPage() {
   const handleConfirmDowngrade = async () => {
     if (!downgradeItem) return;
     setBusy(true);
-    setNotice(null);
     try {
       const msg = await downgradeBatch(downgradeItem.batch.id);
-      setNotice({ tone: "success", message: msg });
+      toast.success(msg);
       setDowngradeItem(null);
     } catch (err) {
-      setNotice({ tone: "error", message: extractApiError(err) });
+      toast.error(extractApiError(err));
     } finally {
       setBusy(false);
     }
@@ -187,16 +181,14 @@ export function StockPage() {
   const handleConfirmDelete = async () => {
     if (!deleteItem) return;
     setBusy(true);
-    setNotice(null);
     try {
       await deleteBatch(deleteItem.batch.id);
-      setNotice({
-        tone: "success",
-        message: `Batch ${deleteItem.batch.species} (${shortCode(deleteItem.batch.id)}) dihapus.`,
-      });
+      toast.success(
+        `Batch ${deleteItem.batch.species} (${shortCode(deleteItem.batch.id)}) dihapus.`,
+      );
       setDeleteItem(null);
     } catch (err) {
-      setNotice({ tone: "error", message: extractApiError(err) });
+      toast.error(extractApiError(err));
     } finally {
       setBusy(false);
     }
@@ -240,9 +232,6 @@ export function StockPage() {
       />
 
       {error && <AlertBanner tone="error" message={error} onClose={clearError} />}
-      {notice && (
-        <AlertBanner tone={notice.tone} message={notice.message} onClose={() => setNotice(null)} />
-      )}
 
       <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard

@@ -6,6 +6,7 @@ import { EmptyState } from "../components/ui/EmptyState";
 import { PageHeader } from "../components/ui/PageHeader";
 import { api, extractApiError, unwrap } from "../lib/api";
 import { useBoardStore } from "../stores/board.store";
+import { toast } from "../stores/toast.store";
 import type { ApiEnvelope, OfferRespondData, OfferStatus } from "../types/api";
 
 const FILTER_OPTIONS: Array<{ value: OfferStatus | ""; label: string }> = [
@@ -22,7 +23,6 @@ export function PartnerOffersPage() {
   const [statusFilter, setStatusFilter] = useState<OfferStatus | "">("");
   const [nowMs, setNowMs] = useState(Date.now());
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [notice, setNotice] = useState<{ tone: "success" | "error"; message: string } | null>(null);
 
   useEffect(() => {
     void loadMitraBoard();
@@ -40,16 +40,15 @@ export function PartnerOffersPage() {
     payload: { action: "accept" | "reject" | "negotiate"; price_per_kg?: number; kg?: number },
   ) => {
     setBusyId(offerId);
-    setNotice(null);
     try {
       const res = await api.post<ApiEnvelope<OfferRespondData>>(
         `/api/offers/${offerId}/respond`,
         payload,
       );
-      setNotice({ tone: "success", message: unwrap(res).next });
+      toast.success(unwrap(res).next);
       await loadMitraBoard();
     } catch (err) {
-      setNotice({ tone: "error", message: extractApiError(err) });
+      toast.error(extractApiError(err));
     } finally {
       setBusyId(null);
     }
@@ -73,9 +72,6 @@ export function PartnerOffersPage() {
       />
 
       {error && <AlertBanner tone="error" message={error} onClose={clearError} />}
-      {notice && (
-        <AlertBanner tone={notice.tone} message={notice.message} onClose={() => setNotice(null)} />
-      )}
 
       <div className="mb-5 flex flex-wrap gap-2">
         {FILTER_OPTIONS.map((opt) => {

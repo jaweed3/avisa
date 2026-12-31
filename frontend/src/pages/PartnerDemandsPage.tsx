@@ -7,6 +7,7 @@ import { StatusBadge } from "../components/ui/StatusBadge";
 import { extractApiError } from "../lib/api";
 import { formatKg, formatRupiah } from "../lib/format";
 import { useBoardStore } from "../stores/board.store";
+import { toast } from "../stores/toast.store";
 import type { DemandBoardRow, Grade } from "../types/api";
 
 export function PartnerDemandsPage() {
@@ -20,7 +21,6 @@ export function PartnerDemandsPage() {
   const [active, setActive] = useState(true);
   const [editingRow, setEditingRow] = useState<{ id: string; label: string } | null>(null);
   const [saving, setSaving] = useState(false);
-  const [notice, setNotice] = useState<{ tone: "success" | "error"; message: string } | null>(null);
   const initializedRef = useRef(false);
 
   useEffect(() => {
@@ -59,7 +59,6 @@ export function PartnerDemandsPage() {
       id: row.demand.id,
       label: `${row.demand.species ? row.demand.species : "Semua spesies"} · Grade ${row.demand.grade}`,
     });
-    setNotice(null);
   };
 
   const resetForm = () => {
@@ -74,11 +73,10 @@ export function PartnerDemandsPage() {
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (formError) {
-      setNotice({ tone: "error", message: formError });
+      toast.error(formError);
       return;
     }
     setSaving(true);
-    setNotice(null);
     try {
       const cleanedSpecies = species.trim().toLowerCase();
       const saved = await saveMitraDemand({
@@ -88,13 +86,12 @@ export function PartnerDemandsPage() {
         max_price_per_kg: priceNum,
         active,
       });
-      setNotice({
-        tone: "success",
-        message: `Kebutuhan harian tersimpan: ${saved.species ?? "Semua spesies"} · Grade ${saved.grade} · ${formatKg(saved.kg_per_day)} · Maks. ${formatRupiah(saved.max_price_per_kg)}/kg.`,
-      });
+      toast.success(
+        `Kebutuhan harian tersimpan: ${saved.species ?? "Semua spesies"} · Grade ${saved.grade} · ${formatKg(saved.kg_per_day)} · Maks. ${formatRupiah(saved.max_price_per_kg)}/kg.`,
+      );
       resetForm();
     } catch (err) {
-      setNotice({ tone: "error", message: extractApiError(err) });
+      toast.error(extractApiError(err));
     } finally {
       setSaving(false);
     }
@@ -118,9 +115,6 @@ export function PartnerDemandsPage() {
       />
 
       {error && <AlertBanner tone="error" message={error} onClose={clearError} />}
-      {notice && (
-        <AlertBanner tone={notice.tone} message={notice.message} onClose={() => setNotice(null)} />
-      )}
 
       {partnerProfile && (
         <div className="mb-6 flex flex-wrap items-center gap-x-6 gap-y-2 rounded-2xl border border-ocean-200/80 bg-ocean-50/75 px-5 py-3.5 text-sm text-ocean-900">

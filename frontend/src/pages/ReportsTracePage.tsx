@@ -7,6 +7,7 @@ import { PageHeader } from "../components/ui/PageHeader";
 import { exportDailyReportCsv, exportDailyReportXlsx } from "../lib/exportReport";
 import { formatKg, formatRupiah } from "../lib/format";
 import { useBoardStore } from "../stores/board.store";
+import { toast } from "../stores/toast.store";
 
 export function ReportsTracePage() {
   const { report, agentRuns, agentLog, loading, error, loadReportsAndTrace, clearError } =
@@ -14,7 +15,6 @@ export function ReportsTracePage() {
   const [selectedRunId, setSelectedRunId] = useState("");
   const [copied, setCopied] = useState(false);
   const [exportingXlsx, setExportingXlsx] = useState(false);
-  const [notice, setNotice] = useState<{ tone: "success" | "error"; message: string } | null>(null);
 
   useEffect(() => {
     void loadReportsAndTrace(selectedRunId || undefined);
@@ -35,26 +35,23 @@ export function ReportsTracePage() {
     try {
       await navigator.clipboard.writeText(text);
       setCopied(true);
-      setNotice({ tone: "success", message: "Ringkasan laporan berhasil disalin ke clipboard." });
+      toast.success("Ringkasan laporan berhasil disalin ke clipboard.");
       window.setTimeout(() => setCopied(false), 2000);
     } catch {
-      setNotice({ tone: "error", message: "Gagal menyalin ringkasan di browser ini." });
+      toast.error("Gagal menyalin ringkasan di browser ini.");
     }
   };
 
   const handleDownloadExcel = async () => {
     if (!report || exportingXlsx) return;
     setExportingXlsx(true);
-    setNotice(null);
     try {
       await exportDailyReportXlsx(report, agentRuns, agentLog);
-      setNotice({
-        tone: "success",
-        message:
-          "File Excel (.xlsx) 3 sheet berhasil diunduh (Ringkasan Harian, Batch Gagal, Jejak Agen AI).",
-      });
+      toast.success(
+        "File Excel (.xlsx) 3 sheet berhasil diunduh (Ringkasan Harian, Batch Gagal, Jejak Agen AI).",
+      );
     } catch {
-      setNotice({ tone: "error", message: "Gagal membuat file Excel laporan harian." });
+      toast.error("Gagal membuat file Excel laporan harian.");
     } finally {
       setExportingXlsx(false);
     }
@@ -63,7 +60,7 @@ export function ReportsTracePage() {
   const handleDownloadCsv = () => {
     if (!report) return;
     exportDailyReportCsv(report);
-    setNotice({ tone: "success", message: "File CSV laporan harian berhasil diunduh." });
+    toast.success("File CSV laporan harian berhasil diunduh.");
   };
 
   return (
@@ -117,9 +114,6 @@ export function ReportsTracePage() {
       />
 
       {error && <AlertBanner tone="error" message={error} onClose={clearError} />}
-      {notice && (
-        <AlertBanner tone={notice.tone} message={notice.message} onClose={() => setNotice(null)} />
-      )}
       {report && <DailyReportStats report={report} />}
 
       <AgentTracePanel

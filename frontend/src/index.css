@@ -387,6 +387,37 @@ html {
   animation: avisaBurstBubble 0.72s ease-out forwards;
 }
 
+@keyframes avisaToastIn {
+  0% {
+    opacity: 0;
+    transform: translateX(1.25rem) scale(0.98);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+@keyframes avisaToastProgress {
+  0% {
+    transform: scaleX(1);
+  }
+  100% {
+    transform: scaleX(0);
+  }
+}
+
+.avisa-toast-in {
+  animation: avisaToastIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.avisa-toast-progress {
+  transform-origin: left;
+  animation-name: avisaToastProgress;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .avisa-float-slow,
   .avisa-wave-drift,
@@ -406,7 +437,9 @@ html {
   .avisa-fish-left,
   .avisa-fish-dart,
   .avisa-fish-dart-left,
-  .avisa-burst-bubble {
+  .avisa-burst-bubble,
+  .avisa-toast-in,
+  .avisa-toast-progress {
     animation: none !important;
   }
 }

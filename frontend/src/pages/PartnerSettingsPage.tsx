@@ -17,6 +17,7 @@ import { extractApiError } from "../lib/api";
 import { formatKg, formatRupiah } from "../lib/format";
 import { useAuthStore } from "../stores/auth.store";
 import { useBoardStore } from "../stores/board.store";
+import { toast } from "../stores/toast.store";
 
 export function PartnerSettingsPage() {
   const { user, signOut } = useAuthStore();
@@ -26,7 +27,6 @@ export function PartnerSettingsPage() {
 
   const [phoneInput, setPhoneInput] = useState("");
   const [saving, setSaving] = useState(false);
-  const [notice, setNotice] = useState<{ tone: "success" | "error"; message: string } | null>(null);
 
   useEffect(() => {
     void loadPartnerProfile();
@@ -40,19 +40,17 @@ export function PartnerSettingsPage() {
     e.preventDefault();
     const trimmed = phoneInput.trim();
     if (trimmed && !/^62\d{8,15}$/.test(trimmed)) {
-      setNotice({
-        tone: "error",
-        message: "Format nomor harus diawali 62 tanpa tanda + atau spasi (contoh: 6281234567890).",
-      });
+      toast.error(
+        "Format nomor harus diawali 62 tanpa tanda + atau spasi (contoh: 6281234567890).",
+      );
       return;
     }
     setSaving(true);
-    setNotice(null);
     try {
       const msg = await updatePartnerPhone(trimmed ? trimmed : null);
-      setNotice({ tone: "success", message: msg });
+      toast.success(msg);
     } catch (err) {
-      setNotice({ tone: "error", message: extractApiError(err) });
+      toast.error(extractApiError(err));
     } finally {
       setSaving(false);
     }
@@ -60,13 +58,12 @@ export function PartnerSettingsPage() {
 
   const handleClearPhone = async () => {
     setSaving(true);
-    setNotice(null);
     try {
       const msg = await updatePartnerPhone(null);
       setPhoneInput("");
-      setNotice({ tone: "success", message: msg });
+      toast.success(msg);
     } catch (err) {
-      setNotice({ tone: "error", message: extractApiError(err) });
+      toast.error(extractApiError(err));
     } finally {
       setSaving(false);
     }
@@ -85,9 +82,6 @@ export function PartnerSettingsPage() {
       />
 
       {error && <AlertBanner tone="error" message={error} onClose={clearError} />}
-      {notice && (
-        <AlertBanner tone={notice.tone} message={notice.message} onClose={() => setNotice(null)} />
-      )}
 
       <div className="grid gap-6 lg:grid-cols-2">
         {/* Notifikasi WhatsApp */}

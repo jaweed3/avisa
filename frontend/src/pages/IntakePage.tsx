@@ -11,6 +11,7 @@ import { api, extractApiError, unwrap } from "../lib/api";
 import { USE_MOCK } from "../lib/env";
 import { formatKg } from "../lib/format";
 import { useBoardStore } from "../stores/board.store";
+import { toast } from "../stores/toast.store";
 import type { ApiEnvelope, BatchInput, IntakeData } from "../types/api";
 
 export function IntakePage() {
@@ -115,13 +116,15 @@ export function IntakePage() {
       }
       appendExtractionReply(data);
     } catch (err) {
+      const msg = extractApiError(err);
+      toast.error(msg);
       setMessages((prev) => [
         ...prev,
         {
           id: createMessageId("err"),
           role: "assistant",
           kind: "error",
-          text: extractApiError(err),
+          text: msg,
           timestamp: new Date().toISOString(),
         },
       ]);
@@ -201,6 +204,9 @@ export function IntakePage() {
       }));
       const totalKg = cleaned.reduce((sum, b) => sum + b.kg, 0);
       await api.post("/api/batches", { batches: cleaned });
+      toast.success(
+        `${cleaned.length} batch (${formatKg(totalKg)}) berhasil disimpan ke Kelola Stok.`,
+      );
       setMessages((prev) => [
         ...prev.map((m) =>
           m.id === messageId && m.role === "assistant" && m.kind === "draft"
@@ -218,13 +224,15 @@ export function IntakePage() {
         },
       ]);
     } catch (err) {
+      const msg = extractApiError(err);
+      toast.error(msg);
       setMessages((prev) => [
         ...prev,
         {
           id: createMessageId("err"),
           role: "assistant",
           kind: "error",
-          text: extractApiError(err),
+          text: msg,
           timestamp: new Date().toISOString(),
         },
       ]);
