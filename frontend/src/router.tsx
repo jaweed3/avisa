@@ -1,6 +1,7 @@
 import { createBrowserRouter, Navigate } from "react-router";
 import { AppShell } from "./components/layout/AppShell";
 import { ProtectedRoute } from "./components/layout/ProtectedRoute";
+import { RootLayout } from "./components/layout/RootLayout";
 import { AllocationsPage } from "./pages/AllocationsPage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { DealsPage } from "./pages/DealsPage";
@@ -17,41 +18,46 @@ import { ReportsTracePage } from "./pages/ReportsTracePage";
 import { TpiSettingsPage } from "./pages/TpiSettingsPage";
 
 export const router = createBrowserRouter([
-  { path: "/", element: <LandingPage /> },
-  { path: "/login", element: <LoginPage /> },
   {
-    element: <ProtectedRoute allowedRoles={["pelelang"]} />,
+    element: <RootLayout />,
     children: [
+      { path: "/", element: <LandingPage /> },
+      { path: "/login", element: <LoginPage /> },
       {
-        element: <AppShell />,
+        element: <ProtectedRoute allowedRoles={["pelelang"]} />,
         children: [
-          { path: "/tpi", element: <Navigate to="/tpi/dashboard" replace /> },
-          { path: "/tpi/dashboard", element: <DashboardPage /> },
-          { path: "/tpi/intake", element: <IntakePage /> },
-          { path: "/tpi/allocations", element: <AllocationsPage /> },
-          { path: "/tpi/offers", element: <OffersPage /> },
-          { path: "/tpi/deals", element: <DealsPage /> },
-          { path: "/tpi/reports", element: <ReportsTracePage /> },
-          { path: "/tpi/settings", element: <TpiSettingsPage /> },
+          {
+            element: <AppShell />,
+            children: [
+              { path: "/tpi", element: <Navigate to="/tpi/dashboard" replace /> },
+              { path: "/tpi/dashboard", element: <DashboardPage /> },
+              { path: "/tpi/intake", element: <IntakePage /> },
+              { path: "/tpi/allocations", element: <AllocationsPage /> },
+              { path: "/tpi/offers", element: <OffersPage /> },
+              { path: "/tpi/deals", element: <DealsPage /> },
+              { path: "/tpi/reports", element: <ReportsTracePage /> },
+              { path: "/tpi/settings", element: <TpiSettingsPage /> },
+            ],
+          },
         ],
       },
-    ],
-  },
-  {
-    element: <ProtectedRoute allowedRoles={["mitra"]} />,
-    children: [
       {
-        element: <AppShell />,
+        element: <ProtectedRoute allowedRoles={["mitra"]} />,
         children: [
-          { path: "/mitra", element: <Navigate to="/mitra/dashboard" replace /> },
-          { path: "/mitra/dashboard", element: <PartnerDashboardPage /> },
-          { path: "/mitra/offers", element: <PartnerOffersPage /> },
-          { path: "/mitra/demands", element: <PartnerDemandsPage /> },
-          { path: "/mitra/deals", element: <PartnerDealsPage /> },
-          { path: "/mitra/settings", element: <PartnerSettingsPage /> },
+          {
+            element: <AppShell />,
+            children: [
+              { path: "/mitra", element: <Navigate to="/mitra/dashboard" replace /> },
+              { path: "/mitra/dashboard", element: <PartnerDashboardPage /> },
+              { path: "/mitra/offers", element: <PartnerOffersPage /> },
+              { path: "/mitra/demands", element: <PartnerDemandsPage /> },
+              { path: "/mitra/deals", element: <PartnerDealsPage /> },
+              { path: "/mitra/settings", element: <PartnerSettingsPage /> },
+            ],
+          },
         ],
       },
+      { path: "*", element: <Navigate to="/" replace /> },
     ],
   },
-  { path: "*", element: <Navigate to="/" replace /> },
 ]);

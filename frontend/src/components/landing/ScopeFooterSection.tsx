@@ -1,5 +1,5 @@
 import { ArrowRight, Check, ShieldCheck, XCircle } from "lucide-react";
-import { Link } from "react-router";
+import { WaterTransitionLink } from "../ui/WaterTransitionLink";
 import { DEMO_TRANSPARENCY, SCOPE_IN, SCOPE_OUT } from "./landingData";
 
 interface ScopeFooterSectionProps {
@@ -93,13 +93,13 @@ export function ScopeFooterSection({
             >
               Ulangi Simulasi
             </a>
-            <Link
+            <WaterTransitionLink
               to={primaryCtaTo}
               className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-teal-bright to-lagoon-teal px-6 py-2.5 text-xs font-extrabold text-ocean-900 shadow-lg transition hover:brightness-110 sm:text-sm"
             >
               <span>{isAuthenticated ? `Buka ${primaryCtaLabel}` : "Masuk dengan Akun Demo"}</span>
               <ArrowRight className="h-4 w-4" />
-            </Link>
+            </WaterTransitionLink>
           </div>
         </div>
       </div>

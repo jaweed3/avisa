@@ -1,7 +1,7 @@
 import { ArrowRight, Menu, ShieldCheck, X } from "lucide-react";
 import { useState } from "react";
-import { Link } from "react-router";
 import { BrandLogo } from "../ui/BrandLogo";
+import { WaterTransitionLink } from "../ui/WaterTransitionLink";
 import { SECTION_LINKS } from "./landingData";
 
 interface LandingHeaderProps {
@@ -75,13 +75,13 @@ export function LandingHeader({
             />
             Uji Simulasi
           </a>
-          <Link
+          <WaterTransitionLink
             to={primaryCtaTo}
             className="inline-flex items-center gap-1.5 rounded-full bg-lagoon-teal px-4 py-2 text-xs font-extrabold text-white shadow-sm transition hover:bg-teal-bright hover:text-ocean-900"
           >
             <span>{primaryCtaLabel}</span>
             <ArrowRight className="h-3.5 w-3.5" />
-          </Link>
+          </WaterTransitionLink>
           <button
             type="button"
             onClick={() => setMobileMenuOpen((prev) => !prev)}

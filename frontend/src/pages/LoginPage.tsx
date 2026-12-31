@@ -1,11 +1,12 @@
 import { ArrowLeft } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router";
 import { DemoAccountPicker } from "../components/auth/DemoAccountPicker";
 import { LoginBackdrop } from "../components/auth/LoginBackdrop";
 import { LoginBrandPanel } from "../components/auth/LoginBrandPanel";
 import { AlertBanner } from "../components/ui/AlertBanner";
 import { USE_MOCK } from "../lib/api";
+import { gsap, useGSAP } from "../lib/gsap";
 import { useAuthStore } from "../stores/auth.store";
 
 export function LoginPage() {
@@ -14,6 +15,28 @@ export function LoginPage() {
   const [submitting, setSubmitting] = useState(false);
   const { signIn, error, clearError } = useAuthStore();
   const navigate = useNavigate();
+  const pageRef = useRef<HTMLDivElement>(null);
+
+  useGSAP(
+    () => {
+      const mm = gsap.matchMedia();
+      mm.add("(prefers-reduced-motion: no-preference)", () => {
+        gsap.fromTo(
+          "[data-login-reveal]",
+          { y: 20, opacity: 0 },
+          {
+            y: 0,
+            opacity: 1,
+            duration: 0.48,
+            stagger: 0.08,
+            ease: "power3.out",
+            clearProps: "transform,opacity",
+          },
+        );
+      });
+    },
+    { scope: pageRef },
+  );
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -31,10 +54,13 @@ export function LoginPage() {
   };
 
   return (
-    <div className="relative flex min-h-screen flex-col items-center justify-center overflow-x-clip bg-ocean-900 px-4 py-8">
+    <div
+      ref={pageRef}
+      className="relative flex min-h-screen flex-col items-center justify-center overflow-x-clip bg-ocean-900 px-4 py-8"
+    >
       <LoginBackdrop />
 
-      <div className="relative z-10 mb-4 w-full max-w-5xl">
+      <div data-login-reveal className="relative z-10 mb-4 w-full max-w-5xl">
         <Link
           to="/"
           className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/15 px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm backdrop-blur-md transition hover:bg-white/25"
@@ -44,7 +70,10 @@ export function LoginPage() {
         </Link>
       </div>
 
-      <div className="relative z-10 grid w-full max-w-5xl overflow-hidden rounded-3xl bg-white shadow-[0_28px_70px_-15px_rgba(2,16,36,0.65)] md:grid-cols-12">
+      <div
+        data-login-reveal
+        className="relative z-10 grid w-full max-w-5xl overflow-hidden rounded-3xl bg-white shadow-[0_28px_70px_-15px_rgba(2,16,36,0.65)] md:grid-cols-12"
+      >
         <LoginBrandPanel />
 
         <div className="flex flex-col justify-center p-8 md:col-span-6 lg:p-10">

@@ -10,7 +10,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { useState } from "react";
-import { Link } from "react-router";
+import { WaterTransitionLink } from "../ui/WaterTransitionLink";
 import { formatKg, formatRupiah } from "../../lib/format";
 import { INITIAL_SIM_OFFERS, type SimOffer } from "./landingData";
 
@@ -376,13 +376,13 @@ export function ApprovalGateSimulator({ primaryCtaTo }: ApprovalGateSimulatorPro
           )}
 
           {stage === "locked" && (
-            <Link
+            <WaterTransitionLink
               to={primaryCtaTo}
               className="inline-flex items-center gap-1.5 rounded-full bg-lagoon-teal px-4 py-2 text-xs font-extrabold text-white transition hover:bg-teal-bright hover:text-ocean-900"
             >
               Coba di Aplikasi Asli
               <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
+            </WaterTransitionLink>
           )}
 
           <button
