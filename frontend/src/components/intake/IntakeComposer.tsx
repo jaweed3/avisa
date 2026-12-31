@@ -202,7 +202,7 @@ export function IntakeComposer({
         )}
 
         {recording ? (
-          <div className="flex items-center gap-2.5 rounded-2xl border border-ocean-700/80 bg-ocean-900 px-3 py-2 shadow-md shadow-ocean-900/15 sm:gap-3 sm:px-3.5">
+          <div className="flex items-center gap-2.5 rounded-2xl border border-ocean-600/80 bg-gradient-to-r from-ocean-700 to-ocean-600 px-3 py-2 shadow-md shadow-ocean-700/20 sm:gap-3 sm:px-3.5">
             <div className="flex shrink-0 items-center gap-2">
               <span className="h-2.5 w-2.5 shrink-0 animate-pulse rounded-full bg-rose-500 shadow-[0_0_8px_rgba(244,63,94,0.85)]" />
               <span className="font-mono text-xs font-semibold tabular-nums text-sky-100">

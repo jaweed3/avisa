@@ -83,8 +83,8 @@ export function AudioWaveformBar({
       const totalWidth = barCount * BAR_STEP - BAR_GAP;
       const startX = Math.max(0, (cssWidth - totalWidth) / 2);
       const centerY = cssHeight / 2;
-      const activeRgb = tone === "dark" ? "56, 189, 248" : "22, 116, 184";
-      const idleRgb = tone === "dark" ? "125, 211, 252" : "148, 163, 184";
+      const activeRgb = tone === "dark" ? "125, 211, 252" : "22, 116, 184";
+      const idleRgb = tone === "dark" ? "186, 230, 253" : "148, 163, 184";
       const fadeEdges = Math.min(6, Math.floor(barCount / 6));
 
       for (let i = 0; i < barCount; i++) {
@@ -93,7 +93,7 @@ export function AudioWaveformBar({
         const x = startX + i * BAR_STEP;
         const y = centerY - barH / 2;
         const edgeFade = i < fadeEdges ? 0.32 + (i / Math.max(1, fadeEdges)) * 0.68 : 1;
-        const baseAlpha = amp > 0.04 ? Math.min(1, 0.72 + amp * 0.28) : 0.45;
+        const baseAlpha = amp > 0.04 ? Math.min(1, 0.78 + amp * 0.22) : 0.48;
         ctx.fillStyle =
           amp > 0.04
             ? `rgba(${activeRgb}, ${(baseAlpha * edgeFade).toFixed(3)})`
