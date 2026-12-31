@@ -68,9 +68,9 @@ export function LandingFooter() {
       <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-2 px-4 sm:flex-row sm:px-6 lg:px-8">
         <div className="flex items-center gap-2.5 font-bold text-ocean-50">
           <img
-            src="/assets/logos/png/logo-avisa-white.png"
+            src="/assets/logos/png/logo-avisa-dark-bg.png"
             alt="Logo Avisa"
-            className="h-5 w-auto shrink-0 object-contain"
+            className="h-6 w-auto shrink-0 object-contain"
           />
           <span>AVISA — AI Agent Alokasi &amp; Distribusi TPI</span>
         </div>

@@ -6,17 +6,17 @@ interface BrandLogoProps {
 
 const SIZE_MAP = {
   sm: {
-    img: "h-6 w-auto",
+    img: "h-7 w-auto",
     title: "text-sm",
     sub: "text-[10px]",
   },
   md: {
-    img: "h-7 w-auto",
+    img: "h-9 w-auto",
     title: "text-lg",
     sub: "text-[10px]",
   },
   lg: {
-    img: "h-8 w-auto md:h-9",
+    img: "h-10 w-auto md:h-11",
     title: "text-2xl",
     sub: "text-[11px]",
   },
@@ -25,7 +25,7 @@ const SIZE_MAP = {
 export function BrandLogo({ variant = "primary", size = "md", subtitle }: BrandLogoProps) {
   const src =
     variant === "white"
-      ? "/assets/logos/png/logo-avisa-white.png"
+      ? "/assets/logos/png/logo-avisa-dark-bg.png"
       : "/assets/logos/png/logo-avisa-primary.png";
   const scale = SIZE_MAP[size];
 
