@@ -99,7 +99,7 @@ examples:
             "code": "INVALID_INTERNAL_KEY"
           }
   - name: 502 STT Upstream Error
-    description: Layanan transkripsi Groq Whisper gagal merespons.
+    description: Layanan transkripsi STT (TinyASR lokal / Groq Whisper) gagal merespons.
     request:
       url: "{{baseUrl}}/intake/audio"
       method: POST
@@ -131,9 +131,9 @@ docs: |-
   - **Endpoint:** `POST /intake/audio`
   - **Status Kontrak:** `SYNC_REQUIRED`
   - **Autentikasi / Akses:** Internal (`x-internal-key`)
-  - **Referensi Proposal:** Fitur #1, §D.3 (`whisper-large-v3-turbo`), Gambar I.2
+  - **Referensi Proposal:** Fitur #1, §D.3 (STT lokal TinyASR / fallback Groq Whisper), Gambar I.2
   
-  Menerima upload `multipart/form-data` field `file` (`audio/webm`, `audio/wav`, `audio/mp3`), mentranskripsi memakai Groq `whisper-large-v3-turbo`, lalu menjalankan ekstraksi batch.
+  Menerima upload `multipart/form-data` field `file` (`audio/webm`, `audio/wav`, `audio/mpeg`, `audio/mp4`, `audio/ogg`), mentranskripsi memakai STT lokal TinyASR (in-process WASM; fallback Groq Whisper opsional via `STT_PROVIDER=groq`), lalu menjalankan ekstraksi batch.
   
   ### Daftar Kode Response
   | HTTP | Kode (`code`) | Keterangan |
@@ -141,4 +141,4 @@ docs: |-
   | `200` | — | Audio berhasil ditranskripsi dan diekstrak menjadi batch terstruktur. |
   | `400` | `AUDIO_FILE_REQUIRED` | Request multipart tidak menyertakan field file. |
   | `403` | `INVALID_INTERNAL_KEY` | Header x-internal-key tidak sesuai dengan AI_SERVICE_KEY. |
-  | `502` | `STT_UPSTREAM_ERROR` | Layanan transkripsi Groq Whisper gagal merespons. |
+  | `502` | `STT_UPSTREAM_ERROR` | Layanan transkripsi STT (TinyASR lokal / Groq Whisper) gagal merespons. |

@@ -1,0 +1,108 @@
+import { getDb } from "../../db/client";
+import { markInboundHandled, markInboundIgnored } from "../../db/repo/inbound";
+import type { InboundMessageResult, ReplyParser } from "../offers/inbound";
+import { gateInboundMessage, replyToPartner, tryOfferReply } from "../offers/inbound";
+import type { InboundMessageInput } from "../offers/inbound";
+import { replyWithAgent, type WaAgentRunner } from "./agent-channel";
+import { resolveWaActor } from "./identity";
+import { HELP_COMMANDS, HELP_REPLY } from "./messages";
+import { handlePendingReply } from "./pending";
+import type { PhoneVerificationPort } from "./verification";
+import { handleVoiceNote, type WaTranscriber } from "./voice";
+
+export type { WaAgentRunner } from "./agent-channel";
+export type { WaTranscriber } from "./voice";
+
+export interface WaInboundDeps {
+  replyParser?: ReplyParser;
+  /** Untuk test: ganti port verifikasi nomor (default direktori). */
+  phoneVerifier?: PhoneVerificationPort;
+  /** Untuk test: ganti pemanggilan agent tanpa ai-service. */
+  agentRunner?: WaAgentRunner;
+  /** Untuk test: ganti transkripsi voice note (default: ai-service /intake/audio). */
+  transcribe?: WaTranscriber;
+}
+
+/**
+ * Satu pintu pesan WhatsApp masuk (dipanggil worker Baileys / simulator):
+ * gerbang dedupe & rate limit -> kenali aktor -> voice note -> command cepat ->
+ * balasan konfirmasi -> jalur penawaran deterministik (mitra) -> agent.
+ * Tahap berat ada di modul masing-masing: `voice.ts`, `pending-*.ts`, `agent-channel.ts`.
+ */
+export async function handleWhatsAppMessage(
+  input: InboundMessageInput,
+  deps: WaInboundDeps = {},
+): Promise<InboundMessageResult> {
+  const db = getDb();
+  const gate = await gateInboundMessage(input);
+  if (gate.early) return gate.early;
+  const { inboundId, phone } = gate;
+
+  const resolved = await resolveWaActor(
+    phone,
+    deps.phoneVerifier ? { verifier: deps.phoneVerifier } : {},
+  );
+  if (!resolved) {
+    const reason = `Nomor ${phone} belum terdaftar di Avisa.`;
+    await markInboundIgnored(db, inboundId, reason, "ignored");
+    return { status: "ignored", inboundId, reason };
+  }
+  const { actor, partnerScopeId } = resolved;
+  const partnerId = actor.partnerId;
+  const base = { inboundId, ...(partnerId ? { partnerId } : {}) };
+  let text = input.text.trim();
+
+  // 0) Voice note: transkripsi dulu jadi teks, lalu ikut alur pesan ketik.
+  if (input.audio) {
+    const voice = await handleVoiceNote({
+      audio: input.audio,
+      inboundId,
+      partnerScopeId,
+      partnerId,
+      ...(deps.transcribe ? { transcribe: deps.transcribe } : {}),
+    });
+    if (voice.kind === "handled") return voice.result;
+    text = voice.text;
+  }
+
+  // 1) Command cepat tanpa LLM.
+  if (HELP_COMMANDS.has(text.toLowerCase())) {
+    await replyToPartner(db, partnerScopeId, inboundId, HELP_REPLY);
+    await markInboundHandled(db, inboundId, { partnerId, action: "help", kind: "command" });
+    return { status: "handled", ...base, action: "help" };
+  }
+
+  // 2) Balasan konfirmasi manusia atas permintaan yang menunggu ("ya"/"batal").
+  const pendingReply = await handlePendingReply(actor, text);
+  if (pendingReply.handled && pendingReply.reply) {
+    const action =
+      pendingReply.action === "confirm"
+        ? "confirmed"
+        : pendingReply.action === "cancel"
+          ? "cancelled"
+          : "confirm_ask";
+    await replyToPartner(db, partnerScopeId, inboundId, pendingReply.reply);
+    await markInboundHandled(db, inboundId, { partnerId, action, kind: "confirm" });
+    return { status: "handled", ...base, action };
+  }
+
+  // 3) Mitra: balasan penawaran tetap jalur deterministik (cepat + tanpa biaya LLM).
+  if (actor.role === "mitra" && partnerId) {
+    const handled = await tryOfferReply(
+      { inboundId, partnerId, text },
+      deps.replyParser ? { replyParser: deps.replyParser } : {},
+    );
+    if (handled) return handled;
+  }
+
+  // 4) Sisanya: agent (scoped ke aktor lewat token aktor).
+  return replyWithAgent({
+    actor,
+    partnerScopeId,
+    partnerId,
+    phone,
+    inboundId,
+    text,
+    ...(deps.agentRunner ? { runner: deps.agentRunner } : {}),
+  });
+}

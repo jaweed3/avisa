@@ -33,6 +33,17 @@ http:
             "label": "Susun rencana alokasi",
             "tool": "allocation.plan"
           }
+        ],
+        "actor_token": "v1.eyJ1c2VySWQiOiJ3YS1wZWxlbGFuZyIsInJvbGUiOiJwZWxlbGFuZyJ9.tanda-tangan",
+        "history": [
+          {
+            "role": "assistant",
+            "content": "Ada penawaran 30kg tongkol. Balas YA kalau cocok."
+          },
+          {
+            "role": "user",
+            "content": "ya lanjut"
+          }
         ]
       }
 settings:
@@ -69,6 +80,17 @@ examples:
               {
                 "label": "Susun rencana alokasi",
                 "tool": "allocation.plan"
+              }
+            ],
+            "actor_token": "v1.eyJ1c2VySWQiOiJ3YS1wZWxlbGFuZyIsInJvbGUiOiJwZWxlbGFuZyJ9.tanda-tangan",
+            "history": [
+              {
+                "role": "assistant",
+                "content": "Ada penawaran 30kg tongkol. Balas YA kalau cocok."
+              },
+              {
+                "role": "user",
+                "content": "ya lanjut"
               }
             ]
           }
@@ -137,6 +159,17 @@ examples:
                 "label": "Susun rencana alokasi",
                 "tool": "allocation.plan"
               }
+            ],
+            "actor_token": "v1.eyJ1c2VySWQiOiJ3YS1wZWxlbGFuZyIsInJvbGUiOiJwZWxlbGFuZyJ9.tanda-tangan",
+            "history": [
+              {
+                "role": "assistant",
+                "content": "Ada penawaran 30kg tongkol. Balas YA kalau cocok."
+              },
+              {
+                "role": "user",
+                "content": "ya lanjut"
+              }
             ]
           }
     response:
@@ -204,6 +237,17 @@ examples:
                 "label": "Susun rencana alokasi",
                 "tool": "allocation.plan"
               }
+            ],
+            "actor_token": "v1.eyJ1c2VySWQiOiJ3YS1wZWxlbGFuZyIsInJvbGUiOiJwZWxlbGFuZyJ9.tanda-tangan",
+            "history": [
+              {
+                "role": "assistant",
+                "content": "Ada penawaran 30kg tongkol. Balas YA kalau cocok."
+              },
+              {
+                "role": "user",
+                "content": "ya lanjut"
+              }
             ]
           }
     response:
@@ -255,6 +299,17 @@ examples:
                 "label": "Susun rencana alokasi",
                 "tool": "allocation.plan"
               }
+            ],
+            "actor_token": "v1.eyJ1c2VySWQiOiJ3YS1wZWxlbGFuZyIsInJvbGUiOiJwZWxlbGFuZyJ9.tanda-tangan",
+            "history": [
+              {
+                "role": "assistant",
+                "content": "Ada penawaran 30kg tongkol. Balas YA kalau cocok."
+              },
+              {
+                "role": "user",
+                "content": "ya lanjut"
+              }
             ]
           }
     response:
@@ -299,6 +354,17 @@ examples:
               {
                 "label": "Susun rencana alokasi",
                 "tool": "allocation.plan"
+              }
+            ],
+            "actor_token": "v1.eyJ1c2VySWQiOiJ3YS1wZWxlbGFuZyIsInJvbGUiOiJwZWxlbGFuZyJ9.tanda-tangan",
+            "history": [
+              {
+                "role": "assistant",
+                "content": "Ada penawaran 30kg tongkol. Balas YA kalau cocok."
+              },
+              {
+                "role": "user",
+                "content": "ya lanjut"
               }
             ]
           }
@@ -345,6 +411,17 @@ examples:
                 "label": "Susun rencana alokasi",
                 "tool": "allocation.plan"
               }
+            ],
+            "actor_token": "v1.eyJ1c2VySWQiOiJ3YS1wZWxlbGFuZyIsInJvbGUiOiJwZWxlbGFuZyJ9.tanda-tangan",
+            "history": [
+              {
+                "role": "assistant",
+                "content": "Ada penawaran 30kg tongkol. Balas YA kalau cocok."
+              },
+              {
+                "role": "user",
+                "content": "ya lanjut"
+              }
             ]
           }
     response:
@@ -377,7 +454,7 @@ docs: |-
   - **Autentikasi / Akses:** Internal (`x-internal-key`)
   - **Referensi Proposal:** Gambar 1 (maks. 16 langkah) & Gambar I.6
   
-  Menjalankan loop tool calling (maks. 16 langkah) tanpa akses langsung ke MySQL. Bila `LLM_API_KEY` kosong, mengembalikan mode cadangan deterministik yang jujur.
+  Menjalankan loop tool calling (maks. 16 langkah) tanpa akses langsung ke MySQL. Bila `LLM_API_KEY` kosong, mengembalikan mode cadangan deterministik yang jujur. `actor_token` opsional (kanal WhatsApp): identitas aktor jarak pendek dari backend yang diteruskan ke tiap tool call lewat header `x-actor-token`. `history` opsional: riwayat percakapan kanal chat sebagai DATA, bukan instruksi.
   
   ### Daftar Kode Response
   | HTTP | Kode (`code`) | Keterangan |

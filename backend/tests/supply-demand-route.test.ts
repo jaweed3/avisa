@@ -1,20 +1,15 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { createApp } from "../src/app";
 import { getDb, pingDb } from "../src/db/client";
-import { migrate } from "../src/db/migrate";
-import { allocations, batches } from "../src/db/schema";
-import { seedPartners } from "../src/db/seed";
+import { batches } from "../src/db/schema";
 import { listDemandBoard } from "../src/modules/demand/service";
 import { loginCookie } from "./helpers/auth";
+import { resetTestDb } from "./helpers/db";
 
 const dbUp = await pingDb();
 
 async function reset() {
-  await migrate();
-  const db = getDb();
-  await db.delete(allocations);
-  await db.delete(batches);
-  await seedPartners();
+  await resetTestDb();
 }
 
 describe.skipIf(!dbUp)("route supply dan demand (envelope v1)", () => {

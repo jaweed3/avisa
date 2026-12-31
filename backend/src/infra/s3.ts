@@ -1,5 +1,6 @@
-import { S3Client, type S3FilePresignOptions } from "bun";
+import { S3Client } from "bun";
 import { env, type AppEnv } from "../config/env";
+import { ServiceUnavailableError } from "../shared/errors";
 
 export interface S3ConnectionConfig {
   endpoint: string;
@@ -45,8 +46,9 @@ export function isS3Configured(loaded: AppEnv = env): boolean {
 
 export function getS3Client(loaded: AppEnv = env): S3Client {
   if (!isS3Configured(loaded)) {
-    throw new Error(
+    throw new ServiceUnavailableError(
       "Kredensial S3 belum lengkap. Isi S3_ENDPOINT, S3_BUCKET, S3_ACCESS_KEY_ID, dan S3_SECRET_ACCESS_KEY di backend/.env.",
+      "STORAGE_UNAVAILABLE",
     );
   }
   if (!client || loaded !== env) {
@@ -104,19 +106,6 @@ export async function downloadObject(key: string): Promise<Uint8Array> {
 export async function objectExists(key: string): Promise<boolean> {
   const normalizedKey = key.replace(/^\/+/, "");
   return getS3Client().file(normalizedKey).exists();
-}
-
-export async function deleteObject(key: string): Promise<void> {
-  const normalizedKey = key.replace(/^\/+/, "");
-  await getS3Client().file(normalizedKey).delete();
-}
-
-export function presignObjectUrl(
-  key: string,
-  options: S3FilePresignOptions = { expiresIn: 900, method: "GET" },
-): string {
-  const normalizedKey = key.replace(/^\/+/, "");
-  return getS3Client().presign(normalizedKey, options);
 }
 
 export async function pingS3(loaded: AppEnv = env): Promise<boolean> {

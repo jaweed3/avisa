@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { extractText, phoneFromJid } from "../src/infra/whatsapp/baileys/socket";
+import { extractText, phoneFromJid } from "../src/infra/whatsapp/baileys/message";
 
 describe("phoneFromJid", () => {
   test("ambil nomor dari JID telepon dan buang suffix device", () => {

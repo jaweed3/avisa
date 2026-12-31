@@ -1,0 +1,61 @@
+import { z } from "zod";
+import { MAX_KG, MAX_MONEY } from "../../shared/limits";
+import { ValidationError } from "../../shared/errors";
+
+/** Aksi manusia yang boleh disiapkan agent; eksekusinya menunggu balasan YA. */
+export const PENDING_KINDS = [
+  "allocation.approve",
+  "deal.settle",
+  "deal.pay",
+  "deal.cancel",
+  "batch.downgrade",
+  "report.closeDay",
+] as const;
+
+export type PendingKind = (typeof PENDING_KINDS)[number];
+
+const idSchema = z.string().min(1).max(64);
+const moneySchema = z.number().int().positive().max(MAX_MONEY);
+const paidAmountSchema = z.number().nonnegative().max(MAX_MONEY);
+const kgSchema = z.number().nonnegative().max(MAX_KG);
+
+/** Bentuk payload per jenis aksi; satuan uang (rupiah) dan berat (kg) dipisah. */
+export const pendingPayloadSchemas = {
+  "allocation.approve": z.object({ allocation_id: idSchema }).strict(),
+  "deal.settle": z
+    .object({ deal_id: idSchema, actual_kg: kgSchema, paid_amount: paidAmountSchema })
+    .strict(),
+  "deal.pay": z.object({ deal_id: idSchema, amount: moneySchema }).strict(),
+  "deal.cancel": z
+    .object({ deal_id: idSchema, reason: z.string().min(1).max(200).optional() })
+    .strict(),
+  "batch.downgrade": z.object({ batch_id: idSchema }).strict(),
+  "report.closeDay": z.object({}).strict(),
+} as const;
+
+export const pendingActionInputSchema = z
+  .object({
+    kind: z.enum(PENDING_KINDS),
+    payload: z.record(z.string(), z.unknown()),
+  })
+  .strict();
+
+/** Validasi payload sesuai jenis aksi; hasil parse punya urutan key stabil per skema. */
+export function validatePendingPayload(
+  kind: PendingKind,
+  payload: Record<string, unknown>,
+): Record<string, unknown> {
+  const schema = pendingPayloadSchemas[kind];
+  const parsed = schema.safeParse(payload);
+  if (!parsed.success) {
+    throw new ValidationError(
+      `Payload aksi ${kind} tidak valid: ${parsed.error.issues.map((i) => `${i.path.join(".") || "payload"} ${i.message}`).join("; ")}`,
+      "VALIDATION_ERROR",
+      parsed.error.issues.map((issue) => ({
+        field: issue.path.join(".") || "payload",
+        message: issue.message,
+      })),
+    );
+  }
+  return parsed.data as Record<string, unknown>;
+}

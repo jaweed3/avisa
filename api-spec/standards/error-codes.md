@@ -40,7 +40,7 @@ Semua error pada endpoint bisnis (kecuali `/api/auth/*` native Better Auth) waji
 | `429` | `AGENT_BUDGET_EXCEEDED` | AI, BE | Batas token per run terlampaui (`AGENT_MAX_TOKENS_PER_RUN`, default 50000). |
 | `500` | `INTERNAL_ERROR` | BE, AI | Kesalahan tak terduga di server (detail stack trace hanya di log server). |
 | `502` | `LLM_UPSTREAM_ERROR` | AI | Respons provider OpenAI-compatible/Groq gagal atau di luar skema JSON. |
-| `502` | `STT_UPSTREAM_ERROR` | AI, BE | Transkripsi audio Groq `whisper-large-v3-turbo` gagal. |
+| `502` | `STT_UPSTREAM_ERROR` | AI, BE | Transkripsi audio gagal di provider STT: TinyASR lokal (model belum diunduh / ffmpeg gagal / WASM error) atau Groq Whisper cloud. |
 | `503` | `AI_SERVICE_UNAVAILABLE` | BE | `ai-service` (`AI_SERVICE_URL`) mati, timeout, atau tidak terjangkau. |
 | `503` | `DATABASE_UNAVAILABLE` | BE | MySQL tidak dapat dihubungi saat health check atau transaksi. |
 | `503` | `STORAGE_UNAVAILABLE` | BE | Object storage RustFS S3 belum dikonfigurasi, mati, atau bucket tidak tersedia. |

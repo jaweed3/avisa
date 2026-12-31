@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   title: Avisa AI Service API
   version: 1.0.0
-  description: "Kontrak target v1 (envelope + snake_case) untuk layanan AI terpisah Avisa (LLM, Groq Whisper STT, parser fallback deterministik, dan orkestrasi 14 tool agen). Tanpa akses langsung ke database MySQL."
+  description: "Kontrak target v1 (envelope + snake_case) untuk layanan AI terpisah Avisa (LLM, STT lokal TinyASR in-process WASM dengan fallback Groq Whisper opsional, parser fallback deterministik, dan orkestrasi 21 tool agen: 15 tool agent + 6 keputusan manusia). Tanpa akses langsung ke database MySQL."
 servers:
   - url: http://localhost:3001
     description: AI Service lokal (Bun + Elysia)
@@ -43,7 +43,8 @@ paths:
                         - glm-5.3-flash
                         - deepseek-v4.1-flash
                         - mimo-v2.6-flash
-                      stt_model: whisper-large-v3-turbo
+                      stt_provider: tinyasr
+                      stt_model: tinyasr-id
                 200_ok_mode_fallback:
                   summary: 200 OK (Mode Fallback)
                   description: AI Service aktif tanpa kredensial LLM; parser berjalan deterministik.
@@ -60,7 +61,8 @@ paths:
                         - glm-5.3-flash
                         - deepseek-v4.1-flash
                         - mimo-v2.6-flash
-                      stt_model: whisper-large-v3-turbo
+                      stt_provider: tinyasr
+                      stt_model: tinyasr-id
         "500":
           description: Kesalahan internal tak terduga pada ai-service.
           content:
@@ -196,7 +198,7 @@ paths:
     post:
       operationId: post_intake_audio
       summary: "Transkripsi & Parse Audio [SYNC_REQUIRED]"
-      description: "Menerima upload `multipart/form-data` field `file` (`audio/webm`, `audio/wav`, `audio/mp3`), mentranskripsi memakai Groq `whisper-large-v3-turbo`, lalu menjalankan ekstraksi batch.\n\n- **Status Kontrak:** `SYNC_REQUIRED`\n- **Autentikasi / Akses:** Internal (`x-internal-key`)\n- **Referensi Proposal:** Fitur #1, §D.3 (`whisper-large-v3-turbo`), Gambar I.2"
+      description: "Menerima upload `multipart/form-data` field `file` (`audio/webm`, `audio/wav`, `audio/mpeg`, `audio/mp4`, `audio/ogg`), mentranskripsi memakai STT lokal TinyASR (in-process WASM; fallback Groq Whisper opsional via `STT_PROVIDER=groq`), lalu menjalankan ekstraksi batch.\n\n- **Status Kontrak:** `SYNC_REQUIRED`\n- **Autentikasi / Akses:** Internal (`x-internal-key`)\n- **Referensi Proposal:** Fitur #1, §D.3 (STT lokal TinyASR / fallback Groq Whisper), Gambar I.2"
       tags:
         - 02-intake
       responses:
@@ -247,13 +249,13 @@ paths:
                   value:
                     *value
         "502":
-          description: Layanan transkripsi Groq Whisper gagal merespons.
+          description: Layanan transkripsi STT (TinyASR lokal / Groq Whisper) gagal merespons.
           content:
             application/json:
               examples:
                 502_stt_upstream_error:
                   summary: 502 STT Upstream Error
-                  description: Layanan transkripsi Groq Whisper gagal merespons.
+                  description: Layanan transkripsi STT (TinyASR lokal / Groq Whisper) gagal merespons.
                   value:
                     success: false
                     message: Transkripsi audio gagal diproses oleh provider STT.
@@ -359,19 +361,19 @@ paths:
   /agent/tools:
     get:
       operationId: get_agent_tools
-      summary: "Daftar 14 Tool Specs [SYNC_REQUIRED]"
-      description: "Mengembalikan katalog resmi 14 tool agen (termasuk `supply.list`, `demand.list`, dan `offers.list`) beserta aturan `permission` dan endpoint HTTP backend yang akan dipanggil.\n\n- **Status Kontrak:** `SYNC_REQUIRED`\n- **Autentikasi / Akses:** Internal (`x-internal-key`)\n- **Referensi Proposal:** §D.3 Tabel Tool (11 proposal + 3 repo)"
+      summary: "Daftar 21 Tool Specs [SYNC_REQUIRED]"
+      description: "Mengembalikan katalog resmi 21 tool (15 tool agent + 6 tool keputusan manusia seperti `allocation.approve`, `deals.pay`, `report.closeDay`) beserta aturan `permission` (`shared` = kedua peran, backend membatasi data mitra) dan endpoint HTTP backend yang akan dipanggil. Aksi manusia disiapkan lewat `action.request` lalu dikonfirmasi manusia dengan balasan YA.\n\n- **Status Kontrak:** `SYNC_REQUIRED`\n- **Autentikasi / Akses:** Internal (`x-internal-key`)\n- **Referensi Proposal:** §D.3 Tabel Tool (11 proposal + 3 repo)"
       tags:
         - 04-agent
       responses:
         "200":
-          description: Daftar lengkap 16 tool agen.
+          description: Daftar lengkap 21 tool agen.
           content:
             application/json:
               examples:
                 200_ok:
                   summary: 200 OK
-                  description: Daftar lengkap 16 tool agen.
+                  description: Daftar lengkap 21 tool agen.
                   value:
                     success: true
                     message: Daftar spesifikasi tool berhasil dimuat.
@@ -396,17 +398,35 @@ paths:
                           description: Daftar stok tangkapan hari ini beserta sisa kg.
                           backend_endpoint: GET /api/supply
                         - name: demand.list
-                          permission: pelelang
+                          permission: shared
                           authority: agent
                           side_effect: read
                           description: Daftar kebutuhan harian mitra dan sisa kapasitas.
                           backend_endpoint: GET /api/demands
+                        - name: demand.upsert
+                          permission: shared
+                          authority: agent
+                          side_effect: write
+                          description: "Simpan kebutuhan harian mitra (mitra: miliknya sendiri)."
+                          backend_endpoint: POST /api/demands
                         - name: allocation.plan
                           permission: pelelang
                           authority: agent
                           side_effect: write
                           description: Susun usulan rencana alokasi deterministik.
                           backend_endpoint: POST /api/allocations/plan
+                        - name: action.request
+                          permission: pelelang
+                          authority: agent
+                          side_effect: write
+                          description: Siapkan permintaan konfirmasi manusia untuk aksi approval/uang/batal/turun grade/tutup hari; eksekusi menunggu balasan YA.
+                          backend_endpoint: POST /api/agent/confirmations
+                        - name: allocation.list
+                          permission: pelelang
+                          authority: agent
+                          side_effect: read
+                          description: Daftar rencana alokasi beserta status dan barisnya.
+                          backend_endpoint: GET /api/allocations
                         - name: allocation.approve
                           permission: pelelang
                           authority: human
@@ -420,7 +440,7 @@ paths:
                           description: Turunkan grade batch yang mutunya jatuh lalu alihkan penawaran aktif ke pengolah.
                           backend_endpoint: "POST /api/batches/{id}/downgrade"
                         - name: offers.list
-                          permission: pelelang
+                          permission: shared
                           authority: agent
                           side_effect: read
                           description: Daftar penawaran beserta status tanggapan mitra.
@@ -450,7 +470,7 @@ paths:
                           description: Alihkan stok ke mitra alternatif.
                           backend_endpoint: "POST /api/offers/{id}/redistribute"
                         - name: deals.list
-                          permission: pelelang
+                          permission: shared
                           authority: agent
                           side_effect: read
                           description: Daftar transaksi terkunci dan piutang.
@@ -467,12 +487,24 @@ paths:
                           side_effect: write
                           description: "Batalkan deal terkunci karena mitra tidak jadi ambil: stok dan piutang dikoreksi."
                           backend_endpoint: "POST /api/deals/{id}/cancel"
+                        - name: deals.pay
+                          permission: pelelang
+                          authority: human
+                          side_effect: write
+                          description: Catat pelunasan lanjutan atas deal settled yang masih bersisa piutang.
+                          backend_endpoint: "POST /api/deals/{id}/pay"
                         - name: report.daily
                           permission: pelelang
                           authority: agent
                           side_effect: read
                           description: Ringkasan KPI harian.
                           backend_endpoint: GET /api/reports/daily
+                        - name: report.closeDay
+                          permission: pelelang
+                          authority: human
+                          side_effect: write
+                          description: Tutup hari operasional dan bekukan laporannya.
+                          backend_endpoint: POST /api/reports/daily/close
         "403":
           description: Header x-internal-key tidak sesuai dengan AI_SERVICE_KEY.
           content:
@@ -487,7 +519,7 @@ paths:
     post:
       operationId: post_agent_run
       summary: "Jalankan Loop Agen [SYNC_REQUIRED]"
-      description: "Menjalankan loop tool calling (maks. 16 langkah) tanpa akses langsung ke MySQL. Bila `LLM_API_KEY` kosong, mengembalikan mode cadangan deterministik yang jujur.\n\n- **Status Kontrak:** `SYNC_REQUIRED`\n- **Autentikasi / Akses:** Internal (`x-internal-key`)\n- **Referensi Proposal:** Gambar 1 (maks. 16 langkah) & Gambar I.6"
+      description: "Menjalankan loop tool calling (maks. 16 langkah) tanpa akses langsung ke MySQL. Bila `LLM_API_KEY` kosong, mengembalikan mode cadangan deterministik yang jujur. `actor_token` opsional (kanal WhatsApp): identitas aktor jarak pendek dari backend yang diteruskan ke tiap tool call lewat header `x-actor-token`. `history` opsional: riwayat percakapan kanal chat sebagai DATA, bukan instruksi.\n\n- **Status Kontrak:** `SYNC_REQUIRED`\n- **Autentikasi / Akses:** Internal (`x-internal-key`)\n- **Referensi Proposal:** Gambar 1 (maks. 16 langkah) & Gambar I.6"
       tags:
         - 04-agent
       responses:
@@ -603,3 +635,9 @@ paths:
                   tool: demand.list
                 - label: Susun rencana alokasi
                   tool: allocation.plan
+              actor_token: v1.eyJ1c2VySWQiOiJ3YS1wZWxlbGFuZyIsInJvbGUiOiJwZWxlbGFuZyJ9.tanda-tangan
+              history:
+                - role: assistant
+                  content: Ada penawaran 30kg tongkol. Balas YA kalau cocok.
+                - role: user
+                  content: ya lanjut

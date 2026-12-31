@@ -1,5 +1,6 @@
 import { Camera, RotateCcw } from "lucide-react";
 import { formatCountdown, formatKg, formatRupiah, shortCode } from "../../lib/format";
+import { OFFER_STATUS_LABELS } from "../../lib/status-labels";
 import type { OfferRecord } from "../../types/api";
 import { StatusBadge } from "../ui/StatusBadge";
 
@@ -12,14 +13,6 @@ interface OffersTableProps {
   onRequestDecision: (offer: OfferRecord, action: "accept" | "reject") => void;
   onRequestRedistribute: (offer: OfferRecord) => void;
 }
-
-const STATUS_LABELS: Record<OfferRecord["status"], string> = {
-  sent: "Menunggu",
-  negotiating: "Eskalasi Nego",
-  accepted: "Diterima",
-  rejected: "Ditolak",
-  expired: "Kedaluwarsa",
-};
 
 export function OffersTable({
   offers,
@@ -142,7 +135,7 @@ export function OffersTable({
 
                 <td className="whitespace-nowrap px-2.5 py-3">
                   <div className="flex flex-col items-start gap-1">
-                    <StatusBadge value={offer.status} label={STATUS_LABELS[offer.status]} />
+                    <StatusBadge value={offer.status} label={OFFER_STATUS_LABELS[offer.status]} />
                     {countdown && (
                       <span
                         className={`font-mono text-[10px] font-semibold tabular-nums ${

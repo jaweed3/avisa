@@ -16,7 +16,8 @@
     "db:seed": "bun scripts/seed.ts",
     "demo": "bun scripts/demo.ts",
     "scenarios": "bun scenarios/runner.ts",
-    "db:generate": "bunx --bun drizzle-kit generate"
+    "db:generate": "bunx --bun drizzle-kit generate",
+    "wa:sim": "bun scripts/wa-simulate-inbound.ts"
   },
   "dependencies": {
     "@better-auth/drizzle-adapter": "^1.7.32",

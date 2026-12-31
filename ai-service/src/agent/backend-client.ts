@@ -23,6 +23,8 @@ export interface BackendRequestOptions {
   body?: unknown;
   /** Cookie session asli pelelang/mitra yang diteruskan apa adanya ke backend. */
   cookie?: string;
+  /** Token aktor jarak pendek (kanal WhatsApp): identitas aktor tanpa cookie sesi. */
+  actorToken?: string;
   /** Id run agent untuk korelasi audit (header x-agent-run-id), bukan autentikasi. */
   runId?: string;
 }
@@ -56,6 +58,7 @@ export async function callBackend<T>(
   const headers: Record<string, string> = {};
   if (options.body !== undefined) headers["Content-Type"] = "application/json";
   if (options.cookie) headers.cookie = options.cookie;
+  if (options.actorToken) headers["x-actor-token"] = options.actorToken;
   if (options.runId) headers["x-agent-run-id"] = options.runId;
 
   let response: Response;

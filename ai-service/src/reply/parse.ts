@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { hasLlmKey, OpenAiCompatibleClient, type LlmClient } from "../llm/client";
+import { hasLlmKey, OpenAiCompatibleClient } from "../llm/client";
+import type { LlmClient } from "../llm/types";
 
 export const replySchema = z.object({
   action: z.enum(["accept", "reject", "negotiate"]),

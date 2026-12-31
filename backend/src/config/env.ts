@@ -61,6 +61,12 @@ const envSchema = z.object({
   AGENT_DAILY_MAX_RUNS: z.coerce.number().int().positive().default(200),
   /** Retensi jejak agent di agent_trace (hari); 0 = tidak dibersihkan. */
   AGENT_TRACE_RETENTION_DAYS: z.coerce.number().int().nonnegative().default(30),
+  /** Batas waktu reservasi stok deal terkunci (menit); 0 = tanpa batas waktu. */
+  DEAL_HOLD_TIMEOUT_MINUTES: z.coerce.number().int().nonnegative().default(120),
+  /** Umur piutang (hari) sebelum deal dianggap menunggak. */
+  DEAL_OVERDUE_DAYS: z.coerce.number().int().positive().default(1),
+  /** Deteksi mutu jatuh otomatis oleh scheduler (grade A -> B saat kesegaran habis). */
+  AUTO_DOWNGRADE_ENABLED: booleanFlag(true),
 });
 
 export type AppEnv = z.output<typeof envSchema>;
@@ -110,4 +116,16 @@ export function assertSafeRuntimeConfig(loaded: AppEnv = env): string[] {
     throw new Error(`Konfigurasi produksi tidak aman:\n- ${problems.join("\n- ")}`);
   }
   return problems;
+}
+
+/** Nilai env dibaca saat pemanggilan (test boleh mengubah process.env di tengah jalan). */
+export function liveEnv(name: string): string | undefined {
+  const raw = process.env[name]?.trim();
+  return raw ? raw : undefined;
+}
+
+/** Angka env dengan fallback; nilai non-numerik kembali ke fallback. */
+export function liveEnvNumber(name: string, fallback: number): number {
+  const value = Number(liveEnv(name) ?? fallback);
+  return Number.isFinite(value) ? value : fallback;
 }

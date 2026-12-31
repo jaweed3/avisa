@@ -1,0 +1,159 @@
+import { and, desc, eq, gte } from "drizzle-orm";
+import { WA_HISTORY_LIMIT, WA_HISTORY_WINDOW_MINUTES } from "../../shared/limits";
+import { inboundMessages, outbox, user, waAccounts } from "../schema";
+import type { Executor } from "../types";
+
+export interface WaAccountRecord {
+  phone: string;
+  role: string;
+  userId: string;
+  partnerId: string | null;
+  status: string;
+  verificationMethod: string;
+  verifiedAt: Date | null;
+}
+
+export type WaVerificationMethod = "directory" | "otp";
+
+function toWaAccount(row: typeof waAccounts.$inferSelect): WaAccountRecord {
+  return {
+    phone: row.phone,
+    role: row.role,
+    userId: row.userId,
+    partnerId: row.partnerId ?? null,
+    status: row.status,
+    verificationMethod: row.verificationMethod,
+    verifiedAt: row.verifiedAt ?? null,
+  };
+}
+
+export async function findWaAccount(
+  exec: Executor,
+  phone: string,
+): Promise<WaAccountRecord | null> {
+  const [row] = await exec.select().from(waAccounts).where(eq(waAccounts.phone, phone));
+  return row ? toWaAccount(row) : null;
+}
+
+/** Daftarkan/segarkan nomor terverifikasi. Idempoten per nomor. */
+export async function upsertWaAccount(
+  exec: Executor,
+  input: {
+    phone: string;
+    role: string;
+    userId: string;
+    partnerId: string | null;
+    method: WaVerificationMethod;
+    status?: "verified" | "pending";
+  },
+): Promise<void> {
+  await exec
+    .insert(waAccounts)
+    .values({
+      phone: input.phone,
+      role: input.role,
+      userId: input.userId,
+      partnerId: input.partnerId,
+      status: input.status ?? "verified",
+      verificationMethod: input.method,
+      verifiedAt: input.status === "pending" ? null : new Date(),
+    })
+    .onDuplicateKeyUpdate({
+      set: {
+        role: input.role,
+        userId: input.userId,
+        partnerId: input.partnerId,
+        status: input.status ?? "verified",
+        verificationMethod: input.method,
+        verifiedAt: input.status === "pending" ? null : new Date(),
+      },
+    });
+}
+/** Akun Better Auth milik mitra (untuk identitas aktor saat wa_accounts belum ada). */
+export async function findUserIdByPartnerId(
+  exec: Executor,
+  partnerId: string,
+): Promise<string | null> {
+  const [row] = await exec
+    .select({ id: user.id })
+    .from(user)
+    .where(eq(user.partnerId, partnerId))
+    .limit(1);
+  return row?.id ?? null;
+}
+
+/** Akun pelelang pertama (untuk identitas aktor WA pelelang). */
+export async function findPelelangUserId(exec: Executor): Promise<string | null> {
+  const [row] = await exec
+    .select({ id: user.id })
+    .from(user)
+    .where(eq(user.role, "pelelang"))
+    .limit(1);
+  return row?.id ?? null;
+}
+
+export interface WaTurn {
+  direction: "in" | "out";
+  text: string;
+  at: Date;
+  /** Terisi untuk pesan masuk (id baris inbound_messages). */
+  inboundId?: string;
+}
+
+/**
+ * Riwayat percakapan untuk konteks multi-turn: pesan masuk dari nomor ini +
+ * pesan keluar ke aktor yang sama, diurutkan waktu. Dipakai supaya agent paham
+ * balasan pendek seperti "ya, lanjut".
+ */
+export async function findWaHistory(
+  exec: Executor,
+  opts: {
+    phone: string;
+    partnerScopeId: string;
+    limit?: number;
+    windowMinutes?: number;
+    /** Pesan masuk yang sedang diproses; jangan ikut jadi riwayat. */
+    excludeInboundId?: string;
+  },
+): Promise<WaTurn[]> {
+  const limit = opts.limit ?? WA_HISTORY_LIMIT;
+  const windowMinutes = opts.windowMinutes ?? WA_HISTORY_WINDOW_MINUTES;
+  const since = new Date(Date.now() - windowMinutes * 60_000);
+
+  const inboundRows = await exec
+    .select({ id: inboundMessages.id, text: inboundMessages.text, at: inboundMessages.createdAt })
+    .from(inboundMessages)
+    .where(and(eq(inboundMessages.fromPhone, opts.phone), gte(inboundMessages.createdAt, since)))
+    .orderBy(desc(inboundMessages.createdAt))
+    .limit(limit + 1);
+  // Semua pesan keluar ke aktor ini (balasan agent, balasan penawaran, notifikasi)
+  // ikut jadi giliran "assistant" sesuai dokumen (ARCHITECTURE: outbox aktor).
+  const outboxRows = await exec
+    .select({ text: outbox.text, at: outbox.createdAt })
+    .from(outbox)
+    .where(and(eq(outbox.partnerId, opts.partnerScopeId), gte(outbox.createdAt, since)))
+    .orderBy(desc(outbox.createdAt))
+    .limit(limit);
+
+  const turns: WaTurn[] = [
+    ...inboundRows
+      .filter((row) => row.id !== opts.excludeInboundId)
+      .map((row) => ({
+        direction: "in" as const,
+        text: row.text,
+        at: row.at,
+        inboundId: row.id,
+      })),
+    ...outboxRows.map((row) => ({ direction: "out" as const, text: row.text, at: row.at })),
+  ];
+  // Presisi DATETIME hanya sampai detik: bila seri, pesan keluar dianggap mendahului
+  // balasan masuk (notifikasi dulu dikirim, baru dibalas).
+  return turns
+    .sort((a, b) => {
+      const diff = a.at.getTime() - b.at.getTime();
+      if (diff !== 0) return diff;
+      if (a.direction === b.direction) return 0;
+      return a.direction === "out" ? -1 : 1;
+    })
+    .slice(-limit);
+}

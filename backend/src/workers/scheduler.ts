@@ -4,13 +4,16 @@ import { findBatch } from "../db/repo/batches";
 import { findOffersDueSoon } from "../db/repo/offers";
 import {
   approveStaleAllocations,
+  autoDowngradeStaleBatches,
   AUTO_APPROVE_MINUTES_DEFAULT,
 } from "../modules/allocation/service";
+import { releaseExpiredDealHolds } from "../modules/deals/service";
 import { reminderMessage } from "../modules/offers/messages";
 import { expireOffers } from "../modules/offers/service";
 import { flushOutbox } from "../modules/notifications/service";
 import { enqueueNotification } from "../modules/notifications/service";
 import type { TextSender } from "../infra/whatsapp/transport";
+import { liveEnvNumber } from "../config/env";
 
 export interface SchedulerOptions {
   /** Kalau ada, outbox ikut dikirim tiap putaran. Tanpa sender, outbox cuma ditulis. */
@@ -18,6 +21,10 @@ export interface SchedulerOptions {
   reminderMinutes?: number;
   /** Batas diam pelelang sebelum draft di-approve otomatis; 0 = aturan cadangan mati. */
   autoApproveMinutes?: number;
+  /** Deteksi mutu jatuh otomatis (grade A -> B); default ikut env AUTO_DOWNGRADE_ENABLED. */
+  autoDowngradeEnabled?: boolean;
+  /** Batas waktu reservasi deal terkunci (menit); 0 = tanpa batas waktu. */
+  dealHoldTimeoutMinutes?: number;
   /** Retensi jejak agent (hari); 0 = tidak dibersihkan. */
   traceRetentionDays?: number;
   intervalMs?: number;
@@ -30,19 +37,20 @@ export interface SchedulerTickResult {
   redistributed: number;
   reminders: number;
   autoApproved: number;
+  /** Batch yang turun grade otomatis karena kesegarannya habis. */
+  downgraded: number;
+  /** Deal terkunci yang reservasinya dilepas otomatis. */
+  holdReleased: number;
+  /** Reservasi lewat batas waktu tapi sudah ada pembayaran: butuh keputusan pelelang. */
+  holdsNeedingDecision: number;
   tracePurged: number;
   sent: number;
   failed: number;
 }
 
-function envNumber(name: string, fallback: number): number {
-  const value = Number(process.env[name] ?? fallback);
-  return Number.isFinite(value) ? value : fallback;
-}
-
 /** Jendela pengingat sebelum deadline, default 15 menit (WA_REMINDER_MINUTES). */
 export function reminderWindowMs(minutes?: number): number {
-  const resolved = minutes ?? envNumber("WA_REMINDER_MINUTES", 15);
+  const resolved = minutes ?? liveEnvNumber("WA_REMINDER_MINUTES", 15);
   return Math.max(1, resolved) * 60_000;
 }
 
@@ -63,7 +71,25 @@ export async function runSchedulerTick(
     now,
     minutes:
       options.autoApproveMinutes ??
-      envNumber("ALLOCATION_AUTO_APPROVE_MINUTES", AUTO_APPROVE_MINUTES_DEFAULT),
+      liveEnvNumber("ALLOCATION_AUTO_APPROVE_MINUTES", AUTO_APPROVE_MINUTES_DEFAULT),
+  });
+
+  // Reservasi stok deal juga punya batas waktu: kalau mitra diam setelah accept,
+  // stok tidak boleh terkunci selamanya.
+  const holds = await releaseExpiredDealHolds({
+    now,
+    ...(options.dealHoldTimeoutMinutes === undefined
+      ? {}
+      : { timeoutMinutes: options.dealHoldTimeoutMinutes }),
+  });
+
+  // Deteksi mutu jatuh: batch grade A yang kesegarannya habis turun ke B dan
+  // jatahnya dialihkan ke pengolah, tanpa menunggu manusia memencet tombol.
+  const downgrade = await autoDowngradeStaleBatches({
+    now,
+    ...(options.autoDowngradeEnabled === undefined
+      ? {}
+      : { enabled: options.autoDowngradeEnabled }),
   });
 
   const due = await findOffersDueSoon(db, now, reminderWindowMs(options.reminderMinutes));
@@ -83,7 +109,8 @@ export async function runSchedulerTick(
     });
   }
 
-  const retentionDays = options.traceRetentionDays ?? envNumber("AGENT_TRACE_RETENTION_DAYS", 30);
+  const retentionDays =
+    options.traceRetentionDays ?? liveEnvNumber("AGENT_TRACE_RETENTION_DAYS", 30);
   const tracePurged =
     retentionDays > 0
       ? await deleteTraceOlderThan(db, new Date(now.getTime() - retentionDays * 24 * 60 * 60_000))
@@ -98,6 +125,9 @@ export async function runSchedulerTick(
     redistributed: expired.filter((item) => item.redistributed).length,
     reminders: due.length,
     autoApproved: auto.approved.length,
+    downgraded: downgrade.downgraded.length,
+    holdReleased: holds.released.length,
+    holdsNeedingDecision: holds.needsDecision.length,
     tracePurged,
     ...flush,
   };
@@ -105,7 +135,7 @@ export async function runSchedulerTick(
 
 /** Jalankan tick berkala. Default interval 15 detik (SCHEDULER_INTERVAL_MS). */
 export function startScheduler(options: SchedulerOptions = {}): { stop(): void } {
-  const intervalMs = options.intervalMs ?? envNumber("SCHEDULER_INTERVAL_MS", 15_000);
+  const intervalMs = options.intervalMs ?? liveEnvNumber("SCHEDULER_INTERVAL_MS", 15_000);
   let running = false;
   const timer = setInterval(() => {
     if (running) return;

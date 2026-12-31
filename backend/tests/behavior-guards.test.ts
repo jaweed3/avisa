@@ -1,9 +1,7 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { closeDb, getDb, pingDb } from "../src/db/client";
-import { migrate } from "../src/db/migrate";
 import { insertTrace } from "../src/db/repo/agent";
 import { allocations, outbox, offers } from "../src/db/schema";
-import { seedPartners } from "../src/db/seed";
 import { listTrace } from "../src/modules/agent-log/service";
 import { offerOutcomeMessage } from "../src/modules/offers/outcome";
 import {
@@ -21,26 +19,12 @@ import {
   NotFoundError,
   ValidationError,
 } from "../src/shared/errors";
+import { resetTestDb } from "./helpers/db";
 
 const dbUp = await pingDb();
 
 async function reset() {
-  await migrate();
-  await seedPartners();
-  const db = getDb();
-  for (const table of [
-    "agent_trace",
-    "agent_runs",
-    "outbox",
-    "events",
-    "deals",
-    "offers",
-    "allocation_lines",
-    "allocations",
-    "batches",
-  ]) {
-    await db.execute(`DELETE FROM ${table}` as never);
-  }
+  await resetTestDb();
 }
 
 /** Satu batch 120 kg, rencana draft, siap di-approve. */
@@ -67,17 +51,19 @@ describe.skipIf(!dbUp)("batas transaksi dan idempotensi", () => {
 
   test("approve: offer dan outbox ditulis sekali, approve kedua ditolak", async () => {
     const plan = await plannedBatch();
+    // Rencana draft sudah mengabari pelelang sekali; approve menambah satu baris per offer.
+    const sebelum = await getDb().select().from(outbox);
     const first = await approveAllocation(plan.id);
     expect(first.offers.length).toBeGreaterThan(0);
     // Satu baris outbox per offer: gate approve yang mengirim, bukan panggilan terpisah.
-    expect(await getDb().select().from(outbox)).toHaveLength(first.offers.length);
+    expect(await getDb().select().from(outbox)).toHaveLength(sebelum.length + first.offers.length);
 
     await expect(approveAllocation(plan.id)).rejects.toBeInstanceOf(ConflictError);
     // Idempoten: kirim ulang alokasi approved mengembalikan offer yang sama, bukan dobel.
     const again = await sendOffers(plan.id);
     expect(again.map((o) => o.id).sort()).toEqual(first.offers.map((o) => o.id).sort());
     expect(await getDb().select().from(offers)).toHaveLength(first.offers.length);
-    expect(await getDb().select().from(outbox)).toHaveLength(first.offers.length);
+    expect(await getDb().select().from(outbox)).toHaveLength(sebelum.length + first.offers.length);
   });
 
   test("accept dengan harga lain ditolak, wajib lewat negotiate", async () => {
@@ -272,7 +258,8 @@ describe.skipIf(!dbUp)("harga nego yang dieskalasi", () => {
     await approveAllocation(plan.id);
     const offer = (await listOffers()).find((o) => o.partnerId === "partner-pasar-segar");
     if (!offer) throw new Error("offer pasar-segar tidak terbentuk");
-    expect(offer.pricePerKg).toBe(29000);
+    // Harga penawaran mengikuti harga kemarin Pasar Segar (28.000).
+    expect(offer.pricePerKg).toBe(28000);
 
     // Rp20.000 di bawah batas izin Rp26.775: naik ke pelelang, harga & kilo nego disimpan.
     const nego = await respondOffer(offer.id, { action: "negotiate", pricePerKg: 20000, kg: 6 });

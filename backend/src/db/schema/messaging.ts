@@ -41,6 +41,8 @@ export const inboundMessages = mysqlTable(
     partnerId: varchar("partner_id", { length: 36 }),
     offerId: varchar("offer_id", { length: 36 }),
     action: varchar("action", { length: 20 }),
+    /** Jenis pesan masuk (diisi router WA): offer_reply | agent | command | confirm | voice | ignored. */
+    kind: varchar("kind", { length: 20 }),
     status: varchar("status", { length: 20 }).notNull().default("received"),
     error: text("error"),
     receivedAt: datetime("received_at")

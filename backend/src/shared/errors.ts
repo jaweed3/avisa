@@ -7,6 +7,7 @@ export type ErrorCode =
   | "EXCEEDED_OFFER_KG"
   | "AUDIO_FILE_REQUIRED"
   | "UNAUTHENTICATED"
+  | "INVALID_ACTOR_TOKEN"
   | "FORBIDDEN_ROLE"
   | "FORBIDDEN_OFFER_OWNER"
   | "PARTNER_NOT_LINKED"
@@ -28,6 +29,7 @@ export type ErrorCode =
   | "AGENT_TOOL_BUDGET_EXCEEDED"
   | "INSUFFICIENT_STOCK"
   | "CAPACITY_EXCEEDED"
+  | "DAY_ALREADY_CLOSED"
   | "DEAL_ALREADY_SETTLED"
   | "ESCALATED_NEGOTIATION_LOCKED"
   | "LLM_RATE_LIMITED"
@@ -67,8 +69,8 @@ export class ConflictError extends AppError {
 
 /** Sesi autentikasi tidak ada atau sudah kedaluwarsa. */
 export class UnauthorizedError extends AppError {
-  constructor(message = "Silakan login terlebih dahulu.") {
-    super(message, 401, "UNAUTHENTICATED");
+  constructor(message = "Silakan login terlebih dahulu.", code: ErrorCode = "UNAUTHENTICATED") {
+    super(message, 401, code);
   }
 }
 

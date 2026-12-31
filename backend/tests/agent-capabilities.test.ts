@@ -2,9 +2,7 @@ import { beforeEach, describe, expect, test } from "bun:test";
 import { eq } from "drizzle-orm";
 import { createApp } from "../src/app";
 import { getDb, pingDb } from "../src/db/client";
-import { migrate } from "../src/db/migrate";
 import { batches, deals, offers } from "../src/db/schema";
-import { seedPartners } from "../src/db/seed";
 import {
   approveAllocation,
   approveStaleAllocations,
@@ -17,26 +15,12 @@ import { cancelDeal, listDeals } from "../src/modules/deals/service";
 import { listOffers, respondOffer } from "../src/modules/offers/service";
 import { dailyReport } from "../src/modules/reporting/service";
 import { loginCookie } from "./helpers/auth";
+import { resetTestDb } from "./helpers/db";
 
 const dbUp = await pingDb();
 
 async function reset() {
-  await migrate();
-  await seedPartners();
-  const db = getDb();
-  for (const table of [
-    "agent_trace",
-    "agent_runs",
-    "outbox",
-    "events",
-    "deals",
-    "offers",
-    "allocation_lines",
-    "allocations",
-    "batches",
-  ]) {
-    await db.execute(`DELETE FROM ${table}` as never);
-  }
+  await resetTestDb();
 }
 
 /** Batch 200 kg → rencana draft → approved → satu deal terkunci untuk partner itu. */

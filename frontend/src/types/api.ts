@@ -76,6 +76,8 @@ export interface DemandBoardRow {
   remaining_demand_kg: number;
 }
 
+export type BoundReason = "utang" | "langganan";
+
 export interface BatchInput {
   species: string;
   kg: number;
@@ -85,6 +87,8 @@ export interface BatchInput {
   photos?: string[];
   origin_label?: string | null;
   condition_note?: string | null;
+  bound_partner_id?: string;
+  bound_reason?: BoundReason;
 }
 
 export interface BatchRecord {
@@ -98,6 +102,8 @@ export interface BatchRecord {
   photos?: string[];
   origin_label?: string | null;
   condition_note?: string | null;
+  bound_partner_id?: string | null;
+  bound_reason?: BoundReason | null;
   landed_at: string;
   created_at: string;
 }
@@ -192,6 +198,33 @@ export interface DealRecord {
   species?: string | null;
   grade?: Grade | null;
   photo_url?: string | null;
+  outstanding?: number;
+  payment_status?: DealPaymentStatus;
+  overdue_days?: number;
+}
+
+export type DealPaymentStatus = "paid" | "outstanding" | "overdue" | "cancelled";
+
+export interface FailedBatch {
+  batch_id: string;
+  species: string;
+  grade: Grade;
+  kg: number;
+  unallocated_kg: number;
+  reason: string;
+}
+
+export interface ReceivableRow {
+  partner_id: string;
+  partner_name: string;
+  open_deals: number;
+  receivable: number;
+  paid: number;
+  outstanding: number;
+  overdue_amount: number;
+  overdue_deals: number;
+  overdue_days: number;
+  status: DealPaymentStatus;
 }
 
 export interface OfferRespondData {
@@ -202,12 +235,16 @@ export interface OfferRespondData {
 }
 
 export interface DailyReport {
+  report_date: string;
+  closed: boolean;
+  closed_at: string | null;
   batches: number;
   total_kg: number;
   dealt_kg: number;
   unallocated_kg: number;
   total_value: number;
   outstanding_receivable: number;
+  total_outstanding_receivable: number;
   deals: number;
   expired_offers: number;
   rejected_offers: number;
@@ -216,6 +253,10 @@ export interface DailyReport {
   avg_diff_vs_yesterday: number;
   avg_diff_vs_tengkulak: number;
   unapproved_offers_sent: number;
+  auto_approved_allocations: number;
+  failed_batch_count: number;
+  failed_batches: FailedBatch[];
+  receivables: ReceivableRow[];
 }
 
 export interface AgentTask {
@@ -229,6 +270,9 @@ export interface AgentRunRecord {
   goal: string;
   tasks: AgentTask[];
   status: string;
+  actor_role?: string | null;
+  actor_id?: string | null;
+  usage?: unknown;
   created_at: string;
   finished_at: string | null;
 }

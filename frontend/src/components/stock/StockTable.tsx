@@ -5,6 +5,7 @@ import { StatusBadge } from "../ui/StatusBadge";
 
 interface StockTableProps {
   items: SupplyItem[];
+  partnerNameById: (partnerId: string) => string;
   onPreviewPhoto: (item: SupplyItem) => void;
   onEdit: (item: SupplyItem) => void;
   onDowngrade: (item: SupplyItem) => void;
@@ -13,6 +14,7 @@ interface StockTableProps {
 
 export function StockTable({
   items,
+  partnerNameById,
   onPreviewPhoto,
   onEdit,
   onDowngrade,
@@ -92,6 +94,15 @@ export function StockTable({
                           <span> · {item.batch.origin_label ?? item.batch.condition_note}</span>
                         )}
                       </p>
+                      {item.batch.bound_partner_id && (
+                        <p className="mt-1 inline-flex max-w-[200px] items-center gap-1 truncate rounded-full bg-lagoon-teal/10 px-2 py-0.5 text-[10px] font-semibold text-ocean-800">
+                          <Lock className="h-3 w-3 shrink-0" />
+                          <span className="truncate">
+                            Terikat: {partnerNameById(item.batch.bound_partner_id)}
+                            {item.batch.bound_reason ? ` (${item.batch.bound_reason})` : ""}
+                          </span>
+                        </p>
+                      )}
                     </div>
                   </div>
                 </td>

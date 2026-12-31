@@ -41,7 +41,8 @@ examples:
                 "deepseek-v4.1-flash",
                 "mimo-v2.6-flash"
               ],
-              "stt_model": "whisper-large-v3-turbo"
+              "stt_provider": "tinyasr",
+              "stt_model": "tinyasr-id"
             }
           }
   - name: 200 OK (Mode Fallback)
@@ -72,7 +73,8 @@ examples:
                 "deepseek-v4.1-flash",
                 "mimo-v2.6-flash"
               ],
-              "stt_model": "whisper-large-v3-turbo"
+              "stt_provider": "tinyasr",
+              "stt_model": "tinyasr-id"
             }
           }
   - name: 500 Internal Error

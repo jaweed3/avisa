@@ -2,11 +2,11 @@
 
 Keputusan terkunci: **tiga komponen, satu bahasa (TypeScript), satu repo, satu database MySQL.**
 
-| Komponen | Port | Tugas | Tidak boleh |
-|---|---|---|---|
-| `backend/` | 3000 | domain deterministik, state machine, transaksi InnoDB, auth Better Auth, worker WhatsApp, scheduler | memanggil LLM langsung; menyimpan prompt |
-| `ai-service/` | 3001 | LLM, STT, parser intake & balasan mitra, orkestrasi agent (loop + 12 tool agent; 4 tool human-only hanya dokumentasi) | menyentuh MySQL/Drizzle; punya aturan harga/stok sendiri; menjalankan keputusan manusia |
-| `frontend/` | 5173 | React SPA: login, dashboard, board pelelang, halaman mitra | memanggil `ai-service` langsung |
+| Komponen      | Port | Tugas                                                                                                                 | Tidak boleh                                                                             |
+| ------------- | ---- | --------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `backend/`    | 3000 | domain deterministik, state machine, transaksi InnoDB, auth Better Auth, worker WhatsApp, scheduler                   | memanggil LLM langsung; menyimpan prompt                                                |
+| `ai-service/` | 3001 | LLM, STT, parser intake & balasan mitra, orkestrasi agent (loop + 15 tool agent; 6 tool human-only hanya dokumentasi) | menyentuh MySQL/Drizzle; punya aturan harga/stok sendiri; menjalankan keputusan manusia |
+| `frontend/`   | 5173 | React SPA: login, dashboard, board pelelang, halaman mitra                                                            | memanggil `ai-service` langsung                                                         |
 
 `api-spec/` adalah SSOT kontrak HTTP v1 (envelope `{success, message, data}` / `{success:false, message, code}`, `snake_case`) untuk ketiga komponen.
 
@@ -14,7 +14,7 @@ Keputusan terkunci: **tiga komponen, satu bahasa (TypeScript), satu repo, satu d
 
 - **Runtime**: Bun
 - **Backend**: Elysia, Zod, Drizzle ORM (MySQL), Better Auth (email+password, cookie session, role `pelelang`/`mitra`), oxlint, prettier, `tsc --noEmit`
-- **AI Service**: Elysia, Zod, adapter OpenAI-compatible yang provider-nya bisa digonta-ganti lewat env (`LLM_PROVIDER`: opencode-go default / groq / openrouter / custom, plus `LLM_FALLBACK_MODELS`), Groq Whisper untuk STT (kredensial sendiri), oxlint, prettier, `tsc --noEmit` — tanpa DB
+- **AI Service**: Elysia, Zod, adapter OpenAI-compatible yang provider-nya bisa digonta-ganti lewat env (`LLM_PROVIDER`: opencode-go default / groq / openrouter / custom, plus `LLM_FALLBACK_MODELS`), STT lokal TinyASR in-process WASM (model INT4 ID/MS via `bun run fetch:tinyasr` + ffmpeg; fallback Groq Whisper opsional lewat `STT_PROVIDER=groq`), oxlint, prettier, `tsc --noEmit` — tanpa DB
 - **Frontend**: React 19, Vite, React Router, Zustand, Axios, Tailwind CSS
 - **Database**: MySQL/MariaDB; migrasi lewat DDL idempoten di `backend/src/db/migrate.ts` (`CREATE TABLE IF NOT EXISTS` + `ALTER` toleran kolom/index yang sudah ada), `schema/` dan `migrate.ts` diubah bersamaan
 
@@ -43,11 +43,17 @@ backend/
   tests/                    domain murni + test lawan database (skip kalau DB mati)
 ai-service/
   src/
-    app.ts                  createApp: /health, /intake/*, /reply/parse, /agent/tools, /agent/run
+    app.ts                  createApp: cors + pemetaan error domain + komposisi route
+    routes/                 health.routes.ts, intake.routes.ts, reply.routes.ts, agent.routes.ts
+    http/                   audio.ts (batas/mime audio), internal-key.ts (x-internal-key)
     intake/                 parse.ts (murni, fallback deterministik), service.ts
     reply/                  parse.ts (paham balasan mitra, tahan klaim izin), code.ts
-    llm/                    client.ts (adapter OpenAI-compatible: preset provider, rantai model cadangan, retry 429, timeout), stt.ts (Groq Whisper, kredensial sendiri)
-    agent/                  loop.ts, policy.ts, registry.ts, trace.ts (in-memory), tool-specs.ts,
+    llm/                    client.ts (adapter OpenAI-compatible: rantai model cadangan, retry 429, timeout),
+                            config.ts (preset provider + llmConfig), types.ts,
+                            stt/ (tinyasr.ts WASM lokal in-process, groq.ts fallback, glossary.ts,
+                            normalize.ts, ports.ts, index.ts)
+    agent/                  loop.ts, tool-call.ts, feedback.ts, final-answer.ts, prompt.ts, limits.ts,
+                            types.ts, policy.ts, registry.ts, trace.ts, tool-specs.ts,
                             backend-client.ts (HTTP ke backend), tools/ satu file per domain
     config/env.ts, lib/response.ts, shared/ (schemas, errors, agent)
   tests/                    loop, tools lewat backend tiruan, kontrak HTTP
@@ -55,7 +61,7 @@ frontend/
   src/                      pages (login + 6 layar operasional), stores (Zustand), api client (Axios), types
 api-spec/
   standards/                envelope, error codes, auth & guardrails, service boundary, traceability proposal
-  backend/                  openapi.yaml + bruno/ (28 endpoint operasional)
+  backend/                  openapi.yaml + bruno/ (32 endpoint operasional)
   ai-service/               openapi.yaml + bruno/ (6 endpoint)
   scripts/                  generate.ts + validate.ts + specs/
 ```
@@ -81,8 +87,11 @@ offers/redistribute → partners/capacity     alihan tidak melewati kapasitas mi
 offers/redistribute → demand/service        alihan juga mengikuti kebutuhan mitra
 demand/service      → partners/capacity     sisa kebutuhan memperhitungkan pemakaian hari ini
 offers/*            → notifications/service notifikasi keluar lewat antrean outbox
-deals/service       → notifications/service notifikasi pembatalan deal lewat outbox
-allocation/service  → notifications/service notifikasi auto-approve aturan cadangan
+deals/service       → notifications/service notifikasi deal (kunci, settle, batal, batas waktu) lewat outbox
+deals/service       → offers/messages       kalimat deal memakai perakit pesan yang sama
+allocation/service  → notifications/service notifikasi auto-approve aturan cadangan + rencana siap di-approve
+allocation/service  → deals/* (repo baca)  auto-downgrade menolak batch yang sudah punya deal terkunci
+reporting/service   → deals/aging           piutang per mitra (fungsi murni)
 ```
 
 Larangan: `offers → allocation/service` (siklus), `infra → modules` (balik arah), `routes` memanggil repo langsung untuk use case, `shared → apa pun` selain zod.
@@ -107,9 +116,13 @@ Larangan: `offers → allocation/service` (siklus), `infra → modules` (balik a
   `offers`, `deals`, `partners` (mutex kapasitas).
 - Kebutuhan harian mitra ada di `partner_demands` (spesies NULL = semua spesies): kg/hari dan
   plafon harga. Mitra tanpa demand aktif memakai perilaku lama (kapasitas harian + harga dasar).
-- Harga penawaran = `batches.ask_price_per_kg` kalau diisi pengepul, kalau tidak harga dasar mitra.
-  Mitra hanya ditawari kalau harga itu masih di bawah plafonnya. Batas nego (`negoFloor`) ikut
-  harga penawaran yang dipakai.
+- Harga penawaran = `batches.ask_price_per_kg` kalau diisi pengepul, kalau tidak disusun dari
+  harga dasar mitra dengan dua pembanding: harga kemarin (pembanding atas — kemarin lebih rendah
+  → harga ikut turun, kemarin lebih tinggi → ditahan di harga dasar) dan harga tengkulak
+  (pembanding bawah — tidak pernah di bawah `tengkulak × 1,05`, batas yang sama dengan `negoFloor`).
+  Mitra hanya ditawari kalau harga itu masih di bawah plafonnya; kalau batas bawah tengkulak
+  melebihi plafon mitra, mitra itu tersaring (`canServe`). Batas nego (`negoFloor`) ikut harga
+  penawaran yang dipakai.
 - Kapasitas mitra per hari (Asia/Jakarta): draft alokasi hari ini, offer `sent`/`negotiating`, dan
   deal `locked`/`settled` hari ini mengikat; offer `rejected`/`expired` dan deal `cancelled`
   membebaskan. `planAllocation`, `approveAllocation`, dan redistribusi mengunci baris `partners`
@@ -118,10 +131,33 @@ Larangan: `offers → allocation/service` (siklus), `infra → modules` (balik a
   pengiriman ulang idempoten. `WA_MODE=simulated` berhenti di tabel berstatus `simulated`;
   `WA_MODE=baileys` membuat baris `pending` yang diklaim dispatcher (`FOR UPDATE SKIP LOCKED`),
   dikirim, lalu jadi `sent`/`failed` (maks 3 percobaan).
-- Pesan masuk mitra lewat WhatsApp masuk `inbound_messages` (unik per `wa_message_id`), dipetakan
-  ke mitra lewat `partners.phone`, dicocokkan ke offer aktif (kode pendek `#xxxxxx`), lalu
-  diproses `respondOffer` **tanpa** `approvedByPelelang`; parsing balasan lewat ai-service
-  (`/reply/parse`), fallback deterministik kalau ai-service mati.
+- Pesan masuk WhatsApp lewat `modules/wa/inbound.ts` (`handleWhatsAppMessage`): gerbang
+  `wa_message_id` unik + rate limit per nomor -> aktor dikenali lewat `wa_accounts` atau direktori
+  resmi (`partners.phone` untuk mitra, `WA_PELELANG_PHONE` untuk pelelang) -> command cepat
+  (`bantuan`) -> **jalur penawaran deterministik** mitra (kode `#xxxxxx` -> `respondOffer` tanpa
+  `approvedByPelelang`, parsing `/reply/parse` + fallback) -> sisanya **agent** (`runAgentForActor`).
+  Nomor belum terverifikasi ditandai `wa_accounts.status='pending'` (port `PhoneVerificationPort`;
+  default direktori, OTP menyusul tanpa mengubah router).
+- Agent dari WhatsApp memakai **token aktor** jarak pendek (`lib/actor-token.ts`, HMAC
+  `BETTER_AUTH_SECRET`, TTL 5 menit, header `x-actor-token`): backend menandatangani identitas
+  `{role, userId, partnerId, channel}` saat memanggil ai-service, ai-service meneruskannya apa
+  adanya ke tiap tool call, dan `requireSession` memverifikasinya. Otorisasi tetap di
+  `requireRole` + scoping `partnerId`, jadi agent mitra hanya melihat datanya sendiri.
+- Riwayat percakapan (`findWaHistory`: pesan masuk nomor + outbox aktor, 8 giliran, 24 jam)
+  dikirim ke ai-service sebagai `history` (DATA, bukan instruksi) supaya balasan pendek seperti
+  "ya lanjut" nyambung. Balasan agent masuk outbox dengan `dedupe_key = wa-agent:<inboundId>`.
+- Voice note (`audioMessage`) diunduh socket Baileys hanya untuk nomor terdaftar (maks 10 MB) -> `modules/wa/inbound.ts`
+  mentranskripsi lewat ai-service (`POST /intake/audio`, STT lokal TinyASR in-process WASM; fallback Groq Whisper opsional) -> transkrip disimpan di
+  `inbound_messages.text` dan diproses seperti pesan ketik (mitra: balasan penawaran/agent,
+  pelelang: agent). Transkripsi gagal/kosong dibalas jujur. Foto/gambar belum ditangani
+  (non-teks lain dilewati socket Baileys).
+- Aksi manusia (approve alokasi, settle, catat pelunasan, batal deal, turun grade, tutup hari)
+  tidak pernah dijalankan agent. Agent memanggil tool `action.request` -> `POST /api/agent/confirmations`
+  -> baris `wa_pending_actions` (TTL 10 menit). Router WA memeriksa balasan konfirmasi lebih dulu:
+  `YA`/`lanjut`/`setuju` menjalankan aksi itu sebagai keputusan manusia (`modules/wa/pending.ts`,
+  audit `events` dengan aktor pelelang), `BATAL` membatalkan; kalau ada lebih dari satu permintaan
+  menunggu, pengguna ditanya balik (sebut nomor atau kata kunci seperti "ya yang alokasi");
+  permintaan kedaluwarsa ditolak dengan penjelasan.
 - Nego di luar batas menyimpan `offers.negotiated_price_per_kg` dan `offers.negotiated_kg`;
   approval pelelang mengunci deal di harga dan kilo nego itu, bukan harga penawaran awal.
 - Error domain dari `shared/errors.ts` dipetakan sekali di `onError` route: `NotFoundError` 404,
@@ -131,7 +167,7 @@ Larangan: `offers → allocation/service` (siklus), `infra → modules` (balik a
 
 1. **LLM tidak pernah sentuh database.** LLM (di ai-service) parse input, memahami nego, dan memilih di antara opsi valid. Semua aksi lewat tool yang memanggil endpoint backend.
 2. **Angka lahir dari domain, bukan LLM.** Alokasi kilo, harga, jam kesegaran, dan batas izin dihitung deterministik di `backend/src/modules`. LLM boleh mengusulkan, domain yang memutuskan valid atau tidak.
-3. **State machine di database.** Status batch, alokasi, penawaran, dan deal tersimpan di MySQL, jadi loop adapt (mitra diam, menolak, mutu turun) tetap jalan walau server restart. `backend/src/workers/scheduler.ts` mengulang `expireOffers`, pengingat 15 menit sebelum deadline (sekali lewat `dedupe_key`), dan flush outbox (`SCHEDULER=0` mematikannya).
+3. **State machine di database.** Status batch, alokasi, penawaran, dan deal tersimpan di MySQL, jadi loop adapt (mitra diam, menolak, mutu turun) tetap jalan walau server restart. `backend/src/workers/scheduler.ts` mengulang `expireOffers`, `approveStaleAllocations`, `releaseExpiredDealHolds`, `autoDowngradeStaleBatches`, pengingat 15 menit sebelum deadline (sekali lewat `dedupe_key`), dan flush outbox (`SCHEDULER=0` mematikannya).
 4. **Reservasi stok lewat transaksi MySQL.** Dua mitra bilang "ambil" bersamaan tidak bisa dapat batch yang sama: transaksi InnoDB dengan `SELECT ... FOR UPDATE` pada baris batch.
 5. **Approval gate dan auth di server.** Tidak ada penawaran terkirim dan stok terkunci sebelum pelelang approve. Auth Better Auth (cookie session, role `pelelang`/`mitra`, `partner_id` di user); sign-up publik dimatikan. `requireRole` menjaga endpoint pelelang; `sanitizeOfferRespondInput` memaksa `approved_by_pelelang = false` untuk mitra. Klaim mitra soal izin pelelang tidak pernah dianggap izin.
 6. **Semua tool call tercatat** di `agent_runs`/`agent_trace` (goal, task, thinking, input, output) lewat backend, biar demo dan juri bisa lihat agent bekerja, bukan sulap. Run yang gagal tetap tercatat dengan status `failed`.
@@ -144,6 +180,7 @@ Larangan: `offers → allocation/service` (siklus), `infra → modules` (balik a
 - `allocations`, `allocation_lines` rencana alokasi dan barisnya
 - `offers` penawaran ke mitra, status, deadline, harga/kilo hasil nego (`negotiated_*`)
 - `deals` deal terkunci, piutang, pembayaran
+- `day_closings` penutupan hari operasional: satu baris per tanggal Asia/Jakarta + snapshot laporan beku
 - `events` jejak audit perubahan state
 - `outbox` pesan keluar: `simulated | pending | sent | failed`, `attempts`, `sent_at`, `error`, `dedupe_key` unik
 - `inbound_messages` pesan mitra masuk dari WhatsApp (unik per `wa_message_id`) + hasil prosesnya
@@ -164,41 +201,44 @@ Lihat [GUARDRAILS.md](GUARDRAILS.md).
 
 ### 12 tool agent (`ai-service/src/agent/tools/`)
 
-| Tool | Endpoint backend |
-|---|---|
-| `intake.parse` | lokal di ai-service (LLM + fallback) |
-| `intake.confirm` | `POST /api/batches` |
-| `supply.list` | `GET /api/supply` |
-| `demand.list` | `GET /api/demands` |
-| `allocation.plan` | `POST /api/allocations/plan` |
-| `allocation.approve` | `POST /api/allocations/{id}/approve` |
-| `offers.list` | `GET /api/offers` |
-| `offers.send` | `POST /api/allocations/{id}/offers/send` |
-| `offers.respond` | `POST /api/offers/{id}/respond` |
-| `offers.expire` | `POST /api/offers/expire` |
-| `offers.redistribute` | `POST /api/offers/{id}/redistribute` |
-| `deals.list` | `GET /api/deals` |
-| `report.daily` | `GET /api/reports/daily` |
+| Tool                  | Endpoint backend                         |
+| --------------------- | ---------------------------------------- |
+| `intake.parse`        | lokal di ai-service (LLM + fallback)     |
+| `intake.confirm`      | `POST /api/batches`                      |
+| `supply.list`         | `GET /api/supply`                        |
+| `demand.list`         | `GET /api/demands`                       |
+| `allocation.plan`     | `POST /api/allocations/plan`             |
+| `allocation.approve`  | `POST /api/allocations/{id}/approve`     |
+| `offers.list`         | `GET /api/offers`                        |
+| `offers.send`         | `POST /api/allocations/{id}/offers/send` |
+| `offers.respond`      | `POST /api/offers/{id}/respond`          |
+| `offers.expire`       | `POST /api/offers/expire`                |
+| `offers.redistribute` | `POST /api/offers/{id}/redistribute`     |
+| `deals.list`          | `GET /api/deals`                         |
+| `report.daily`        | `GET /api/reports/daily`                 |
 
 ### 4 tool human-only (tidak dikirim ke LLM)
 
-| Tool | Endpoint |
-|---|---|
-| `allocation.approve` | `POST /api/allocations/{id}/approve` |
-| `batch.downgrade` | `POST /api/batches/{id}/downgrade` |
-| `deals.settle` | `POST /api/deals/{id}/settle` |
-| `deals.cancel` | `POST /api/deals/{id}/cancel` |
-| (nego eskalasi) | `POST /api/offers/{id}/approve-negotiation` `{decision, confirm:true}` |
+| Tool                 | Endpoint                                                               |
+| -------------------- | ---------------------------------------------------------------------- |
+| `allocation.approve` | `POST /api/allocations/{id}/approve`                                   |
+| `batch.downgrade`    | `POST /api/batches/{id}/downgrade`                                     |
+| `deals.settle`       | `POST /api/deals/{id}/settle`                                          |
+| `deals.cancel`       | `POST /api/deals/{id}/cancel`                                          |
+| (nego eskalasi)      | `POST /api/offers/{id}/approve-negotiation` `{decision, confirm:true}` |
 
 ## Aturan adapt (`AGENT.md`) yang dipegang domain
 
 - **Batal ambil & selisih timbang**: `settleDeal(actualKg, paidAmount)` mengoreksi piutang; `cancelDeal` membatalkan deal `locked` (status `cancelled`, `receivable` 0, stok dilepas, mitra dikabari lewat outbox). Deal yang sudah ada pembayaran harus lewat `settleDeal`.
-- **Mutu jatuh**: `downgradeBatch` menurunkan grade A jadi B, meng-expire penawaran aktif batch itu, lalu mengalihkan jatahnya ke kandidat grade B (pengolah) lewat jalur redistribusi yang sama.
+- **Mutu jatuh**: `downgradeBatch` menurunkan grade A jadi B, meng-expire penawaran aktif batch itu, lalu mengalihkan jatahnya ke kandidat grade B (pengolah) lewat jalur redistribusi yang sama. Deteksi mutu jatuh juga otomatis: `autoDowngradeStaleBatches` (dipanggil scheduler setiap putaran, `AUTO_DOWNGRADE_ENABLED` default aktif, maks 5/putaran) menurunkan batch grade A yang jendela kesegarannya sudah habis (`isStale`), mencatat event `batch.auto_downgraded`, dan mengabari pelelang. Batch yang sudah punya deal `locked`/`settled` dilewati karena stoknya sudah terjual di harga grade A.
 - **Aturan cadangan saat pelelang diam**: draft alokasi yang lebih tua dari `ALLOCATION_AUTO_APPROVE_MINUTES` (default **0 = mati**) di-approve otomatis oleh scheduler (`approveStaleAllocations`), maks 5/putaran, dengan event `allocation.auto_approved` + notifikasi ke pelelang.
 - **Batch terikat utang/langganan**: `batches.bound_partner_id` + `bound_reason` mengunci kandidat alokasi ke mitra itu saja; batch tidak pernah dialokasikan bebas.
 - **Urutan kesegaran**: `planAllocation` memproses batch paling cepat turun mutu lebih dulu (`byUrgency`) dan menuliskan urgensi di alasan baris alokasi.
 - **Susun ulang di tengah proses**: kg batch yang sudah terikat (draft, offer aktif, deal locked/settled) dihitung `sumCommittedKgByBatch`; `planAllocation` dan `supply.list` hanya memakai sisa kg yang bebas, dan kg dari deal `cancelled` atau offer `rejected`/`expired` otomatis bebas lagi.
-- **Laporan akhir hari**: `dailyReport` menyertakan `failed_batches` (batch belum terserap penuh) beserta alasannya (`belum ada penawaran terkirim`, `masih menunggu jawaban mitra`, `semua penawaran ditolak atau kedaluwarsa`).
+- **Batas waktu reservasi deal**: `releaseExpiredDealHolds` (scheduler, `DEAL_HOLD_TIMEOUT_MINUTES` default 120, `0` = mati, maks 5/putaran) melepas deal `locked` yang lewat batas waktu tanpa pembayaran (status `cancelled`, piutang 0, stok bebas, event `deal.hold_expired`). Deal yang sudah menerima pembayaran tidak pernah dibatalkan mesin: naik ke pelelang lewat notifikasi "butuh keputusan" (event `deal.hold_needs_decision`).
+- **Piutang & tunggakan**: `deals/aging.ts` (murni) menurunkan `outstanding`, `overdue_days`, dan `payment_status` (`paid` | `outstanding` | `overdue` | `cancelled`) dengan ambang `DEAL_OVERDUE_DAYS` (default 1 hari); `receivablesByPartner` merangkum piutang per mitra (sudah bayar vs menunggak).
+- **Laporan akhir hari**: `dailyReport(now)` melaporkan **satu hari operasional Asia/Jakarta** (`jakartaDateKey`/`jakartaDayRange`), bukan akumulasi tabel: batch, deal, penawaran, dan nilai dibatasi rentang hari itu, termasuk `failed_batches` (batch belum terserap penuh) beserta alasannya (`belum ada penawaran terkirim`, `masih menunggu jawaban mitra`, `semua penawaran ditolak atau kedaluwarsa`). Laporan menyertakan piutang per mitra (`receivables`) dan total piutang terbuka (`total_outstanding_receivable`). `closeDay` membekukan laporan hari itu ke `day_closings` (satu baris per tanggal, `409 DAY_ALREADY_CLOSED` untuk penutupan kedua, event `day.closed`); `GET /api/reports/daily?date=` mengembalikan snapshot beku untuk hari yang sudah ditutup.
+- **Kabar ke pelelang**: `planAllocation` menulis notifikasi `allocation-planned:{id}` (rencana siap di-approve), deal terkunci mengabari pelelang (`deal-locked-pelelang:{dealId}`) selain mitra, `settleDeal`/`cancelDeal` mengabari keduanya, dan penurunan grade otomatis mengabari pelelang (`auto-downgrade:{batchId}`).
 
 ## Kontrak antar peran
 

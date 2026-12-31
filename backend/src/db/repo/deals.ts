@@ -59,6 +59,18 @@ export async function findLockedDealsByBatch(
   return rows.map(toDeal);
 }
 
+/** Deal terkunci yang sudah lewat batas waktu reservasi: bahan pelepasan otomatis. */
+export async function findLockedDealsCreatedBefore(
+  exec: Executor,
+  before: Date,
+): Promise<DealRecord[]> {
+  const rows = await exec
+    .select()
+    .from(deals)
+    .where(and(eq(deals.status, "locked"), lt(deals.createdAt, before)));
+  return rows.map(toDeal);
+}
+
 /** Batalkan deal terkunci: stok dilepas dan piutang dinolkan. */
 export async function markDealCancelled(exec: Executor, id: string): Promise<void> {
   await exec.update(deals).set({ status: "cancelled", receivable: 0 }).where(eq(deals.id, id));

@@ -1,17 +1,7 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { createApp } from "../src/app";
 import { getDb, pingDb } from "../src/db/client";
-import { migrate } from "../src/db/migrate";
-import {
-  allocationLines,
-  allocations,
-  batches,
-  deals,
-  events,
-  offers,
-  outbox,
-} from "../src/db/schema";
-import { seedPartners } from "../src/db/seed";
+import { offers } from "../src/db/schema";
 import {
   approveAllocation,
   confirmBatches,
@@ -19,16 +9,12 @@ import {
 } from "../src/modules/allocation/service";
 import { saveAgentRun } from "../src/modules/agent-log/service";
 import { loginCookie } from "./helpers/auth";
+import { resetTestDb } from "./helpers/db";
 
 const dbUp = await pingDb();
 
 async function resetDomain() {
-  await migrate();
-  const db = getDb();
-  for (const t of [outbox, deals, offers, allocationLines, allocations, batches, events]) {
-    await db.delete(t);
-  }
-  await seedPartners();
+  await resetTestDb();
 }
 
 describe("proteksi autentikasi route (envelope v1)", () => {

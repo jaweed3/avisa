@@ -89,9 +89,25 @@ describe("kebutuhan mitra", () => {
     });
   });
 
-  test("harga penawaran ikut harga minta pengepul kalau ada", () => {
-    expect(offerPriceFor(abon, batchB())).toBe(11000);
+  test("harga penawaran disusun dengan pembanding harga kemarin dan harga tengkulak", () => {
+    // Tanpa harga minta pengepul: kemarin lebih rendah -> harga ikut turun.
+    expect(offerPriceFor(abon, batchB())).toBe(10500);
+    // Harga minta pengepul menang kalau diisi.
     expect(offerPriceFor(abon, batchB(10500))).toBe(10500);
+    // Kemarin lebih tinggi dari harga dasar -> harga ditahan di harga dasar.
+    expect(offerPriceFor({ ...abon, yesterdayPrice: 12500 }, batchB())).toBe(11000);
+    // Batas bawah tengkulak: 8.500 x 1,05 = 8.925, harga tak turun di bawah itu.
+    expect(offerPriceFor({ ...abon, yesterdayPrice: 8000 }, batchB())).toBe(8925);
+  });
+
+  test("mitra yang batas bawah tengkulaknya di atas plafon tidak ditawari", () => {
+    const tipis: Partner = { ...abon, basePrice: 8500, yesterdayPrice: 8000, tengkulakPrice: 8500 };
+    const window = demandWindowFor(tipis, batchB(), [demand({ maxPricePerKg: 12000 })]);
+    expect(window.ceilingPricePerKg).toBe(8500);
+    expect(offerPriceFor(tipis, batchB())).toBe(8925);
+    expect(canServe(tipis, batchB(), window)).toBe(false);
+    // Kalau harga minta pengepul di bawah plafon, mitra tetap bisa ditawari.
+    expect(canServe(tipis, batchB(8500), window)).toBe(true);
   });
 
   test("ketidakcocokan grade dan harga di atas plafon menyaring mitra", () => {

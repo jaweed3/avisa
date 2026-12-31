@@ -1,9 +1,7 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { eq } from "drizzle-orm";
 import { getDb, pingDb } from "../src/db/client";
-import { migrate } from "../src/db/migrate";
 import { offers, partners } from "../src/db/schema";
-import { SEED_PARTNERS, seedPartners } from "../src/db/seed";
 import {
   approveAllocation,
   confirmBatches,
@@ -12,34 +10,12 @@ import {
 import { listOffers, respondOffer } from "../src/modules/offers/service";
 import { jakartaDayRange } from "../src/modules/partners/capacity";
 import { ConflictError } from "../src/shared/errors";
+import { resetTestDb } from "./helpers/db";
 
 const dbUp = await pingDb();
 
 async function reset() {
-  await migrate();
-  await seedPartners();
-  const db = getDb();
-  // seedPartners sengaja tidak menimpa kapasitas/nomor yang sudah diubah,
-  // jadi reset test mengembalikan mitra demo ke nilai awal sendiri.
-  for (const partner of SEED_PARTNERS) {
-    await db
-      .update(partners)
-      .set({ ...partner, phone: null })
-      .where(eq(partners.id, partner.id));
-  }
-  for (const table of [
-    "agent_trace",
-    "agent_runs",
-    "outbox",
-    "events",
-    "deals",
-    "offers",
-    "allocation_lines",
-    "allocations",
-    "batches",
-  ]) {
-    await db.execute(`DELETE FROM ${table}` as never);
-  }
+  await resetTestDb({ reseedPartners: true });
 }
 
 async function planKg(kg: number) {

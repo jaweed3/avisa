@@ -51,9 +51,27 @@ export function demandWindowFor(
   return { kgPerDay: 0, ceilingPricePerKg: 0 };
 }
 
-/** Harga penawaran: harga minta pengepul kalau batch punya, kalau tidak harga dasar mitra. */
+/**
+ * Harga penawaran per mitra: harga minta pengepul kalau batch punya, kalau
+ * tidak disusun dari harga dasar mitra dengan dua pembanding.
+ *
+ * - Harga minta pengepul (`askPricePerKg`) dipakai apa adanya.
+ * - Harga kemarin = pembanding atas. Kalau kemarin lebih rendah, harga ikut
+ *   turun ke harga kemarin; kalau kemarin lebih tinggi, harga ditahan di harga
+ *   dasar (tidak menaikkan penawaran tanpa dasar harga hari ini).
+ * - Harga tengkulak = pembanding bawah. Penawaran tidak pernah turun di bawah
+ *   `tengkulak x 1,05`, batas yang sama dengan `negoFloor`, supaya pelelang
+ *   tidak menjual di bawah harga pasar tengkulak.
+ *
+ * Akibatnya kalau batas bawah tengkulak melebihi plafon mitra
+ * (`demandWindowFor`: min(harga dasar, plafon demand)), mitra itu tersaring
+ * oleh `canServe`: lebih baik dilewati daripada ditawari di bawah pasar.
+ */
 export function offerPriceFor(partner: Partner, batch: SupplyBatch): number {
-  return batch.askPricePerKg ?? partner.basePrice;
+  if (batch.askPricePerKg !== null) return batch.askPricePerKg;
+  const reference = Math.min(partner.basePrice, partner.yesterdayPrice);
+  const tengkulakFloor = Math.ceil(partner.tengkulakPrice * 1.05);
+  return Math.max(reference, tengkulakFloor);
 }
 
 /** Mitra bisa ditawari batch ini kalau grade cocok, ada sisa kebutuhan, dan harga masuk plafonnya. */

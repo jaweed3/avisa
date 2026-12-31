@@ -1,6 +1,12 @@
-import { eq, ne, sql } from "drizzle-orm";
+import { and, eq, gte, lt, ne, sql } from "drizzle-orm";
 import { allocationLines, allocations, batches, deals, offers } from "../schema";
 import type { Executor } from "../types";
+
+/** Rentang satu hari operasional (instant UTC) yang dipakai semua agregat laporan. */
+export interface ReportRange {
+  start: Date;
+  end: Date;
+}
 
 export interface ReportSnapshot {
   batches: number;
@@ -17,8 +23,20 @@ export interface ReportSnapshot {
   unapprovedOffersSent: number;
 }
 
-/** Agregat dihitung database, termasuk metrik evaluasi dampak Proposal §F. */
-export async function reportSnapshot(exec: Executor): Promise<ReportSnapshot> {
+/**
+ * Agregat satu hari operasional dihitung database, termasuk metrik evaluasi
+ * dampak Proposal §F. Semua metrik dibatasi rentang `range` supaya laporan
+ * benar-benar laporan hari itu, bukan akumulasi seluruh tabel.
+ */
+export async function reportSnapshot(exec: Executor, range: ReportRange): Promise<ReportSnapshot> {
+  const batchInRange = and(gte(batches.landedAt, range.start), lt(batches.landedAt, range.end));
+  const dealInRange = and(gte(deals.createdAt, range.start), lt(deals.createdAt, range.end));
+  const offerInRange = and(gte(offers.createdAt, range.start), lt(offers.createdAt, range.end));
+  const allocInRange = and(
+    gte(allocations.createdAt, range.start),
+    lt(allocations.createdAt, range.end),
+  );
+
   const [[batchAgg], [dealAgg], [offerAgg], [speedAgg], [diffAgg], [complianceAgg]] =
     await Promise.all([
       exec
@@ -26,7 +44,8 @@ export async function reportSnapshot(exec: Executor): Promise<ReportSnapshot> {
           count: sql<number>`count(*)`,
           kg: sql<number>`coalesce(sum(${batches.kg}), 0)`,
         })
-        .from(batches),
+        .from(batches)
+        .where(batchInRange),
       exec
         .select({
           count: sql<number>`count(*)`,
@@ -34,32 +53,37 @@ export async function reportSnapshot(exec: Executor): Promise<ReportSnapshot> {
           value: sql<number>`coalesce(sum(${deals.receivable}), 0)`,
           outstanding: sql<number>`coalesce(sum(${deals.receivable} - ${deals.paidAmount}), 0)`,
         })
-        .from(deals),
+        .from(deals)
+        .where(dealInRange),
       exec
         .select({
           expired: sql<number>`coalesce(sum(case when ${offers.status} = 'expired' then 1 else 0 end), 0)`,
           rejected: sql<number>`coalesce(sum(case when ${offers.status} = 'rejected' then 1 else 0 end), 0)`,
         })
-        .from(offers),
+        .from(offers)
+        .where(offerInRange),
       exec
         .select({
           avgSeconds: sql<number>`coalesce(avg(timestampdiff(SECOND, ${batches.landedAt}, ${deals.createdAt})), 0)`,
         })
         .from(deals)
-        .innerJoin(batches, eq(deals.batchId, batches.id)),
+        .innerJoin(batches, eq(deals.batchId, batches.id))
+        .where(dealInRange),
       exec
         .select({
           diffYesterday: sql<number>`coalesce(avg(${allocationLines.pricePerKg} - ${allocationLines.yesterdayPrice}), 0)`,
           diffTengkulak: sql<number>`coalesce(avg(${allocationLines.pricePerKg} - ${allocationLines.tengkulakPrice}), 0)`,
         })
-        .from(allocationLines),
+        .from(allocationLines)
+        .innerJoin(allocations, eq(allocationLines.allocationId, allocations.id))
+        .where(allocInRange),
       exec
         .select({
           unapproved: sql<number>`count(*)`,
         })
         .from(offers)
         .innerJoin(allocations, eq(offers.allocationId, allocations.id))
-        .where(ne(allocations.status, "approved")),
+        .where(and(offerInRange, ne(allocations.status, "approved"))),
     ]);
 
   return {

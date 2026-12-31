@@ -3,7 +3,6 @@ import { sql } from "drizzle-orm";
 import { createApp } from "../src/app";
 import { getDb, pingDb } from "../src/db/client";
 import { batches, offers } from "../src/db/schema";
-import { resetRateLimits } from "../src/lib/rate-limit";
 import {
   approveAllocation,
   confirmBatches,
@@ -11,19 +10,12 @@ import {
 } from "../src/modules/allocation/service";
 import { newId } from "../src/shared/id";
 import { loginCookie } from "./helpers/auth";
+import { resetTestDb } from "./helpers/db";
 
 const dbUp = await pingDb();
 
 async function resetOperationalData() {
-  const db = getDb();
-  await db.execute(sql`DELETE FROM deals`);
-  await db.execute(sql`DELETE FROM offers`);
-  await db.execute(sql`DELETE FROM allocation_lines`);
-  await db.execute(sql`DELETE FROM allocations`);
-  await db.execute(sql`DELETE FROM batches`);
-  await db.execute(sql`DELETE FROM events`);
-  await db.execute(sql`DELETE FROM outbox`);
-  resetRateLimits();
+  await resetTestDb({ resetRate: true });
 }
 
 describe.skipIf(!dbUp)("Sinkronisasi FE-BE: CRUD stok, S3 proxy, alokasi manual, deal pay", () => {

@@ -12,6 +12,7 @@ for (const key of [
   delete process.env[key];
 }
 process.env.LLM_PROVIDER = "opencode-go";
+process.env.STT_PROVIDER = "groq";
 delete process.env.LLM_BASE_URL;
 delete process.env.LLM_MODEL;
 delete process.env.LLM_FALLBACK_MODELS;

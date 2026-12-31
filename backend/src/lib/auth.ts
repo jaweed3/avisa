@@ -61,5 +61,3 @@ export function getAuth(): AuthInstance {
   }
   return cachedAuth;
 }
-
-export type AuthSession = AuthInstance["$Infer"]["Session"];
