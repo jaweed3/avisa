@@ -1,5 +1,5 @@
-import { ArrowUp, Loader2, Mic, Paperclip, Square, X } from "lucide-react";
-import { useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent } from "react";
+import { ArrowUp, Loader2, Mic, Square, X } from "lucide-react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { AudioWaveformBar } from "./AudioWaveformBar";
 
 interface IntakeComposerProps {
@@ -8,7 +8,6 @@ interface IntakeComposerProps {
   uploadingAudio: boolean;
   onChange: (value: string) => void;
   onSend: () => void;
-  onAudioUpload: (event: ChangeEvent<HTMLInputElement>) => void;
   onRecordedAudio: (file: File) => void;
   onRecordingChange?: (recording: boolean) => void;
 }
@@ -47,7 +46,6 @@ export function IntakeComposer({
   uploadingAudio,
   onChange,
   onSend,
-  onAudioUpload,
   onRecordedAudio,
   onRecordingChange,
 }: IntakeComposerProps) {
@@ -109,7 +107,7 @@ export function IntakeComposer({
       typeof MediaRecorder === "undefined"
     ) {
       setMicError(
-        "Browser ini tidak mendukung perekaman suara langsung. Gunakan tombol lampirkan file audio di sampingnya.",
+        "Browser ini tidak mendukung perekaman suara langsung. Silakan ketik catatan tangkapan.",
       );
       return;
     }
@@ -154,15 +152,13 @@ export function IntakeComposer({
       const name = err instanceof Error ? err.name : "";
       if (name === "NotAllowedError" || name === "PermissionDeniedError") {
         setMicError(
-          "Izin mikrofon ditolak. Aktifkan izin mikrofon di browser atau unggah file audio lewat ikon lampiran.",
+          "Izin mikrofon ditolak. Aktifkan izin mikrofon di browser atau ketik catatan tangkapan.",
         );
       } else if (name === "NotFoundError") {
-        setMicError(
-          "Mikrofon tidak terdeteksi di perangkat ini. Gunakan tombol lampirkan file audio.",
-        );
+        setMicError("Mikrofon tidak terdeteksi di perangkat ini. Silakan ketik catatan tangkapan.");
       } else {
         setMicError(
-          "Gagal memulai perekaman suara. Pastikan mikrofon tersedia atau gunakan ikon lampiran audio.",
+          "Gagal memulai perekaman suara. Pastikan mikrofon tersedia atau ketik catatan tangkapan.",
         );
       }
     }
@@ -252,23 +248,6 @@ export function IntakeComposer({
               )}
             </button>
 
-            <label
-              title="Lampirkan file audio (mp3, wav, webm, m4a, ogg)"
-              aria-label="Lampirkan file audio"
-              className={`flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 transition hover:border-ocean-300 hover:bg-ocean-50 hover:text-ocean-700 ${
-                busy ? "pointer-events-none opacity-60" : ""
-              }`}
-            >
-              <Paperclip className="h-4.5 w-4.5" />
-              <input
-                type="file"
-                accept="audio/*,.opus,.oga,.m4a,.mp3,.wav,.webm"
-                disabled={busy}
-                onChange={onAudioUpload}
-                className="hidden"
-              />
-            </label>
-
             <textarea
               ref={textareaRef}
               rows={1}
@@ -301,7 +280,7 @@ export function IntakeComposer({
         )}
 
         <p className="mt-2 text-center text-[11px] text-slate-400">
-          Ikon mikrofon untuk rekam langsung · Ikon lampiran untuk unggah file audio · Enter kirim
+          Ikon mikrofon untuk rekam suara langsung · Enter kirim
         </p>
       </div>
     </div>

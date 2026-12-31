@@ -1,5 +1,5 @@
 import { ArrowRight, RotateCcw } from "lucide-react";
-import { useEffect, useRef, useState, type ChangeEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { AssistantAvatar } from "../components/intake/AssistantAvatar";
 import { IntakeComposer } from "../components/intake/IntakeComposer";
@@ -132,13 +132,6 @@ export function IntakePage() {
       setUploadingAudio(false);
       setBusy(false);
     }
-  };
-
-  const handleAudioUpload = async (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    event.target.value = "";
-    if (!file || busy) return;
-    await submitAudioFile(file);
   };
 
   const handleAddRow = (messageId: string) => {
@@ -322,7 +315,6 @@ export function IntakePage() {
         uploadingAudio={uploadingAudio}
         onChange={setInput}
         onSend={() => void sendText(input)}
-        onAudioUpload={(e) => void handleAudioUpload(e)}
         onRecordedAudio={(file) => void submitAudioFile(file)}
         onRecordingChange={setRecordingAudio}
       />
