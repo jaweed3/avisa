@@ -180,6 +180,7 @@ const state: MockState = createInitialState();
 // Draft baru hasil /plan atau /manual langsung mereservasi stok & kapasitas mitra.
 // Seed draft (a1d4f2-draft) belum dipotong dari supply.json, sehingga dipotong sekali saat revisi/approve.
 const reservedDraftIds = new Set<string>();
+const redistributedOfferMap = new Map<string, string>();
 
 function getPartnerFreeKg(partnerId: string): number {
   const row = state.demands.find((d) => d.demand.partner_id === partnerId);
@@ -324,7 +325,13 @@ function publicPartner(p: PartnerProfile): Partner {
 
 function enrichOffer(offer: OfferRecord): OfferRecord {
   const batch = state.supply.find((s) => s.batch.id === offer.batch_id)?.batch;
-  if (!batch) return offer;
+  const redistributedOfferId = redistributedOfferMap.get(offer.id) ?? null;
+  if (!batch) {
+    return {
+      ...offer,
+      redistributed_offer_id: offer.redistributed_offer_id ?? redistributedOfferId,
+    };
+  }
   return {
     ...offer,
     species: offer.species ?? batch.species,
@@ -333,6 +340,7 @@ function enrichOffer(offer: OfferRecord): OfferRecord {
     photos: offer.photos ?? batch.photos ?? [],
     origin_label: offer.origin_label ?? batch.origin_label ?? null,
     condition_note: offer.condition_note ?? batch.condition_note ?? null,
+    redistributed_offer_id: offer.redistributed_offer_id ?? redistributedOfferId,
   };
 }
 
@@ -1219,29 +1227,183 @@ export const mockAdapter: AxiosAdapter = async (config) => {
   }
 
   if (method === "POST" && path === "/api/offers/expire") {
-    const expired = state.offers.filter((o) => o.status === "sent").slice(0, 1);
-    for (const o of expired) o.status = "expired";
+    if (user.role !== "pelelang") {
+      throwMockError(config, 403, "FORBIDDEN_ROLE", "Endpoint ini khusus role pelelang.");
+    }
+    const now = Date.now();
+    const expiredTargets = state.offers.filter(
+      (o) =>
+        (o.status === "sent" || o.status === "negotiating") &&
+        new Date(o.deadline_at).getTime() <= now,
+    );
+    const items: Array<{ expired_offer_id: string; redistributed: RedistributedOffer | null }> = [];
+    for (const source of expiredTargets) {
+      source.status = "expired";
+      adjustPartnerFreeKg(source.partner_id, source.kg);
+      const batch = state.supply.find((s) => s.batch.id === source.batch_id)?.batch;
+      const grade: Grade = batch?.grade ?? source.grade ?? "A";
+      const candidate = state.partners
+        .filter(
+          (p) =>
+            p.id !== source.partner_id &&
+            p.grades.includes(grade) &&
+            getPartnerFreeKg(p.id) >= source.kg,
+        )
+        .sort((a, b) => b.base_price - a.base_price)[0];
+      let redistributed: RedistributedOffer | null = null;
+      if (candidate) {
+        const newOffer: OfferRecord = {
+          id: randomId("offer"),
+          allocation_id: source.allocation_id,
+          batch_id: source.batch_id,
+          partner_id: candidate.id,
+          kg: source.kg,
+          price_per_kg: candidate.base_price,
+          negotiated_price_per_kg: null,
+          negotiated_kg: null,
+          status: "sent",
+          deadline_at: isoFromOffset(25),
+          created_at: new Date().toISOString(),
+        };
+        state.offers.unshift(newOffer);
+        adjustPartnerFreeKg(candidate.id, -source.kg);
+        redistributedOfferMap.set(source.id, newOffer.id);
+        redistributed = {
+          id: newOffer.id,
+          allocation_id: newOffer.allocation_id,
+          batch_id: newOffer.batch_id,
+          partner_id: candidate.id,
+          partner_name: candidate.name,
+          kg: newOffer.kg,
+          price_per_kg: newOffer.price_per_kg,
+          status: newOffer.status,
+          deadline_at: newOffer.deadline_at,
+        };
+      }
+      items.push({ expired_offer_id: source.id, redistributed });
+    }
     return makeResponse(
       config,
       200,
-      okBody("Proses kedaluwarsa mock selesai.", {
-        items: expired.map((o) => ({ expired_offer_id: o.id, redistributed: null })),
-      }),
+      okBody(
+        items.length > 0
+          ? `${items.length} penawaran kedaluwarsa diproses (mock).`
+          : "Belum ada penawaran yang melewati batas waktu.",
+        { items },
+      ),
     );
   }
 
   const redistMatch = path.match(/^\/api\/offers\/([^/]+)\/redistribute$/);
   if (method === "POST" && redistMatch) {
+    if (user.role !== "pelelang") {
+      throwMockError(config, 403, "FORBIDDEN_ROLE", "Endpoint ini khusus role pelelang.");
+    }
     const source = state.offers.find((o) => o.id === redistMatch[1]);
     if (!source) throwMockError(config, 404, "OFFER_NOT_FOUND", "Penawaran tidak ditemukan.");
-    const candidate = state.partners.find((p) => p.id !== source.partner_id) ?? state.partners[0]!;
+    if (source.status !== "rejected" && source.status !== "expired") {
+      throwMockError(
+        config,
+        409,
+        "INVALID_STATE_TRANSITION",
+        `Penawaran berstatus ${source.status} tidak bisa dialihkan ulang.`,
+      );
+    }
+    if (redistributedOfferMap.has(source.id)) {
+      throwMockError(
+        config,
+        409,
+        "INVALID_STATE_TRANSITION",
+        "Penawaran ini sudah pernah dialihkan ulang ke mitra lain.",
+      );
+    }
+
+    const batch = state.supply.find((s) => s.batch.id === source.batch_id)?.batch;
+    const grade: Grade = batch?.grade ?? source.grade ?? "A";
+    const manualPartnerId =
+      typeof body.partner_id === "string" && body.partner_id.trim() ? body.partner_id.trim() : null;
+
+    let candidate: PartnerProfile | undefined;
+    let targetKg = source.kg;
+    let targetPrice = source.price_per_kg;
+
+    if (manualPartnerId) {
+      candidate = state.partners.find((p) => p.id === manualPartnerId);
+      if (!candidate) {
+        throwMockError(config, 404, "PARTNER_NOT_FOUND", "Mitra tujuan tidak ditemukan.");
+      }
+      if (!candidate.grades.includes(grade)) {
+        throwMockError(
+          config,
+          400,
+          "VALIDATION_ERROR",
+          `${candidate.name} tidak menerima Grade ${grade}.`,
+        );
+      }
+      targetKg = body.kg !== undefined ? Number(body.kg) : source.kg;
+      targetPrice =
+        body.price_per_kg !== undefined
+          ? Math.round(Number(body.price_per_kg))
+          : candidate.base_price;
+      if (!Number.isFinite(targetKg) || targetKg <= 0) {
+        throwMockError(config, 400, "VALIDATION_ERROR", "Berat pengalihan harus > 0 kg.");
+      }
+      const freeKg = getPartnerFreeKg(candidate.id);
+      if (targetKg > freeKg) {
+        throwMockError(
+          config,
+          409,
+          "CAPACITY_EXCEEDED",
+          `Kapasitas bebas ${candidate.name} tersisa ${freeKg} kg.`,
+        );
+      }
+      if (!Number.isFinite(targetPrice) || targetPrice <= 0) {
+        throwMockError(config, 400, "VALIDATION_ERROR", "Harga tawaran harus > 0.");
+      }
+    } else {
+      candidate = state.partners
+        .filter((p) => {
+          if (p.id === source.partner_id || !p.grades.includes(grade)) return false;
+          return getPartnerFreeKg(p.id) >= source.kg;
+        })
+        .sort((a, b) => {
+          const aMatch = state.demands.some(
+            (d) =>
+              d.demand.active &&
+              d.demand.partner_id === a.id &&
+              d.demand.grade === grade &&
+              d.demand.species?.toLowerCase() === (batch?.species ?? "").toLowerCase(),
+          );
+          const bMatch = state.demands.some(
+            (d) =>
+              d.demand.active &&
+              d.demand.partner_id === b.id &&
+              d.demand.grade === grade &&
+              d.demand.species?.toLowerCase() === (batch?.species ?? "").toLowerCase(),
+          );
+          if (aMatch !== bMatch) return aMatch ? -1 : 1;
+          return b.base_price - a.base_price;
+        })[0];
+      if (!candidate) {
+        return makeResponse(
+          config,
+          200,
+          okBody(
+            `Belum ada mitra Grade ${grade} dengan kapasitas bebas >= ${source.kg} kg. Gunakan Pilih Mitra Manual.`,
+            { redistributed: null },
+          ),
+        );
+      }
+      targetPrice = candidate.base_price;
+    }
+
     const newOffer: OfferRecord = {
       id: randomId("offer"),
       allocation_id: source.allocation_id,
       batch_id: source.batch_id,
       partner_id: candidate.id,
-      kg: source.kg,
-      price_per_kg: candidate.base_price,
+      kg: targetKg,
+      price_per_kg: targetPrice,
       negotiated_price_per_kg: null,
       negotiated_kg: null,
       status: "sent",
@@ -1249,6 +1411,8 @@ export const mockAdapter: AxiosAdapter = async (config) => {
       created_at: new Date().toISOString(),
     };
     state.offers.unshift(newOffer);
+    adjustPartnerFreeKg(candidate.id, -targetKg);
+    redistributedOfferMap.set(source.id, newOffer.id);
     const redistributed: RedistributedOffer = {
       id: newOffer.id,
       allocation_id: newOffer.allocation_id,
@@ -1263,7 +1427,12 @@ export const mockAdapter: AxiosAdapter = async (config) => {
     return makeResponse(
       config,
       200,
-      okBody("Stok dialihkan ke mitra alternatif (mock).", { redistributed }),
+      okBody(
+        manualPartnerId
+          ? `Stok dialihkan manual ke ${candidate.name} (mock).`
+          : `Stok dialihkan otomatis ke ${candidate.name} (mock).`,
+        { redistributed },
+      ),
     );
   }
 
@@ -1282,10 +1451,22 @@ export const mockAdapter: AxiosAdapter = async (config) => {
     }
     const offer = state.offers.find((o) => o.id === approveNegoMatch[1]);
     if (!offer) throwMockError(config, 404, "OFFER_NOT_FOUND", "Penawaran tidak ditemukan.");
+    if (offer.status !== "negotiating") {
+      throwMockError(
+        config,
+        409,
+        "INVALID_STATE_TRANSITION",
+        `Penawaran berstatus ${offer.status}, bukan eskalasi negosiasi.`,
+      );
+    }
     const decision = String(body.decision ?? "");
     if (decision === "accept") {
       const dealKg = offer.negotiated_kg ?? offer.kg;
       const dealPrice = offer.negotiated_price_per_kg ?? offer.price_per_kg;
+      if (dealKg !== offer.kg) {
+        adjustPartnerFreeKg(offer.partner_id, offer.kg - dealKg);
+        adjustSupplyAllocated(offer.batch_id, dealKg - offer.kg);
+      }
       offer.status = "accepted";
       const deal: DealRecord = {
         id: randomId("deal"),
@@ -1317,13 +1498,14 @@ export const mockAdapter: AxiosAdapter = async (config) => {
     }
     if (decision === "reject") {
       offer.status = "rejected";
+      adjustPartnerFreeKg(offer.partner_id, offer.kg);
       return makeResponse(
         config,
         200,
         okBody("Keputusan pelelang dicatat: nego ditolak (mock).", {
           offer: { id: offer.id, status: offer.status },
           deal: null,
-          next: "Negosiasi ditolak pelelang; stok siap dialihkan (mode mock).",
+          next: "Negosiasi ditolak pelelang & kapasitas dilepas. Klik Alihkan untuk memilih mitra pengganti.",
           redistributed: null,
         }),
       );

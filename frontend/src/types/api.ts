@@ -159,6 +159,7 @@ export interface OfferRecord {
   photos?: string[];
   origin_label?: string | null;
   condition_note?: string | null;
+  redistributed_offer_id?: string | null;
 }
 
 export interface RedistributedOffer {

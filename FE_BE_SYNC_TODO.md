@@ -35,6 +35,10 @@ Daftar item yang saat ini sudah berjalan di **Frontend (`VITE_USE_MOCK=true`)** 
 - [ ] Filter `batch.status !== "expired"` di `backend/src/modules/allocation/service.ts:133` (`planAllocation`) agar batch kedaluwarsa tidak ikut direncanakan.
 - [ ] Selaraskan `PATCH /api/allocations/:id/lines` agar ikut memvalidasi `kg <= remaining_kg` batch (bukan hanya kapasitas mitra).
 
+## 7. Penawaran & Redistribusi Manual (`/tpi/offers`)
+- [ ] Dukung body opsional `{ partner_id?, kg?, price_per_kg? }` pada `POST /api/offers/:id/redistribute` agar pelelang dapat memilih mitra pengganti secara manual saat AI mati atau auto-redistribute tidak menemukan kandidat (validasi grade sama, `kg <= capacity_free_kg`, `price_per_kg > 0`).
+- [ ] Cegah double-redistribute pada satu offer `rejected`/`expired` (simpan relasi `redistributed_offer_id` atau tolak `409 INVALID_STATE_TRANSITION`).
+
 ---
 
 > **Catatan:** Jika seluruh item di atas sudah terpenuhi dan terverifikasi terhadap backend & ai-service asli, **file `FE_BE_SYNC_TODO.md` ini bisa dihapus**.
