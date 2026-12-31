@@ -10,6 +10,9 @@
     "receivable": 787500,
     "paid_amount": 0,
     "status": "locked",
+    "ticket_code": "AVS-4M9K",
+    "pickup_location": "Dermaga TPI · Loket Penimbangan 1",
+    "pickup_deadline_offset_minutes": 90,
     "created_offset_minutes": -38
   },
   {
@@ -23,6 +26,9 @@
     "receivable": 837000,
     "paid_amount": 500000,
     "status": "settled",
+    "ticket_code": "AVS-8R2P",
+    "pickup_location": "Dermaga TPI · Loket Penimbangan 1",
+    "pickup_deadline_offset_minutes": -30,
     "created_offset_minutes": -160
   },
   {
@@ -36,6 +42,9 @@
     "receivable": 0,
     "paid_amount": 0,
     "status": "cancelled",
+    "ticket_code": "AVS-3C7X",
+    "pickup_location": "Dermaga TPI · Loket Penimbangan 1",
+    "pickup_deadline_offset_minutes": -80,
     "created_offset_minutes": -210
   },
   {
@@ -49,6 +58,9 @@
     "receivable": 517500,
     "paid_amount": 517500,
     "status": "settled",
+    "ticket_code": "AVS-6N1T",
+    "pickup_location": "Dermaga TPI · Loket Penimbangan 2",
+    "pickup_deadline_offset_minutes": -10,
     "created_offset_minutes": -105
   },
   {
@@ -62,6 +74,9 @@
     "receivable": 600000,
     "paid_amount": 0,
     "status": "locked",
+    "ticket_code": "AVS-9V5W",
+    "pickup_location": "Dermaga TPI · Loket Penimbangan 1",
+    "pickup_deadline_offset_minutes": 110,
     "created_offset_minutes": -22
   }
 ]

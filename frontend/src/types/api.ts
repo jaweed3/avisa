@@ -185,6 +185,12 @@ export interface DealRecord {
   paid_amount: number;
   status: DealStatus;
   created_at: string;
+  ticket_code?: string | null;
+  pickup_deadline_at?: string | null;
+  pickup_location?: string | null;
+  species?: string | null;
+  grade?: Grade | null;
+  photo_url?: string | null;
 }
 
 export interface OfferRespondData {

@@ -44,6 +44,17 @@ const MOCK_DELAY_MS = 120;
 const isoFromOffset = (offsetMinutes: number): string =>
   new Date(Date.now() + offsetMinutes * 60_000).toISOString();
 
+const generateTicketCode = (): string => {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  let code = "";
+  for (let i = 0; i < 4; i++) {
+    code += chars[Math.floor(Math.random() * chars.length)] ?? "X";
+  }
+  return `AVS-${code}`;
+};
+
+const DEFAULT_PICKUP_LOCATION = "Dermaga TPI · Loket Penimbangan 1";
+
 const randomId = (prefix: string): string =>
   `${Math.random().toString(16).slice(2, 8)}${Math.random().toString(16).slice(2, 6)}-${prefix}`;
 
@@ -119,6 +130,9 @@ function createInitialState(): MockState {
     receivable: row.receivable,
     paid_amount: row.paid_amount,
     status: row.status as DealRecord["status"],
+    ticket_code: row.ticket_code,
+    pickup_location: row.pickup_location,
+    pickup_deadline_at: isoFromOffset(row.pickup_deadline_offset_minutes),
     created_at: isoFromOffset(row.created_offset_minutes),
   }));
 
@@ -266,6 +280,17 @@ function enrichOffer(offer: OfferRecord): OfferRecord {
     photos: offer.photos ?? batch.photos ?? [],
     origin_label: offer.origin_label ?? batch.origin_label ?? null,
     condition_note: offer.condition_note ?? batch.condition_note ?? null,
+  };
+}
+
+function enrichDeal(deal: DealRecord): DealRecord {
+  const batch = state.supply.find((s) => s.batch.id === deal.batch_id)?.batch;
+  if (!batch) return deal;
+  return {
+    ...deal,
+    species: deal.species ?? batch.species,
+    grade: deal.grade ?? batch.grade,
+    photo_url: deal.photo_url ?? batch.photos?.[0] ?? null,
   };
 }
 
@@ -694,6 +719,9 @@ export const mockAdapter: AxiosAdapter = async (config) => {
         receivable: Math.round(dealKg * dealPrice),
         paid_amount: 0,
         status: "locked",
+        ticket_code: generateTicketCode(),
+        pickup_location: DEFAULT_PICKUP_LOCATION,
+        pickup_deadline_at: isoFromOffset(120),
         created_at: new Date().toISOString(),
       };
       state.deals.unshift(deal);
@@ -702,8 +730,8 @@ export const mockAdapter: AxiosAdapter = async (config) => {
         200,
         okBody("Keputusan pelelang dicatat: nego disetujui (mock).", {
           offer: { id: offer.id, status: offer.status },
-          deal,
-          next: "Negosiasi disetujui pelelang dan transaksi dikunci (mode mock).",
+          deal: enrichDeal(deal),
+          next: `Negosiasi disetujui pelelang. Tiket ambil ${deal.ticket_code} diterbitkan (mock).`,
           redistributed: null,
         }),
       );
@@ -744,6 +772,9 @@ export const mockAdapter: AxiosAdapter = async (config) => {
         receivable: Math.round(dealKg * dealPrice),
         paid_amount: 0,
         status: "locked",
+        ticket_code: generateTicketCode(),
+        pickup_location: DEFAULT_PICKUP_LOCATION,
+        pickup_deadline_at: isoFromOffset(120),
         created_at: new Date().toISOString(),
       };
       state.deals.unshift(deal);
@@ -752,8 +783,8 @@ export const mockAdapter: AxiosAdapter = async (config) => {
         200,
         okBody("Penawaran diterima (mock).", {
           offer: { id: offer.id, status: offer.status },
-          deal,
-          next: "Transaksi dikunci (mode mock). Silakan lihat di Transaksi & Tagihan.",
+          deal: enrichDeal(deal),
+          next: `Transaksi dikunci! Kode tiket ambil: ${deal.ticket_code} (lihat di Transaksi & Tagihan).`,
           redistributed: null,
         }),
       );
@@ -795,7 +826,11 @@ export const mockAdapter: AxiosAdapter = async (config) => {
       user.role === "mitra"
         ? state.deals.filter((d) => d.partner_id === user.partnerId)
         : state.deals;
-    return makeResponse(config, 200, okBody("Daftar transaksi berhasil dimuat.", { items }));
+    return makeResponse(
+      config,
+      200,
+      okBody("Daftar transaksi berhasil dimuat.", { items: items.map(enrichDeal) }),
+    );
   }
 
   const settleMatch = path.match(/^\/api\/deals\/([^/]+)\/settle$/);

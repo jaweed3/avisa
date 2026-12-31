@@ -1,12 +1,14 @@
-import { RefreshCw } from "lucide-react";
-import { useEffect } from "react";
+import { RefreshCw, Ticket } from "lucide-react";
+import { useEffect, useState } from "react";
+import { PickupTicketModal } from "../components/deals/PickupTicketModal";
 import { AlertBanner } from "../components/ui/AlertBanner";
 import { EmptyState } from "../components/ui/EmptyState";
 import { PageHeader } from "../components/ui/PageHeader";
 import { StatCard } from "../components/ui/StatCard";
 import { StatusBadge } from "../components/ui/StatusBadge";
-import { formatKg, formatRupiah, shortCode } from "../lib/format";
+import { dealTicketCode, formatKg, formatRupiah } from "../lib/format";
 import { useBoardStore } from "../stores/board.store";
+import type { DealRecord } from "../types/api";
 
 const STATUS_LABEL: Record<string, string> = {
   locked: "Aktif (Terkunci)",
@@ -15,7 +17,8 @@ const STATUS_LABEL: Record<string, string> = {
 };
 
 export function PartnerDealsPage() {
-  const { deals, loading, error, loadMitraBoard, clearError } = useBoardStore();
+  const { deals, partnerProfile, loading, error, loadMitraBoard, clearError } = useBoardStore();
+  const [ticketDeal, setTicketDeal] = useState<DealRecord | null>(null);
 
   useEffect(() => {
     void loadMitraBoard();
@@ -34,7 +37,7 @@ export function PartnerDealsPage() {
     <div>
       <PageHeader
         title="Transaksi & Tagihan"
-        description="Riwayat transaksi milik akun mitra Anda (read-only). Koreksi timbang aktual dan pencatatan pelunasan dilakukan oleh pelelang TPI."
+        description="Gunakan kode tiket bukti hak ambil saat mengambil ikan di dermaga TPI. Koreksi timbang aktual dan pelunasan dicatat pelelang."
         actions={
           <button
             type="button"
@@ -69,20 +72,20 @@ export function PartnerDealsPage() {
       {deals.length === 0 ? (
         <EmptyState
           title="Belum ada transaksi tercatat"
-          description="Transaksi muncul otomatis ketika Anda menerima penawaran atau negosiasi disetujui pelelang."
+          description="Transaksi & kode tiket ambil muncul otomatis ketika Anda menerima penawaran atau negosiasi disetujui pelelang."
         />
       ) : (
         <div className="overflow-x-auto rounded-2xl border border-slate-200/90 bg-white shadow-[0_1px_2px_rgba(4,26,54,0.04)]">
-          <table className="w-full min-w-[700px] text-left text-sm">
+          <table className="w-full min-w-[780px] text-left text-sm">
             <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
               <tr>
-                <th className="px-4 py-3">Kode</th>
+                <th className="px-4 py-3">Kode Tiket</th>
                 <th className="px-4 py-3">Status</th>
                 <th className="px-4 py-3">Berat (Awal / Aktual)</th>
                 <th className="px-4 py-3">Harga / kg</th>
                 <th className="px-4 py-3">Tagihan</th>
                 <th className="px-4 py-3">Dibayar / Sisa</th>
-                <th className="px-4 py-3">Tanggal</th>
+                <th className="px-4 py-3 text-right">Bukti Ambil</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -90,8 +93,11 @@ export function PartnerDealsPage() {
                 const remain = Math.max(0, deal.receivable - deal.paid_amount);
                 return (
                   <tr key={deal.id} className="hover:bg-slate-50/80">
-                    <td className="whitespace-nowrap px-4 py-3 font-mono text-xs font-semibold text-ocean-800">
-                      {shortCode(deal.id)}
+                    <td className="whitespace-nowrap px-4 py-3">
+                      <span className="inline-flex items-center gap-1 rounded-lg border border-ocean-200 bg-ocean-50 px-2 py-0.5 font-mono text-xs font-bold text-ocean-800">
+                        <Ticket className="h-3 w-3 text-lagoon-teal" />
+                        {dealTicketCode(deal)}
+                      </span>
                     </td>
                     <td className="px-4 py-3">
                       <StatusBadge
@@ -99,17 +105,19 @@ export function PartnerDealsPage() {
                         label={STATUS_LABEL[deal.status] ?? deal.status}
                       />
                     </td>
-                    <td className="px-4 py-3 tabular-nums">
+                    <td className="whitespace-nowrap px-4 py-3 tabular-nums">
                       {formatKg(deal.kg)}{" "}
                       <span className="text-xs text-slate-500">
                         / {deal.actual_kg !== null ? formatKg(deal.actual_kg) : "—"}
                       </span>
                     </td>
-                    <td className="px-4 py-3 tabular-nums">{formatRupiah(deal.price_per_kg)}</td>
-                    <td className="px-4 py-3 font-semibold tabular-nums text-slate-900">
+                    <td className="whitespace-nowrap px-4 py-3 tabular-nums">
+                      {formatRupiah(deal.price_per_kg)}
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3 font-semibold tabular-nums text-slate-900">
                       {formatRupiah(deal.receivable)}
                     </td>
-                    <td className="px-4 py-3 text-xs tabular-nums">
+                    <td className="whitespace-nowrap px-4 py-3 text-xs tabular-nums">
                       <span className="text-emerald-700">{formatRupiah(deal.paid_amount)}</span>
                       <span className="text-slate-400"> / </span>
                       <span
@@ -118,11 +126,15 @@ export function PartnerDealsPage() {
                         {formatRupiah(remain)}
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-xs text-slate-500">
-                      {new Date(deal.created_at).toLocaleString("id-ID", {
-                        dateStyle: "medium",
-                        timeStyle: "short",
-                      })}
+                    <td className="whitespace-nowrap px-4 py-3 text-right">
+                      <button
+                        type="button"
+                        onClick={() => setTicketDeal(deal)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-ocean-200 bg-ocean-50 px-2.5 py-1.5 text-xs font-semibold text-ocean-800 transition hover:bg-ocean-100"
+                      >
+                        <Ticket className="h-3.5 w-3.5" />
+                        Tiket Ambil
+                      </button>
                     </td>
                   </tr>
                 );
@@ -130,6 +142,14 @@ export function PartnerDealsPage() {
             </tbody>
           </table>
         </div>
+      )}
+
+      {ticketDeal && (
+        <PickupTicketModal
+          deal={ticketDeal}
+          partnerName={partnerProfile?.name ?? "Mitra"}
+          onClose={() => setTicketDeal(null)}
+        />
       )}
     </div>
   );
