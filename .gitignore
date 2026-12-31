@@ -6,3 +6,4 @@ dist/
 !.env.example
 .wa-auth/
 .wa-auth-*/
+AGENTS.md
