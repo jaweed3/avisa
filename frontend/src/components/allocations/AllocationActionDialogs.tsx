@@ -1,4 +1,4 @@
-import { AlertTriangle, ShieldCheck, Trash2 } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ShieldCheck, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { formatKg, formatRupiah, shortCode } from "../../lib/format";
 import type { AllocationDetail } from "../../types/api";
@@ -136,6 +136,36 @@ export function DeleteDraftDialog({ allocation, busy, onClose, onConfirm }: Allo
         Draft berisi <strong>{allocation.items.length} baris</strong> (total{" "}
         <strong>{formatKg(totalKg)}</strong>) akan dibatalkan. Stok batch dan kapasitas mitra yang
         terikat draft ini akan langsung dikembalikan ke daftar siap alokasi.
+      </p>
+    </ConfirmDialog>
+  );
+}
+
+export function CompleteAllocationDialog({
+  allocation,
+  busy,
+  onClose,
+  onConfirm,
+}: AllocationDialogProps) {
+  const totalKg = allocation.items.reduce((sum, l) => sum + l.kg, 0);
+
+  return (
+    <ConfirmDialog
+      ariaLabel="Konfirmasi Tandai Alokasi Selesai"
+      tone="emerald"
+      icon={<CheckCircle2 className="h-5 w-5" />}
+      title={<>Tandai Alokasi Selesai ({shortCode(allocation.id)})?</>}
+      busy={busy}
+      busyLabel="Menyimpan..."
+      confirmLabel="Ya, Tandai Selesai"
+      onClose={onClose}
+      onConfirm={onConfirm}
+    >
+      <p className="mt-1.5 text-sm text-slate-600">
+        Rencana berisi <strong>{allocation.items.length} baris</strong> (total{" "}
+        <strong>{formatKg(totalKg)}</strong>) akan dipindahkan ke tab <strong>Selesai</strong>{" "}
+        sebagai arsip. Pastikan seluruh penawaran dan serah terima sudah selesai atau tertangani di
+        menu Penawaran &amp; Transaksi.
       </p>
     </ConfirmDialog>
   );

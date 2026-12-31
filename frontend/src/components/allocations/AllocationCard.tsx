@@ -1,4 +1,4 @@
-import { AlertTriangle, Pencil, ShieldCheck, Trash2, X } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Pencil, ShieldCheck, Trash2, X } from "lucide-react";
 import { formatDateTimeWib, formatKg, formatRupiah, shortCode } from "../../lib/format";
 import { ALLOCATION_STATUS_LABELS } from "../../lib/status-labels";
 import type { AllocationDetail } from "../../types/api";
@@ -16,6 +16,7 @@ interface AllocationCardProps {
   onChangeLineEdit: (lineId: string, field: "kg" | "price_per_kg", value: string) => void;
   onSaveRevision: (allocationId: string) => void;
   onRequestApprove: (allocation: AllocationDetail) => void;
+  onRequestComplete: (allocation: AllocationDetail) => void;
   onRequestDelete: (allocation: AllocationDetail) => void;
 }
 
@@ -34,6 +35,7 @@ export function AllocationCard({
   onChangeLineEdit,
   onSaveRevision,
   onRequestApprove,
+  onRequestComplete,
   onRequestDelete,
 }: AllocationCardProps) {
   const totalKg = allocation.items.reduce((sum, l) => sum + l.kg, 0);
@@ -136,14 +138,24 @@ export function AllocationCard({
               {busyId === allocation.id ? "Menyetujui..." : "Setujui & Kirim"}
             </button>
           </div>
+        ) : allocation.status === "approved" ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs font-semibold text-emerald-700">
+              Disetujui {allocation.approved_at ? formatDateTimeWib(allocation.approved_at) : ""}
+            </span>
+            <button
+              type="button"
+              disabled={busyId === `complete:${allocation.id}`}
+              onClick={() => onRequestComplete(allocation)}
+              className="inline-flex items-center gap-1 whitespace-nowrap rounded-xl border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-100 disabled:opacity-50"
+            >
+              <CheckCircle2 className="h-3.5 w-3.5" />
+              {busyId === `complete:${allocation.id}` ? "Menyimpan..." : "Tandai Selesai"}
+            </button>
+          </div>
         ) : (
-          <span
-            className={`text-xs font-semibold ${
-              allocation.status === "done" ? "text-slate-600" : "text-emerald-700"
-            }`}
-          >
-            {allocation.status === "done" ? "Selesai" : "Disetujui"}{" "}
-            {allocation.approved_at ? formatDateTimeWib(allocation.approved_at) : ""}
+          <span className="text-xs font-semibold text-slate-600">
+            Selesai {allocation.approved_at ? formatDateTimeWib(allocation.approved_at) : ""}
           </span>
         )}
       </div>

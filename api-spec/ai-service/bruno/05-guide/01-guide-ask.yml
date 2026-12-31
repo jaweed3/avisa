@@ -1,0 +1,158 @@
+info:
+  name: Tanya Pemandu Avisa (Read-Only)
+  type: http
+  seq: 1
+  tags:
+    - 05-guide
+http:
+  method: POST
+  url: "{{baseUrl}}/guide/ask"
+  headers:
+    - name: x-internal-key
+      value: "{{internalKey}}"
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "question": "Apa itu Approval Gate?",
+        "role": "pelelang",
+        "current_path": "/tpi/allocations"
+      }
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+examples:
+  - name: 200 OK (Mode Fallback)
+    description: Jawaban deterministik beserta pose maskot dan tautan sesuai role.
+    request:
+      url: "{{baseUrl}}/guide/ask"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "question": "Apa itu Approval Gate?",
+            "role": "pelelang",
+            "current_path": "/tpi/allocations"
+          }
+    response:
+      status: 200
+      statusText: OK
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": true,
+            "message": "Panduan Avisa berhasil dijawab.",
+            "data": {
+              "reply": "Setiap rencana alokasi wajib melewati Approval Gate pelelang sebelum penawaran dikirim ke mitra.",
+              "pose": "warning",
+              "links": [
+                {
+                  "path": "/tpi/allocations",
+                  "label": "Rencana Alokasi"
+                }
+              ],
+              "source": "fallback"
+            }
+          }
+  - name: 400 Validation Error
+    description: Payload tidak lolos validasi skema input.
+    request:
+      url: "{{baseUrl}}/guide/ask"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "question": "Apa itu Approval Gate?",
+            "role": "pelelang",
+            "current_path": "/tpi/allocations"
+          }
+    response:
+      status: 400
+      statusText: Bad Request
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Validasi gagal pada input yang dikirim.",
+            "code": "VALIDATION_ERROR",
+            "errors": [
+              {
+                "field": "question",
+                "message": "Pertanyaan minimal 2 karakter."
+              }
+            ]
+          }
+  - name: 403 Forbidden (Invalid Internal Key)
+    description: Header x-internal-key tidak sesuai dengan AI_SERVICE_KEY.
+    request:
+      url: "{{baseUrl}}/guide/ask"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "question": "Apa itu Approval Gate?",
+            "role": "pelelang",
+            "current_path": "/tpi/allocations"
+          }
+    response:
+      status: 403
+      statusText: Forbidden
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Header x-internal-key tidak valid.",
+            "code": "INVALID_INTERNAL_KEY"
+          }
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: 200
+    - expression: res.body.success
+      operator: eq
+      value: true
+docs: |-
+  ## Tanya Pemandu Avisa (Read-Only)
+  
+  - **Endpoint:** `POST /guide/ask`
+  - **Status Kontrak:** `SYNC_REQUIRED`
+  - **Autentikasi / Akses:** Internal (`x-internal-key`)
+  - **Referensi Proposal:** Maskot Pendamping Interaktif (Read-Only)
+  
+  Endpoint read-only tanpa akses database untuk widget maskot pendamping. Menjawab seputar alur kerja TPI, Portal Mitra, Approval Gate, dan batasan scope `AGENT.md` memakai LLM bila tersedia atau fallback basis pengetahuan deterministik.
+  
+  ### Daftar Kode Response
+  | HTTP | Kode (`code`) | Keterangan |
+  |---|---|---|
+  | `200` | — | Jawaban deterministik beserta pose maskot dan tautan sesuai role. |
+  | `400` | `VALIDATION_ERROR` | Payload tidak lolos validasi skema input. |
+  | `403` | `INVALID_INTERNAL_KEY` | Header x-internal-key tidak sesuai dengan AI_SERVICE_KEY. |

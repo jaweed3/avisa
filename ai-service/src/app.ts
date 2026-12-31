@@ -5,6 +5,7 @@ import { env } from "./config/env";
 import { MAX_AUDIO_BYTES } from "./http/audio";
 import { fail } from "./lib/response";
 import { agentRoutes } from "./routes/agent.routes";
+import { guideRoutes } from "./routes/guide.routes";
 import { healthRoutes } from "./routes/health.routes";
 import { intakeRoutes } from "./routes/intake.routes";
 import { replyRoutes } from "./routes/reply.routes";
@@ -46,5 +47,6 @@ export function createApp() {
     .use(healthRoutes)
     .use(intakeRoutes)
     .use(replyRoutes)
+    .use(guideRoutes)
     .use(agentRoutes);
 }

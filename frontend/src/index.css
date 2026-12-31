@@ -387,6 +387,121 @@ html {
   animation: avisaBurstBubble 0.72s ease-out forwards;
 }
 
+@keyframes avisaToastIn {
+  0% {
+    opacity: 0;
+    transform: translateX(1.25rem) scale(0.98);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+@keyframes avisaToastProgress {
+  0% {
+    transform: scaleX(1);
+  }
+  100% {
+    transform: scaleX(0);
+  }
+}
+
+.avisa-toast-in {
+  animation: avisaToastIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.avisa-toast-progress {
+  transform-origin: left;
+  animation-name: avisaToastProgress;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+
+@keyframes avisaMascotHop {
+  0%,
+  58%,
+  100% {
+    transform: translateY(0) scale(1, 1);
+  }
+  64% {
+    transform: translateY(2px) scale(1.06, 0.94);
+  }
+  74% {
+    transform: translateY(-16px) scale(0.96, 1.05);
+  }
+  82% {
+    transform: translateY(0) scale(1.05, 0.95);
+  }
+  89% {
+    transform: translateY(-7px) scale(0.98, 1.03);
+  }
+  95% {
+    transform: translateY(0) scale(1.02, 0.98);
+  }
+}
+
+@keyframes avisaMascotShadow {
+  0%,
+  58%,
+  100% {
+    transform: scaleX(1);
+    opacity: 0.45;
+  }
+  74% {
+    transform: scaleX(0.62);
+    opacity: 0.2;
+  }
+  82% {
+    transform: scaleX(1.06);
+    opacity: 0.52;
+  }
+  89% {
+    transform: scaleX(0.78);
+    opacity: 0.3;
+  }
+}
+
+@keyframes avisaPoseSwap {
+  0% {
+    opacity: 0.35;
+    transform: scale(0.88);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes avisaCompanionOpen {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) scale(0.92);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.avisa-mascot-hop {
+  animation: avisaMascotHop 4.6s ease-in-out infinite;
+  transform-origin: center bottom;
+}
+
+.avisa-mascot-shadow {
+  animation: avisaMascotShadow 4.6s ease-in-out infinite;
+}
+
+.avisa-pose-swap {
+  animation: avisaPoseSwap 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.avisa-companion-open {
+  transform-origin: bottom right;
+  animation: avisaCompanionOpen 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .avisa-float-slow,
   .avisa-wave-drift,
@@ -406,7 +521,13 @@ html {
   .avisa-fish-left,
   .avisa-fish-dart,
   .avisa-fish-dart-left,
-  .avisa-burst-bubble {
+  .avisa-burst-bubble,
+  .avisa-toast-in,
+  .avisa-toast-progress,
+  .avisa-mascot-hop,
+  .avisa-mascot-shadow,
+  .avisa-pose-swap,
+  .avisa-companion-open {
     animation: none !important;
   }
 }

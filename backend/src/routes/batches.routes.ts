@@ -63,7 +63,8 @@ export const batchesRoutes = new Elysia()
         { field: "file", message: "Ukuran audio maksimal 10 MB." },
       ]);
     }
-    if (file.type && !AUDIO_TYPES.has(file.type)) {
+    const baseMime = file.type.split(";")[0]?.trim().toLowerCase() ?? "";
+    if (baseMime && !AUDIO_TYPES.has(baseMime)) {
       throw new ValidationError(
         `Tipe audio ${file.type} tidak didukung (gunakan webm/ogg/mpeg/wav/mp4).`,
         "AUDIO_INVALID",

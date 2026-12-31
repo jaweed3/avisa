@@ -2,6 +2,7 @@ import { Bot, Info, RefreshCw, Wrench } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import {
   ApproveAllocationDialog,
+  CompleteAllocationDialog,
   DeleteDraftDialog,
 } from "../components/allocations/AllocationActionDialogs";
 import { AllocationCard, type LineEditMap } from "../components/allocations/AllocationCard";
@@ -15,6 +16,7 @@ import { extractApiError } from "../lib/api";
 import { USE_MOCK } from "../lib/env";
 import { formatKg, formatRupiah, shortCode } from "../lib/format";
 import { useBoardStore, type ManualAllocationLineInput } from "../stores/board.store";
+import { toast } from "../stores/toast.store";
 import type { AllocationDetail } from "../types/api";
 
 type AllocationFilter = "all" | "draft" | "approved" | "done";
@@ -41,6 +43,7 @@ export function AllocationsPage() {
     createManualAllocation,
     reviseAllocationLines,
     approveAllocation,
+    completeAllocation,
     deleteDraftAllocation,
     clearError,
   } = useBoardStore();
@@ -52,12 +55,8 @@ export function AllocationsPage() {
   const [lineEdits, setLineEdits] = useState<LineEditMap>({});
   const [busyId, setBusyId] = useState<string | null>(null);
   const [approveTarget, setApproveTarget] = useState<AllocationDetail | null>(null);
+  const [completeTarget, setCompleteTarget] = useState<AllocationDetail | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<AllocationDetail | null>(null);
-  const [notice, setNotice] = useState<{
-    tone: "success" | "error";
-    message: string;
-    suggestManual?: boolean;
-  } | null>(null);
 
   useEffect(() => {
     void loadAllocations();
@@ -101,31 +100,29 @@ export function AllocationsPage() {
   const handlePlan = async () => {
     if (selectedBatchIds.length === 0) return;
     setBusyId("plan");
-    setNotice(null);
     try {
       const created = await planAllocation(selectedBatchIds);
       setSelectedBatchIds([]);
       setFilter("all");
       if (created && created.items.length === 0) {
-        setNotice({
-          tone: "error",
-          message:
-            "Planner otomatis tidak menemukan mitra dengan sisa kapasitas cocok. Hapus draft kosong atau gunakan Susun Manual.",
-          suggestManual: true,
-        });
+        toast.error(
+          "Planner otomatis tidak menemukan mitra dengan sisa kapasitas cocok. Hapus draft kosong atau gunakan Susun Manual.",
+          mode !== "manual"
+            ? { action: { label: "Beralih ke Susun Manual", onClick: () => setMode("manual") } }
+            : undefined,
+        );
       } else {
-        setNotice({
-          tone: "success",
-          message:
-            "Rencana alokasi draft disusun & stok sementara direservasi. Tinjau alasan/harga, lalu setujui Approval Gate.",
-        });
+        toast.success(
+          "Rencana alokasi draft disusun & stok sementara direservasi. Tinjau alasan/harga, lalu setujui Approval Gate.",
+        );
       }
     } catch (err) {
-      setNotice({
-        tone: "error",
-        message: extractApiError(err),
-        suggestManual: true,
-      });
+      toast.error(
+        extractApiError(err),
+        mode !== "manual"
+          ? { action: { label: "Beralih ke Susun Manual", onClick: () => setMode("manual") } }
+          : undefined,
+      );
     } finally {
       setBusyId(null);
     }
@@ -133,16 +130,14 @@ export function AllocationsPage() {
 
   const handleCreateManual = async (items: ManualAllocationLineInput[]) => {
     setBusyId("manual");
-    setNotice(null);
     try {
       const created = await createManualAllocation(items);
       setFilter("all");
-      setNotice({
-        tone: "success",
-        message: `Draft manual ${created ? shortCode(created.id) : ""} berhasil disimpan & stok direservasi. Tinjau lalu setujui Approval Gate.`,
-      });
+      toast.success(
+        `Draft manual ${created ? shortCode(created.id) : ""} berhasil disimpan & stok direservasi. Tinjau lalu setujui Approval Gate.`,
+      );
     } catch (err) {
-      setNotice({ tone: "error", message: extractApiError(err) });
+      toast.error(extractApiError(err));
     } finally {
       setBusyId(null);
     }
@@ -170,7 +165,6 @@ export function AllocationsPage() {
     const alloc = allocations.find((a) => a.id === allocationId);
     if (!alloc) return;
     setBusyId(`revise:${allocationId}`);
-    setNotice(null);
     try {
       const items = alloc.items.map((line) => {
         const draft = lineEdits[line.id];
@@ -182,9 +176,9 @@ export function AllocationsPage() {
       });
       await reviseAllocationLines(allocationId, items);
       setEditingAllocId(null);
-      setNotice({ tone: "success", message: "Revisi draft rencana alokasi berhasil disimpan." });
+      toast.success("Revisi draft rencana alokasi berhasil disimpan.");
     } catch (err) {
-      setNotice({ tone: "error", message: extractApiError(err) });
+      toast.error(extractApiError(err));
     } finally {
       setBusyId(null);
     }
@@ -193,16 +187,28 @@ export function AllocationsPage() {
   const handleConfirmApprove = async () => {
     if (!approveTarget) return;
     setBusyId(approveTarget.id);
-    setNotice(null);
     try {
       await approveAllocation(approveTarget.id);
-      setNotice({
-        tone: "success",
-        message: `Approval Gate dibuka untuk ${shortCode(approveTarget.id)}: penawaran resmi diterbitkan ke mitra terkait.`,
-      });
+      toast.success(
+        `Approval Gate dibuka untuk ${shortCode(approveTarget.id)}: penawaran resmi diterbitkan ke mitra terkait.`,
+      );
       setApproveTarget(null);
     } catch (err) {
-      setNotice({ tone: "error", message: extractApiError(err) });
+      toast.error(extractApiError(err));
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleConfirmComplete = async () => {
+    if (!completeTarget) return;
+    setBusyId(`complete:${completeTarget.id}`);
+    try {
+      await completeAllocation(completeTarget.id);
+      toast.success(`Rencana alokasi ${shortCode(completeTarget.id)} ditandai selesai.`);
+      setCompleteTarget(null);
+    } catch (err) {
+      toast.error(extractApiError(err));
     } finally {
       setBusyId(null);
     }
@@ -211,17 +217,15 @@ export function AllocationsPage() {
   const handleConfirmDelete = async () => {
     if (!deleteTarget) return;
     setBusyId(`delete:${deleteTarget.id}`);
-    setNotice(null);
     try {
       await deleteDraftAllocation(deleteTarget.id);
       if (editingAllocId === deleteTarget.id) setEditingAllocId(null);
-      setNotice({
-        tone: "success",
-        message: `Draft ${shortCode(deleteTarget.id)} dihapus & stok dikembalikan ke daftar siap alokasi.`,
-      });
+      toast.success(
+        `Draft ${shortCode(deleteTarget.id)} dihapus & stok dikembalikan ke daftar siap alokasi.`,
+      );
       setDeleteTarget(null);
     } catch (err) {
-      setNotice({ tone: "error", message: extractApiError(err) });
+      toast.error(extractApiError(err));
     } finally {
       setBusyId(null);
     }
@@ -247,28 +251,6 @@ export function AllocationsPage() {
       />
 
       {error && <AlertBanner tone="error" message={error} onClose={clearError} />}
-      {notice && (
-        <div className="mb-4 space-y-2">
-          <AlertBanner
-            tone={notice.tone}
-            message={notice.message}
-            onClose={() => setNotice(null)}
-          />
-          {notice.suggestManual && mode !== "manual" && (
-            <button
-              type="button"
-              onClick={() => {
-                setMode("manual");
-                setNotice(null);
-              }}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-ocean-200 bg-ocean-50 px-3 py-1.5 text-xs font-semibold text-ocean-800 transition hover:bg-ocean-100"
-            >
-              <Wrench className="h-3.5 w-3.5" />
-              Beralih ke Susun Manual
-            </button>
-          )}
-        </div>
-      )}
 
       {aiOfflineNotice && (
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900">
@@ -393,7 +375,7 @@ export function AllocationsPage() {
                 >
                   {opt.label}
                   <span
-                    className={`rounded-full px-1.5 py-0.5 font-mono text-[10px] tabular-nums ${
+                    className={`inline-flex min-w-[18px] items-center justify-center rounded-full px-1.5 py-0.5 font-sans text-[11px] font-semibold leading-none tabular-nums ${
                       active ? "bg-white/20 text-white" : "bg-slate-100 text-slate-600"
                     }`}
                   >
@@ -423,6 +405,7 @@ export function AllocationsPage() {
               onChangeLineEdit={changeLineEdit}
               onSaveRevision={(id) => void handleSaveRevision(id)}
               onRequestApprove={setApproveTarget}
+              onRequestComplete={setCompleteTarget}
               onRequestDelete={setDeleteTarget}
             />
           ))
@@ -435,6 +418,15 @@ export function AllocationsPage() {
           busy={busyId === approveTarget.id}
           onClose={() => setApproveTarget(null)}
           onConfirm={() => void handleConfirmApprove()}
+        />
+      )}
+
+      {completeTarget && (
+        <CompleteAllocationDialog
+          allocation={completeTarget}
+          busy={busyId === `complete:${completeTarget.id}`}
+          onClose={() => setCompleteTarget(null)}
+          onConfirm={() => void handleConfirmComplete()}
         />
       )}
 

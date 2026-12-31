@@ -37,6 +37,25 @@ export const replyParseRequestSchema = z
   })
   .strict();
 
+export const guideAskRequestSchema = z
+  .object({
+    question: z.string().trim().min(2, "Pertanyaan minimal 2 karakter.").max(500),
+    role: z.enum(["public", "pelelang", "mitra"]).default("public"),
+    current_path: z.string().max(120).default("/"),
+    history: z
+      .array(
+        z
+          .object({
+            role: z.enum(["user", "assistant"]),
+            content: z.string().max(400),
+          })
+          .strict(),
+      )
+      .max(6)
+      .optional(),
+  })
+  .strict();
+
 export const agentRunRequestSchema = z
   .object({
     goal: z.string().min(3, "Field goal minimal 3 karakter.").max(2000),

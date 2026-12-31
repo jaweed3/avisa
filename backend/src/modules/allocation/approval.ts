@@ -5,6 +5,7 @@ import {
   findAllocationLines,
   findDraftAllocationsCreatedBefore,
   markAllocationApproved,
+  markAllocationDone,
 } from "../../db/repo/allocations";
 import {
   findBatch,
@@ -25,6 +26,7 @@ import type { RedistributedOffer } from "../offers/outcome";
 import { assertCapacityAvailable, usedPartnerCapacity } from "../partners/capacity";
 import { isStale, remainingMinutes } from "./freshness";
 import { autoDowngradeMessage } from "./messages";
+import { getAllocation, type AllocationDetail } from "./queries";
 
 /**
  * Aturan cadangan saat pelelang diam (menit). Default 0 = MATI: auto-approve
@@ -65,6 +67,27 @@ export async function approveAllocation(
     const offers = await dispatchOffers(tx, id, ctx);
     return { id, status: "approved" as const, offers };
   });
+}
+
+export async function completeAllocation(
+  id: string,
+  ctx?: AuditContext,
+): Promise<AllocationDetail> {
+  await getDb().transaction(async (tx) => {
+    const alloc = await findAllocationForUpdate(tx, id);
+    if (!alloc) throw new NotFoundError("Alokasi tidak ditemukan.", "ALLOCATION_NOT_FOUND");
+    if (alloc.status !== "approved") {
+      throw new ConflictError(
+        `Alokasi berstatus ${alloc.status}, hanya alokasi approved yang bisa ditandai selesai.`,
+        "INVALID_STATE_TRANSITION",
+      );
+    }
+    await markAllocationDone(tx, id);
+    await logEvent(tx, "allocation.completed", id, { manual: true }, ctx);
+  });
+  const detail = await getAllocation(id);
+  if (!detail) throw new NotFoundError("Alokasi tidak ditemukan.", "ALLOCATION_NOT_FOUND");
+  return detail;
 }
 
 export interface DowngradeResult {

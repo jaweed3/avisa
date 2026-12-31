@@ -59,6 +59,7 @@ export interface BoardState {
     items: Array<{ line_id: string; kg: number; price_per_kg: number }>,
   ) => Promise<void>;
   approveAllocation: (allocationId: string) => Promise<void>;
+  completeAllocation: (allocationId: string) => Promise<void>;
   deleteDraftAllocation: (allocationId: string) => Promise<void>;
   loadOffers: (status?: OfferStatus | "") => Promise<void>;
   expireOffers: () => Promise<number>;

@@ -15,6 +15,7 @@ import { extractApiError } from "../lib/api";
 import { dealIsOverdue, dealOutstanding } from "../lib/deals";
 import { dealTicketCode, formatRupiah, shortCode } from "../lib/format";
 import { useBoardStore } from "../stores/board.store";
+import { toast } from "../stores/toast.store";
 import type { DealRecord } from "../types/api";
 
 type DealFilter = "all" | "locked" | "outstanding" | "overdue" | "paid" | "cancelled";
@@ -64,7 +65,6 @@ export function DealsPage() {
   const [filter, setFilter] = useState<DealFilter>("all");
   const [query, setQuery] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [notice, setNotice] = useState<{ tone: "success" | "error"; message: string } | null>(null);
 
   const [ticketDeal, setTicketDeal] = useState<DealRecord | null>(null);
   const [settleTarget, setSettleTarget] = useState<{
@@ -111,17 +111,16 @@ export function DealsPage() {
   const handleConfirmSettle = async () => {
     if (!settleTarget) return;
     setBusyId(settleTarget.deal.id);
-    setNotice(null);
     try {
       const msg = await settleDeal(
         settleTarget.deal.id,
         settleTarget.actualKg,
         settleTarget.paidAmount,
       );
-      setNotice({ tone: "success", message: msg });
+      toast.success(msg);
       setSettleTarget(null);
     } catch (err) {
-      setNotice({ tone: "error", message: extractApiError(err) });
+      toast.error(extractApiError(err));
     } finally {
       setBusyId(null);
     }
@@ -130,13 +129,12 @@ export function DealsPage() {
   const handleConfirmCancel = async (reason: string) => {
     if (!cancelTarget) return;
     setBusyId(cancelTarget.id);
-    setNotice(null);
     try {
       const msg = await cancelDeal(cancelTarget.id, reason);
-      setNotice({ tone: "success", message: msg });
+      toast.success(msg);
       setCancelTarget(null);
     } catch (err) {
-      setNotice({ tone: "error", message: extractApiError(err) });
+      toast.error(extractApiError(err));
     } finally {
       setBusyId(null);
     }
@@ -145,13 +143,12 @@ export function DealsPage() {
   const handleConfirmPay = async (amount: number) => {
     if (!payTarget) return;
     setBusyId(payTarget.id);
-    setNotice(null);
     try {
       const msg = await recordDealPayment(payTarget.id, amount);
-      setNotice({ tone: "success", message: msg });
+      toast.success(msg);
       setPayTarget(null);
     } catch (err) {
-      setNotice({ tone: "error", message: extractApiError(err) });
+      toast.error(extractApiError(err));
     } finally {
       setBusyId(null);
     }
@@ -175,9 +172,6 @@ export function DealsPage() {
       />
 
       {error && <AlertBanner tone="error" message={error} onClose={clearError} />}
-      {notice && (
-        <AlertBanner tone={notice.tone} message={notice.message} onClose={() => setNotice(null)} />
-      )}
 
       {overdueCount > 0 && (
         <div className="mb-4 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
@@ -230,7 +224,7 @@ export function DealsPage() {
               >
                 {opt.label}
                 <span
-                  className={`rounded-full px-1.5 py-0.5 font-mono text-[10px] tabular-nums ${
+                  className={`inline-flex min-w-[18px] items-center justify-center rounded-full px-1.5 py-0.5 font-sans text-[11px] font-semibold leading-none tabular-nums ${
                     active ? "bg-white/20 text-white" : "bg-slate-100 text-slate-600"
                   }`}
                 >

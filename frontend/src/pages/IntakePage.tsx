@@ -1,6 +1,7 @@
 import { ArrowRight, RotateCcw } from "lucide-react";
-import { useEffect, useRef, useState, type ChangeEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
+import { AssistantAvatar } from "../components/intake/AssistantAvatar";
 import { IntakeComposer } from "../components/intake/IntakeComposer";
 import { IntakeMessageBubble, IntakeTypingBubble } from "../components/intake/IntakeMessageBubble";
 import { IntakeWelcome } from "../components/intake/IntakeWelcome";
@@ -10,6 +11,7 @@ import { api, extractApiError, unwrap } from "../lib/api";
 import { USE_MOCK } from "../lib/env";
 import { formatKg } from "../lib/format";
 import { useBoardStore } from "../stores/board.store";
+import { toast } from "../stores/toast.store";
 import type { ApiEnvelope, BatchInput, IntakeData } from "../types/api";
 
 export function IntakePage() {
@@ -18,6 +20,7 @@ export function IntakePage() {
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [uploadingAudio, setUploadingAudio] = useState(false);
+  const [recordingAudio, setRecordingAudio] = useState(false);
   const [thinkingLabel, setThinkingLabel] = useState("Mengekstrak data tangkapan...");
   const endRef = useRef<HTMLDivElement>(null);
 
@@ -82,10 +85,8 @@ export function IntakePage() {
     }
   };
 
-  const handleAudioUpload = async (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (!file || busy) return;
-    event.target.value = "";
+  const submitAudioFile = async (file: File) => {
+    if (busy) return;
     setUploadingAudio(true);
     setBusy(true);
     setThinkingLabel(`Mentranskripsi ${file.name} dengan Whisper...`);
@@ -115,13 +116,15 @@ export function IntakePage() {
       }
       appendExtractionReply(data);
     } catch (err) {
+      const msg = extractApiError(err);
+      toast.error(msg);
       setMessages((prev) => [
         ...prev,
         {
           id: createMessageId("err"),
           role: "assistant",
           kind: "error",
-          text: extractApiError(err),
+          text: msg,
           timestamp: new Date().toISOString(),
         },
       ]);
@@ -194,6 +197,9 @@ export function IntakePage() {
       }));
       const totalKg = cleaned.reduce((sum, b) => sum + b.kg, 0);
       await api.post("/api/batches", { batches: cleaned });
+      toast.success(
+        `${cleaned.length} batch (${formatKg(totalKg)}) berhasil disimpan ke Kelola Stok.`,
+      );
       setMessages((prev) => [
         ...prev.map((m) =>
           m.id === messageId && m.role === "assistant" && m.kind === "draft"
@@ -211,13 +217,15 @@ export function IntakePage() {
         },
       ]);
     } catch (err) {
+      const msg = extractApiError(err);
+      toast.error(msg);
       setMessages((prev) => [
         ...prev,
         {
           id: createMessageId("err"),
           role: "assistant",
           kind: "error",
-          text: extractApiError(err),
+          text: msg,
           timestamp: new Date().toISOString(),
         },
       ]);
@@ -233,18 +241,14 @@ export function IntakePage() {
       ? "AI Aktif"
       : "Fallback Deterministik";
 
+  const headerPose = recordingAudio ? "listening" : busy ? "loading" : "greeting";
+
   return (
     <div className="flex h-[calc(100dvh-7.5rem)] min-h-[540px] flex-col overflow-hidden rounded-3xl border border-slate-200/90 bg-white shadow-[0_6px_28px_-14px_rgba(4,26,54,0.18)]">
       {/* Workspace header */}
       <header className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 bg-gradient-to-r from-ocean-50/60 via-white to-white px-4 py-3 sm:px-6">
         <div className="flex min-w-0 items-center gap-3">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-ocean-600 to-lagoon-teal shadow-xs">
-            <img
-              src="/assets/logos/png/logo-avisa-dark-bg.png"
-              alt="Logo Avisa"
-              className="h-5 w-5 object-contain"
-            />
-          </span>
+          <AssistantAvatar pose={headerPose} size="md" />
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <p className="truncate font-display text-sm font-bold text-ocean-900 sm:text-base">
@@ -311,7 +315,8 @@ export function IntakePage() {
         uploadingAudio={uploadingAudio}
         onChange={setInput}
         onSend={() => void sendText(input)}
-        onAudioUpload={(e) => void handleAudioUpload(e)}
+        onRecordedAudio={(file) => void submitAudioFile(file)}
+        onRecordingChange={setRecordingAudio}
       />
     </div>
   );

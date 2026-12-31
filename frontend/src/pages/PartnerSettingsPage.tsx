@@ -1,6 +1,15 @@
-import { LogOut, MessageCircle, ShieldCheck, Store, Trash2, User } from "lucide-react";
+import {
+  ArrowRight,
+  LogOut,
+  MessageCircle,
+  ShieldCheck,
+  SlidersHorizontal,
+  Store,
+  Trash2,
+  User,
+} from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
-import { useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { AlertBanner } from "../components/ui/AlertBanner";
 import { PageHeader } from "../components/ui/PageHeader";
 import { StatusBadge } from "../components/ui/StatusBadge";
@@ -8,6 +17,7 @@ import { extractApiError } from "../lib/api";
 import { formatKg, formatRupiah } from "../lib/format";
 import { useAuthStore } from "../stores/auth.store";
 import { useBoardStore } from "../stores/board.store";
+import { toast } from "../stores/toast.store";
 
 export function PartnerSettingsPage() {
   const { user, signOut } = useAuthStore();
@@ -17,7 +27,6 @@ export function PartnerSettingsPage() {
 
   const [phoneInput, setPhoneInput] = useState("");
   const [saving, setSaving] = useState(false);
-  const [notice, setNotice] = useState<{ tone: "success" | "error"; message: string } | null>(null);
 
   useEffect(() => {
     void loadPartnerProfile();
@@ -31,19 +40,17 @@ export function PartnerSettingsPage() {
     e.preventDefault();
     const trimmed = phoneInput.trim();
     if (trimmed && !/^62\d{8,15}$/.test(trimmed)) {
-      setNotice({
-        tone: "error",
-        message: "Format nomor harus diawali 62 tanpa tanda + atau spasi (contoh: 6281234567890).",
-      });
+      toast.error(
+        "Format nomor harus diawali 62 tanpa tanda + atau spasi (contoh: 6281234567890).",
+      );
       return;
     }
     setSaving(true);
-    setNotice(null);
     try {
       const msg = await updatePartnerPhone(trimmed ? trimmed : null);
-      setNotice({ tone: "success", message: msg });
+      toast.success(msg);
     } catch (err) {
-      setNotice({ tone: "error", message: extractApiError(err) });
+      toast.error(extractApiError(err));
     } finally {
       setSaving(false);
     }
@@ -51,13 +58,12 @@ export function PartnerSettingsPage() {
 
   const handleClearPhone = async () => {
     setSaving(true);
-    setNotice(null);
     try {
       const msg = await updatePartnerPhone(null);
       setPhoneInput("");
-      setNotice({ tone: "success", message: msg });
+      toast.success(msg);
     } catch (err) {
-      setNotice({ tone: "error", message: extractApiError(err) });
+      toast.error(extractApiError(err));
     } finally {
       setSaving(false);
     }
@@ -76,9 +82,6 @@ export function PartnerSettingsPage() {
       />
 
       {error && <AlertBanner tone="error" message={error} onClose={clearError} />}
-      {notice && (
-        <AlertBanner tone={notice.tone} message={notice.message} onClose={() => setNotice(null)} />
-      )}
 
       <div className="grid gap-6 lg:grid-cols-2">
         {/* Notifikasi WhatsApp */}
@@ -181,18 +184,27 @@ export function PartnerSettingsPage() {
 
         {/* Identitas Mitra & Acuan Harga */}
         <section className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-[0_1px_2px_rgba(4,26,54,0.04)]">
-          <div className="flex items-center gap-2.5">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-ocean-50 text-ocean-700">
-              <Store className="h-4.5 w-4.5" />
-            </span>
-            <div>
-              <h2 className="font-display text-base font-bold text-ocean-900">
-                Identitas Usaha &amp; Acuan Harga
-              </h2>
-              <p className="text-xs text-slate-500">
-                Dikelola oleh admin TPI; hubungi pelelang jika perlu ubah kapasitas atau grade.
-              </p>
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div className="flex items-center gap-2.5">
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-ocean-50 text-ocean-700">
+                <Store className="h-4.5 w-4.5" />
+              </span>
+              <div>
+                <h2 className="font-display text-base font-bold text-ocean-900">
+                  Identitas Usaha &amp; Acuan Harga
+                </h2>
+                <p className="text-xs text-slate-500">
+                  Dikelola oleh admin TPI; hubungi pelelang jika perlu ubah kapasitas atau grade.
+                </p>
+              </div>
             </div>
+            <Link
+              to="/mitra/demands"
+              className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-ocean-200 bg-ocean-50 px-2.5 py-1.5 text-xs font-semibold text-ocean-800 transition hover:bg-ocean-100"
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5" />
+              Kebutuhan Harian
+            </Link>
           </div>
 
           {partnerProfile ? (
@@ -279,6 +291,34 @@ export function PartnerSettingsPage() {
             <LogOut className="h-4 w-4" />
             Keluar dari Akun
           </button>
+        </section>
+
+        {/* Kebutuhan & Alokasi Harian (tautan eksplisit agar alur edit jelas) */}
+        <section className="rounded-2xl border border-ocean-200/80 bg-ocean-50/50 p-5 shadow-[0_1px_2px_rgba(4,26,54,0.04)] lg:col-span-2">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-center gap-2.5">
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-white text-ocean-700 ring-1 ring-ocean-200">
+                <SlidersHorizontal className="h-4.5 w-4.5" />
+              </span>
+              <div>
+                <h2 className="font-display text-base font-bold text-ocean-900">
+                  Pengaturan Kebutuhan &amp; Harga Maksimum Harian
+                </h2>
+                <p className="text-xs text-slate-600">
+                  Target kg/hari, pilihan spesies, dan harga maksimum per kg dapat diubah mandiri di
+                  menu Kebutuhan Harian. Identitas usaha, grade, dan kapasitas dasar dikelola oleh
+                  admin TPI.
+                </p>
+              </div>
+            </div>
+            <Link
+              to="/mitra/demands"
+              className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-ocean-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-ocean-700"
+            >
+              <span>Kelola Kebutuhan Harian</span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
         </section>
       </div>
     </div>

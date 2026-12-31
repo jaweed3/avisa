@@ -21,6 +21,7 @@ export function createAllocationSlice(
   | "createManualAllocation"
   | "reviseAllocationLines"
   | "approveAllocation"
+  | "completeAllocation"
   | "deleteDraftAllocation"
 > {
   return {
@@ -138,6 +139,13 @@ export function createAllocationSlice(
         demands: unwrap(demandsRes).items,
         offers: unwrap(offersRes).items,
       });
+    },
+
+    completeAllocation: async (allocationId) => {
+      await api.post(`/api/allocations/${allocationId}/complete`, {});
+      const allocRes =
+        await api.get<ApiEnvelope<{ items: AllocationDetail[] }>>("/api/allocations");
+      set({ allocations: unwrap(allocRes).items });
     },
 
     deleteDraftAllocation: async (allocationId) => {

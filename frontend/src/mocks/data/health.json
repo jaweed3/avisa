@@ -1,5 +1,6 @@
 {
   "db": true,
   "ai_service": true,
-  "llm": false
+  "llm": false,
+  "storage": true
 }

@@ -1223,6 +1223,29 @@ export const mockAdapter: AxiosAdapter = async (config) => {
     );
   }
 
+  const completeAllocMatch = path.match(/^\/api\/allocations\/([^/]+)\/complete$/);
+  if (method === "POST" && completeAllocMatch) {
+    if (user.role !== "pelelang") {
+      throwMockError(config, 403, "FORBIDDEN_ROLE", "Endpoint ini khusus role pelelang.");
+    }
+    const alloc = state.allocations.find((a) => a.id === completeAllocMatch[1]);
+    if (!alloc) throwMockError(config, 404, "ALLOCATION_NOT_FOUND", "Alokasi tidak ditemukan.");
+    if (alloc.status !== "approved") {
+      throwMockError(
+        config,
+        409,
+        "INVALID_STATE_TRANSITION",
+        `Alokasi berstatus ${alloc.status}, hanya alokasi approved yang bisa ditandai selesai.`,
+      );
+    }
+    alloc.status = "done";
+    return makeResponse(
+      config,
+      200,
+      okBody("Rencana alokasi ditandai selesai (mock).", { allocation: alloc }),
+    );
+  }
+
   // --- Offers ---
   if (method === "GET" && path === "/api/offers") {
     const statusParam = parsedUrl.searchParams.get("status") as OfferStatus | null;

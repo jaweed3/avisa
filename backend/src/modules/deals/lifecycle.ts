@@ -1,4 +1,5 @@
 import { getDb } from "../../db/client";
+import { syncAllocationCompletion } from "../../db/repo/allocations";
 import {
   findDealForUpdate,
   markDealCancelled,
@@ -7,6 +8,7 @@ import {
 } from "../../db/repo/deals";
 import { logEvent } from "../../db/repo/events";
 import type { DealRecord } from "../../db/repo/mappers";
+import { findOffer } from "../../db/repo/offers";
 import { findPartner } from "../../db/repo/partners";
 import { PELELANG_ID } from "../../infra/whatsapp/mode";
 import type { AuditContext } from "../../shared/agent";
@@ -70,6 +72,10 @@ export async function cancelDeal(
     }
     await markDealCancelled(tx, dealId);
     await logEvent(tx, "deal.cancelled", dealId, { reason: reason ?? null }, ctx);
+    const linkedOffer = await findOffer(tx, deal.offerId);
+    if (linkedOffer && (await syncAllocationCompletion(tx, linkedOffer.allocationId))) {
+      await logEvent(tx, "allocation.completed", linkedOffer.allocationId, { auto: true }, ctx);
+    }
     await enqueueNotification(tx, {
       partnerId: deal.partnerId,
       text: dealCancelledPartnerMessage(deal, reason),
@@ -121,6 +127,10 @@ export async function settleDeal(
       { actualKg, receivable, paidAmount: effectivePaid },
       ctx,
     );
+    const linkedOffer = await findOffer(tx, deal.offerId);
+    if (linkedOffer && (await syncAllocationCompletion(tx, linkedOffer.allocationId))) {
+      await logEvent(tx, "allocation.completed", linkedOffer.allocationId, { auto: true }, ctx);
+    }
     // Kelebihan bayar bukan piutang minus: uang yang masih ditagih paling kecil nol.
     const outstanding = Math.max(0, receivable - effectivePaid);
     await enqueueNotification(tx, {

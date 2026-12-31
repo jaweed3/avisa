@@ -1,4 +1,4 @@
-import { and, eq, isNull } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import { newId } from "../../shared/id";
 import type { DemandInput, PartnerDemand } from "../../shared/schemas";
 import { partnerDemands } from "../schema";
@@ -27,15 +27,15 @@ export async function findDemands(
   return rows.map(toDemand);
 }
 
-async function findDemandRow(
+async function findMatchingDemandRows(
   exec: Executor,
   partnerId: string,
   species: string | null,
   grade: string,
-): Promise<typeof partnerDemands.$inferSelect | null> {
+): Promise<Array<typeof partnerDemands.$inferSelect>> {
   // species NULL = semua spesies; MySQL tidak menganggap dua NULL sama di unique key,
-  // jadi pencocokan baris dilakukan eksplisit di sini.
-  const [row] = await exec
+  // jadi kita ambil semua baris cocok (terbaru lebih dulu) untuk mencegah duplikat NULL.
+  return exec
     .select()
     .from(partnerDemands)
     .where(
@@ -44,13 +44,14 @@ async function findDemandRow(
         species === null ? isNull(partnerDemands.species) : eq(partnerDemands.species, species),
         eq(partnerDemands.grade, grade),
       ),
-    );
-  return row ?? null;
+    )
+    .orderBy(desc(partnerDemands.createdAt));
 }
 
 /** Simpan kebutuhan mitra; kalau kombinasi mitra+spesies+grade sudah ada, barisnya diperbarui. */
 export async function saveDemand(exec: Executor, input: DemandInput): Promise<PartnerDemand> {
-  const existing = await findDemandRow(exec, input.partnerId, input.species, input.grade);
+  const matches = await findMatchingDemandRows(exec, input.partnerId, input.species, input.grade);
+  const existing = matches[0];
   if (existing) {
     await exec
       .update(partnerDemands)
@@ -60,6 +61,10 @@ export async function saveDemand(exec: Executor, input: DemandInput): Promise<Pa
         active: input.active,
       })
       .where(eq(partnerDemands.id, existing.id));
+    if (matches.length > 1) {
+      const duplicateIds = matches.slice(1).map((r) => r.id);
+      await exec.delete(partnerDemands).where(inArray(partnerDemands.id, duplicateIds));
+    }
     return {
       ...toDemand(existing),
       kgPerDay: input.kgPerDay,

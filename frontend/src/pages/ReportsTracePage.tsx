@@ -1,4 +1,12 @@
-import { CalendarCheck, Check, Copy, Download, Play, RefreshCw } from "lucide-react";
+import {
+  CalendarCheck,
+  Check,
+  Copy,
+  Download,
+  FileSpreadsheet,
+  Play,
+  RefreshCw,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 import { AgentTracePanel } from "../components/reports/AgentTracePanel";
 import { CloseDayDialog } from "../components/reports/CloseDayDialog";
@@ -6,8 +14,10 @@ import { DailyReportStats } from "../components/reports/DailyReportStats";
 import { AlertBanner } from "../components/ui/AlertBanner";
 import { PageHeader } from "../components/ui/PageHeader";
 import { extractApiError } from "../lib/api";
+import { exportDailyReportCsv, exportDailyReportXlsx } from "../lib/exportReport";
 import { formatDateTimeWib, formatKg, formatRupiah } from "../lib/format";
 import { useBoardStore } from "../stores/board.store";
+import { toast } from "../stores/toast.store";
 
 export function ReportsTracePage() {
   const {
@@ -23,7 +33,7 @@ export function ReportsTracePage() {
   } = useBoardStore();
   const [selectedRunId, setSelectedRunId] = useState("");
   const [copied, setCopied] = useState(false);
-  const [notice, setNotice] = useState<{ tone: "success" | "error"; message: string } | null>(null);
+  const [exportingXlsx, setExportingXlsx] = useState(false);
   const [closeDialogOpen, setCloseDialogOpen] = useState(false);
   const [closingDay, setClosingDay] = useState(false);
   const [goal, setGoal] = useState("");
@@ -54,58 +64,42 @@ export function ReportsTracePage() {
     try {
       await navigator.clipboard.writeText(text);
       setCopied(true);
-      setNotice({ tone: "success", message: "Ringkasan laporan berhasil disalin ke clipboard." });
+      toast.success("Ringkasan laporan berhasil disalin ke clipboard.");
       window.setTimeout(() => setCopied(false), 2000);
     } catch {
-      setNotice({ tone: "error", message: "Gagal menyalin ringkasan di browser ini." });
+      toast.error("Gagal menyalin ringkasan di browser ini.");
+    }
+  };
+
+  const handleDownloadExcel = async () => {
+    if (!report || exportingXlsx) return;
+    setExportingXlsx(true);
+    try {
+      await exportDailyReportXlsx(report, agentRuns, agentLog);
+      toast.success(
+        "File Excel (.xlsx) 3 sheet berhasil diunduh (Ringkasan Harian, Batch Gagal, Jejak Agen AI).",
+      );
+    } catch {
+      toast.error("Gagal membuat file Excel laporan harian.");
+    } finally {
+      setExportingXlsx(false);
     }
   };
 
   const handleDownloadCsv = () => {
     if (!report) return;
-    const rows = [
-      ["Metrik", "Nilai"],
-      ["Tanggal operasional", report.report_date],
-      ["Status hari", report.closed ? "ditutup" : "terbuka"],
-      ["Ditutup pada", report.closed_at ?? "-"],
-      ["Batch tercatat", String(report.batches)],
-      ["Total kg", String(report.total_kg)],
-      ["Dealt kg", String(report.dealt_kg)],
-      ["Belum dialokasikan (kg)", String(report.unallocated_kg)],
-      ["Absorption rate (%)", String(report.absorption_rate_pct)],
-      ["Nilai transaksi (Rp)", String(report.total_value)],
-      ["Sisa piutang hari ini (Rp)", String(report.outstanding_receivable)],
-      ["Total piutang terbuka (Rp)", String(totalPiutang)],
-      ["Jumlah transaksi aktif", String(report.deals)],
-      ["Offer ditolak", String(report.rejected_offers)],
-      ["Offer kedaluwarsa", String(report.expired_offers)],
-      ["Rata-rata kecepatan alokasi (mnt)", String(report.allocation_speed_minutes)],
-      ["Avg diff vs kemarin (Rp/kg)", String(report.avg_diff_vs_yesterday)],
-      ["Avg diff vs tengkulak (Rp/kg)", String(report.avg_diff_vs_tengkulak)],
-      ["Offer tanpa approval", String(report.unapproved_offers_sent)],
-      ["Alokasi auto-approve", String(report.auto_approved_allocations ?? 0)],
-      ["Batch gagal", String(report.failed_batch_count ?? 0)],
-    ];
-    const csv = rows.map((r) => r.map((c) => `"${c.replace(/"/g, '""')}"`).join(",")).join("\n");
-    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `avisa-laporan-${report.report_date}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-    setNotice({ tone: "success", message: "File CSV laporan harian berhasil diunduh." });
+    exportDailyReportCsv(report);
+    toast.success("File CSV laporan harian berhasil diunduh.");
   };
 
   const handleCloseDay = async () => {
     setClosingDay(true);
-    setNotice(null);
     try {
       const message = await closeDay();
       setCloseDialogOpen(false);
-      setNotice({ tone: "success", message });
+      toast.success(message);
     } catch (err) {
-      setNotice({ tone: "error", message: extractApiError(err) });
+      toast.error(extractApiError(err));
     } finally {
       setClosingDay(false);
     }
@@ -115,17 +109,13 @@ export function ReportsTracePage() {
     const trimmed = goal.trim();
     if (!trimmed) return;
     setRunningAgent(true);
-    setNotice(null);
     try {
       const runId = await runAgent(trimmed);
       setSelectedRunId(runId);
       setGoal("");
-      setNotice({
-        tone: "success",
-        message: "Agen selesai dijalankan; jejak langkahnya tampil di bawah.",
-      });
+      toast.success("Agen selesai dijalankan; jejak langkahnya tampil di bawah.");
     } catch (err) {
-      setNotice({ tone: "error", message: extractApiError(err) });
+      toast.error(extractApiError(err));
     } finally {
       setRunningAgent(false);
     }
@@ -138,6 +128,24 @@ export function ReportsTracePage() {
         description="Ringkasan performa alokasi live, indikator dampak Proposal §F, dan audit pemanggilan tool agen."
         actions={
           <>
+            <button
+              type="button"
+              disabled={!report || exportingXlsx}
+              onClick={() => void handleDownloadExcel()}
+              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl bg-emerald-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-50 sm:text-sm"
+            >
+              <FileSpreadsheet className="h-4 w-4" />
+              {exportingXlsx ? "Menyiapkan..." : "Unduh Excel (.xlsx)"}
+            </button>
+            <button
+              type="button"
+              disabled={!report}
+              onClick={handleDownloadCsv}
+              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50 sm:text-sm"
+            >
+              <Download className="h-4 w-4" />
+              CSV
+            </button>
             <button
               type="button"
               disabled={!report || report.closed || loading}
@@ -163,16 +171,7 @@ export function ReportsTracePage() {
               ) : (
                 <Copy className="h-4 w-4" />
               )}
-              {copied ? "Tersalin" : "Salin Ringkasan"}
-            </button>
-            <button
-              type="button"
-              disabled={!report}
-              onClick={handleDownloadCsv}
-              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50 sm:text-sm"
-            >
-              <Download className="h-4 w-4" />
-              Unduh CSV
+              {copied ? "Tersalin" : "Salin"}
             </button>
             <button
               type="button"
@@ -187,9 +186,6 @@ export function ReportsTracePage() {
       />
 
       {error && <AlertBanner tone="error" message={error} onClose={clearError} />}
-      {notice && (
-        <AlertBanner tone={notice.tone} message={notice.message} onClose={() => setNotice(null)} />
-      )}
 
       {report?.closed && (
         <div className="mb-4 rounded-2xl border border-ocean-200 bg-ocean-50 px-4 py-3 text-sm text-ocean-900">

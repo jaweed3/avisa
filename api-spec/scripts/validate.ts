@@ -200,8 +200,8 @@ function validateService(serviceName: "backend" | "ai-service", expectedCount: n
   );
 }
 
-validateService("backend", 42);
-validateService("ai-service", 6);
+validateService("backend", 44);
+validateService("ai-service", 7);
 
 if (errors.length > 0) {
   console.error(`\nValidation FAILED (${errors.length} errors):`);
