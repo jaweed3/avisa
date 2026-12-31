@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MAX_KG, MAX_MONEY } from "../shared/limits";
 import {
   gradeSchema,
   iceSchema,
@@ -8,8 +9,6 @@ import {
 } from "../shared/schemas";
 
 const nullToUndefined = (v: unknown) => (v === null ? undefined : v);
-const MAX_MONEY = 1_000_000_000;
-const MAX_KG = 1_000_000;
 const MAX_ID = 64;
 
 export const httpIntakeSchema = z

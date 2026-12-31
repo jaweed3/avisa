@@ -1,5 +1,6 @@
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
 import { runAgent } from "../src/agent/loop";
+import { assertAllowed } from "../src/agent/policy";
 import { TOOL_SPECS } from "../src/agent/tool-specs";
 import { tools } from "../src/agent/tools";
 import { createApp } from "../src/app";
@@ -10,6 +11,7 @@ interface CapturedCall {
   method: string;
   path: string;
   cookie: string | null;
+  actorToken: string | null;
   body: unknown;
 }
 
@@ -43,6 +45,7 @@ beforeAll(() => {
         method: request.method,
         path: `${url.pathname}${url.search}`,
         cookie: request.headers.get("cookie"),
+        actorToken: request.headers.get("x-actor-token"),
         body,
       });
       if (url.pathname === "/api/supply") {
@@ -63,6 +66,50 @@ beforeAll(() => {
               urgency: "aman",
             },
           ],
+        });
+      }
+      if (url.pathname === "/api/agent/confirmations" && request.method === "POST") {
+        const payload = body as { kind?: string; payload?: Record<string, unknown> } | undefined;
+        return envelope(
+          "Permintaan konfirmasi manusia disiapkan; pengguna cukup membalas YA atau BATAL.",
+          {
+            id: "pending-1",
+            kind: payload?.kind ?? "allocation.approve",
+            summary: "Setujui rencana alokasi alloc-1 (120 kg: Pasar Segar 120kg @ Rp29000)",
+            status: "pending",
+            expires_at: "2026-12-31T11:00:00.000Z",
+          },
+        );
+      }
+      if (url.pathname === "/api/offers" && request.method === "GET") {
+        return envelope("Daftar penawaran berhasil dimuat.", {
+          items: [
+            {
+              id: "offer-1",
+              allocation_id: "alloc-1",
+              batch_id: "batch-1",
+              partner_id: "partner-resto-bahari",
+              partner_name: "Resto Bahari",
+              kg: 40,
+              price_per_kg: 30000,
+              status: "sent",
+              deadline_at: "2026-12-31T09:00:00.000Z",
+            },
+          ],
+        });
+      }
+      if (url.pathname === "/api/demands" && request.method === "POST") {
+        const payload = body as Record<string, unknown>;
+        return envelope("Kebutuhan mitra berhasil disimpan.", {
+          demand: {
+            id: "demand-1",
+            partner_id: (payload.partner_id as string) ?? "partner-pasar-segar",
+            species: (payload.species as string | null) ?? null,
+            grade: payload.grade as string,
+            kg_per_day: payload.kg_per_day as number,
+            max_price_per_kg: payload.max_price_per_kg as number,
+            active: (payload.active as boolean) ?? true,
+          },
         });
       }
       if (url.pathname === "/api/allocations" && request.method === "GET") {
@@ -343,12 +390,15 @@ describe("tool agent lewat backend HTTP", () => {
     expect(names).not.toContain("batch.downgrade");
     expect(names).toContain("allocation.plan");
     expect(names).toContain("allocation.list");
+    expect(names).toContain("demand.upsert");
+    expect(names).toContain("action.request");
     expect(names).toContain("offers.respond");
-    expect(names).toHaveLength(13);
+    expect(names).toHaveLength(15);
     const catalog = new Map(TOOL_SPECS.map((spec) => [spec.name, spec]));
     expect(catalog.get("deals.pay")?.authority).toBe("human");
+    expect(catalog.get("action.request")?.authority).toBe("agent");
     expect(catalog.get("report.closeDay")?.authority).toBe("human");
-    expect(catalog.size).toBe(19);
+    expect(catalog.size).toBe(21);
   });
 
   test("allocation.list mengembalikan id, status, dan baris rencana alokasi", async () => {
@@ -435,6 +485,75 @@ describe("tool agent lewat backend HTTP", () => {
           bound_reason: "langganan",
         },
       ],
+    });
+  });
+
+  test("tool call meneruskan x-actor-token dari kanal non-cookie (WhatsApp)", async () => {
+    const supplyTool = tools.find((tool) => tool.name === "supply.list");
+    expect(supplyTool).toBeDefined();
+    await supplyTool!.handler(
+      {},
+      {
+        actorId: "wa-pelelang",
+        role: "pelelang",
+        runId: crypto.randomUUID(),
+        actorToken: "token-aktor-uji",
+      },
+    );
+    expect(calls.map((call) => `${call.method} ${call.path}`)).toEqual(["GET /api/supply"]);
+    expect(calls[0]?.actorToken).toBe("token-aktor-uji");
+    expect(calls[0]?.cookie).toBeNull();
+  });
+
+  test("mitra boleh memakai tool shared (offers.list), tetap ditolak di tool pelelang (supply.list)", async () => {
+    const ctx = { actorId: "user-mitra", role: "mitra" as const, runId: crypto.randomUUID() };
+    const listOffers = tools.find((tool) => tool.name === "offers.list");
+    const supplyList = tools.find((tool) => tool.name === "supply.list");
+    expect(listOffers).toBeDefined();
+    expect(supplyList).toBeDefined();
+
+    // Guardrail kebijakan peran diperiksa sebelum tool menyentuh backend.
+    await expect(assertAllowed(listOffers!, {}, ctx)).resolves.toBeUndefined();
+    await expect(assertAllowed(supplyList!, {}, ctx)).rejects.toThrow(/hanya untuk pelelang/);
+
+    const output = await listOffers!.handler({}, ctx);
+    expect(output).toContain("offer-1");
+    expect(calls.map((call) => `${call.method} ${call.path}`)).toEqual(["GET /api/offers"]);
+  });
+
+  test("demand.upsert menyimpan kebutuhan mitra (tanpa partner_id) dan meneruskan payload snake_case", async () => {
+    const upsert = tools.find((tool) => tool.name === "demand.upsert");
+    expect(upsert).toBeDefined();
+    const output = await upsert!.handler(
+      { species: "kakap", grade: "A", kg_per_day: 20, max_price_per_kg: 30000 },
+      { actorId: "user-mitra", role: "mitra", runId: crypto.randomUUID() },
+    );
+    expect(output).toContain("Kebutuhan tersimpan");
+    expect(calls.map((call) => `${call.method} ${call.path}`)).toEqual(["POST /api/demands"]);
+    expect(calls[0]?.body).toEqual({
+      species: "kakap",
+      grade: "A",
+      kg_per_day: 20,
+      max_price_per_kg: 30000,
+      active: true,
+    });
+  });
+
+  test("action.request menyiapkan konfirmasi manusia dan tidak mengeksekusi aksi", async () => {
+    const tool = tools.find((candidate) => candidate.name === "action.request");
+    expect(tool).toBeDefined();
+    const output = await tool!.handler(
+      { kind: "allocation.approve", allocation_id: "alloc-1" },
+      { actorId: "user-pelelang", role: "pelelang", runId: crypto.randomUUID() },
+    );
+    expect(output).toContain("Permintaan konfirmasi disiapkan");
+    expect(output).toContain("membalas YA");
+    expect(calls.map((call) => `${call.method} ${call.path}`)).toEqual([
+      "POST /api/agent/confirmations",
+    ]);
+    expect(calls[0]?.body).toEqual({
+      kind: "allocation.approve",
+      payload: { allocation_id: "alloc-1" },
     });
   });
 

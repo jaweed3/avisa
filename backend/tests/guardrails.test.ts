@@ -3,10 +3,7 @@ import { eq } from "drizzle-orm";
 import { createApp } from "../src/app";
 import { assertSafeRuntimeConfig, env, loadEnv } from "../src/config/env";
 import { getDb, pingDb } from "../src/db/client";
-import { migrate } from "../src/db/migrate";
 import { agentRuns, agentTrace, allocations, events } from "../src/db/schema";
-import { seedPartners } from "../src/db/seed";
-import { resetRateLimits } from "../src/lib/rate-limit";
 import {
   approveAllocation,
   approveStaleAllocations,
@@ -17,28 +14,12 @@ import { listOffers, respondOffer } from "../src/modules/offers/service";
 import { dailyReport } from "../src/modules/reporting/service";
 import { runSchedulerTick } from "../src/workers/scheduler";
 import { loginCookie } from "./helpers/auth";
+import { resetTestDb } from "./helpers/db";
 
 const dbUp = await pingDb();
 
 async function reset() {
-  await migrate();
-  await seedPartners();
-  resetRateLimits();
-  const db = getDb();
-  for (const table of [
-    "idempotency_keys",
-    "agent_trace",
-    "agent_runs",
-    "outbox",
-    "events",
-    "deals",
-    "offers",
-    "allocation_lines",
-    "allocations",
-    "batches",
-  ]) {
-    await db.execute(`DELETE FROM ${table}` as never);
-  }
+  await resetTestDb({ resetRate: true });
 }
 
 describe("konfigurasi produksi fail-closed", () => {

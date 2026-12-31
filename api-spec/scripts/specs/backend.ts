@@ -2701,5 +2701,52 @@ export const backendSpec: ServiceSpec = {
         AI_DOWN_EX,
       ],
     },
+    {
+      folder: "08-reports-agent",
+      folderTitle: "08 Reports & Agent Trace",
+      folderSeq: 8,
+      file: "05-request-confirmation.yml",
+      seq: 5,
+      name: "Minta Konfirmasi Manusia",
+      method: "POST",
+      path: "/api/agent/confirmations",
+      auth: "Cookie Session (`pelelang`) atau token aktor (`x-actor-token`)",
+      contractStatus: "SYNC_REQUIRED",
+      proposalRef: "Gambar 1 & Guardrail keputusan manusia",
+      summary: "Agent menyiapkan permintaan konfirmasi untuk aksi manusia; eksekusi menunggu balasan YA",
+      description:
+        "Aksi manusia (approve alokasi, settle, catat pelunasan, batal deal, turun grade, tutup hari) tidak dijalankan agent. Backend menyimpan permintaan di `wa_pending_actions` (berlaku 10 menit); pengguna cukup membalas YA atau BATAL di chat. Balasan YA menjalankan aksi itu atas nama manusia yang terautentikasi.",
+      tags: ["08-reports-agent"],
+      requestBody: {
+        kind: "allocation.approve",
+        payload: { allocation_id: "ea6ef30a-dd26-41ef-934d-5f5c6769f296" },
+      },
+      assertions: [
+        { expression: "res.status", operator: "eq", value: 200 },
+        { expression: "res.body.success", operator: "eq", value: true },
+      ],
+      examples: [
+        {
+          name: "200 OK",
+          status: 200,
+          statusText: "OK",
+          description: "Permintaan konfirmasi manusia disiapkan.",
+          body: ok(
+            "Permintaan konfirmasi manusia disiapkan; pengguna cukup membalas YA atau BATAL.",
+            {
+              id: "9f2f9cc0-2f0a-4c5e-9b3e-5b5f2b7d1a11",
+              kind: "allocation.approve",
+              summary:
+                "Setujui rencana alokasi ea6ef30a-dd26-41ef-934d-5f5c6769f296 (118 kg: Resto Bahari 18kg @ Rp30000, Pengolah Pindang 60kg @ Rp11500) lalu terbitkan penawarannya",
+              status: "pending",
+              expires_at: "2026-12-31T11:00:00.000Z",
+            },
+          ),
+        },
+        VALIDATION_EX("kind", "Invalid option: expected one of allocation.approve|deal.settle|deal.pay|deal.cancel|batch.downgrade|report.closeDay."),
+        UNAUTH_EX,
+        FORBIDDEN_ROLE_EX("pelelang"),
+      ],
+    },
   ],
 };

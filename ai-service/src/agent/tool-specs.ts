@@ -13,7 +13,7 @@ export interface ToolSpec {
 }
 
 /**
- * Katalog 19 tool Avisa (13 tool agent + 6 keputusan manusia) beserta endpoint backend padanannya.
+ * Katalog 21 tool Avisa (15 tool agent + 6 keputusan manusia) beserta endpoint backend padanannya.
  * Implementasi eksekusi HTTP via backend-client.ts dipegang tim AI Service.
  */
 export const TOOL_SPECS: ToolSpec[] = [
@@ -44,10 +44,18 @@ export const TOOL_SPECS: ToolSpec[] = [
   {
     name: "demand.list",
     authority: "agent",
-    permission: "pelelang",
+    permission: "shared",
     side_effect: "read",
     description: "Daftar kebutuhan harian mitra dan sisa kapasitas.",
     backend_endpoint: "GET /api/demands",
+  },
+  {
+    name: "demand.upsert",
+    authority: "agent",
+    permission: "shared",
+    side_effect: "write",
+    description: "Simpan kebutuhan harian mitra (mitra: miliknya sendiri).",
+    backend_endpoint: "POST /api/demands",
   },
   {
     name: "allocation.plan",
@@ -85,7 +93,7 @@ export const TOOL_SPECS: ToolSpec[] = [
   {
     name: "offers.list",
     authority: "agent",
-    permission: "pelelang",
+    permission: "shared",
     side_effect: "read",
     description: "Daftar penawaran beserta status tanggapan mitra.",
     backend_endpoint: "GET /api/offers",
@@ -123,9 +131,18 @@ export const TOOL_SPECS: ToolSpec[] = [
     backend_endpoint: "POST /api/offers/{id}/redistribute",
   },
   {
-    name: "deals.list",
+    name: "action.request",
     authority: "agent",
     permission: "pelelang",
+    side_effect: "write",
+    description:
+      "Siapkan permintaan konfirmasi manusia untuk aksi approval/uang/batal/turun grade/tutup hari; eksekusi menunggu balasan YA.",
+    backend_endpoint: "POST /api/agent/confirmations",
+  },
+  {
+    name: "deals.list",
+    authority: "agent",
+    permission: "shared",
     side_effect: "read",
     description: "Daftar transaksi terkunci dan piutang.",
     backend_endpoint: "GET /api/deals",

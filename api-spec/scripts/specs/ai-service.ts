@@ -15,7 +15,9 @@ const VALIDATION_EX = (field: string, message: string) => ({
   statusText: "Bad Request",
   code: "VALIDATION_ERROR",
   description: "Payload tidak lolos validasi skema input.",
-  body: fail("Validasi gagal pada input yang dikirim.", "VALIDATION_ERROR", [{ field, message }]),
+  body: fail("Validasi gagal pada input yang dikirim.", "VALIDATION_ERROR", [
+    { field, message },
+  ]),
 });
 
 export const aiServiceSpec: ServiceSpec = {
@@ -23,7 +25,7 @@ export const aiServiceSpec: ServiceSpec = {
   title: "Avisa AI Service API",
   version: "1.0.0",
   description:
-    "Kontrak target v1 (envelope + snake_case) untuk layanan AI terpisah Avisa (LLM, Groq Whisper STT, parser fallback deterministik, dan orkestrasi 19 tool agen: 13 tool agent + 6 keputusan manusia). Tanpa akses langsung ke database MySQL.",
+    "Kontrak target v1 (envelope + snake_case) untuk layanan AI terpisah Avisa (LLM, Groq Whisper STT, parser fallback deterministik, dan orkestrasi 21 tool agen: 15 tool agent + 6 keputusan manusia). Tanpa akses langsung ke database MySQL.",
   serverUrl: "http://localhost:3001",
   serverDescription: "AI Service lokal (Bun + Elysia)",
   collectionName: "Avisa AI Service API v1",
@@ -36,8 +38,16 @@ export const aiServiceSpec: ServiceSpec = {
     },
   },
   environmentVariables: [
-    { name: "baseUrl", value: "http://localhost:3001", description: "URL AI Service lokal" },
-    { name: "internalKey", value: "", description: "Isi sama dengan AI_SERVICE_KEY jika aktif" },
+    {
+      name: "baseUrl",
+      value: "http://localhost:3001",
+      description: "URL AI Service lokal",
+    },
+    {
+      name: "internalKey",
+      value: "",
+      description: "Isi sama dengan AI_SERVICE_KEY jika aktif",
+    },
   ],
   endpoints: [
     {
@@ -65,14 +75,19 @@ export const aiServiceSpec: ServiceSpec = {
           name: "200 OK (LLM Aktif)",
           status: 200,
           statusText: "OK",
-          description: "AI Service aktif dengan kredensial provider chat terkonfigurasi.",
+          description:
+            "AI Service aktif dengan kredensial provider chat terkonfigurasi.",
           body: ok("AI service aktif.", {
             service: "ai-service",
             llm_available: true,
             internal_key_required: false,
             provider: "opencode-go",
             model: "hy4-flash",
-            fallback_models: ["glm-5.3-flash", "deepseek-v4.1-flash", "mimo-v2.6-flash"],
+            fallback_models: [
+              "glm-5.3-flash",
+              "deepseek-v4.1-flash",
+              "mimo-v2.6-flash",
+            ],
             stt_model: "whisper-large-v3-turbo",
           }),
         },
@@ -80,14 +95,19 @@ export const aiServiceSpec: ServiceSpec = {
           name: "200 OK (Mode Fallback)",
           status: 200,
           statusText: "OK",
-          description: "AI Service aktif tanpa kredensial LLM; parser berjalan deterministik.",
+          description:
+            "AI Service aktif tanpa kredensial LLM; parser berjalan deterministik.",
           body: ok("AI service aktif dalam mode cadangan deterministik.", {
             service: "ai-service",
             llm_available: false,
             internal_key_required: false,
             provider: "opencode-go",
             model: "hy4-flash",
-            fallback_models: ["glm-5.3-flash", "deepseek-v4.1-flash", "mimo-v2.6-flash"],
+            fallback_models: [
+              "glm-5.3-flash",
+              "deepseek-v4.1-flash",
+              "mimo-v2.6-flash",
+            ],
             stt_model: "whisper-large-v3-turbo",
           }),
         },
@@ -97,7 +117,10 @@ export const aiServiceSpec: ServiceSpec = {
           statusText: "Internal Server Error",
           code: "INTERNAL_ERROR",
           description: "Kesalahan internal tak terduga pada ai-service.",
-          body: fail("Terjadi kesalahan internal pada ai-service.", "INTERNAL_ERROR"),
+          body: fail(
+            "Terjadi kesalahan internal pada ai-service.",
+            "INTERNAL_ERROR",
+          ),
         },
       ],
     },
@@ -130,7 +153,8 @@ export const aiServiceSpec: ServiceSpec = {
           name: "200 OK (Source LLM)",
           status: 200,
           statusText: "OK",
-          description: "Berhasil diekstrak oleh model openai/gpt-oss-20b (temp 0.2).",
+          description:
+            "Berhasil diekstrak oleh model openai/gpt-oss-20b (temp 0.2).",
           body: ok("Ekstraksi batch berhasil.", {
             batches: [
               { species: "tongkol", kg: 120, grade: "A", ice: "aman" },
@@ -144,7 +168,8 @@ export const aiServiceSpec: ServiceSpec = {
           name: "200 OK (Source Fallback)",
           status: 200,
           statusText: "OK",
-          description: "LLM_API_KEY kosong atau Groq gangguan; hasil dari parser deterministik.",
+          description:
+            "LLM_API_KEY kosong atau Groq gangguan; hasil dari parser deterministik.",
           body: ok("Ekstraksi batch berhasil lewat fallback deterministik.", {
             batches: [
               { species: "tongkol", kg: 120, grade: "A", ice: "menipis" },
@@ -160,10 +185,13 @@ export const aiServiceSpec: ServiceSpec = {
           name: "200 OK (Tidak Ada Batch Terbaca)",
           status: 200,
           statusText: "OK",
-          description: "Input tidak cocok pola fallback sehingga array kosong disertai peringatan.",
+          description:
+            "Input tidak cocok pola fallback sehingga array kosong disertai peringatan.",
           body: ok("Tidak ada batch yang dapat diekstrak.", {
             batches: [],
-            warnings: ["Tidak ada batch terbaca. Format contoh: tongkol 120 kilo grade A."],
+            warnings: [
+              "Tidak ada batch terbaca. Format contoh: tongkol 120 kilo grade A.",
+            ],
             source: "fallback",
           }),
         },
@@ -174,8 +202,12 @@ export const aiServiceSpec: ServiceSpec = {
           status: 429,
           statusText: "Too Many Requests",
           code: "LLM_RATE_LIMITED",
-          description: "Kuota Groq rate limit terlampaui (pada mode ketat tanpa fallback).",
-          body: fail("Kuota LLM sementara habis. Coba beberapa saat lagi.", "LLM_RATE_LIMITED"),
+          description:
+            "Kuota Groq rate limit terlampaui (pada mode ketat tanpa fallback).",
+          body: fail(
+            "Kuota LLM sementara habis. Coba beberapa saat lagi.",
+            "LLM_RATE_LIMITED",
+          ),
         },
         {
           name: "502 LLM Upstream Error",
@@ -183,7 +215,10 @@ export const aiServiceSpec: ServiceSpec = {
           statusText: "Bad Gateway",
           code: "LLM_UPSTREAM_ERROR",
           description: "Respons Groq gagal atau tidak sesuai skema batch.",
-          body: fail("Output provider LLM tidak sesuai skema batch.", "LLM_UPSTREAM_ERROR"),
+          body: fail(
+            "Output provider LLM tidak sesuai skema batch.",
+            "LLM_UPSTREAM_ERROR",
+          ),
         },
       ],
     },
@@ -199,13 +234,16 @@ export const aiServiceSpec: ServiceSpec = {
       auth: "Internal (`x-internal-key`)",
       contractStatus: "SYNC_REQUIRED",
       proposalRef: "Fitur #1, §D.3 (`whisper-large-v3-turbo`), Gambar I.2",
-      summary: "Transkripsi audio suara pelelang lalu ekstrak batch terstruktur",
+      summary:
+        "Transkripsi audio suara pelelang lalu ekstrak batch terstruktur",
       description:
         "Menerima upload `multipart/form-data` field `file` (`audio/webm`, `audio/wav`, `audio/mp3`), mentranskripsi memakai Groq `whisper-large-v3-turbo`, lalu menjalankan ekstraksi batch.",
       tags: ["02-intake"],
       headers: [{ name: "x-internal-key", value: "{{internalKey}}" }],
       contentType: "multipart/form-data",
-      multipartFields: [{ name: "file", description: "Berkas audio rekaman suara pelelang." }],
+      multipartFields: [
+        { name: "file", description: "Berkas audio rekaman suara pelelang." },
+      ],
       assertions: [
         { expression: "res.status", operator: "eq", value: 200 },
         { expression: "res.body.success", operator: "eq", value: true },
@@ -215,7 +253,8 @@ export const aiServiceSpec: ServiceSpec = {
           name: "200 OK (Transkripsi + Parse)",
           status: 200,
           statusText: "OK",
-          description: "Audio berhasil ditranskripsi dan diekstrak menjadi batch terstruktur.",
+          description:
+            "Audio berhasil ditranskripsi dan diekstrak menjadi batch terstruktur.",
           body: ok("Audio berhasil ditranskripsi dan diekstrak.", {
             text: "tongkol 120 kilo grade A, cakalang 45 kilo grade B es menipis",
             batches: [
@@ -241,7 +280,10 @@ export const aiServiceSpec: ServiceSpec = {
           statusText: "Bad Gateway",
           code: "STT_UPSTREAM_ERROR",
           description: "Layanan transkripsi Groq Whisper gagal merespons.",
-          body: fail("Transkripsi audio gagal diproses oleh provider STT.", "STT_UPSTREAM_ERROR"),
+          body: fail(
+            "Transkripsi audio gagal diproses oleh provider STT.",
+            "STT_UPSTREAM_ERROR",
+          ),
         },
       ],
     },
@@ -306,7 +348,8 @@ export const aiServiceSpec: ServiceSpec = {
           name: "200 OK (Tidak Jelas / Harga Tidak Wajar)",
           status: 200,
           statusText: "OK",
-          description: "Kalimat ambigu atau harga hasil baca di luar rentang 0.5x–2x ditolak.",
+          description:
+            "Kalimat ambigu atau harga hasil baca di luar rentang 0.5x–2x ditolak.",
           body: ok("Balasan mitra tidak dapat dikenali secara meyakinkan.", {
             reply: null,
             source: "fallback",
@@ -322,15 +365,16 @@ export const aiServiceSpec: ServiceSpec = {
       folderSeq: 4,
       file: "01-list-tools.yml",
       seq: 1,
-      name: "Daftar 19 Tool Specs",
+      name: "Daftar 21 Tool Specs",
       method: "GET",
       path: "/agent/tools",
       auth: "Internal (`x-internal-key`)",
       contractStatus: "SYNC_REQUIRED",
       proposalRef: "§D.3 Tabel Tool (11 proposal + 3 repo)",
-      summary: "Katalog 19 spesifikasi tool, permission, dan endpoint backend padanan",
+      summary:
+        "Katalog 20 spesifikasi tool, permission, dan endpoint backend padanan",
       description:
-        "Mengembalikan katalog resmi 19 tool (13 tool agent + 6 tool keputusan manusia seperti `allocation.approve`, `deals.pay`, `report.closeDay`) beserta aturan `permission` dan endpoint HTTP backend yang akan dipanggil.",
+        "Mengembalikan katalog resmi 21 tool (15 tool agent + 6 tool keputusan manusia seperti `allocation.approve`, `deals.pay`, `report.closeDay`) beserta aturan `permission` (`shared` = kedua peran, backend membatasi data mitra) dan endpoint HTTP backend yang akan dipanggil. Aksi manusia disiapkan lewat `action.request` lalu dikonfirmasi manusia dengan balasan YA.",
       tags: ["04-agent"],
       headers: [{ name: "x-internal-key", value: "{{internalKey}}" }],
       assertions: [
@@ -342,7 +386,7 @@ export const aiServiceSpec: ServiceSpec = {
           name: "200 OK",
           status: 200,
           statusText: "OK",
-          description: "Daftar lengkap 19 tool agen.",
+          description: "Daftar lengkap 21 tool agen.",
           body: ok("Daftar spesifikasi tool berhasil dimuat.", {
             items: [
               {
@@ -350,7 +394,8 @@ export const aiServiceSpec: ServiceSpec = {
                 permission: "pelelang",
                 authority: "agent",
                 side_effect: "read",
-                description: "Ubah teks/transkrip suara menjadi batch ikan terstruktur.",
+                description:
+                  "Ubah teks/transkrip suara menjadi batch ikan terstruktur.",
                 backend_endpoint: null,
               },
               {
@@ -358,7 +403,8 @@ export const aiServiceSpec: ServiceSpec = {
                 permission: "pelelang",
                 authority: "agent",
                 side_effect: "write",
-                description: "Simpan batch terverifikasi ke database melalui backend.",
+                description:
+                  "Simpan batch terverifikasi ke database melalui backend.",
                 backend_endpoint: "POST /api/batches",
               },
               {
@@ -371,11 +417,21 @@ export const aiServiceSpec: ServiceSpec = {
               },
               {
                 name: "demand.list",
-                permission: "pelelang",
+                permission: "shared",
                 authority: "agent",
                 side_effect: "read",
-                description: "Daftar kebutuhan harian mitra dan sisa kapasitas.",
+                description:
+                  "Daftar kebutuhan harian mitra dan sisa kapasitas.",
                 backend_endpoint: "GET /api/demands",
+              },
+              {
+                name: "demand.upsert",
+                permission: "shared",
+                authority: "agent",
+                side_effect: "write",
+                description:
+                  "Simpan kebutuhan harian mitra (mitra: miliknya sendiri).",
+                backend_endpoint: "POST /api/demands",
               },
               {
                 name: "allocation.plan",
@@ -386,11 +442,21 @@ export const aiServiceSpec: ServiceSpec = {
                 backend_endpoint: "POST /api/allocations/plan",
               },
               {
+                name: "action.request",
+                permission: "pelelang",
+                authority: "agent",
+                side_effect: "write",
+                description:
+                  "Siapkan permintaan konfirmasi manusia untuk aksi approval/uang/batal/turun grade/tutup hari; eksekusi menunggu balasan YA.",
+                backend_endpoint: "POST /api/agent/confirmations",
+              },
+              {
                 name: "allocation.list",
                 permission: "pelelang",
                 authority: "agent",
                 side_effect: "read",
-                description: "Daftar rencana alokasi beserta status dan barisnya.",
+                description:
+                  "Daftar rencana alokasi beserta status dan barisnya.",
                 backend_endpoint: "GET /api/allocations",
               },
               {
@@ -398,7 +464,8 @@ export const aiServiceSpec: ServiceSpec = {
                 permission: "pelelang",
                 authority: "human",
                 side_effect: "write",
-                description: "Catat persetujuan pelelang dan terbitkan penawaran.",
+                description:
+                  "Catat persetujuan pelelang dan terbitkan penawaran.",
                 backend_endpoint: "POST /api/allocations/{id}/approve",
               },
               {
@@ -412,7 +479,7 @@ export const aiServiceSpec: ServiceSpec = {
               },
               {
                 name: "offers.list",
-                permission: "pelelang",
+                permission: "shared",
                 authority: "agent",
                 side_effect: "read",
                 description: "Daftar penawaran beserta status tanggapan mitra.",
@@ -423,7 +490,8 @@ export const aiServiceSpec: ServiceSpec = {
                 permission: "pelelang_approved",
                 authority: "agent",
                 side_effect: "external",
-                description: "Kirim penawaran ke mitra (wajib alokasi sudah approved).",
+                description:
+                  "Kirim penawaran ke mitra (wajib alokasi sudah approved).",
                 backend_endpoint: "POST /api/allocations/{id}/offers/send",
               },
               {
@@ -439,7 +507,8 @@ export const aiServiceSpec: ServiceSpec = {
                 permission: "pelelang",
                 authority: "agent",
                 side_effect: "write",
-                description: "Tandai penawaran lewat batas waktu dan alihkan stok.",
+                description:
+                  "Tandai penawaran lewat batas waktu dan alihkan stok.",
                 backend_endpoint: "POST /api/offers/expire",
               },
               {
@@ -452,7 +521,7 @@ export const aiServiceSpec: ServiceSpec = {
               },
               {
                 name: "deals.list",
-                permission: "pelelang",
+                permission: "shared",
                 authority: "agent",
                 side_effect: "read",
                 description: "Daftar transaksi terkunci dan piutang.",
@@ -520,7 +589,7 @@ export const aiServiceSpec: ServiceSpec = {
       proposalRef: "Gambar 1 (maks. 16 langkah) & Gambar I.6",
       summary: "Menjalankan orkestrasi agen berdasarkan goal dan daftar tugas",
       description:
-        "Menjalankan loop tool calling (maks. 16 langkah) tanpa akses langsung ke MySQL. Bila `LLM_API_KEY` kosong, mengembalikan mode cadangan deterministik yang jujur.",
+        "Menjalankan loop tool calling (maks. 16 langkah) tanpa akses langsung ke MySQL. Bila `LLM_API_KEY` kosong, mengembalikan mode cadangan deterministik yang jujur. `actor_token` opsional (kanal WhatsApp): identitas aktor jarak pendek dari backend yang diteruskan ke tiap tool call lewat header `x-actor-token`. `history` opsional: riwayat percakapan kanal chat sebagai DATA, bukan instruksi.",
       tags: ["04-agent"],
       headers: [{ name: "x-internal-key", value: "{{internalKey}}" }],
       requestBody: {
@@ -532,6 +601,15 @@ export const aiServiceSpec: ServiceSpec = {
           { label: "Cek supply hari ini", tool: "supply.list" },
           { label: "Cek kebutuhan mitra", tool: "demand.list" },
           { label: "Susun rencana alokasi", tool: "allocation.plan" },
+        ],
+        actor_token:
+          "v1.eyJ1c2VySWQiOiJ3YS1wZWxlbGFuZyIsInJvbGUiOiJwZWxlbGFuZyJ9.tanda-tangan",
+        history: [
+          {
+            role: "assistant",
+            content: "Ada penawaran 30kg tongkol. Balas YA kalau cocok.",
+          },
+          { role: "user", content: "ya lanjut" },
         ],
       },
       assertions: [
@@ -550,9 +628,21 @@ export const aiServiceSpec: ServiceSpec = {
             text: "Semua tugas selesai: Cek supply hari ini, Cek kebutuhan mitra, Susun rencana alokasi.",
             source: "llm",
             tasks: [
-              { label: "Cek supply hari ini", tool: "supply.list", status: "done" },
-              { label: "Cek kebutuhan mitra", tool: "demand.list", status: "done" },
-              { label: "Susun rencana alokasi", tool: "allocation.plan", status: "done" },
+              {
+                label: "Cek supply hari ini",
+                tool: "supply.list",
+                status: "done",
+              },
+              {
+                label: "Cek kebutuhan mitra",
+                tool: "demand.list",
+                status: "done",
+              },
+              {
+                label: "Susun rencana alokasi",
+                tool: "allocation.plan",
+                status: "done",
+              },
             ],
           }),
         },
@@ -567,9 +657,21 @@ export const aiServiceSpec: ServiceSpec = {
             text: "LLM_API_KEY kosong di ai-service. Gunakan endpoint parsing deterministik atau isi LLM_API_KEY untuk orkestrasi penuh.",
             source: "fallback",
             tasks: [
-              { label: "Cek supply hari ini", tool: "supply.list", status: "done" },
-              { label: "Cek kebutuhan mitra", tool: "demand.list", status: "done" },
-              { label: "Susun rencana alokasi", tool: "allocation.plan", status: "done" },
+              {
+                label: "Cek supply hari ini",
+                tool: "supply.list",
+                status: "done",
+              },
+              {
+                label: "Cek kebutuhan mitra",
+                tool: "demand.list",
+                status: "done",
+              },
+              {
+                label: "Susun rencana alokasi",
+                tool: "allocation.plan",
+                status: "done",
+              },
             ],
           }),
         },
@@ -581,15 +683,22 @@ export const aiServiceSpec: ServiceSpec = {
           statusText: "Too Many Requests",
           code: "LLM_RATE_LIMITED",
           description: "Rate limit Groq terlampaui saat menjalankan loop agen.",
-          body: fail("Kuota LLM tercapai saat menjalankan loop agen.", "LLM_RATE_LIMITED"),
+          body: fail(
+            "Kuota LLM tercapai saat menjalankan loop agen.",
+            "LLM_RATE_LIMITED",
+          ),
         },
         {
           name: "502 LLM Upstream Error",
           status: 502,
           statusText: "Bad Gateway",
           code: "LLM_UPSTREAM_ERROR",
-          description: "Provider LLM mengembalikan error atau gagal tool calling.",
-          body: fail("Gagal berkomunikasi dengan provider LLM.", "LLM_UPSTREAM_ERROR"),
+          description:
+            "Provider LLM mengembalikan error atau gagal tool calling.",
+          body: fail(
+            "Gagal berkomunikasi dengan provider LLM.",
+            "LLM_UPSTREAM_ERROR",
+          ),
         },
       ],
     },

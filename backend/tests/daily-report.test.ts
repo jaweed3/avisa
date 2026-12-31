@@ -2,9 +2,7 @@ import { beforeEach, describe, expect, test } from "bun:test";
 import { sql } from "drizzle-orm";
 import { createApp } from "../src/app";
 import { getDb, pingDb } from "../src/db/client";
-import { migrate } from "../src/db/migrate";
 import { events } from "../src/db/schema";
-import { seedPartners } from "../src/db/seed";
 import {
   approveAllocation,
   confirmBatches,
@@ -15,29 +13,13 @@ import { listOffers, respondOffer } from "../src/modules/offers/service";
 import { closeDay, dailyReport, getDayReport } from "../src/modules/reporting/service";
 import { ConflictError } from "../src/shared/errors";
 import { loginCookie } from "./helpers/auth";
+import { resetTestDb } from "./helpers/db";
 
 const dbUp = await pingDb();
 const HOUR_MS = 60 * 60_000;
 
 async function reset() {
-  await migrate();
-  await seedPartners();
-  const db = getDb();
-  for (const table of [
-    "idempotency_keys",
-    "agent_trace",
-    "agent_runs",
-    "outbox",
-    "events",
-    "deals",
-    "offers",
-    "allocation_lines",
-    "allocations",
-    "batches",
-    "day_closings",
-  ]) {
-    await db.execute(`DELETE FROM ${table}` as never);
-  }
+  await resetTestDb();
 }
 
 describe.skipIf(!dbUp)("laporan hari operasional dan tutup hari", () => {

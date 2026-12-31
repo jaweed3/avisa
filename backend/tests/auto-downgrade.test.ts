@@ -1,10 +1,8 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { sql } from "drizzle-orm";
 import { getDb, pingDb } from "../src/db/client";
-import { migrate } from "../src/db/migrate";
 import { findOutboxByDedupeKey } from "../src/db/repo/outbox";
 import { batches, events } from "../src/db/schema";
-import { seedPartners } from "../src/db/seed";
 import { PELELANG_ID } from "../src/infra/whatsapp/mode";
 import {
   approveAllocation,
@@ -14,27 +12,13 @@ import {
 } from "../src/modules/allocation/service";
 import { listOffers, respondOffer } from "../src/modules/offers/service";
 import { runSchedulerTick } from "../src/workers/scheduler";
+import { resetTestDb } from "./helpers/db";
 
 const dbUp = await pingDb();
 const HOUR_MS = 60 * 60_000;
 
 async function reset() {
-  await migrate();
-  await seedPartners();
-  const db = getDb();
-  for (const table of [
-    "agent_trace",
-    "agent_runs",
-    "outbox",
-    "events",
-    "deals",
-    "offers",
-    "allocation_lines",
-    "allocations",
-    "batches",
-  ]) {
-    await db.execute(`DELETE FROM ${table}` as never);
-  }
+  await resetTestDb();
 }
 
 /** Mundurkan waktu masuk batch supaya jendela kesegarannya habis. */

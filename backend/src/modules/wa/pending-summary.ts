@@ -1,0 +1,48 @@
+import { getDb } from "../../db/client";
+import { findBatch } from "../../db/repo/batches";
+import { findDeal } from "../../db/repo/deals";
+import { getAllocation } from "../allocation/service";
+import type { PendingKind } from "./pending-kinds";
+
+/** Batas kolom summary (VARCHAR(500)). */
+const SUMMARY_MAX_CHARS = 480;
+
+export function clampSummary(text: string): string {
+  return text.length <= SUMMARY_MAX_CHARS ? text : `${text.slice(0, SUMMARY_MAX_CHARS - 3)}...`;
+}
+
+/** Ringkasan bahasa manusia yang dikirim ke pengguna saat meminta konfirmasi. */
+export async function summarizePendingAction(
+  kind: PendingKind,
+  payload: Record<string, unknown>,
+): Promise<string> {
+  const db = getDb();
+  if (kind === "allocation.approve") {
+    const allocation = await getAllocation(String(payload.allocation_id));
+    if (!allocation) return `Setujui rencana alokasi ${payload.allocation_id}.`;
+    const shown = allocation.items
+      .slice(0, 3)
+      .map((line) => `${line.partnerName} ${line.kg}kg @ Rp${line.pricePerKg}`);
+    const rest = allocation.items.length - shown.length;
+    const lines = shown.join(", ") + (rest > 0 ? `, +${rest} baris lain` : "");
+    const totalKg = allocation.items.reduce((sum, line) => sum + line.kg, 0);
+    return `Setujui rencana alokasi ${allocation.id} (${totalKg} kg: ${lines || "tanpa baris"}) lalu terbitkan penawarannya`;
+  }
+  if (kind === "deal.settle") {
+    return `Settle deal ${payload.deal_id}: timbang aktual ${payload.actual_kg} kg, dibayar Rp${payload.paid_amount}`;
+  }
+  if (kind === "deal.pay") {
+    return `Catat pelunasan Rp${payload.amount} untuk deal ${payload.deal_id}`;
+  }
+  if (kind === "deal.cancel") {
+    const deal = await findDeal(db, String(payload.deal_id));
+    const extra = deal ? ` (${deal.kg} kg ${deal.partnerId})` : "";
+    return `Batalkan deal ${payload.deal_id}${extra}${payload.reason ? ` — alasan: ${payload.reason}` : ""}`;
+  }
+  if (kind === "batch.downgrade") {
+    const batch = await findBatch(db, String(payload.batch_id));
+    const extra = batch ? ` (${batch.species} ${batch.kg} kg grade ${batch.grade})` : "";
+    return `Turunkan grade batch ${payload.batch_id}${extra} menjadi grade B`;
+  }
+  return "Tutup hari operasional dan bekukan laporan hari ini";
+}

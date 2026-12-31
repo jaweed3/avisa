@@ -1,0 +1,188 @@
+info:
+  name: Minta Konfirmasi Manusia
+  type: http
+  seq: 5
+  tags:
+    - 08-reports-agent
+http:
+  method: POST
+  url: "{{baseUrl}}/api/agent/confirmations"
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "kind": "allocation.approve",
+        "payload": {
+          "allocation_id": "ea6ef30a-dd26-41ef-934d-5f5c6769f296"
+        }
+      }
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+examples:
+  - name: 200 OK
+    description: Permintaan konfirmasi manusia disiapkan.
+    request:
+      url: "{{baseUrl}}/api/agent/confirmations"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "kind": "allocation.approve",
+            "payload": {
+              "allocation_id": "ea6ef30a-dd26-41ef-934d-5f5c6769f296"
+            }
+          }
+    response:
+      status: 200
+      statusText: OK
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": true,
+            "message": "Permintaan konfirmasi manusia disiapkan; pengguna cukup membalas YA atau BATAL.",
+            "data": {
+              "id": "9f2f9cc0-2f0a-4c5e-9b3e-5b5f2b7d1a11",
+              "kind": "allocation.approve",
+              "summary": "Setujui rencana alokasi ea6ef30a-dd26-41ef-934d-5f5c6769f296 (118 kg: Resto Bahari 18kg @ Rp30000, Pengolah Pindang 60kg @ Rp11500) lalu terbitkan penawarannya",
+              "status": "pending",
+              "expires_at": "2026-12-31T11:00:00.000Z"
+            }
+          }
+  - name: 400 Validation Error
+    description: Payload/parameter tidak lolos validasi skema.
+    request:
+      url: "{{baseUrl}}/api/agent/confirmations"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "kind": "allocation.approve",
+            "payload": {
+              "allocation_id": "ea6ef30a-dd26-41ef-934d-5f5c6769f296"
+            }
+          }
+    response:
+      status: 400
+      statusText: Bad Request
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Validasi gagal pada input yang dikirim.",
+            "code": "VALIDATION_ERROR",
+            "errors": [
+              {
+                "field": "kind",
+                "message": "Invalid option: expected one of allocation.approve|deal.settle|deal.pay|deal.cancel|batch.downgrade|report.closeDay."
+              }
+            ]
+          }
+  - name: 401 Unauthorized
+    description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+    request:
+      url: "{{baseUrl}}/api/agent/confirmations"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "kind": "allocation.approve",
+            "payload": {
+              "allocation_id": "ea6ef30a-dd26-41ef-934d-5f5c6769f296"
+            }
+          }
+    response:
+      status: 401
+      statusText: Unauthorized
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Silakan login terlebih dahulu.",
+            "code": "UNAUTHENTICATED"
+          }
+  - name: 403 Forbidden (Role)
+    description: "Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1)."
+    request:
+      url: "{{baseUrl}}/api/agent/confirmations"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "kind": "allocation.approve",
+            "payload": {
+              "allocation_id": "ea6ef30a-dd26-41ef-934d-5f5c6769f296"
+            }
+          }
+    response:
+      status: 403
+      statusText: Forbidden
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Akses ditolak: endpoint ini khusus pelelang.",
+            "code": "FORBIDDEN_ROLE"
+          }
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: 200
+    - expression: res.body.success
+      operator: eq
+      value: true
+docs: |-
+  ## Minta Konfirmasi Manusia
+  
+  - **Endpoint:** `POST /api/agent/confirmations`
+  - **Status Kontrak:** `SYNC_REQUIRED`
+  - **Autentikasi / Akses:** Cookie Session (`pelelang`) atau token aktor (`x-actor-token`)
+  - **Referensi Proposal:** Gambar 1 & Guardrail keputusan manusia
+  
+  Aksi manusia (approve alokasi, settle, catat pelunasan, batal deal, turun grade, tutup hari) tidak dijalankan agent. Backend menyimpan permintaan di `wa_pending_actions` (berlaku 10 menit); pengguna cukup membalas YA atau BATAL di chat. Balasan YA menjalankan aksi itu atas nama manusia yang terautentikasi.
+  
+  ### Daftar Kode Response
+  | HTTP | Kode (`code`) | Keterangan |
+  |---|---|---|
+  | `200` | — | Permintaan konfirmasi manusia disiapkan. |
+  | `400` | `VALIDATION_ERROR` | Payload/parameter tidak lolos validasi skema. |
+  | `401` | `UNAUTHENTICATED` | Cookie session Better Auth tidak ada atau sudah kedaluwarsa. |
+  | `403` | `FORBIDDEN_ROLE` | Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1). |

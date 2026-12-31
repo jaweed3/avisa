@@ -3240,3 +3240,73 @@ paths:
                   tool: demand.list
                 - label: Susun rencana alokasi
                   tool: allocation.plan
+  /api/agent/confirmations:
+    post:
+      operationId: post_api_agent_confirmations
+      summary: "Minta Konfirmasi Manusia [SYNC_REQUIRED]"
+      description: "Aksi manusia (approve alokasi, settle, catat pelunasan, batal deal, turun grade, tutup hari) tidak dijalankan agent. Backend menyimpan permintaan di `wa_pending_actions` (berlaku 10 menit); pengguna cukup membalas YA atau BATAL di chat. Balasan YA menjalankan aksi itu atas nama manusia yang terautentikasi.\n\n- **Status Kontrak:** `SYNC_REQUIRED`\n- **Autentikasi / Akses:** Cookie Session (`pelelang`) atau token aktor (`x-actor-token`)\n- **Referensi Proposal:** Gambar 1 & Guardrail keputusan manusia"
+      tags:
+        - 08-reports-agent
+      responses:
+        "200":
+          description: Permintaan konfirmasi manusia disiapkan.
+          content:
+            application/json:
+              examples:
+                200_ok:
+                  summary: 200 OK
+                  description: Permintaan konfirmasi manusia disiapkan.
+                  value:
+                    success: true
+                    message: Permintaan konfirmasi manusia disiapkan; pengguna cukup membalas YA atau BATAL.
+                    data:
+                      id: 9f2f9cc0-2f0a-4c5e-9b3e-5b5f2b7d1a11
+                      kind: allocation.approve
+                      summary: "Setujui rencana alokasi ea6ef30a-dd26-41ef-934d-5f5c6769f296 (118 kg: Resto Bahari 18kg @ Rp30000, Pengolah Pindang 60kg @ Rp11500) lalu terbitkan penawarannya"
+                      status: pending
+                      expires_at: 2026-12-31T11:00:00.000Z
+        "400":
+          description: Payload/parameter tidak lolos validasi skema.
+          content:
+            application/json:
+              examples:
+                400_validation_error:
+                  summary: 400 Validation Error
+                  description: Payload/parameter tidak lolos validasi skema.
+                  value:
+                    success: false
+                    message: Validasi gagal pada input yang dikirim.
+                    code: VALIDATION_ERROR
+                    errors:
+                      - field: kind
+                        message: "Invalid option: expected one of allocation.approve|deal.settle|deal.pay|deal.cancel|batch.downgrade|report.closeDay."
+        "401":
+          description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+          content:
+            application/json:
+              examples:
+                401_unauthorized:
+                  summary: 401 Unauthorized
+                  description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+                  value:
+                    *value
+        "403":
+          description: "Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1)."
+          content:
+            application/json:
+              examples:
+                403_forbidden_role:
+                  summary: 403 Forbidden (Role)
+                  description: "Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1)."
+                  value:
+                    success: false
+                    message: "Akses ditolak: endpoint ini khusus pelelang."
+                    code: FORBIDDEN_ROLE
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example:
+              kind: allocation.approve
+              payload:
+                allocation_id: ea6ef30a-dd26-41ef-934d-5f5c6769f296

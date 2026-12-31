@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { getDb, pingDb } from "../src/db/client";
-import { migrate } from "../src/db/migrate";
 import { findDemands, saveDemand } from "../src/db/repo/demands";
 import { seedPartners } from "../src/db/seed";
 import {
@@ -11,27 +10,13 @@ import {
 } from "../src/modules/allocation/service";
 import { listDemandBoard } from "../src/modules/demand/service";
 import { listOffers, respondOffer } from "../src/modules/offers/service";
+import { resetTestDb } from "./helpers/db";
 
 const dbUp = await pingDb();
 
 async function reset() {
-  await migrate();
-  await seedPartners();
-  const db = getDb();
-  for (const table of [
-    "agent_trace",
-    "agent_runs",
-    "inbound_messages",
-    "outbox",
-    "events",
-    "deals",
-    "offers",
-    "allocation_lines",
-    "allocations",
-    "batches",
-  ]) {
-    await db.execute(`DELETE FROM ${table}` as never);
-  }
+  await resetTestDb();
+  // seed ulang demand supaya perubahan demand dari test sebelumnya kembali ke seed.
   await seedPartners();
 }
 

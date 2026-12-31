@@ -42,15 +42,16 @@ export async function insertInboundMessage(
 export async function markInboundHandled(
   exec: Executor,
   id: string,
-  patch: { partnerId: string; offerId: string; action: string },
+  patch: { partnerId: string | null; offerId?: string | null; action: string; kind?: string },
 ): Promise<void> {
   await exec
     .update(inboundMessages)
     .set({
       status: "handled",
       partnerId: patch.partnerId,
-      offerId: patch.offerId,
+      offerId: patch.offerId ?? null,
       action: patch.action,
+      ...(patch.kind ? { kind: patch.kind } : {}),
       error: null,
     })
     .where(eq(inboundMessages.id, id));
@@ -61,16 +62,27 @@ export async function markInboundIgnored(
   exec: Executor,
   id: string,
   reason: string,
+  kind?: string,
 ): Promise<void> {
   await exec
     .update(inboundMessages)
-    .set({ status: "ignored", error: reason })
+    .set({ status: "ignored", error: reason, ...(kind ? { kind } : {}) })
     .where(eq(inboundMessages.id, id));
 }
 
-export async function markInboundFailed(exec: Executor, id: string, error: string): Promise<void> {
+export async function markInboundFailed(
+  exec: Executor,
+  id: string,
+  error: string,
+  kind?: string,
+): Promise<void> {
   await exec
     .update(inboundMessages)
-    .set({ status: "failed", error })
+    .set({ status: "failed", error, ...(kind ? { kind } : {}) })
     .where(eq(inboundMessages.id, id));
+}
+
+/** Isi ulang teks pesan masuk (mis. hasil transkripsi voice note). */
+export async function updateInboundText(exec: Executor, id: string, text: string): Promise<void> {
+  await exec.update(inboundMessages).set({ text }).where(eq(inboundMessages.id, id));
 }

@@ -1,3 +1,6 @@
+import { env, liveEnv, liveEnvNumber } from "../config/env";
+import { UpstreamError } from "../shared/errors";
+
 export interface SttPort {
   transcribe(audio: Blob, filename: string): Promise<string>;
 }
@@ -7,29 +10,21 @@ export interface SttPort {
  * provider chat (mis. opencode-go) belum tentu menyediakan endpoint audio.
  */
 export function sttConfig() {
-  const timeoutRaw = Number(process.env.LLM_TIMEOUT_MS ?? 60_000);
   return {
-    baseUrl: (process.env.STT_BASE_URL?.trim() || "https://api.groq.com/openai/v1").replace(
-      /\/$/,
-      "",
-    ),
-    apiKey: process.env.STT_API_KEY?.trim() || process.env.GROQ_API_KEY?.trim() || "",
-    model: process.env.STT_MODEL?.trim() || "whisper-large-v3-turbo",
-    timeoutMs: Number.isFinite(timeoutRaw) && timeoutRaw > 0 ? timeoutRaw : 60_000,
+    baseUrl: (liveEnv("STT_BASE_URL") ?? env.STT_BASE_URL).replace(/\/$/, ""),
+    apiKey: liveEnv("STT_API_KEY") ?? liveEnv("GROQ_API_KEY") ?? "",
+    model: liveEnv("STT_MODEL") ?? env.STT_MODEL,
+    timeoutMs: liveEnvNumber("LLM_TIMEOUT_MS", env.LLM_TIMEOUT_MS),
   };
 }
-
-export function hasSttKey(): boolean {
-  return sttConfig().apiKey.length > 0;
-}
-
 /** STT Groq Whisper. Tanpa API key error jelas, input ketik tetap fallback. */
 export class GroqStt implements SttPort {
   async transcribe(audio: Blob, filename: string): Promise<string> {
     const cfg = sttConfig();
     if (!cfg.apiKey) {
-      throw new Error(
+      throw new UpstreamError(
         "STT belum aktif: STT_API_KEY / GROQ_API_KEY kosong. Pakai input ketik dulu.",
+        "STT_UPSTREAM_ERROR",
       );
     }
     const form = new FormData();
@@ -42,7 +37,12 @@ export class GroqStt implements SttPort {
       body: form,
       signal: AbortSignal.timeout(cfg.timeoutMs),
     });
-    if (!res.ok) throw new Error(`STT HTTP ${res.status}: ${(await res.text()).slice(0, 200)}`);
+    if (!res.ok) {
+      throw new UpstreamError(
+        `STT HTTP ${res.status}: ${(await res.text()).slice(0, 200)}`,
+        "STT_UPSTREAM_ERROR",
+      );
+    }
     const data = (await res.json()) as { text?: string };
     return data.text ?? "";
   }

@@ -2,6 +2,7 @@ import { AlertTriangle, Bot, CheckCircle2, RotateCcw, Wrench, X, XCircle } from 
 import { useEffect, useMemo, useState } from "react";
 import { formatKg, formatRupiah, shortCode } from "../../lib/format";
 import type { DemandBoardRow, OfferRecord, Partner } from "../../types/api";
+import { ConfirmDialog } from "../ui/ConfirmDialog";
 
 interface NegotiationDecisionDialogProps {
   offer: OfferRecord;
@@ -27,14 +28,6 @@ export function NegotiationDecisionDialog({
 }: NegotiationDecisionDialogProps) {
   const [ackFloor, setAckFloor] = useState(false);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
-
   const negoKg = offer.negotiated_kg ?? offer.kg;
   const negoPrice = offer.negotiated_price_per_kg ?? offer.price_per_kg;
   const diffPrice = negoPrice - offer.price_per_kg;
@@ -44,150 +37,97 @@ export function NegotiationDecisionDialog({
     decision === "accept" && tengkulakPrice !== null && negoPrice < tengkulakPrice;
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-ocean-900/75 p-4 backdrop-blur-xs"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Konfirmasi Keputusan Eskalasi Nego"
-    >
-      <button
-        type="button"
-        aria-label="Tutup dialog"
-        className="fixed inset-0 cursor-default"
-        onClick={onClose}
-      />
-      <div
-        className={`relative z-10 w-full max-w-lg overflow-hidden rounded-3xl border bg-white p-6 shadow-2xl ${
-          decision === "accept" ? "border-emerald-200" : "border-rose-200"
-        }`}
-      >
-        <div className="flex items-start justify-between gap-3">
-          <span
-            className={`flex h-10 w-10 items-center justify-center rounded-2xl ${
-              decision === "accept"
-                ? "bg-emerald-100 text-emerald-700"
-                : "bg-rose-100 text-rose-700"
-            }`}
-          >
-            {decision === "accept" ? (
-              <CheckCircle2 className="h-5 w-5" />
-            ) : (
-              <XCircle className="h-5 w-5" />
-            )}
-          </span>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Tutup"
-            className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-          >
-            <X className="h-5 w-5" />
-          </button>
-        </div>
-
-        <h2 className="mt-4 font-display text-lg font-bold text-ocean-900">
-          {decision === "accept" ? "Setujui Usulan Negosiasi?" : "Tolak Usulan Negosiasi?"}
-        </h2>
-        <p className="mt-1 text-sm text-slate-600">
-          Penawaran <strong className="font-mono text-slate-900">{shortCode(offer.id)}</strong>{" "}
-          untuk <strong className="text-slate-900">{partner?.name ?? offer.partner_id}</strong> (
-          <span className="capitalize">{offer.species ?? shortCode(offer.batch_id)}</span>
-          {offer.grade ? ` · Grade ${offer.grade}` : ""}).
-        </p>
-
-        <div className="mt-4 grid grid-cols-2 gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-3.5 text-xs tabular-nums">
-          <div>
-            <p className="font-semibold uppercase tracking-wide text-slate-500">Tawaran Awal</p>
-            <p className="mt-1 text-sm font-bold text-slate-900">
-              {formatRupiah(offer.price_per_kg)}
-            </p>
-            <p className="text-slate-600">
-              {formatKg(offer.kg)} · {formatRupiah(Math.round(offer.kg * offer.price_per_kg))}
-            </p>
-          </div>
-          <div className="border-l border-slate-200 pl-3">
-            <p className="font-semibold uppercase tracking-wide text-amber-700">Usul Nego Mitra</p>
-            <p className="mt-1 text-sm font-bold text-ocean-900">{formatRupiah(negoPrice)}</p>
-            <p className="text-slate-600">
-              {formatKg(negoKg)} · {formatRupiah(Math.round(negoKg * negoPrice))}
-            </p>
-          </div>
-          <div className="col-span-2 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-2 text-[11px]">
-            <span
-              className={
-                diffPrice >= 0 ? "font-semibold text-emerald-700" : "font-semibold text-rose-700"
-              }
-            >
-              Selisih harga: {formatDelta(diffPrice)}/kg
-              {diffKg !== 0 ? ` · Selisih berat: ${diffKg > 0 ? "+" : ""}${diffKg} kg` : ""}
-            </span>
-            {tengkulakPrice !== null && (
-              <span className="text-slate-500">Tengkulak: {formatRupiah(tengkulakPrice)}</span>
-            )}
-          </div>
-        </div>
-
-        {decision === "accept" ? (
-          <p className="mt-3 text-xs text-slate-600">
-            Menyetujui nego akan langsung mengunci transaksi di harga nego dan menerbitkan{" "}
-            <strong>tiket ambil (AVS-XXXX)</strong> di Transaksi &amp; Piutang.
-          </p>
+    <ConfirmDialog
+      ariaLabel="Konfirmasi Keputusan Eskalasi Nego"
+      tone={decision === "accept" ? "emerald" : "rose"}
+      size="lg"
+      icon={
+        decision === "accept" ? (
+          <CheckCircle2 className="h-5 w-5" />
         ) : (
-          <p className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
-            Status penawaran menjadi <strong>Ditolak</strong> dan kapasitas mitra dilepas. Setelah
-            itu Anda dapat langsung klik <strong>Alihkan</strong> untuk mengirim stok ke mitra
-            pengganti (otomatis atau manual).
+          <XCircle className="h-5 w-5" />
+        )
+      }
+      title={decision === "accept" ? "Setujui Usulan Negosiasi?" : "Tolak Usulan Negosiasi?"}
+      busy={busy}
+      busyLabel="Memproses..."
+      confirmLabel={decision === "accept" ? "Ya, Setujui & Kunci Deal" : "Ya, Tolak Nego"}
+      confirmDisabled={isBelowFloor && !ackFloor}
+      onClose={onClose}
+      onConfirm={onConfirm}
+    >
+      <p className="mt-1 text-sm text-slate-600">
+        Penawaran <strong className="font-mono text-slate-900">{shortCode(offer.id)}</strong> untuk{" "}
+        <strong className="text-slate-900">{partner?.name ?? offer.partner_id}</strong> (
+        <span className="capitalize">{offer.species ?? shortCode(offer.batch_id)}</span>
+        {offer.grade ? ` · Grade ${offer.grade}` : ""}).
+      </p>
+
+      <div className="mt-4 grid grid-cols-2 gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-3.5 text-xs tabular-nums">
+        <div>
+          <p className="font-semibold uppercase tracking-wide text-slate-500">Tawaran Awal</p>
+          <p className="mt-1 text-sm font-bold text-slate-900">
+            {formatRupiah(offer.price_per_kg)}
           </p>
-        )}
-
-        {isBelowFloor && (
-          <div className="mt-3 rounded-2xl border border-rose-200 bg-rose-50 p-3.5 text-xs text-rose-900">
-            <p className="flex items-center gap-1.5 font-semibold text-rose-800">
-              <AlertTriangle className="h-4 w-4 shrink-0" />
-              Harga nego di bawah patokan tengkulak ({formatRupiah(tengkulakPrice!)})
-            </p>
-            <label className="mt-2 flex cursor-pointer items-start gap-2 font-medium">
-              <input
-                type="checkbox"
-                checked={ackFloor}
-                onChange={(e) => setAckFloor(e.target.checked)}
-                className="mt-0.5 h-3.5 w-3.5 accent-rose-600"
-              />
-              <span>
-                Saya tetap menyetujui transaksi di bawah harga tengkulak untuk kondisi stok saat
-                ini.
-              </span>
-            </label>
-          </div>
-        )}
-
-        <div className="mt-5 flex justify-end gap-2">
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+          <p className="text-slate-600">
+            {formatKg(offer.kg)} · {formatRupiah(Math.round(offer.kg * offer.price_per_kg))}
+          </p>
+        </div>
+        <div className="border-l border-slate-200 pl-3">
+          <p className="font-semibold uppercase tracking-wide text-amber-700">Usul Nego Mitra</p>
+          <p className="mt-1 text-sm font-bold text-ocean-900">{formatRupiah(negoPrice)}</p>
+          <p className="text-slate-600">
+            {formatKg(negoKg)} · {formatRupiah(Math.round(negoKg * negoPrice))}
+          </p>
+        </div>
+        <div className="col-span-2 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-2 text-[11px]">
+          <span
+            className={
+              diffPrice >= 0 ? "font-semibold text-emerald-700" : "font-semibold text-rose-700"
+            }
           >
-            Batal
-          </button>
-          <button
-            type="button"
-            disabled={busy || (isBelowFloor && !ackFloor)}
-            onClick={onConfirm}
-            className={`rounded-xl px-4 py-2 text-sm font-semibold text-white transition disabled:cursor-not-allowed disabled:opacity-50 ${
-              decision === "accept"
-                ? "bg-emerald-600 hover:bg-emerald-700"
-                : "bg-rose-600 hover:bg-rose-700"
-            }`}
-          >
-            {busy
-              ? "Memproses..."
-              : decision === "accept"
-                ? "Ya, Setujui & Kunci Deal"
-                : "Ya, Tolak Nego"}
-          </button>
+            Selisih harga: {formatDelta(diffPrice)}/kg
+            {diffKg !== 0 ? ` · Selisih berat: ${diffKg > 0 ? "+" : ""}${diffKg} kg` : ""}
+          </span>
+          {tengkulakPrice !== null && (
+            <span className="text-slate-500">Tengkulak: {formatRupiah(tengkulakPrice)}</span>
+          )}
         </div>
       </div>
-    </div>
+
+      {decision === "accept" ? (
+        <p className="mt-3 text-xs text-slate-600">
+          Menyetujui nego akan langsung mengunci transaksi di harga nego dan menerbitkan{" "}
+          <strong>tiket ambil (AVS-XXXX)</strong> di Transaksi &amp; Piutang.
+        </p>
+      ) : (
+        <p className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+          Status penawaran menjadi <strong>Ditolak</strong> dan kapasitas mitra dilepas. Setelah itu
+          Anda dapat langsung klik <strong>Alihkan</strong> untuk mengirim stok ke mitra pengganti
+          (otomatis atau manual).
+        </p>
+      )}
+
+      {isBelowFloor && (
+        <div className="mt-3 rounded-2xl border border-rose-200 bg-rose-50 p-3.5 text-xs text-rose-900">
+          <p className="flex items-center gap-1.5 font-semibold text-rose-800">
+            <AlertTriangle className="h-4 w-4 shrink-0" />
+            Harga nego di bawah patokan tengkulak ({formatRupiah(tengkulakPrice!)})
+          </p>
+          <label className="mt-2 flex cursor-pointer items-start gap-2 font-medium">
+            <input
+              type="checkbox"
+              checked={ackFloor}
+              onChange={(e) => setAckFloor(e.target.checked)}
+              className="mt-0.5 h-3.5 w-3.5 accent-rose-600"
+            />
+            <span>
+              Saya tetap menyetujui transaksi di bawah harga tengkulak untuk kondisi stok saat ini.
+            </span>
+          </label>
+        </div>
+      )}
+    </ConfirmDialog>
   );
 }
 

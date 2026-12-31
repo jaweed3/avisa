@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { ConflictError } from "../../shared/errors";
 import { callBackend } from "../backend-client";
-import { defineTool, type AnyTool, type ToolContext } from "../registry";
+import { defineTool, type AnyTool } from "../registry";
+import { toolRequestOptions } from "./request-context";
 import { obj } from "./schema";
 
 interface OfferItem {
@@ -53,23 +54,23 @@ function formatOffers(items: OfferItem[]): string {
     .join("; ");
 }
 
-const cookie = (ctx: ToolContext) => ({
-  ...(ctx.sessionCookie ? { cookie: ctx.sessionCookie } : {}),
-  runId: ctx.runId,
-});
 const optionalPositive = z.number().positive().max(1_000_000_000).optional();
 
 export const offersTools: AnyTool[] = [
   defineTool({
     name: "offers.list",
-    description: "Daftar penawaran beserta id, mitra, kilo, harga, dan statusnya.",
+    description:
+      "Daftar penawaran beserta id, mitra, kilo, harga, dan statusnya. Mitra hanya melihat penawarannya sendiri.",
     input: z.object({}).strict(),
     parameters: obj({}, []),
-    permission: "pelelang",
+    permission: "shared",
     authority: "agent",
     sideEffect: "read",
     handler: async (_input, ctx) => {
-      const data = await callBackend<{ items: OfferItem[] }>("/api/offers", cookie(ctx));
+      const data = await callBackend<{ items: OfferItem[] }>(
+        "/api/offers",
+        toolRequestOptions(ctx),
+      );
       if (data.items.length === 0) return "Belum ada penawaran.";
       return formatOffers(data.items);
     },
@@ -89,7 +90,7 @@ export const offersTools: AnyTool[] = [
       }
       const data = await callBackend<{ items: OfferItem[] }>(
         `/api/allocations/${encodeURIComponent(input.allocationId)}/offers/send`,
-        { method: "POST", ...cookie(ctx) },
+        { method: "POST", ...toolRequestOptions(ctx) },
       );
       const offers = data.items
         .map(
@@ -137,7 +138,7 @@ export const offersTools: AnyTool[] = [
             ...(input.kg !== undefined ? { kg: input.kg } : {}),
             ...(input.note !== undefined ? { note: input.note } : {}),
           },
-          ...cookie(ctx),
+          ...toolRequestOptions(ctx),
         },
       );
       return `Offer ${data.offer.id}: ${data.next}`;
@@ -155,7 +156,7 @@ export const offersTools: AnyTool[] = [
     handler: async (_input, ctx) => {
       const data = await callBackend<{
         items: Array<{ expired_offer_id: string; redistributed: RedistributedOffer | null }>;
-      }>("/api/offers/expire", { method: "POST", ...cookie(ctx) });
+      }>("/api/offers/expire", { method: "POST", ...toolRequestOptions(ctx) });
       const expired =
         data.items.length === 0
           ? "Tidak ada penawaran kedaluwarsa baru (mungkin scheduler sudah memprosesnya)."
@@ -170,7 +171,10 @@ export const offersTools: AnyTool[] = [
               .join("; ");
       // Selalu sertakan offer aktif sesudah expire: kalau scheduler yang
       // expire duluan, agent tetap langsung melihat offer alihannya.
-      const active = await callBackend<{ items: OfferItem[] }>("/api/offers", cookie(ctx));
+      const active = await callBackend<{ items: OfferItem[] }>(
+        "/api/offers",
+        toolRequestOptions(ctx),
+      );
       const sent = active.items.filter((offer) => offer.status === "sent");
       if (sent.length === 0) return `${expired} Tidak ada penawaran aktif.`;
       const dead = active.items.filter(
@@ -195,7 +199,7 @@ export const offersTools: AnyTool[] = [
     handler: async (input, ctx) => {
       const data = await callBackend<{ redistributed: RedistributedOffer | null }>(
         `/api/offers/${encodeURIComponent(input.offerId)}/redistribute`,
-        { method: "POST", ...cookie(ctx) },
+        { method: "POST", ...toolRequestOptions(ctx) },
       );
       const next = data.redistributed;
       return next

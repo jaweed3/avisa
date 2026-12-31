@@ -123,7 +123,25 @@ WA_MODE=baileys bun run dev                # server + worker WhatsApp + schedule
   ai-service (`POST /reply/parse`, fallback deterministik kalau LLM mati). Format yang disarankan:
   `YA / TOLAK / NEGO <harga>`, tambahkan `#kode` kalau ada lebih dari satu penawaran aktif.
 - Script bantu: `bun scripts/wa-send-test.ts partner-pasar-segar "teks"`,
-  `bun scripts/wa-listen.ts 120 --no-llm`, `bun scripts/wa-simulate-inbound.ts 6285143396221 "ya saya ambil #a3f9c1"`.
+  `bun scripts/wa-listen.ts 120 --no-llm`,
+  `bun run wa:sim --from 6285143396221 --text "ya saya ambil #a3f9c1"`.
+- Pesan masuk diproses `handleWhatsAppMessage` (`src/modules/wa/inbound.ts`): nomor mitra
+  (`partners.phone`) atau pelelang (`WA_PELELANG_PHONE`) dikenali lewat `wa_accounts`/direktori;
+  balasan penawaran (`YA/TOLAK/NEGO/#kode`) tetap deterministik tanpa LLM; pesan bebas lainnya
+  diteruskan ke agent atas nama aktor nomor itu (token aktor `x-actor-token`, TTL 5 menit,
+  scoping mitra tetap di backend) dengan riwayat 8 giliran terakhir sebagai konteks.
+  Contoh: `laporan hari ini` (pelelang), `cek piutang saya` (mitra), `bantuan` (tanpa LLM).
+  Nomor belum terverifikasi → `wa_accounts.status='pending'` (OTP menyusul lewat adapter).
+- Voice note WhatsApp: diunduh worker Baileys lalu ditranskripsi ai-service (`POST /intake/audio`,
+  Groq Whisper) dan diteruskan ke alur yang sama seperti pesan ketik (mitra: bisa berisi balasan
+  penawaran; pelelang: intake/agent). Uji tanpa nomor asli:
+  `bun run wa:sim --from 6281299998888 --audio /path/pesan.m4a`. Foto/gambar belum didukung.
+- Aksi yang hanya boleh diputuskan manusia (approve alokasi, settle, catat pelunasan, batal deal,
+  turun grade, tutup hari): agent memanggil `action.request` untuk menyiapkan konfirmasi
+  (`wa_pending_actions`, berlaku 10 menit), lalu Bapak/Ibu cukup membalas **YA** atau **BATAL**
+  di chat (tanpa kode). Kalau ada lebih dari satu yang menunggu, sebut nomornya atau kata kuncinya,
+  mis. `ya yang alokasi`. Balasan YA menjalankan aksi itu sebagai keputusan manusia dan tercatat
+  di `events`.
 
 ## Kebutuhan mitra dan harga pengepul
 
@@ -151,16 +169,16 @@ yang sama.
 
 ## Konfigurasi penting
 
-| Env | Default | Fungsi |
-|---|---|---|
-| `AGENT_ENABLED` | `1` | Kill switch agent; `0` → `/api/agent/run` 503 `AGENT_DISABLED` |
-| `AGENT_DAILY_MAX_RUNS` | `200` | Kuota harian run agent per user |
-| `AGENT_TRACE_RETENTION_DAYS` | `30` | Retensi `agent_trace`, dibersihkan scheduler (`0` = tidak dibersihkan) |
-| `ALLOCATION_AUTO_APPROVE_MINUTES` | `0` | Aturan cadangan pelelang diam; default **mati**, isi menit untuk mengaktifkan |
-| `AUTO_DOWNGRADE_ENABLED` | `1` | Deteksi mutu jatuh otomatis: grade A yang kesegarannya habis turun ke B dan dialihkan ke pengolah |
-| `DEAL_HOLD_TIMEOUT_MINUTES` | `120` | Batas waktu reservasi deal terkunci; `0` = tanpa batas waktu |
-| `DEAL_OVERDUE_DAYS` | `1` | Umur piutang (hari) sebelum deal dianggap menunggak di daftar deal & laporan |
-| `NODE_ENV=production` | — | Menolak start bila secret default/demo seed/internal key kosong/CORS localhost |
+| Env                               | Default | Fungsi                                                                                            |
+| --------------------------------- | ------- | ------------------------------------------------------------------------------------------------- |
+| `AGENT_ENABLED`                   | `1`     | Kill switch agent; `0` → `/api/agent/run` 503 `AGENT_DISABLED`                                    |
+| `AGENT_DAILY_MAX_RUNS`            | `200`   | Kuota harian run agent per user                                                                   |
+| `AGENT_TRACE_RETENTION_DAYS`      | `30`    | Retensi `agent_trace`, dibersihkan scheduler (`0` = tidak dibersihkan)                            |
+| `ALLOCATION_AUTO_APPROVE_MINUTES` | `0`     | Aturan cadangan pelelang diam; default **mati**, isi menit untuk mengaktifkan                     |
+| `AUTO_DOWNGRADE_ENABLED`          | `1`     | Deteksi mutu jatuh otomatis: grade A yang kesegarannya habis turun ke B dan dialihkan ke pengolah |
+| `DEAL_HOLD_TIMEOUT_MINUTES`       | `120`   | Batas waktu reservasi deal terkunci; `0` = tanpa batas waktu                                      |
+| `DEAL_OVERDUE_DAYS`               | `1`     | Umur piutang (hari) sebelum deal dianggap menunggak di daftar deal & laporan                      |
+| `NODE_ENV=production`             | —       | Menolak start bila secret default/demo seed/internal key kosong/CORS localhost                    |
 
 Di `ai-service`: `AGENT_MAX_TOOL_CALLS` (24), `AGENT_MAX_TOKENS_PER_RUN` (50000), `AI_SERVICE_KEY`
 (wajib ≥ 32 karakter saat produksi; perbandingan `timingSafeEqual`), `HOST` (default `127.0.0.1`).

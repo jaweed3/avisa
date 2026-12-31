@@ -117,3 +117,15 @@ export function assertSafeRuntimeConfig(loaded: AppEnv = env): string[] {
   }
   return problems;
 }
+
+/** Nilai env dibaca saat pemanggilan (test boleh mengubah process.env di tengah jalan). */
+export function liveEnv(name: string): string | undefined {
+  const raw = process.env[name]?.trim();
+  return raw ? raw : undefined;
+}
+
+/** Angka env dengan fallback; nilai non-numerik kembali ke fallback. */
+export function liveEnvNumber(name: string, fallback: number): number {
+  const value = Number(liveEnv(name) ?? fallback);
+  return Number.isFinite(value) ? value : fallback;
+}

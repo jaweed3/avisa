@@ -33,7 +33,10 @@ export async function assertAllowed(
   ) {
     const allocation = await callBackend<AllocationSummary>(
       `/api/allocations/${encodeURIComponent(input.allocationId)}`,
-      ctx.sessionCookie ? { cookie: ctx.sessionCookie } : {},
+      {
+        ...(ctx.sessionCookie ? { cookie: ctx.sessionCookie } : {}),
+        ...(ctx.actorToken ? { actorToken: ctx.actorToken } : {}),
+      },
     );
     if (allocation.status !== "approved") {
       throw new ConflictError(

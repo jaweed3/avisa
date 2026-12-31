@@ -23,14 +23,6 @@ export async function logEvent(
 }
 
 /** Jumlah event satu tipe sejak waktu tertentu (mis. auto-approve hari ini). */
-export async function countEventsSince(exec: Executor, type: string, since: Date): Promise<number> {
-  const [row] = await exec
-    .select({ total: count() })
-    .from(events)
-    .where(and(eq(events.type, type), gte(events.createdAt, since)));
-  return Number(row?.total ?? 0);
-}
-
 /** Jumlah event satu tipe di dalam satu rentang waktu (mis. satu hari operasional). */
 export async function countEventsBetween(
   exec: Executor,

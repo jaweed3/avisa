@@ -3,7 +3,8 @@ import { parseIntake } from "../../intake/service";
 import { ValidationError } from "../../shared/errors";
 import { batchInputSchema } from "../../shared/schemas";
 import { callBackend } from "../backend-client";
-import { defineTool, type AnyTool, type ToolContext } from "../registry";
+import { defineTool, type AnyTool } from "../registry";
+import { toolRequestOptions } from "./request-context";
 import { obj } from "./schema";
 
 interface ConfirmBatchesResponse {
@@ -17,11 +18,6 @@ interface ConfirmBatchesResponse {
     ask_price_per_kg: number | null;
   }>;
 }
-
-const cookie = (ctx: ToolContext) => ({
-  ...(ctx.sessionCookie ? { cookie: ctx.sessionCookie } : {}),
-  runId: ctx.runId,
-});
 
 export const intakeTools: AnyTool[] = [
   defineTool({
@@ -105,7 +101,7 @@ export const intakeTools: AnyTool[] = [
             ...(batch.bound_reason !== undefined ? { bound_reason: batch.bound_reason } : {}),
           })),
         },
-        ...cookie(ctx),
+        ...toolRequestOptions(ctx),
       });
       return `Batch tersimpan: ${data.batches.map((b) => `${b.species} ${b.kg}kg id=${b.id}`).join(", ")}.`;
     },

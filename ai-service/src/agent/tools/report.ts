@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { callBackend } from "../backend-client";
-import { defineTool, type AnyTool, type ToolContext } from "../registry";
+import { defineTool, type AnyTool } from "../registry";
+import { toolRequestOptions } from "./request-context";
 import { obj } from "./schema";
 
 interface DailyReportResponse {
@@ -25,11 +26,6 @@ interface DailyReportResponse {
   }>;
 }
 
-const cookie = (ctx: ToolContext) => ({
-  ...(ctx.sessionCookie ? { cookie: ctx.sessionCookie } : {}),
-  runId: ctx.runId,
-});
-
 export const reportTools: AnyTool[] = [
   defineTool({
     name: "report.daily",
@@ -39,7 +35,10 @@ export const reportTools: AnyTool[] = [
     permission: "pelelang",
     sideEffect: "read",
     handler: async (_input, ctx) => {
-      const r = await callBackend<DailyReportResponse>("/api/reports/daily", cookie(ctx));
+      const r = await callBackend<DailyReportResponse>(
+        "/api/reports/daily",
+        toolRequestOptions(ctx),
+      );
       const failed = r.failed_batches.length
         ? ` Batch gagal: ${r.failed_batches
             .map(

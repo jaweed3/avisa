@@ -4,6 +4,7 @@ export const AGENT_TOOL_NAMES = [
   "intake.confirm",
   "supply.list",
   "demand.list",
+  "demand.upsert",
   "allocation.plan",
   "allocation.list",
   "offers.list",
@@ -12,6 +13,7 @@ export const AGENT_TOOL_NAMES = [
   "offers.expire",
   "offers.redistribute",
   "deals.list",
+  "action.request",
   "report.daily",
 ] as const;
 
@@ -24,6 +26,3 @@ export const HUMAN_ONLY_TOOLS = [
   "deals.pay",
   "report.closeDay",
 ] as const;
-
-export const ALL_TOOL_NAMES = [...AGENT_TOOL_NAMES, ...HUMAN_ONLY_TOOLS] as const;
-export type AgentToolName = (typeof AGENT_TOOL_NAMES)[number];

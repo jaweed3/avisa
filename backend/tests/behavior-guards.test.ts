@@ -1,9 +1,7 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { closeDb, getDb, pingDb } from "../src/db/client";
-import { migrate } from "../src/db/migrate";
 import { insertTrace } from "../src/db/repo/agent";
 import { allocations, outbox, offers } from "../src/db/schema";
-import { seedPartners } from "../src/db/seed";
 import { listTrace } from "../src/modules/agent-log/service";
 import { offerOutcomeMessage } from "../src/modules/offers/outcome";
 import {
@@ -21,26 +19,12 @@ import {
   NotFoundError,
   ValidationError,
 } from "../src/shared/errors";
+import { resetTestDb } from "./helpers/db";
 
 const dbUp = await pingDb();
 
 async function reset() {
-  await migrate();
-  await seedPartners();
-  const db = getDb();
-  for (const table of [
-    "agent_trace",
-    "agent_runs",
-    "outbox",
-    "events",
-    "deals",
-    "offers",
-    "allocation_lines",
-    "allocations",
-    "batches",
-  ]) {
-    await db.execute(`DELETE FROM ${table}` as never);
-  }
+  await resetTestDb();
 }
 
 /** Satu batch 120 kg, rencana draft, siap di-approve. */

@@ -2,11 +2,11 @@
 
 Keputusan terkunci: **tiga komponen, satu bahasa (TypeScript), satu repo, satu database MySQL.**
 
-| Komponen | Port | Tugas | Tidak boleh |
-|---|---|---|---|
-| `backend/` | 3000 | domain deterministik, state machine, transaksi InnoDB, auth Better Auth, worker WhatsApp, scheduler | memanggil LLM langsung; menyimpan prompt |
+| Komponen      | Port | Tugas                                                                                                                 | Tidak boleh                                                                             |
+| ------------- | ---- | --------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `backend/`    | 3000 | domain deterministik, state machine, transaksi InnoDB, auth Better Auth, worker WhatsApp, scheduler                   | memanggil LLM langsung; menyimpan prompt                                                |
 | `ai-service/` | 3001 | LLM, STT, parser intake & balasan mitra, orkestrasi agent (loop + 12 tool agent; 4 tool human-only hanya dokumentasi) | menyentuh MySQL/Drizzle; punya aturan harga/stok sendiri; menjalankan keputusan manusia |
-| `frontend/` | 5173 | React SPA: login, dashboard, board pelelang, halaman mitra | memanggil `ai-service` langsung |
+| `frontend/`   | 5173 | React SPA: login, dashboard, board pelelang, halaman mitra                                                            | memanggil `ai-service` langsung                                                         |
 
 `api-spec/` adalah SSOT kontrak HTTP v1 (envelope `{success, message, data}` / `{success:false, message, code}`, `snake_case`) untuk ketiga komponen.
 
@@ -125,10 +125,33 @@ Larangan: `offers → allocation/service` (siklus), `infra → modules` (balik a
   pengiriman ulang idempoten. `WA_MODE=simulated` berhenti di tabel berstatus `simulated`;
   `WA_MODE=baileys` membuat baris `pending` yang diklaim dispatcher (`FOR UPDATE SKIP LOCKED`),
   dikirim, lalu jadi `sent`/`failed` (maks 3 percobaan).
-- Pesan masuk mitra lewat WhatsApp masuk `inbound_messages` (unik per `wa_message_id`), dipetakan
-  ke mitra lewat `partners.phone`, dicocokkan ke offer aktif (kode pendek `#xxxxxx`), lalu
-  diproses `respondOffer` **tanpa** `approvedByPelelang`; parsing balasan lewat ai-service
-  (`/reply/parse`), fallback deterministik kalau ai-service mati.
+- Pesan masuk WhatsApp lewat `modules/wa/inbound.ts` (`handleWhatsAppMessage`): gerbang
+  `wa_message_id` unik + rate limit per nomor -> aktor dikenali lewat `wa_accounts` atau direktori
+  resmi (`partners.phone` untuk mitra, `WA_PELELANG_PHONE` untuk pelelang) -> command cepat
+  (`bantuan`) -> **jalur penawaran deterministik** mitra (kode `#xxxxxx` -> `respondOffer` tanpa
+  `approvedByPelelang`, parsing `/reply/parse` + fallback) -> sisanya **agent** (`runAgentForActor`).
+  Nomor belum terverifikasi ditandai `wa_accounts.status='pending'` (port `PhoneVerificationPort`;
+  default direktori, OTP menyusul tanpa mengubah router).
+- Agent dari WhatsApp memakai **token aktor** jarak pendek (`lib/actor-token.ts`, HMAC
+  `BETTER_AUTH_SECRET`, TTL 5 menit, header `x-actor-token`): backend menandatangani identitas
+  `{role, userId, partnerId, channel}` saat memanggil ai-service, ai-service meneruskannya apa
+  adanya ke tiap tool call, dan `requireSession` memverifikasinya. Otorisasi tetap di
+  `requireRole` + scoping `partnerId`, jadi agent mitra hanya melihat datanya sendiri.
+- Riwayat percakapan (`findWaHistory`: pesan masuk nomor + outbox aktor, 8 giliran, 24 jam)
+  dikirim ke ai-service sebagai `history` (DATA, bukan instruksi) supaya balasan pendek seperti
+  "ya lanjut" nyambung. Balasan agent masuk outbox dengan `dedupe_key = wa-agent:<inboundId>`.
+- Voice note (`audioMessage`) diunduh socket Baileys hanya untuk nomor terdaftar (maks 10 MB) -> `modules/wa/inbound.ts`
+  mentranskripsi lewat ai-service (`POST /intake/audio`, Groq Whisper) -> transkrip disimpan di
+  `inbound_messages.text` dan diproses seperti pesan ketik (mitra: balasan penawaran/agent,
+  pelelang: agent). Transkripsi gagal/kosong dibalas jujur. Foto/gambar belum ditangani
+  (non-teks lain dilewati socket Baileys).
+- Aksi manusia (approve alokasi, settle, catat pelunasan, batal deal, turun grade, tutup hari)
+  tidak pernah dijalankan agent. Agent memanggil tool `action.request` -> `POST /api/agent/confirmations`
+  -> baris `wa_pending_actions` (TTL 10 menit). Router WA memeriksa balasan konfirmasi lebih dulu:
+  `YA`/`lanjut`/`setuju` menjalankan aksi itu sebagai keputusan manusia (`modules/wa/pending.ts`,
+  audit `events` dengan aktor pelelang), `BATAL` membatalkan; kalau ada lebih dari satu permintaan
+  menunggu, pengguna ditanya balik (sebut nomor atau kata kunci seperti "ya yang alokasi");
+  permintaan kedaluwarsa ditolak dengan penjelasan.
 - Nego di luar batas menyimpan `offers.negotiated_price_per_kg` dan `offers.negotiated_kg`;
   approval pelelang mengunci deal di harga dan kilo nego itu, bukan harga penawaran awal.
 - Error domain dari `shared/errors.ts` dipetakan sekali di `onError` route: `NotFoundError` 404,
@@ -172,31 +195,31 @@ Lihat [GUARDRAILS.md](GUARDRAILS.md).
 
 ### 12 tool agent (`ai-service/src/agent/tools/`)
 
-| Tool | Endpoint backend |
-|---|---|
-| `intake.parse` | lokal di ai-service (LLM + fallback) |
-| `intake.confirm` | `POST /api/batches` |
-| `supply.list` | `GET /api/supply` |
-| `demand.list` | `GET /api/demands` |
-| `allocation.plan` | `POST /api/allocations/plan` |
-| `allocation.approve` | `POST /api/allocations/{id}/approve` |
-| `offers.list` | `GET /api/offers` |
-| `offers.send` | `POST /api/allocations/{id}/offers/send` |
-| `offers.respond` | `POST /api/offers/{id}/respond` |
-| `offers.expire` | `POST /api/offers/expire` |
-| `offers.redistribute` | `POST /api/offers/{id}/redistribute` |
-| `deals.list` | `GET /api/deals` |
-| `report.daily` | `GET /api/reports/daily` |
+| Tool                  | Endpoint backend                         |
+| --------------------- | ---------------------------------------- |
+| `intake.parse`        | lokal di ai-service (LLM + fallback)     |
+| `intake.confirm`      | `POST /api/batches`                      |
+| `supply.list`         | `GET /api/supply`                        |
+| `demand.list`         | `GET /api/demands`                       |
+| `allocation.plan`     | `POST /api/allocations/plan`             |
+| `allocation.approve`  | `POST /api/allocations/{id}/approve`     |
+| `offers.list`         | `GET /api/offers`                        |
+| `offers.send`         | `POST /api/allocations/{id}/offers/send` |
+| `offers.respond`      | `POST /api/offers/{id}/respond`          |
+| `offers.expire`       | `POST /api/offers/expire`                |
+| `offers.redistribute` | `POST /api/offers/{id}/redistribute`     |
+| `deals.list`          | `GET /api/deals`                         |
+| `report.daily`        | `GET /api/reports/daily`                 |
 
 ### 4 tool human-only (tidak dikirim ke LLM)
 
-| Tool | Endpoint |
-|---|---|
-| `allocation.approve` | `POST /api/allocations/{id}/approve` |
-| `batch.downgrade` | `POST /api/batches/{id}/downgrade` |
-| `deals.settle` | `POST /api/deals/{id}/settle` |
-| `deals.cancel` | `POST /api/deals/{id}/cancel` |
-| (nego eskalasi) | `POST /api/offers/{id}/approve-negotiation` `{decision, confirm:true}` |
+| Tool                 | Endpoint                                                               |
+| -------------------- | ---------------------------------------------------------------------- |
+| `allocation.approve` | `POST /api/allocations/{id}/approve`                                   |
+| `batch.downgrade`    | `POST /api/batches/{id}/downgrade`                                     |
+| `deals.settle`       | `POST /api/deals/{id}/settle`                                          |
+| `deals.cancel`       | `POST /api/deals/{id}/cancel`                                          |
+| (nego eskalasi)      | `POST /api/offers/{id}/approve-negotiation` `{decision, confirm:true}` |
 
 ## Aturan adapt (`AGENT.md`) yang dipegang domain
 

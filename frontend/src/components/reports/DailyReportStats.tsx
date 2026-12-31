@@ -1,5 +1,6 @@
 import { formatKg, formatRupiah } from "../../lib/format";
-import type { DailyReport, ReceivableRow } from "../../types/api";
+import { RECEIVABLE_STATUS_CLASSES, RECEIVABLE_STATUS_LABELS } from "../../lib/status-labels";
+import type { DailyReport } from "../../types/api";
 import { StatCard } from "../ui/StatCard";
 
 interface DailyReportStatsProps {
@@ -10,20 +11,6 @@ function formatSignedRupiah(value: number): string {
   const prefix = value > 0 ? "+" : value < 0 ? "-" : "±";
   return `${prefix}${formatRupiah(Math.abs(value))}`;
 }
-
-const RECEIVABLE_STATUS_LABEL: Record<ReceivableRow["status"], string> = {
-  paid: "Lunas",
-  outstanding: "Belum jatuh tempo",
-  overdue: "Menunggak",
-  cancelled: "Dibatalkan",
-};
-
-const RECEIVABLE_STATUS_CLASS: Record<ReceivableRow["status"], string> = {
-  paid: "bg-emerald-100 text-emerald-800",
-  outstanding: "bg-amber-100 text-amber-800",
-  overdue: "bg-rose-100 text-rose-800",
-  cancelled: "bg-slate-100 text-slate-600",
-};
 
 export function DailyReportStats({ report }: DailyReportStatsProps) {
   const failedBatches = report.failed_batches ?? [];
@@ -197,10 +184,10 @@ export function DailyReportStats({ report }: DailyReportStatsProps) {
                     <td className="px-3 py-2.5">
                       <span
                         className={`whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                          RECEIVABLE_STATUS_CLASS[row.status]
+                          RECEIVABLE_STATUS_CLASSES[row.status]
                         }`}
                       >
-                        {RECEIVABLE_STATUS_LABEL[row.status]}
+                        {RECEIVABLE_STATUS_LABELS[row.status]}
                       </span>
                     </td>
                   </tr>

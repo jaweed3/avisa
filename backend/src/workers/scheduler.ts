@@ -13,6 +13,7 @@ import { expireOffers } from "../modules/offers/service";
 import { flushOutbox } from "../modules/notifications/service";
 import { enqueueNotification } from "../modules/notifications/service";
 import type { TextSender } from "../infra/whatsapp/transport";
+import { liveEnvNumber } from "../config/env";
 
 export interface SchedulerOptions {
   /** Kalau ada, outbox ikut dikirim tiap putaran. Tanpa sender, outbox cuma ditulis. */
@@ -47,14 +48,9 @@ export interface SchedulerTickResult {
   failed: number;
 }
 
-function envNumber(name: string, fallback: number): number {
-  const value = Number(process.env[name] ?? fallback);
-  return Number.isFinite(value) ? value : fallback;
-}
-
 /** Jendela pengingat sebelum deadline, default 15 menit (WA_REMINDER_MINUTES). */
 export function reminderWindowMs(minutes?: number): number {
-  const resolved = minutes ?? envNumber("WA_REMINDER_MINUTES", 15);
+  const resolved = minutes ?? liveEnvNumber("WA_REMINDER_MINUTES", 15);
   return Math.max(1, resolved) * 60_000;
 }
 
@@ -75,7 +71,7 @@ export async function runSchedulerTick(
     now,
     minutes:
       options.autoApproveMinutes ??
-      envNumber("ALLOCATION_AUTO_APPROVE_MINUTES", AUTO_APPROVE_MINUTES_DEFAULT),
+      liveEnvNumber("ALLOCATION_AUTO_APPROVE_MINUTES", AUTO_APPROVE_MINUTES_DEFAULT),
   });
 
   // Reservasi stok deal juga punya batas waktu: kalau mitra diam setelah accept,
@@ -113,7 +109,8 @@ export async function runSchedulerTick(
     });
   }
 
-  const retentionDays = options.traceRetentionDays ?? envNumber("AGENT_TRACE_RETENTION_DAYS", 30);
+  const retentionDays =
+    options.traceRetentionDays ?? liveEnvNumber("AGENT_TRACE_RETENTION_DAYS", 30);
   const tracePurged =
     retentionDays > 0
       ? await deleteTraceOlderThan(db, new Date(now.getTime() - retentionDays * 24 * 60 * 60_000))
@@ -138,7 +135,7 @@ export async function runSchedulerTick(
 
 /** Jalankan tick berkala. Default interval 15 detik (SCHEDULER_INTERVAL_MS). */
 export function startScheduler(options: SchedulerOptions = {}): { stop(): void } {
-  const intervalMs = options.intervalMs ?? envNumber("SCHEDULER_INTERVAL_MS", 15_000);
+  const intervalMs = options.intervalMs ?? liveEnvNumber("SCHEDULER_INTERVAL_MS", 15_000);
   let running = false;
   const timer = setInterval(() => {
     if (running) return;

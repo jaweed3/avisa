@@ -31,6 +31,10 @@ export interface AgentRunPayload {
   actor_id: string;
   run_id: string;
   tasks?: Array<{ label: string; tool: string }>;
+  /** Token aktor jarak pendek untuk kanal non-cookie (mis. WhatsApp). */
+  actor_token?: string;
+  /** Riwayat percakapan kanal chat (mis. WA) sebagai konteks multi-turn. */
+  history?: Array<{ role: "user" | "assistant"; content: string }>;
 }
 
 export interface AgentRunTraceRecord {

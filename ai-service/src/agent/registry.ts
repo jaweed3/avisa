@@ -1,5 +1,5 @@
 import type { z } from "zod";
-import type { LlmToolSchema } from "../llm/client";
+import type { LlmToolSchema } from "../llm/types";
 
 export interface ToolContext {
   actorId: string;
@@ -7,9 +7,20 @@ export interface ToolContext {
   runId: string;
   /** Cookie session Better Auth yang diteruskan ke backend saat tool memanggil HTTP. */
   sessionCookie?: string;
+  /**
+   * Token aktor jarak pendek dari backend untuk aksi yang tidak lahir dari sesi
+   * browser (mis. pesan WhatsApp). Diteruskan apa adanya ke header x-actor-token.
+   */
+  actorToken?: string;
 }
 
-export type Permission = "public" | "pelelang" | "pelelang_approved" | "partner_own_offer";
+/**
+ * Aturan akses tool. "shared" = boleh dipanggil kedua peran; backend tetap
+ * membatasi data mitra ke partnerId miliknya (GET /api/offers, /api/deals,
+ * /api/demands sudah di-scope server untuk role mitra).
+ */
+export type Permission =
+  "public" | "pelelang" | "pelelang_approved" | "partner_own_offer" | "shared";
 
 /**
  * Siapa yang boleh memicu tool: `agent` (otonom dalam batas izin) atau

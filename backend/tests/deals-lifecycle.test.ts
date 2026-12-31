@@ -1,10 +1,8 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { sql } from "drizzle-orm";
 import { getDb, pingDb } from "../src/db/client";
-import { migrate } from "../src/db/migrate";
 import { findOutboxByDedupeKey } from "../src/db/repo/outbox";
 import { events, outbox } from "../src/db/schema";
-import { seedPartners } from "../src/db/seed";
 import { PELELANG_ID } from "../src/infra/whatsapp/mode";
 import {
   approveAllocation,
@@ -22,26 +20,12 @@ import {
 import { ValidationError } from "../src/shared/errors";
 import { listOffers, respondOffer } from "../src/modules/offers/service";
 import { runSchedulerTick } from "../src/workers/scheduler";
+import { resetTestDb } from "./helpers/db";
 
 const dbUp = await pingDb();
 
 async function reset() {
-  await migrate();
-  await seedPartners();
-  const db = getDb();
-  for (const table of [
-    "agent_trace",
-    "agent_runs",
-    "outbox",
-    "events",
-    "deals",
-    "offers",
-    "allocation_lines",
-    "allocations",
-    "batches",
-  ]) {
-    await db.execute(`DELETE FROM ${table}` as never);
-  }
+  await resetTestDb();
 }
 
 /** Batch kecil 10 kg grade A: satu baris alokasi, satu penawaran, satu deal. */

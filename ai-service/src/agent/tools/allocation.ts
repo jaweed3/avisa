@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { callBackend } from "../backend-client";
-import { defineTool, type AnyTool, type ToolContext } from "../registry";
+import { defineTool, type AnyTool } from "../registry";
+import { toolRequestOptions } from "./request-context";
 import { obj } from "./schema";
 
 interface AllocationLineItem {
@@ -26,11 +27,6 @@ interface AllocationPlanResponse {
   };
 }
 
-const cookie = (ctx: ToolContext) => ({
-  ...(ctx.sessionCookie ? { cookie: ctx.sessionCookie } : {}),
-  runId: ctx.runId,
-});
-
 function summarizeLines(lines: AllocationLineItem[]): string {
   if (lines.length === 0) return "tanpa baris";
   return lines.map((line) => `${line.partner_name} ${line.kg}kg Rp${line.price_per_kg}`).join(", ");
@@ -47,7 +43,10 @@ export const allocationTools: AnyTool[] = [
     authority: "agent",
     sideEffect: "read",
     handler: async (_input, ctx) => {
-      const data = await callBackend<{ items: AllocationItem[] }>("/api/allocations", cookie(ctx));
+      const data = await callBackend<{ items: AllocationItem[] }>(
+        "/api/allocations",
+        toolRequestOptions(ctx),
+      );
       if (data.items.length === 0) return "Belum ada rencana alokasi.";
       return data.items
         .map(
@@ -70,7 +69,7 @@ export const allocationTools: AnyTool[] = [
       const data = await callBackend<AllocationPlanResponse>("/api/allocations/plan", {
         method: "POST",
         body: { batch_ids: input.batchIds },
-        ...cookie(ctx),
+        ...toolRequestOptions(ctx),
       });
       const items = data.allocation.items
         .map((item) => `${item.partner_name} ${item.kg}kg Rp${item.price_per_kg}`)

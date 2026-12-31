@@ -87,4 +87,3 @@ export const verification = mysqlTable(
 );
 
 export type AuthUser = typeof user.$inferSelect;
-export type NewAuthUser = typeof user.$inferInsert;

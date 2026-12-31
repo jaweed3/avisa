@@ -5,7 +5,8 @@ import { assertAllowed } from "../src/agent/policy";
 import { defineTool, type AnyTool } from "../src/agent/registry";
 import { trace } from "../src/agent/trace";
 import { env } from "../src/config/env";
-import { FakeLlmClient, hasLlmKey, llmConfig, OpenAiCompatibleClient } from "../src/llm/client";
+import { FakeLlmClient, hasLlmKey, OpenAiCompatibleClient } from "../src/llm/client";
+import { llmConfig } from "../src/llm/config";
 import { ConflictError, ForbiddenError } from "../src/shared/errors";
 
 const ctx = (over: Partial<{ role: "pelelang" | "mitra" | "agent"; cookie: string }> = {}) => ({
