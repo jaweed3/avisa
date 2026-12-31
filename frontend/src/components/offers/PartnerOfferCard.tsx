@@ -1,6 +1,8 @@
+import { Anchor, Camera } from "lucide-react";
 import { useState } from "react";
 import { formatCountdown, formatKg, formatRupiah, shortCode } from "../../lib/format";
 import type { OfferRecord } from "../../types/api";
+import { PhotoPreviewModal } from "../ui/PhotoPreviewModal";
 import { StatusBadge } from "../ui/StatusBadge";
 
 interface PartnerOfferCardProps {
@@ -17,7 +19,10 @@ export function PartnerOfferCard({ offer, nowMs, busy, onRespond }: PartnerOffer
   const [showNego, setShowNego] = useState(false);
   const [negoPrice, setNegoPrice] = useState(String(offer.price_per_kg));
   const [negoKg, setNegoKg] = useState(String(offer.kg));
+  const [showPhotos, setShowPhotos] = useState(false);
   const active = offer.status === "sent";
+  const photos = offer.photos ?? [];
+  const firstPhoto = photos[0];
 
   const handleToggleNego = () => {
     setShowNego((prev) => !prev);
@@ -35,18 +40,68 @@ export function PartnerOfferCard({ offer, nowMs, busy, onRespond }: PartnerOffer
   };
 
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-4">
+    <div className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-[0_1px_2px_rgba(4,26,54,0.04)]">
       <div className="flex items-center justify-between gap-2">
-        <span className="font-mono text-xs font-semibold text-slate-600">
-          {shortCode(offer.id)}
-        </span>
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="shrink-0 font-mono text-xs font-semibold text-slate-600">
+            {shortCode(offer.id)}
+          </span>
+          {offer.species && (
+            <span className="truncate text-xs font-semibold capitalize text-ocean-800">
+              {offer.species}
+              {offer.grade ? ` · Grade ${offer.grade}` : ""}
+            </span>
+          )}
+        </div>
         <StatusBadge value={offer.status} />
       </div>
 
-      <p className="mt-2 text-lg font-semibold text-slate-900">
+      {/* Ringkasan visual akad: foto + asal kapal + kondisi fisik */}
+      {(firstPhoto || offer.origin_label || offer.condition_note) && (
+        <div className="mt-3 flex items-start gap-3 rounded-xl border border-slate-100 bg-slate-50/80 p-2.5">
+          {firstPhoto && (
+            <button
+              type="button"
+              onClick={() => setShowPhotos(true)}
+              className="group relative h-14 w-16 shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-slate-100"
+              title="Perbesar foto kondisi ikan"
+            >
+              <img
+                src={firstPhoto}
+                alt={offer.species ? `Foto ${offer.species}` : "Foto tangkapan"}
+                className="h-full w-full object-cover transition group-hover:scale-105"
+              />
+              <span className="absolute bottom-1 right-1 inline-flex items-center gap-0.5 rounded bg-ocean-900/75 px-1 py-0.5 font-mono text-[9px] font-bold text-white">
+                <Camera className="h-2.5 w-2.5" />
+                {photos.length}
+              </span>
+            </button>
+          )}
+          <div className="min-w-0 flex-1 space-y-1 text-xs">
+            {offer.origin_label && (
+              <p className="flex items-center gap-1 truncate font-medium text-slate-700">
+                <Anchor className="h-3 w-3 shrink-0 text-lagoon-teal" />
+                <span className="truncate">{offer.origin_label}</span>
+              </p>
+            )}
+            {offer.condition_note && (
+              <p className="line-clamp-2 text-[11px] leading-snug text-slate-600">
+                {offer.condition_note}
+              </p>
+            )}
+            {offer.ice && (
+              <div className="pt-0.5">
+                <StatusBadge value={offer.ice} label={`Es ${offer.ice}`} />
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      <p className="mt-3 font-display text-lg font-bold tabular-nums text-ocean-900">
         {formatKg(offer.kg)} · {formatRupiah(offer.price_per_kg)}/kg
       </p>
-      <p className="text-xs text-slate-600">
+      <p className="text-xs tabular-nums text-slate-600">
         Estimasi nilai: {formatRupiah(Math.round(offer.kg * offer.price_per_kg))}
       </p>
 
@@ -76,7 +131,7 @@ export function PartnerOfferCard({ offer, nowMs, busy, onRespond }: PartnerOffer
               type="button"
               disabled={busy}
               onClick={() => void onRespond(offer.id, { action: "accept" })}
-              className="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
+              className="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-60"
             >
               Terima
             </button>
@@ -84,7 +139,7 @@ export function PartnerOfferCard({ offer, nowMs, busy, onRespond }: PartnerOffer
               type="button"
               disabled={busy}
               onClick={handleToggleNego}
-              className="rounded-lg border border-ocean-600 bg-ocean-50 px-3 py-2 text-xs font-semibold text-ocean-800"
+              className="rounded-lg border border-ocean-600 bg-ocean-50 px-3 py-2 text-xs font-semibold text-ocean-800 transition hover:bg-ocean-100"
             >
               Nego
             </button>
@@ -92,7 +147,7 @@ export function PartnerOfferCard({ offer, nowMs, busy, onRespond }: PartnerOffer
               type="button"
               disabled={busy}
               onClick={() => void onRespond(offer.id, { action: "reject" })}
-              className="rounded-lg border border-rose-300 bg-white px-3 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-60"
+              className="rounded-lg border border-rose-300 bg-white px-3 py-2 text-xs font-semibold text-rose-700 transition hover:bg-rose-50 disabled:opacity-60"
             >
               Tolak
             </button>
@@ -134,6 +189,20 @@ export function PartnerOfferCard({ offer, nowMs, busy, onRespond }: PartnerOffer
             </div>
           )}
         </div>
+      )}
+
+      {showPhotos && photos.length > 0 && (
+        <PhotoPreviewModal
+          photos={photos}
+          title={
+            offer.species
+              ? `${offer.species}${offer.grade ? ` · Grade ${offer.grade}` : ""}`
+              : `Penawaran ${shortCode(offer.id)}`
+          }
+          subtitle={offer.origin_label ?? undefined}
+          note={offer.condition_note ?? undefined}
+          onClose={() => setShowPhotos(false)}
+        />
       )}
     </div>
   );

@@ -76,6 +76,9 @@ export function IntakePage() {
         grade: item.grade,
         ice: item.ice,
         ...(item.ask_price_per_kg ? { ask_price_per_kg: Number(item.ask_price_per_kg) } : {}),
+        ...(item.photos && item.photos.length > 0 ? { photos: item.photos } : {}),
+        ...(item.origin_label?.trim() ? { origin_label: item.origin_label.trim() } : {}),
+        ...(item.condition_note?.trim() ? { condition_note: item.condition_note.trim() } : {}),
       }));
       await api.post("/api/batches", { batches: cleaned });
       setSuccess(`${cleaned.length} batch berhasil dikonfirmasi dan masuk papan stok.`);

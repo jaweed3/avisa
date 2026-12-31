@@ -77,6 +77,9 @@ function createInitialState(): MockState {
       ice: row.batch.ice as Ice,
       status: row.batch.status as SupplyItem["batch"]["status"],
       ask_price_per_kg: row.batch.ask_price_per_kg,
+      photos: row.batch.photos ?? [],
+      origin_label: row.batch.origin_label ?? null,
+      condition_note: row.batch.condition_note ?? null,
       landed_at: isoFromOffset(row.batch.landed_offset_minutes),
       created_at: isoFromOffset(row.batch.landed_offset_minutes),
     },
@@ -249,6 +252,20 @@ function publicPartner(p: PartnerProfile): Partner {
     base_price: p.base_price,
     yesterday_price: p.yesterday_price,
     tengkulak_price: p.tengkulak_price,
+  };
+}
+
+function enrichOffer(offer: OfferRecord): OfferRecord {
+  const batch = state.supply.find((s) => s.batch.id === offer.batch_id)?.batch;
+  if (!batch) return offer;
+  return {
+    ...offer,
+    species: offer.species ?? batch.species,
+    grade: offer.grade ?? batch.grade,
+    ice: offer.ice ?? batch.ice,
+    photos: offer.photos ?? batch.photos ?? [],
+    origin_label: offer.origin_label ?? batch.origin_label ?? null,
+    condition_note: offer.condition_note ?? batch.condition_note ?? null,
   };
 }
 
@@ -465,6 +482,9 @@ export const mockAdapter: AxiosAdapter = async (config) => {
           ice: row.ice,
           status: "confirmed",
           ask_price_per_kg: row.ask_price_per_kg ?? null,
+          photos: row.photos ?? [],
+          origin_label: row.origin_label ?? null,
+          condition_note: row.condition_note ?? null,
           landed_at: nowIso,
           created_at: nowIso,
         },
@@ -587,7 +607,11 @@ export const mockAdapter: AxiosAdapter = async (config) => {
     if (statusParam) {
       items = items.filter((o) => o.status === statusParam);
     }
-    return makeResponse(config, 200, okBody("Daftar penawaran berhasil dimuat.", { items }));
+    return makeResponse(
+      config,
+      200,
+      okBody("Daftar penawaran berhasil dimuat.", { items: items.map(enrichOffer) }),
+    );
   }
 
   if (method === "POST" && path === "/api/offers/expire") {

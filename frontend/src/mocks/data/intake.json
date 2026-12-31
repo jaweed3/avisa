@@ -5,13 +5,19 @@
       "kg": 120,
       "grade": "A",
       "ice": "aman",
-      "ask_price_per_kg": 30000
+      "ask_price_per_kg": 30000,
+      "origin_label": "KM Bahari Jaya · Dermaga 1",
+      "condition_note": "Mata jernih, insang merah, es penuh",
+      "photos": ["/assets/images/pelagic-fish-school-16x9.jpg"]
     },
     {
       "species": "cakalang",
       "kg": 45,
       "grade": "B",
-      "ice": "menipis"
+      "ice": "menipis",
+      "origin_label": "Perahu Maju · Dermaga Timur",
+      "condition_note": "Cocok untuk pindang / olahan",
+      "photos": []
     }
   ],
   "warnings": [

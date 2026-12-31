@@ -82,6 +82,9 @@ export interface BatchInput {
   grade: Grade;
   ice: Ice;
   ask_price_per_kg?: number;
+  photos?: string[];
+  origin_label?: string | null;
+  condition_note?: string | null;
 }
 
 export interface BatchRecord {
@@ -92,6 +95,9 @@ export interface BatchRecord {
   ice: Ice;
   status: BatchStatus;
   ask_price_per_kg: number | null;
+  photos?: string[];
+  origin_label?: string | null;
+  condition_note?: string | null;
   landed_at: string;
   created_at: string;
 }
@@ -147,6 +153,12 @@ export interface OfferRecord {
   status: OfferStatus;
   deadline_at: string;
   created_at: string;
+  species?: string | null;
+  grade?: Grade | null;
+  ice?: Ice | null;
+  photos?: string[];
+  origin_label?: string | null;
+  condition_note?: string | null;
 }
 
 export interface RedistributedOffer {
