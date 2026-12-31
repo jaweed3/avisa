@@ -241,6 +241,48 @@
       box-shadow: 0 0 0 4px rgba(45, 212, 191, 0.25);
     }
 
+    /* === MASCOT GALLERY SURFACES & PREVIEW === */
+    .mascot-surface-dark {
+      background-color: #041A36;
+    }
+
+    .mascot-surface-ocean {
+      background: linear-gradient(160deg, #1674B8 0%, #0B4F8A 100%);
+    }
+
+    .mascot-surface-light {
+      background-color: #E2F3FC;
+    }
+
+    .mascot-surface-checker {
+      background-color: #0F294A;
+      background-image:
+        linear-gradient(45deg, rgba(226, 243, 252, 0.16) 25%, transparent 25%),
+        linear-gradient(-45deg, rgba(226, 243, 252, 0.16) 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, rgba(226, 243, 252, 0.16) 75%),
+        linear-gradient(-45deg, transparent 75%, rgba(226, 243, 252, 0.16) 75%);
+      background-size: 20px 20px;
+      background-position: 0 0, 0 10px, 10px -10px, -10px 0;
+    }
+
+    .mascot-card {
+      transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    .mascot-card:hover {
+      transform: translateY(-3px);
+      border-color: rgba(45, 212, 191, 0.58);
+      box-shadow: 0 16px 32px -12px rgba(2, 16, 36, 0.8), 0 0 18px -6px rgba(22, 184, 179, 0.24);
+    }
+
+    .mascot-card .mascot-thumb {
+      transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .mascot-card:hover .mascot-thumb {
+      transform: scale(1.05);
+    }
+
     @media (prefers-reduced-motion: reduce) {
       .float-slow, .wave-drift, .wave-drift-reverse, .boat-bob, .cloud-drift, .gull-glide, .bubble-particle {
         animation: none !important;
@@ -639,8 +681,19 @@
             <div class="p-5 space-y-2.5" id="sim-rows"></div>
 
             <div class="px-5 py-3.5 bg-[#041A36] border-t border-sky-300/15 flex flex-wrap items-center justify-between gap-3">
-              <p class="text-xs text-sky-200/90" id="sim-log">Periksa batas harga &amp; jatah di atas sebelum memberi izin kirim.</p>
-              <div class="flex flex-wrap items-center gap-2">
+              <div class="flex items-center gap-3 min-w-0 flex-1">
+                <div class="w-14 h-14 sm:w-16 sm:h-16 shrink-0 rounded-2xl bg-[#0B4F8A]/45 border border-sky-300/30 p-1 flex items-center justify-center overflow-hidden">
+                  <img id="sim-mascot-img" src="assets/mascot/webp/avisa-mascot-batasan.webp" alt="Maskot Avisa tahap Approval Gate" class="w-full h-full object-contain" />
+                </div>
+                <div class="min-w-0">
+                  <span id="sim-mascot-tag" class="inline-flex items-center gap-1.5 text-[10px] font-mono font-semibold text-teal-300 uppercase tracking-wider">
+                    <i data-lucide="bot" class="w-3 h-3"></i>
+                    <span>avisa-mascot-batasan</span>
+                  </span>
+                  <p class="text-xs text-sky-200/90 mt-0.5 leading-relaxed" id="sim-log">Periksa batas harga &amp; jatah di atas sebelum memberi izin kirim.</p>
+                </div>
+              </div>
+              <div class="flex flex-wrap items-center gap-2 shrink-0">
                 <button type="button" id="sim-expire-btn" class="hidden px-3.5 py-2 rounded-full bg-rose-500/20 hover:bg-rose-500/30 text-rose-200 border border-rose-400/40 text-xs font-bold transition-all">
                   Simulasi Mitra Diam (Adapt)
                 </button>
@@ -841,6 +894,98 @@
         </div>
       </div>
 
+      <!-- Maskot Resmi Avisa (14 Ekspresi & State Operasional) -->
+      <div id="brand-mascot-section" class="space-y-4 pt-2 border-t border-sky-300/20">
+        <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+          <div>
+            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-teal-400/15 border border-teal-300/30 text-teal-300 text-[11px] font-bold uppercase tracking-wider mb-2">
+              <i data-lucide="bot" class="w-3.5 h-3.5"></i>
+              <span>Maskot Resmi · 14 Ekspresi &amp; State</span>
+            </span>
+            <h2 class="text-xl sm:text-2xl font-display font-extrabold text-white tracking-tight">Maskot Operasional Avisa</h2>
+            <p class="mt-1 text-xs sm:text-sm text-sky-200/85 max-w-2xl">
+              Pendamping komunikasi UI, Approval Gate, empty state, dan materi visual. Klik kartu untuk pratinjau besar, salin nama berkas, atau unduh versi WebP, PNG 512 px, maupun PNG 1024 px asli.
+            </p>
+          </div>
+
+          <div class="inline-flex items-center gap-1 rounded-full bg-[#041A36]/90 border border-sky-300/25 p-1 self-start lg:self-auto" role="group" aria-label="Pilih Latar Pratinjau Maskot">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-sky-300/80 pl-2.5 pr-1">Latar:</span>
+            <button type="button" data-mascot-bg="dark" class="mascot-bg-btn px-3 py-1 rounded-full text-[11px] font-bold bg-[#0D9B9E] text-white transition-colors">Gelap</button>
+            <button type="button" data-mascot-bg="ocean" class="mascot-bg-btn px-3 py-1 rounded-full text-[11px] font-bold text-sky-200 hover:bg-sky-900/60 transition-colors">Laut</button>
+            <button type="button" data-mascot-bg="light" class="mascot-bg-btn px-3 py-1 rounded-full text-[11px] font-bold text-sky-200 hover:bg-sky-900/60 transition-colors">Terang</button>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2" role="tablist" aria-label="Filter Kategori Maskot">
+            <button type="button" data-mascot-cat="all" class="mascot-cat-btn px-3.5 py-1.5 rounded-full text-xs font-bold bg-[#0D9B9E] text-white border border-teal-300/50 transition-colors">Semua (<span class="font-mono tabular-nums">14</span>)</button>
+            <button type="button" data-mascot-cat="info" class="mascot-cat-btn px-3.5 py-1.5 rounded-full text-xs font-bold bg-[#062C56] text-sky-100 border border-sky-300/25 hover:border-teal-300/45 transition-colors">Sapaan &amp; Info (<span class="font-mono tabular-nums">4</span>)</button>
+            <button type="button" data-mascot-cat="status" class="mascot-cat-btn px-3.5 py-1.5 rounded-full text-xs font-bold bg-[#062C56] text-sky-100 border border-sky-300/25 hover:border-teal-300/45 transition-colors">Status &amp; Sukses (<span class="font-mono tabular-nums">3</span>)</button>
+            <button type="button" data-mascot-cat="guard" class="mascot-cat-btn px-3.5 py-1.5 rounded-full text-xs font-bold bg-[#062C56] text-sky-100 border border-sky-300/25 hover:border-teal-300/45 transition-colors">Batasan &amp; Peringatan (<span class="font-mono tabular-nums">3</span>)</button>
+            <button type="button" data-mascot-cat="error" class="mascot-cat-btn px-3.5 py-1.5 rounded-full text-xs font-bold bg-[#062C56] text-sky-100 border border-sky-300/25 hover:border-teal-300/45 transition-colors">Kendala &amp; Error (<span class="font-mono tabular-nums">4</span>)</button>
+          </div>
+          <span id="mascot-count-label" class="text-xs font-mono tabular-nums text-sky-300/90">Menampilkan 14 dari 14 ekspresi</span>
+        </div>
+
+        <div id="mascot-grid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3.5"></div>
+
+        <!-- Ringkasan 3 Tingkat Berkas Aset -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div class="rounded-2xl bg-[#041A36]/80 border border-sky-300/20 px-4 py-3 flex items-center gap-3">
+            <span class="w-9 h-9 rounded-xl bg-teal-500/20 border border-teal-400/35 flex items-center justify-center text-teal-300 shrink-0"><i data-lucide="zap" class="w-4 h-4"></i></span>
+            <div class="min-w-0">
+              <div class="text-xs font-bold text-white">WebP Ringan (Preview HTML)</div>
+              <div class="text-[11px] font-mono tabular-nums text-sky-300 truncate">assets/mascot/webp/ · 1024 px · 1,2 MB</div>
+            </div>
+          </div>
+          <div class="rounded-2xl bg-[#041A36]/80 border border-sky-300/20 px-4 py-3 flex items-center gap-3">
+            <span class="w-9 h-9 rounded-xl bg-sky-500/20 border border-sky-400/35 flex items-center justify-center text-sky-200 shrink-0"><i data-lucide="layers" class="w-4 h-4"></i></span>
+            <div class="min-w-0">
+              <div class="text-xs font-bold text-white">PNG Siap Pakai (Web &amp; Slide)</div>
+              <div class="text-[11px] font-mono tabular-nums text-sky-300 truncate">assets/mascot/png/ · 512 px · 2,5 MB</div>
+            </div>
+          </div>
+          <div class="rounded-2xl bg-[#041A36]/80 border border-sky-300/20 px-4 py-3 flex items-center gap-3">
+            <span class="w-9 h-9 rounded-xl bg-indigo-500/20 border border-indigo-400/35 flex items-center justify-center text-indigo-200 shrink-0"><i data-lucide="archive" class="w-4 h-4"></i></span>
+            <div class="min-w-0">
+              <div class="text-xs font-bold text-white">Master Asli (Tanpa Kompresi Ulang)</div>
+              <div class="text-[11px] font-mono tabular-nums text-sky-300 truncate">assets/mascot/original/ · 1024 px · 29 MB</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Pedoman Pemakaian Ringkas -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div class="glass-card rounded-2xl p-4">
+            <div class="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-teal-300">
+              <i data-lucide="fish" class="w-4 h-4"></i>
+              <span>Ciri Visual Karakter</span>
+            </div>
+            <p class="mt-2 text-xs text-sky-100/90 leading-relaxed">
+              Rambut ombak biru cyan (<span class="font-mono">#04DCE4</span> dan <span class="font-mono">#0098D0</span>), headset teal sebagai penanda AI agent serta input suara, cape navy (<span class="font-mono">#062C56</span>) berjangkar, dan papan klip data ikan.
+            </p>
+          </div>
+          <div class="glass-card rounded-2xl p-4">
+            <div class="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-emerald-300">
+              <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+              <span>Boleh Dilakukan</span>
+            </div>
+            <p class="mt-2 text-xs text-sky-100/90 leading-relaxed">
+              Gunakan untuk empty state, loading, onboarding, feedback Approval Gate, pesan error atau batasan yang ramah, serta dekorasi presentasi dan poster 4:5.
+            </p>
+          </div>
+          <div class="glass-card rounded-2xl p-4">
+            <div class="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-rose-300">
+              <i data-lucide="ban" class="w-4 h-4"></i>
+              <span>Hindari</span>
+            </div>
+            <p class="mt-2 text-xs text-sky-100/90 leading-relaxed">
+              Jangan mengganti logo utama ombak 1:1 (<span class="font-mono">logo-avisa-*.png</span>) dengan maskot, jangan menarik atau memipihkan rasio gambar, dan hindari latar teks kecil tanpa ruang napas.
+            </p>
+          </div>
+        </div>
+      </div>
+
       <!-- Asset Gallery -->
       <div class="grid grid-cols-1 md:grid-cols-12 gap-5">
         <div class="md:col-span-5 glass-card rounded-2xl p-4 flex flex-col justify-between">
@@ -919,6 +1064,13 @@
             <textarea id="st-sub" rows="2" class="w-full px-3 py-2 rounded-xl bg-[#041D3D] border border-sky-400/30 text-white text-sm focus:outline-none focus:border-teal-400">Ikan cepat turun mutu → Avisa bantu alokasi + Approval Gate → Nol stok dobel → Laporan akhir hari.</textarea>
           </div>
 
+          <div>
+            <label for="st-mascot" class="block text-[11px] font-bold uppercase tracking-wider text-sky-200 mb-1">Maskot (Opsional)</label>
+            <select id="st-mascot" class="w-full px-3 py-2 rounded-xl bg-[#041D3D] border border-sky-400/30 text-white text-sm focus:outline-none focus:border-teal-400">
+              <option value="">Tanpa maskot (Default)</option>
+            </select>
+          </div>
+
           <div class="flex flex-wrap gap-4">
             <label class="inline-flex items-center gap-2 text-xs font-semibold text-sky-100 cursor-pointer">
               <input id="st-show-loop" type="checkbox" checked class="accent-teal-400 w-4 h-4 rounded" />
@@ -966,6 +1118,87 @@
     <img id="img-logo-dark-bg" src="assets/logos/png/logo-avisa-dark-bg.png" alt="" />
   </div>
 
+  <!-- MASCOT DETAIL MODAL -->
+  <div id="mascot-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-[#020E20]/82 backdrop-blur-sm p-4" role="dialog" aria-modal="true" aria-labelledby="mm-title">
+    <div class="relative w-full max-w-3xl max-h-[92svh] overflow-y-auto rounded-3xl bg-[#062C56] border border-sky-300/30 shadow-2xl">
+      <button type="button" id="mm-close" class="absolute right-3.5 top-3.5 z-10 w-9 h-9 rounded-full bg-[#041A36]/85 hover:bg-[#0B4F8A] text-sky-100 border border-sky-300/30 flex items-center justify-center transition-colors" aria-label="Tutup pratinjau maskot">
+        <i data-lucide="x" class="w-4 h-4"></i>
+      </button>
+
+      <div class="grid grid-cols-1 md:grid-cols-12">
+        <div class="md:col-span-6 p-5 flex flex-col gap-3 border-b md:border-b-0 md:border-r border-sky-300/20">
+          <div id="mm-stage" class="mascot-surface-dark aspect-square rounded-2xl border border-sky-300/25 p-4 flex items-center justify-center overflow-hidden">
+            <img id="mm-img" src="" alt="" class="w-full h-full object-contain" />
+          </div>
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="inline-flex items-center gap-1 rounded-full bg-[#041A36] p-1 border border-sky-300/20" role="group" aria-label="Ubah latar modal">
+              <button type="button" data-mm-bg="dark" class="mm-bg-btn px-2.5 py-1 rounded-full text-[10px] font-bold bg-[#0D9B9E] text-white transition-colors">Gelap</button>
+              <button type="button" data-mm-bg="ocean" class="mm-bg-btn px-2.5 py-1 rounded-full text-[10px] font-bold text-sky-200 hover:bg-sky-900/60 transition-colors">Laut</button>
+              <button type="button" data-mm-bg="light" class="mm-bg-btn px-2.5 py-1 rounded-full text-[10px] font-bold text-sky-200 hover:bg-sky-900/60 transition-colors">Terang</button>
+              <button type="button" data-mm-bg="checker" class="mm-bg-btn px-2.5 py-1 rounded-full text-[10px] font-bold text-sky-200 hover:bg-sky-900/60 transition-colors">Catur</button>
+            </div>
+            <div class="inline-flex items-center gap-1.5">
+              <button type="button" id="mm-prev" class="w-8 h-8 rounded-full bg-[#041A36] hover:bg-[#0B4F8A] text-sky-100 border border-sky-300/25 flex items-center justify-center transition-colors" aria-label="Maskot sebelumnya">
+                <i data-lucide="chevron-left" class="w-4 h-4"></i>
+              </button>
+              <span id="mm-index" class="text-[11px] font-mono tabular-nums text-sky-200 min-w-[2.6rem] text-center">1/14</span>
+              <button type="button" id="mm-next" class="w-8 h-8 rounded-full bg-[#041A36] hover:bg-[#0B4F8A] text-sky-100 border border-sky-300/25 flex items-center justify-center transition-colors" aria-label="Maskot berikutnya">
+                <i data-lucide="chevron-right" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="md:col-span-6 p-5 sm:p-6 flex flex-col justify-between gap-4">
+          <div class="space-y-3 pr-6">
+            <span id="mm-cat-badge" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider border"></span>
+            <h3 id="mm-title" class="text-xl font-display font-extrabold text-white tracking-tight"></h3>
+            <div class="flex flex-wrap items-center gap-2">
+              <code id="mm-slug" class="px-2.5 py-1 rounded-lg bg-[#041A36] border border-sky-300/25 text-[11px] font-mono text-teal-300"></code>
+              <button type="button" id="mm-copy-slug" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-sky-900/80 hover:bg-sky-800 text-[11px] font-bold text-sky-100 border border-sky-300/25 transition-colors">
+                <i data-lucide="copy" class="w-3 h-3"></i>
+                <span id="mm-copy-label">Salin</span>
+              </button>
+            </div>
+            <p id="mm-origin" class="text-[11px] font-mono text-sky-300/75 hidden"></p>
+            <div class="space-y-2.5 pt-1 text-xs text-sky-100/90 leading-relaxed">
+              <div>
+                <div class="text-[10px] font-bold uppercase tracking-wider text-sky-300 mb-0.5">Deskripsi Pose</div>
+                <p id="mm-pose"></p>
+              </div>
+              <div>
+                <div class="text-[10px] font-bold uppercase tracking-wider text-sky-300 mb-0.5">Kapan Dipakai</div>
+                <p id="mm-usage"></p>
+              </div>
+              <div class="rounded-xl bg-[#041A36]/90 border border-sky-300/20 px-3.5 py-2.5">
+                <div class="text-[10px] font-bold uppercase tracking-wider text-teal-300 mb-0.5">Contoh Copy UI</div>
+                <p id="mm-example" class="italic text-sky-100"></p>
+              </div>
+            </div>
+          </div>
+
+          <div class="space-y-2 pt-2 border-t border-sky-300/20">
+            <div class="text-[10px] font-bold uppercase tracking-wider text-sky-300">Unduh Aset</div>
+            <div class="flex flex-wrap gap-2">
+              <a id="mm-dl-webp" href="" download class="flex-1 inline-flex items-center justify-center gap-1 px-2.5 py-2 rounded-full bg-[#0D9B9E] hover:bg-[#14B5B8] text-white text-[10.5px] font-bold whitespace-nowrap transition-colors">
+                <i data-lucide="download" class="w-3.5 h-3.5 shrink-0"></i>
+                <span>WebP 1024</span>
+              </a>
+              <a id="mm-dl-png" href="" download class="flex-1 inline-flex items-center justify-center gap-1 px-2.5 py-2 rounded-full bg-[#1674B8] hover:bg-[#1E86D1] text-white text-[10.5px] font-bold whitespace-nowrap transition-colors">
+                <i data-lucide="download" class="w-3.5 h-3.5 shrink-0"></i>
+                <span>PNG 512</span>
+              </a>
+              <a id="mm-dl-orig" href="" download class="flex-1 inline-flex items-center justify-center gap-1 px-2.5 py-2 rounded-full bg-[#041A36] hover:bg-[#0B4F8A] text-sky-100 border border-sky-300/30 text-[10.5px] font-bold whitespace-nowrap transition-colors">
+                <i data-lucide="download" class="w-3.5 h-3.5 shrink-0"></i>
+                <span>Asli 1024</span>
+              </a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- FOOTER -->
   <footer class="bg-[#03142B] border-t border-sky-400/15 py-5 text-center text-xs text-sky-300/80">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2">
@@ -1002,6 +1235,334 @@
       });
       window.scrollTo({ top: 0, behavior: 'smooth' });
       if (viewName === 'studio') renderStudioCanvas();
+    }
+
+    const MASCOT_ASSETS = [
+      {
+        slug: 'avisa-mascot-basic',
+        label: 'Siap Bertugas',
+        category: 'info',
+        categoryLabel: 'Sapaan & Info',
+        badgeCls: 'bg-sky-400/20 text-sky-100 border-sky-300/35',
+        originalFile: 'avisa_basic.png',
+        pose: 'Tersenyum ceria sambil memegang papan klip data ikan dan grafik batang.',
+        usage: 'Tampilan default asisten, kartu profil AI agent, dan layar standby pelelang.',
+        exampleCopy: '"Halo, batch pagi siap dicatat dan dipetakan."'
+      },
+      {
+        slug: 'avisa-mascot-greeting',
+        label: 'Sapaan Pembuka',
+        category: 'info',
+        categoryLabel: 'Sapaan & Info',
+        badgeCls: 'bg-sky-400/20 text-sky-100 border-sky-300/35',
+        originalFile: 'avisa_greeting.png',
+        pose: 'Melambaikan tangan kanan dengan senyum ramah.',
+        usage: 'Onboarding pengguna baru, sapaan awal di landing page, atau welcome screen mitra.',
+        exampleCopy: '"Selamat datang di Avisa! Siap bantu alokasi hari ini."'
+      },
+      {
+        slug: 'avisa-mascot-informing',
+        label: 'Memberi Info',
+        category: 'info',
+        categoryLabel: 'Sapaan & Info',
+        badgeCls: 'bg-sky-400/20 text-sky-100 border-sky-300/35',
+        originalFile: 'avisa_informing.png',
+        pose: 'Mengangkat jari telunjuk kanan dengan ekspresi antusias menjelaskan.',
+        usage: 'Tips operasional, tooltip panduan, ringkasan rekomendasi alokasi, atau info mutu.',
+        exampleCopy: '"Saran: tawarkan Grade A dulu ke Resto sebelum jam 07.00."'
+      },
+      {
+        slug: 'avisa-mascot-listening',
+        label: 'Menyimak & Mencatat',
+        category: 'info',
+        categoryLabel: 'Sapaan & Info',
+        badgeCls: 'bg-sky-400/20 text-sky-100 border-sky-300/35',
+        originalFile: 'avisa_listening.png',
+        pose: 'Memegang pena di dekat papan klip ikan sambil tersenyum tenang.',
+        usage: 'Input suara STT aktif, menyimak nego mitra, atau merangkum instruksi batch.',
+        exampleCopy: '"Sedang mencatat pesanan suara dan respons mitra."'
+      },
+      {
+        slug: 'avisa-mascot-loading',
+        label: 'Menunggu / Loading',
+        category: 'status',
+        categoryLabel: 'Status & Sukses',
+        badgeCls: 'bg-teal-400/20 text-teal-200 border-teal-300/40',
+        originalFile: 'avisa_loading.png',
+        pose: 'Bersedekap menunggu dengan balon ucapan tiga titik di kanan atas.',
+        usage: 'Status memuat data, menunggu hasil LLM/STT, atau menunggu balasan penawaran mitra.',
+        exampleCopy: '"Sebentar ya, sedang menyusun rencana alokasi..."'
+      },
+      {
+        slug: 'avisa-mascot-done',
+        label: 'Selesai & Terkunci',
+        category: 'status',
+        categoryLabel: 'Status & Sukses',
+        badgeCls: 'bg-emerald-400/20 text-emerald-200 border-emerald-300/45',
+        originalFile: 'avisa_done.png',
+        pose: 'Mengacungkan jempol kiri, tangan kanan di pinggang, senyum percaya diri.',
+        usage: 'Deal berhasil terkunci atomik, laporan akhir hari siap, atau konfirmasi sukses.',
+        exampleCopy: '"Beres! Kuota terkunci rapi tanpa stok dobel."'
+      },
+      {
+        slug: 'avisa-mascot-celebrate',
+        label: 'Selebrasi / Apresiasi',
+        category: 'status',
+        categoryLabel: 'Status & Sukses',
+        badgeCls: 'bg-emerald-400/20 text-emerald-200 border-emerald-300/45',
+        originalFile: 'avisa_sugarglazing.png',
+        pose: 'Melompat gembira dengan mata merem tersenyum lebar dan tangan terangkat.',
+        usage: 'Pencapaian batch habis 100%, apresiasi kinerja pelelang, atau materi promosi ceria.',
+        exampleCopy: '"Mantap! Seluruh tangkapan pagi ini terserap penuh."'
+      },
+      {
+        slug: 'avisa-mascot-batasan',
+        label: 'Batasan Wewenang',
+        category: 'guard',
+        categoryLabel: 'Batasan & Peringatan',
+        badgeCls: 'bg-amber-400/20 text-amber-100 border-amber-300/45',
+        originalFile: 'avisa_batasan.png',
+        pose: 'Menyentuh headset dengan tangan kiri terbuka, ekspresi khawatir sopan.',
+        usage: 'Approval Gate aktif, menjelaskan batas izin AI, atau permintaan di luar cakupan.',
+        exampleCopy: '"Keputusan harga akhir tetap menunggu izin pelelang."'
+      },
+      {
+        slug: 'avisa-mascot-warning',
+        label: 'Peringatan / Tahan',
+        category: 'guard',
+        categoryLabel: 'Batasan & Peringatan',
+        badgeCls: 'bg-amber-400/20 text-amber-100 border-amber-300/45',
+        originalFile: 'avisa_warning.png',
+        pose: 'Tangan kanan terbuka memberi tanda tahan dengan alis tegas.',
+        usage: 'Peringatan harga di bawah batas minimum, timer kesegaran menipis, atau realokasi.',
+        exampleCopy: '"Tahan dulu: batas waktu respons mitra hampir habis."'
+      },
+      {
+        slug: 'avisa-mascot-fallback',
+        label: 'Perlu Klarifikasi',
+        category: 'guard',
+        categoryLabel: 'Batasan & Peringatan',
+        badgeCls: 'bg-amber-400/20 text-amber-100 border-amber-300/45',
+        originalFile: 'avisa_fallback.png',
+        pose: 'Jari telunjuk di dekat dagu/mic sambil memegang papan klip ikan dengan ragu.',
+        usage: 'Fallback saat transkrip suara kurang jelas atau data input butuh konfirmasi ulang.',
+        exampleCopy: '"Maaf, berat Tongkol A tadi 120 kg atau 102 kg?"'
+      },
+      {
+        slug: 'avisa-mascot-problem',
+        label: 'Kendala Ringan',
+        category: 'error',
+        categoryLabel: 'Kendala & Error',
+        badgeCls: 'bg-rose-400/20 text-rose-200 border-rose-300/45',
+        originalFile: 'avisa_problem.png',
+        pose: 'Kedua jari telunjuk saling bertemu canggung dengan senyum minta maaf.',
+        usage: 'Validasi form belum lengkap, stok tersisa tidak mencukupi, atau kendala ringan.',
+        exampleCopy: '"Stok tersisa cuma 20 kg, jadi permintaan belum pas."'
+      },
+      {
+        slug: 'avisa-mascot-error',
+        label: 'Error / Gagal',
+        category: 'error',
+        categoryLabel: 'Kendala & Error',
+        badgeCls: 'bg-rose-400/20 text-rose-200 border-rose-300/45',
+        originalFile: 'avisa_error.png',
+        pose: 'Kedua tangan terangkat di dekat pipi dengan mulut terkejut.',
+        usage: 'Gagal terhubung ke server, request timeout, atau kegagalan memproses transaksi.',
+        exampleCopy: '"Ups, koneksi terputus. Coba kirim ulang sebentar lagi."'
+      },
+      {
+        slug: 'avisa-mascot-bug',
+        label: 'Bug / Gangguan Sistem',
+        category: 'error',
+        categoryLabel: 'Kendala & Error',
+        badgeCls: 'bg-rose-400/20 text-rose-200 border-rose-300/45',
+        originalFile: 'avisa_bug.png',
+        pose: 'Kedua tangan terkatup memohon di dada dengan mata berkaca-kaca.',
+        usage: 'Halaman error 500, crash tak terduga, atau laporan bug ke tim pengembang.',
+        exampleCopy: '"Maaf ada gangguan teknis. Tim sedang mengecek log."'
+      },
+      {
+        slug: 'avisa-mascot-sulking-late',
+        label: 'Terlambat / Cemberut',
+        category: 'error',
+        categoryLabel: 'Kendala & Error',
+        badgeCls: 'bg-rose-400/20 text-rose-200 border-rose-300/45',
+        originalFile: 'avisa_sucking(late).png',
+        pose: 'Bersedekap dengan pipi mengembung cemberut (pout/sulking).',
+        usage: 'Mitra diam melewati tenggat, penawaran kedaluwarsa, atau respons terlambat.',
+        exampleCopy: '"Yah, batas waktu lewat. Jatah dialihkan ke cadangan."'
+      }
+    ];
+
+    let activeMascotCat = 'all';
+    let activeMascotBg = 'dark';
+    let activeModalSlug = null;
+    const mascotImgCache = {};
+
+    function getMascotBySlug(slug) {
+      return MASCOT_ASSETS.find((m) => m.slug === slug) || null;
+    }
+
+    function getFilteredMascots() {
+      return activeMascotCat === 'all'
+        ? MASCOT_ASSETS
+        : MASCOT_ASSETS.filter((m) => m.category === activeMascotCat);
+    }
+
+    function renderMascotGrid() {
+      const grid = document.getElementById('mascot-grid');
+      const countLabel = document.getElementById('mascot-count-label');
+      if (!grid) return;
+
+      const list = getFilteredMascots();
+      if (countLabel) {
+        countLabel.textContent = `Menampilkan ${list.length} dari ${MASCOT_ASSETS.length} ekspresi`;
+      }
+
+      const surfaceClass = `mascot-surface-${activeMascotBg}`;
+      grid.innerHTML = list.map((m) => `
+        <button type="button" data-mascot-slug="${m.slug}" class="mascot-card glass-card rounded-2xl p-2.5 text-left flex flex-col cursor-pointer focus:outline-none focus:ring-2 focus:ring-teal-300">
+          <div class="mascot-stage ${surfaceClass} aspect-square w-full rounded-xl border border-sky-300/20 p-2 flex items-center justify-center overflow-hidden transition-colors duration-200">
+            <img src="assets/mascot/webp/${m.slug}.webp" alt="Maskot Avisa ${m.label}" class="w-full h-full object-contain mascot-thumb" />
+          </div>
+          <div class="pt-2.5 px-0.5 flex flex-col gap-1 flex-1">
+            <div class="flex items-start justify-between gap-1.5">
+              <span class="font-display font-bold text-sm text-white leading-tight">${m.label}</span>
+              <span class="shrink-0 inline-flex items-center px-1.5 py-0.5 rounded-md text-[9px] font-bold uppercase border ${m.badgeCls}">${m.categoryLabel.split(' ')[0]}</span>
+            </div>
+            <span class="font-mono text-[10px] text-teal-300/90 truncate">${m.slug}</span>
+            <span class="text-[11px] text-sky-100/80 leading-snug line-clamp-2">${m.usage}</span>
+          </div>
+        </button>
+      `).join('');
+
+      grid.querySelectorAll('.mascot-card').forEach((card) => {
+        card.addEventListener('click', () => openMascotModal(card.getAttribute('data-mascot-slug')));
+      });
+    }
+
+    function setMascotSurface(bgKey) {
+      activeMascotBg = bgKey;
+      document.querySelectorAll('.mascot-bg-btn').forEach((btn) => {
+        const active = btn.getAttribute('data-mascot-bg') === bgKey;
+        btn.className = active
+          ? 'mascot-bg-btn px-3 py-1 rounded-full text-[11px] font-bold bg-[#0D9B9E] text-white transition-colors'
+          : 'mascot-bg-btn px-3 py-1 rounded-full text-[11px] font-bold text-sky-200 hover:bg-sky-900/60 transition-colors';
+      });
+      document.querySelectorAll('#mascot-grid .mascot-stage').forEach((stage) => {
+        stage.classList.remove('mascot-surface-dark', 'mascot-surface-ocean', 'mascot-surface-light');
+        stage.classList.add(`mascot-surface-${bgKey}`);
+      });
+    }
+
+    function setModalSurface(bgKey) {
+      const stage = document.getElementById('mm-stage');
+      if (stage) {
+        stage.className = `mascot-surface-${bgKey} aspect-square rounded-2xl border border-sky-300/25 p-4 flex items-center justify-center overflow-hidden`;
+      }
+      document.querySelectorAll('.mm-bg-btn').forEach((btn) => {
+        const active = btn.getAttribute('data-mm-bg') === bgKey;
+        btn.className = active
+          ? 'mm-bg-btn px-2.5 py-1 rounded-full text-[10px] font-bold bg-[#0D9B9E] text-white transition-colors'
+          : 'mm-bg-btn px-2.5 py-1 rounded-full text-[10px] font-bold text-sky-200 hover:bg-sky-900/60 transition-colors';
+      });
+    }
+
+    function openMascotModal(slug) {
+      const m = getMascotBySlug(slug);
+      const modal = document.getElementById('mascot-modal');
+      if (!m || !modal) return;
+      activeModalSlug = slug;
+
+      const idx = MASCOT_ASSETS.findIndex((item) => item.slug === slug);
+      document.getElementById('mm-img').src = `assets/mascot/webp/${m.slug}.webp`;
+      document.getElementById('mm-img').alt = `Maskot Avisa ${m.label}`;
+      document.getElementById('mm-title').textContent = m.label;
+      document.getElementById('mm-slug').textContent = m.slug;
+      document.getElementById('mm-pose').textContent = m.pose;
+      document.getElementById('mm-usage').textContent = m.usage;
+      document.getElementById('mm-example').textContent = m.exampleCopy;
+      document.getElementById('mm-index').textContent = `${idx + 1}/${MASCOT_ASSETS.length}`;
+
+      const badge = document.getElementById('mm-cat-badge');
+      badge.textContent = m.categoryLabel;
+      badge.className = `inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider border ${m.badgeCls}`;
+
+      const originEl = document.getElementById('mm-origin');
+      const expectedOrig = `${m.slug.replace('avisa-mascot-', 'avisa_').replace(/-/g, '_')}.png`;
+      if (m.originalFile !== expectedOrig) {
+        originEl.textContent = `Nama berkas sumber: ${m.originalFile}`;
+        originEl.classList.remove('hidden');
+      } else {
+        originEl.classList.add('hidden');
+      }
+
+      const webpLink = document.getElementById('mm-dl-webp');
+      webpLink.href = `assets/mascot/webp/${m.slug}.webp`;
+      webpLink.setAttribute('download', `${m.slug}.webp`);
+
+      const pngLink = document.getElementById('mm-dl-png');
+      pngLink.href = `assets/mascot/png/${m.slug}.png`;
+      pngLink.setAttribute('download', `${m.slug}.png`);
+
+      const origLink = document.getElementById('mm-dl-orig');
+      origLink.href = `assets/mascot/original/${m.slug}.png`;
+      origLink.setAttribute('download', `${m.slug}-original.png`);
+
+      setModalSurface(activeMascotBg);
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      document.body.style.overflow = 'hidden';
+      if (typeof lucide !== 'undefined') lucide.createIcons();
+    }
+
+    function closeMascotModal() {
+      const modal = document.getElementById('mascot-modal');
+      if (!modal) return;
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      document.body.style.overflow = '';
+      activeModalSlug = null;
+    }
+
+    function stepMascotModal(delta) {
+      if (!activeModalSlug) return;
+      const idx = MASCOT_ASSETS.findIndex((item) => item.slug === activeModalSlug);
+      if (idx === -1) return;
+      const nextIdx = (idx + delta + MASCOT_ASSETS.length) % MASCOT_ASSETS.length;
+      openMascotModal(MASCOT_ASSETS[nextIdx].slug);
+    }
+
+    function populateStudioMascotSelect() {
+      const sel = document.getElementById('st-mascot');
+      if (!sel) return;
+      MASCOT_ASSETS.forEach((m) => {
+        const opt = document.createElement('option');
+        opt.value = m.slug;
+        opt.textContent = `${m.label} (${m.slug.replace('avisa-mascot-', '')})`;
+        sel.appendChild(opt);
+      });
+    }
+
+    function updateSimulatorMascot(stage) {
+      const img = document.getElementById('sim-mascot-img');
+      const tag = document.getElementById('sim-mascot-tag');
+      const stageMascots = {
+        gate: { slug: 'avisa-mascot-batasan', alt: 'Maskot Avisa tahap Approval Gate' },
+        offered: { slug: 'avisa-mascot-listening', alt: 'Maskot Avisa tahap Communicate & Nego' },
+        adapted: { slug: 'avisa-mascot-warning', alt: 'Maskot Avisa tahap Adaptasi Batas Waktu' },
+        locked: { slug: 'avisa-mascot-done', alt: 'Maskot Avisa tahap Deal Terkunci' }
+      };
+      const cfg = stageMascots[stage] || stageMascots.gate;
+      if (img) {
+        const targetSrc = `assets/mascot/webp/${cfg.slug}.webp`;
+        if (img.getAttribute('src') !== targetSrc) img.setAttribute('src', targetSrc);
+        img.setAttribute('alt', cfg.alt);
+      }
+      if (tag) {
+        const span = tag.querySelector('span');
+        if (span) span.textContent = cfg.slug;
+      }
     }
 
     const statInsights = {
@@ -1087,6 +1648,7 @@
         primaryBtn.classList.add('hidden');
         expireBtn.classList.add('hidden');
       }
+      updateSimulatorMascot(simStage);
     }
 
     let heroSecs = 1 * 3600 + 42 * 60 + 18;
@@ -1269,6 +1831,34 @@
           ctx.fillText(st, pad + colW * i + 20, stripY + stripH / 2);
         });
       }
+
+      const mascotSel = document.getElementById('st-mascot');
+      const mascotSlug = mascotSel ? mascotSel.value : '';
+      if (mascotSlug) {
+        const drawMascot = (imgEl) => {
+          const size = fmt === 'poster45' ? 360 : 410;
+          const mx = fmt === 'poster45' ? cfg.w - pad - size + 24 : cfg.w - size - 36;
+          const my = fmt === 'poster45'
+            ? (showLoop ? cfg.h - pad - 82 - size - 6 : cfg.h - pad - size + 12)
+            : cfg.h - size - 24;
+          ctx.save();
+          ctx.shadowColor = 'rgba(4, 26, 54, 0.35)';
+          ctx.shadowBlur = 28;
+          ctx.shadowOffsetY = 12;
+          ctx.drawImage(imgEl, mx, my, size, size);
+          ctx.restore();
+        };
+
+        const cached = mascotImgCache[mascotSlug];
+        if (cached && cached.complete && cached.naturalWidth > 0) {
+          drawMascot(cached);
+        } else if (!cached) {
+          const mImg = new Image();
+          mImg.onload = () => renderStudioCanvas();
+          mImg.src = `assets/mascot/webp/${mascotSlug}.webp`;
+          mascotImgCache[mascotSlug] = mImg;
+        }
+      }
     }
 
     function initScrollRevealAndDots() {
@@ -1301,6 +1891,51 @@
       initScrollRevealAndDots();
       renderSimulator();
       startFreshnessTicker();
+      populateStudioMascotSelect();
+      renderMascotGrid();
+
+      document.querySelectorAll('.mascot-cat-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          activeMascotCat = btn.getAttribute('data-mascot-cat');
+          document.querySelectorAll('.mascot-cat-btn').forEach((b) => {
+            const active = b.getAttribute('data-mascot-cat') === activeMascotCat;
+            b.className = active
+              ? 'mascot-cat-btn px-3.5 py-1.5 rounded-full text-xs font-bold bg-[#0D9B9E] text-white border border-teal-300/50 transition-colors'
+              : 'mascot-cat-btn px-3.5 py-1.5 rounded-full text-xs font-bold bg-[#062C56] text-sky-100 border border-sky-300/25 hover:border-teal-300/45 transition-colors';
+          });
+          renderMascotGrid();
+        });
+      });
+
+      document.querySelectorAll('.mascot-bg-btn').forEach((btn) => {
+        btn.addEventListener('click', () => setMascotSurface(btn.getAttribute('data-mascot-bg')));
+      });
+
+      document.querySelectorAll('.mm-bg-btn').forEach((btn) => {
+        btn.addEventListener('click', () => setModalSurface(btn.getAttribute('data-mm-bg')));
+      });
+
+      document.getElementById('mm-close').addEventListener('click', closeMascotModal);
+      document.getElementById('mm-prev').addEventListener('click', () => stepMascotModal(-1));
+      document.getElementById('mm-next').addEventListener('click', () => stepMascotModal(1));
+      document.getElementById('mascot-modal').addEventListener('click', (e) => {
+        if (e.target.id === 'mascot-modal') closeMascotModal();
+      });
+      document.getElementById('mm-copy-slug').addEventListener('click', () => {
+        const slugText = document.getElementById('mm-slug').textContent;
+        const lbl = document.getElementById('mm-copy-label');
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(slugText).catch(() => {});
+        }
+        lbl.textContent = 'Disalin!';
+        setTimeout(() => { lbl.textContent = 'Salin'; }, 1600);
+      });
+      document.addEventListener('keydown', (e) => {
+        if (!activeModalSlug) return;
+        if (e.key === 'Escape') closeMascotModal();
+        else if (e.key === 'ArrowLeft') stepMascotModal(-1);
+        else if (e.key === 'ArrowRight') stepMascotModal(1);
+      });
 
       document.querySelectorAll('.view-tab, .view-tab-mobile').forEach((btn) => {
         btn.addEventListener('click', () => {
@@ -1368,7 +2003,7 @@
         btn.addEventListener('click', () => copyHex(btn.getAttribute('data-hex')));
       });
 
-      ['st-format', 'st-badge', 'st-title', 'st-sub', 'st-show-loop', 'st-show-brand'].forEach((id) => {
+      ['st-format', 'st-badge', 'st-title', 'st-sub', 'st-mascot', 'st-show-loop', 'st-show-brand'].forEach((id) => {
         const el = document.getElementById(id);
         if (el) {
           el.addEventListener('input', renderStudioCanvas);
@@ -1381,6 +2016,7 @@
         document.getElementById('st-badge').value = 'AI AGENT ALOKASI TPI · APPROVAL GATE';
         document.getElementById('st-title').value = 'Jaga Mutu Tangkapan. Kunci Deal Tanpa Stok Dobel.';
         document.getElementById('st-sub').value = 'Ikan cepat turun mutu → Avisa bantu alokasi + Approval Gate → Nol stok dobel → Laporan akhir hari.';
+        document.getElementById('st-mascot').value = '';
         document.getElementById('st-show-loop').checked = true;
         document.getElementById('st-show-brand').checked = true;
         renderStudioCanvas();
