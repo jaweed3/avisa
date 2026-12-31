@@ -269,8 +269,32 @@ export function StockPage() {
         />
       </div>
 
-      {/* Toolbar search, filter, sort */}
-      <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+      {/* Toolbar search, sort, dan filter chips (2 baris rapi) */}
+      <div className="mb-4 space-y-2.5">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+          <div className="relative min-w-0 flex-1">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Cari ikan, kode, kapal..."
+              className="w-full rounded-xl border border-slate-300 bg-white py-2 pl-9 pr-3 text-sm focus:border-ocean-600 focus:outline-none focus:ring-2 focus:ring-ocean-100"
+            />
+          </div>
+          <select
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value as StockSort)}
+            aria-label="Urutkan stok"
+            className="w-full shrink-0 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 focus:border-ocean-600 focus:outline-none focus:ring-2 focus:ring-ocean-100 sm:w-52"
+          >
+            <option value="urgency">Paling Mendesak</option>
+            <option value="remaining">Sisa Terbanyak</option>
+            <option value="weight">Berat Terbesar</option>
+            <option value="newest">Terbaru</option>
+          </select>
+        </div>
+
         <div className="flex flex-wrap gap-1.5">
           {FILTER_LABELS.map((opt) => {
             const count = supply.filter((item) => matchFilter(item, opt.key)).length;
@@ -297,30 +321,6 @@ export function StockPage() {
               </button>
             );
           })}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative min-w-[200px] flex-1 sm:flex-initial">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <input
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Cari ikan, kode, kapal..."
-              className="w-full rounded-xl border border-slate-300 bg-white py-2 pl-9 pr-3 text-sm focus:border-ocean-600 focus:outline-none focus:ring-2 focus:ring-ocean-100 sm:w-60"
-            />
-          </div>
-          <select
-            value={sortBy}
-            onChange={(e) => setSortBy(e.target.value as StockSort)}
-            aria-label="Urutkan stok"
-            className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 focus:border-ocean-600 focus:outline-none focus:ring-2 focus:ring-ocean-100"
-          >
-            <option value="urgency">Paling Mendesak</option>
-            <option value="remaining">Sisa Terbanyak</option>
-            <option value="weight">Berat Terbesar</option>
-            <option value="newest">Terbaru</option>
-          </select>
         </div>
       </div>
 
