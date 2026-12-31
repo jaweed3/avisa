@@ -396,12 +396,15 @@ export function RedistributeOfferModal({
                 }}
                 className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm focus:border-ocean-600 focus:outline-none focus:ring-2 focus:ring-ocean-100"
               >
-                {compatiblePartners.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name} — sisa {formatKg(partnerFreeMap.get(p.id) ?? 0)}
-                    {p.id === offer.partner_id ? " (mitra sebelumnya)" : ""}
-                  </option>
-                ))}
+                {compatiblePartners.map((p) => {
+                  const needKg = partnerFreeMap.get(p.id) ?? 0;
+                  return (
+                    <option key={p.id} value={p.id}>
+                      {p.name} — {needKg > 0 ? `butuh ${formatKg(needKg)}` : "kuota penuh"}
+                      {p.id === offer.partner_id ? " (mitra sebelumnya)" : ""}
+                    </option>
+                  );
+                })}
               </select>
             </div>
 

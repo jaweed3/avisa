@@ -290,7 +290,7 @@ export function ManualAllocationBuilder({
                       const free = partnerFreeMap.get(p.id) ?? 0;
                       return (
                         <option key={p.id} value={p.id}>
-                          {p.name} (sisa {formatKg(free)})
+                          {p.name} ({free > 0 ? `butuh ${formatKg(free)}` : "kuota penuh"})
                         </option>
                       );
                     })}
