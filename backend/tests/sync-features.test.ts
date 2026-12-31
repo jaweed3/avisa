@@ -243,6 +243,17 @@ describe.skipIf(!dbUp)("Sinkronisasi FE-BE: CRUD stok, S3 proxy, alokasi manual,
     };
     expect(settled.data.deal.outstanding).toBe(settled.data.deal.receivable - partialAmount);
 
+    // Setelah seluruh offer & deal milik alokasi tuntas, status alokasi otomatis menjadi "done"
+    const allocAfterSettle = await app.handle(
+      new Request(`http://localhost/api/allocations/${plan.id}`, {
+        headers: { cookie: pelelangCookie },
+      }),
+    );
+    const allocBody = (await allocAfterSettle.json()) as {
+      data: { allocation: { status: string } };
+    };
+    expect(allocBody.data.allocation.status).toBe("done");
+
     // Overpay ditolak 400
     const overpay = await app.handle(
       new Request(`http://localhost/api/deals/${dealId}/pay`, {
@@ -265,14 +276,20 @@ describe.skipIf(!dbUp)("Sinkronisasi FE-BE: CRUD stok, S3 proxy, alokasi manual,
     const paid = (await payRes.json()) as { data: { deal: { outstanding: number } } };
     expect(paid.data.deal.outstanding).toBe(0);
 
-    // Redistribusi manual pada rejected offer fresh (tanpa redistributedOfferId)
+    // Redistribusi manual pada rejected offer fresh (di alokasi approved tersendiri)
+    const [redistBatch] = await confirmBatches([
+      { species: "tongkol", kg: 20, grade: "A", ice: "aman" },
+    ]);
+    if (!redistBatch) throw new Error("batch redistribusi kosong");
+    const redistPlan = await planAllocation([redistBatch.id]);
+    await approveAllocation(redistPlan.id);
     const manualOfferId = newId();
     await getDb()
       .insert(offers)
       .values({
         id: manualOfferId,
-        allocationId: plan.id,
-        batchId: batch.id,
+        allocationId: redistPlan.id,
+        batchId: redistBatch.id,
         partnerId: "partner-resto-bahari",
         kg: 10,
         pricePerKg: 32000,
@@ -332,5 +349,34 @@ describe.skipIf(!dbUp)("Sinkronisasi FE-BE: CRUD stok, S3 proxy, alokasi manual,
       }),
     );
     expect(spoofRes.status).toBe(400);
+  });
+
+  test("POST /api/allocations/:id/complete menutup alokasi approved secara manual", async () => {
+    const cookie = await loginCookie(app, "pelelang@avisa.demo");
+    const [batch] = await confirmBatches([
+      { species: "cakalang", kg: 20, grade: "A", ice: "aman" },
+    ]);
+    if (!batch) throw new Error("batch kosong");
+    const plan = await planAllocation([batch.id]);
+
+    // Draft tidak bisa langsung ditandai selesai
+    const badDraft = await app.handle(
+      new Request(`http://localhost/api/allocations/${plan.id}/complete`, {
+        method: "POST",
+        headers: { cookie },
+      }),
+    );
+    expect(badDraft.status).toBe(409);
+
+    await approveAllocation(plan.id);
+    const okComplete = await app.handle(
+      new Request(`http://localhost/api/allocations/${plan.id}/complete`, {
+        method: "POST",
+        headers: { cookie },
+      }),
+    );
+    expect(okComplete.status).toBe(200);
+    const body = (await okComplete.json()) as { data: { allocation: { status: string } } };
+    expect(body.data.allocation.status).toBe("done");
   });
 });

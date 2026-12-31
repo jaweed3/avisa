@@ -1,4 +1,4 @@
-import { AlertTriangle, ShieldCheck, Trash2, X } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ShieldCheck, Trash2, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { formatKg, formatRupiah, shortCode } from "../../lib/format";
 import type { AllocationDetail } from "../../types/api";
@@ -225,6 +225,82 @@ export function DeleteDraftDialog({ allocation, busy, onClose, onConfirm }: Allo
             className="rounded-xl bg-rose-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-rose-700 disabled:opacity-60"
           >
             {busy ? "Menghapus..." : "Hapus Draft"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function CompleteAllocationDialog({
+  allocation,
+  busy,
+  onClose,
+  onConfirm,
+}: AllocationDialogProps) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  const totalKg = allocation.items.reduce((sum, l) => sum + l.kg, 0);
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-ocean-900/75 p-4 backdrop-blur-xs"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Konfirmasi Tandai Alokasi Selesai"
+    >
+      <button
+        type="button"
+        aria-label="Tutup dialog"
+        className="fixed inset-0 cursor-default"
+        onClick={onClose}
+      />
+      <div className="relative z-10 w-full max-w-md overflow-hidden rounded-3xl border border-emerald-200 bg-white p-6 shadow-2xl">
+        <div className="flex items-start justify-between gap-3">
+          <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-700">
+            <CheckCircle2 className="h-5 w-5" />
+          </span>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Tutup"
+            className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+
+        <h2 className="mt-4 font-display text-lg font-bold text-ocean-900">
+          Tandai Alokasi Selesai ({shortCode(allocation.id)})?
+        </h2>
+        <p className="mt-1.5 text-sm text-slate-600">
+          Rencana berisi <strong>{allocation.items.length} baris</strong> (total{" "}
+          <strong>{formatKg(totalKg)}</strong>) akan dipindahkan ke tab <strong>Selesai</strong>{" "}
+          sebagai arsip. Pastikan seluruh penawaran dan serah terima sudah selesai atau tertangani
+          di menu Penawaran &amp; Transaksi.
+        </p>
+
+        <div className="mt-5 flex justify-end gap-2">
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+          >
+            Batal
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={onConfirm}
+            className="rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-60"
+          >
+            {busy ? "Menyimpan..." : "Ya, Tandai Selesai"}
           </button>
         </div>
       </div>

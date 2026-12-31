@@ -61,6 +61,7 @@ interface BoardState {
     items: Array<{ line_id: string; kg: number; price_per_kg: number }>,
   ) => Promise<void>;
   approveAllocation: (allocationId: string) => Promise<void>;
+  completeAllocation: (allocationId: string) => Promise<void>;
   deleteDraftAllocation: (allocationId: string) => Promise<void>;
   loadOffers: (status?: OfferStatus | "") => Promise<void>;
   expireOffers: () => Promise<number>;
@@ -265,6 +266,12 @@ export const useBoardStore = create<BoardState>((set) => ({
       demands: unwrap(demandsRes).items,
       offers: unwrap(offersRes).items,
     });
+  },
+
+  completeAllocation: async (allocationId) => {
+    await api.post(`/api/allocations/${allocationId}/complete`, {});
+    const allocRes = await api.get<ApiEnvelope<{ items: AllocationDetail[] }>>("/api/allocations");
+    set({ allocations: unwrap(allocRes).items });
   },
 
   deleteDraftAllocation: async (allocationId) => {

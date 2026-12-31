@@ -10,6 +10,8 @@ import {
   type NewDealRow,
 } from "../../db/repo/deals";
 import type { DealRecord, OfferRecord } from "../../db/repo/mappers";
+import { syncAllocationCompletion } from "../../db/repo/allocations";
+import { findOffer } from "../../db/repo/offers";
 import { findBatch, lockBatchRow } from "../../db/repo/batches";
 import { logEvent } from "../../db/repo/events";
 import type { Executor } from "../../db/types";
@@ -130,6 +132,10 @@ export async function cancelDeal(
     }
     await markDealCancelled(tx, dealId);
     await logEvent(tx, "deal.cancelled", dealId, { reason: reason ?? null }, ctx);
+    const linkedOffer = await findOffer(tx, deal.offerId);
+    if (linkedOffer && (await syncAllocationCompletion(tx, linkedOffer.allocationId))) {
+      await logEvent(tx, "allocation.completed", linkedOffer.allocationId, { auto: true }, ctx);
+    }
     await enqueueNotification(tx, {
       partnerId: deal.partnerId,
       text:
@@ -172,6 +178,10 @@ export async function settleDeal(
       { actualKg, receivable, paidAmount: effectivePaid },
       ctx,
     );
+    const linkedOffer = await findOffer(tx, deal.offerId);
+    if (linkedOffer && (await syncAllocationCompletion(tx, linkedOffer.allocationId))) {
+      await logEvent(tx, "allocation.completed", linkedOffer.allocationId, { auto: true }, ctx);
+    }
     return {
       ...deal,
       actualKg,

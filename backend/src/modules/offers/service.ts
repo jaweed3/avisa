@@ -1,5 +1,9 @@
 import { getDb } from "../../db/client";
-import { findAllocationForUpdate, findAllocationLines } from "../../db/repo/allocations";
+import {
+  findAllocationForUpdate,
+  findAllocationLines,
+  syncAllocationCompletion,
+} from "../../db/repo/allocations";
 import { logEvent } from "../../db/repo/events";
 import type { OfferRecord } from "../../db/repo/mappers";
 import type { AuditContext } from "../../shared/agent";
@@ -140,7 +144,11 @@ async function rejectOffer(
     assertTransition(fresh.status, "rejected");
     await setOfferStatus(tx, offer.id, "rejected");
     await logEvent(tx, "offer.rejected", offer.id, input, ctx);
-    return redistributeInTx(tx, fresh, ctx);
+    const next = await redistributeInTx(tx, fresh, ctx);
+    if (!next && (await syncAllocationCompletion(tx, fresh.allocationId))) {
+      await logEvent(tx, "allocation.completed", fresh.allocationId, { auto: true }, ctx);
+    }
+    return next;
   });
   return { status: "rejected", offerId: offer.id, redistributed };
 }

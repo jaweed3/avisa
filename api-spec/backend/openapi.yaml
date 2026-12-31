@@ -2639,6 +2639,89 @@ paths:
                   kg: 40
                   price_per_kg: 31500
                   reason: Pembagian manual pelelang.
+  "/api/allocations/{id}/complete":
+    post:
+      operationId: post_api_allocations_id_complete
+      summary: "Tandai Alokasi Selesai [SYNC_REQUIRED]"
+      description: "Selain transisi otomatis ketika seluruh penawaran dan transaksi selesai/batal, pelelang dapat menutup alokasi `approved` menjadi `done` secara eksplisit melalui endpoint ini.\n\n- **Status Kontrak:** `SYNC_REQUIRED`\n- **Autentikasi / Akses:** Cookie Session (`pelelang`)\n- **Referensi Proposal:** Transisi Status Disetujui ke Selesai"
+      tags:
+        - 05-allocations
+      responses:
+        "200":
+          description: Rencana alokasi ditandai selesai.
+          content:
+            application/json:
+              examples:
+                200_ok:
+                  summary: 200 OK
+                  description: Rencana alokasi ditandai selesai.
+                  value:
+                    success: true
+                    message: Rencana alokasi ditandai selesai.
+                    data:
+                      allocation:
+                        id: 687f9fb6-7442-4401-9d30-14cd4def3768
+                        status: done
+                        created_at: 2026-12-31T06:00:00.000Z
+                        approved_at: 2026-12-31T06:10:00.000Z
+                        items: []
+        "401":
+          description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+          content:
+            application/json:
+              examples:
+                401_unauthorized:
+                  summary: 401 Unauthorized
+                  description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+                  value:
+                    *value
+        "403":
+          description: "Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1)."
+          content:
+            application/json:
+              examples:
+                403_forbidden_role:
+                  summary: 403 Forbidden (Role)
+                  description: "Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1)."
+                  value:
+                    success: false
+                    message: "Akses ditolak: endpoint ini khusus pelelang."
+                    code: FORBIDDEN_ROLE
+        "404":
+          description: ID alokasi tidak ditemukan.
+          content:
+            application/json:
+              examples:
+                404_allocation_not_found:
+                  summary: 404 Allocation Not Found
+                  description: ID alokasi tidak ditemukan.
+                  value:
+                    success: false
+                    message: Alokasi tidak ditemukan.
+                    code: ALLOCATION_NOT_FOUND
+        "409":
+          description: Alokasi masih draft atau sudah selesai.
+          content:
+            application/json:
+              examples:
+                409_bukan_approved:
+                  summary: 409 Bukan Approved
+                  description: Alokasi masih draft atau sudah selesai.
+                  value:
+                    success: false
+                    message: "Alokasi berstatus draft, hanya alokasi approved yang bisa ditandai selesai."
+                    code: INVALID_STATE_TRANSITION
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example: {}
   "/api/deals/{id}/pay":
     post:
       operationId: post_api_deals_id_pay

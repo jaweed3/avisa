@@ -2,6 +2,7 @@ import { Bot, Info, RefreshCw, Wrench } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import {
   ApproveAllocationDialog,
+  CompleteAllocationDialog,
   DeleteDraftDialog,
 } from "../components/allocations/AllocationActionDialogs";
 import { AllocationCard, type LineEditMap } from "../components/allocations/AllocationCard";
@@ -41,6 +42,7 @@ export function AllocationsPage() {
     createManualAllocation,
     reviseAllocationLines,
     approveAllocation,
+    completeAllocation,
     deleteDraftAllocation,
     clearError,
   } = useBoardStore();
@@ -52,6 +54,7 @@ export function AllocationsPage() {
   const [lineEdits, setLineEdits] = useState<LineEditMap>({});
   const [busyId, setBusyId] = useState<string | null>(null);
   const [approveTarget, setApproveTarget] = useState<AllocationDetail | null>(null);
+  const [completeTarget, setCompleteTarget] = useState<AllocationDetail | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<AllocationDetail | null>(null);
   const [notice, setNotice] = useState<{
     tone: "success" | "error";
@@ -201,6 +204,24 @@ export function AllocationsPage() {
         message: `Approval Gate dibuka untuk ${shortCode(approveTarget.id)}: penawaran resmi diterbitkan ke mitra terkait.`,
       });
       setApproveTarget(null);
+    } catch (err) {
+      setNotice({ tone: "error", message: extractApiError(err) });
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleConfirmComplete = async () => {
+    if (!completeTarget) return;
+    setBusyId(`complete:${completeTarget.id}`);
+    setNotice(null);
+    try {
+      await completeAllocation(completeTarget.id);
+      setNotice({
+        tone: "success",
+        message: `Rencana alokasi ${shortCode(completeTarget.id)} ditandai selesai.`,
+      });
+      setCompleteTarget(null);
     } catch (err) {
       setNotice({ tone: "error", message: extractApiError(err) });
     } finally {
@@ -423,6 +444,7 @@ export function AllocationsPage() {
               onChangeLineEdit={changeLineEdit}
               onSaveRevision={(id) => void handleSaveRevision(id)}
               onRequestApprove={setApproveTarget}
+              onRequestComplete={setCompleteTarget}
               onRequestDelete={setDeleteTarget}
             />
           ))
@@ -435,6 +457,15 @@ export function AllocationsPage() {
           busy={busyId === approveTarget.id}
           onClose={() => setApproveTarget(null)}
           onConfirm={() => void handleConfirmApprove()}
+        />
+      )}
+
+      {completeTarget && (
+        <CompleteAllocationDialog
+          allocation={completeTarget}
+          busy={busyId === `complete:${completeTarget.id}`}
+          onClose={() => setCompleteTarget(null)}
+          onConfirm={() => void handleConfirmComplete()}
         />
       )}
 

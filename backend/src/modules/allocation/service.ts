@@ -13,6 +13,7 @@ import {
   insertAllocation,
   insertAllocationLines,
   markAllocationApproved,
+  markAllocationDone,
   sumCommittedKgByBatch,
   updateAllocationLine,
   type NewAllocationLineRow,
@@ -523,6 +524,28 @@ export async function approveAllocation(
     const offers = await dispatchOffers(tx, id, ctx);
     return { id, status: "approved" as const, offers };
   });
+}
+
+/** Tutup alokasi berstatus approved menjadi done secara eksplisit oleh pelelang. */
+export async function completeAllocation(
+  id: string,
+  ctx?: AuditContext,
+): Promise<AllocationDetail> {
+  await getDb().transaction(async (tx) => {
+    const alloc = await findAllocationForUpdate(tx, id);
+    if (!alloc) throw new NotFoundError("Alokasi tidak ditemukan.", "ALLOCATION_NOT_FOUND");
+    if (alloc.status !== "approved") {
+      throw new ConflictError(
+        `Alokasi berstatus ${alloc.status}, hanya alokasi approved yang bisa ditandai selesai.`,
+        "INVALID_STATE_TRANSITION",
+      );
+    }
+    await markAllocationDone(tx, id);
+    await logEvent(tx, "allocation.completed", id, { manual: true }, ctx);
+  });
+  const detail = await getAllocation(id);
+  if (!detail) throw new NotFoundError("Alokasi tidak ditemukan.", "ALLOCATION_NOT_FOUND");
+  return detail;
 }
 
 export interface DowngradeResult {

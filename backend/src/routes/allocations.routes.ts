@@ -15,6 +15,7 @@ import {
 } from "../lib/serializers";
 import {
   approveAllocation,
+  completeAllocation,
   createManualAllocation,
   deleteDraftAllocation,
   getAllocation,
@@ -98,6 +99,13 @@ export const allocationsRoutes = new Elysia()
       "Alokasi disetujui dan penawaran berhasil diterbitkan.",
       serializeAllocationApproval(approval),
     );
+  })
+  .post("/allocations/:id/complete", async ({ request, params }) => {
+    const actor = await requireRole(request.headers, ["pelelang"]);
+    const completed = await completeAllocation(params.id, auditContext(request, actor));
+    return ok("Rencana alokasi ditandai selesai.", {
+      allocation: serializeAllocationDetail(completed),
+    });
   })
   .post("/allocations/:id/offers/send", async ({ request, params }) => {
     const actor = await requireRole(request.headers, ["pelelang"]);
