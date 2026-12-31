@@ -9,9 +9,12 @@ export interface SttPort {
 export function sttConfig() {
   const timeoutRaw = Number(process.env.LLM_TIMEOUT_MS ?? 60_000);
   return {
-    baseUrl: (process.env.STT_BASE_URL ?? "https://api.groq.com/openai/v1").replace(/\/$/, ""),
-    apiKey: process.env.STT_API_KEY || process.env.GROQ_API_KEY || "",
-    model: process.env.STT_MODEL ?? "whisper-large-v3-turbo",
+    baseUrl: (process.env.STT_BASE_URL?.trim() || "https://api.groq.com/openai/v1").replace(
+      /\/$/,
+      "",
+    ),
+    apiKey: process.env.STT_API_KEY?.trim() || process.env.GROQ_API_KEY?.trim() || "",
+    model: process.env.STT_MODEL?.trim() || "whisper-large-v3-turbo",
     timeoutMs: Number.isFinite(timeoutRaw) && timeoutRaw > 0 ? timeoutRaw : 60_000,
   };
 }
