@@ -67,25 +67,6 @@ examples:
             "message": "Silakan login terlebih dahulu.",
             "code": "UNAUTHENTICATED"
           }
-  - name: 403 Forbidden (Role)
-    description: "Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1)."
-    request:
-      url: "{{baseUrl}}/api/deals"
-      method: GET
-    response:
-      status: 403
-      statusText: Forbidden
-      headers:
-        - name: Content-Type
-          value: application/json
-      body:
-        type: json
-        data: |-
-          {
-            "success": false,
-            "message": "Akses ditolak: endpoint ini khusus pelelang.",
-            "code": "FORBIDDEN_ROLE"
-          }
 runtime:
   assertions:
     - expression: res.status
@@ -99,14 +80,13 @@ docs: |-
   
   - **Endpoint:** `GET /api/deals`
   - **Status Kontrak:** `SYNC_REQUIRED`
-  - **Autentikasi / Akses:** Cookie Session (`pelelang`)
+  - **Autentikasi / Akses:** Cookie Session (`pelelang | mitra scoped`)
   - **Referensi Proposal:** Fitur #5, Tool `deals.list`
   
-  Memakai `receivable` (bukan `total`) agar seragam dengan skema database dan laporan harian.
+  Memakai `receivable` (bukan `total`) agar seragam dengan skema database dan laporan harian. Untuk role `mitra`, server wajib menyaring hanya transaksi milik `session.user.partner_id` (read-only).
   
   ### Daftar Kode Response
   | HTTP | Kode (`code`) | Keterangan |
   |---|---|---|
   | `200` | — | Daftar transaksi berhasil dimuat. |
   | `401` | `UNAUTHENTICATED` | Cookie session Better Auth tidak ada atau sudah kedaluwarsa. |
-  | `403` | `FORBIDDEN_ROLE` | Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1). |

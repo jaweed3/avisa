@@ -344,7 +344,7 @@ paths:
     post:
       operationId: post_api_demands
       summary: "Simpan Kebutuhan Mitra [SYNC_REQUIRED]"
-      description: "`species: null` berarti kebutuhan berlaku untuk semua spesies pada `grade` tersebut.\n\n- **Status Kontrak:** `SYNC_REQUIRED`\n- **Autentikasi / Akses:** Cookie Session (`pelelang`)\n- **Referensi Proposal:** Fitur #2 (Kapasitas & Plafon Harga Mitra)"
+      description: "`species: null` berarti kebutuhan berlaku untuk semua spesies pada `grade` tersebut. Untuk role `mitra`, `partner_id` opsional dan wajib sama dengan `session.user.partner_id` (mitra lain ditolak `403 FORBIDDEN_ROLE`). Untuk role `pelelang`, `partner_id` wajib diisi.\n\n- **Status Kontrak:** `SYNC_REQUIRED`\n- **Autentikasi / Akses:** Cookie Session (`pelelang | mitra scoped`)\n- **Referensi Proposal:** Fitur #2 (Kapasitas & Plafon Harga Mitra)"
       tags:
         - 03-partners-demands
       responses:
@@ -428,6 +428,144 @@ paths:
               kg_per_day: 25
               max_price_per_kg: 12000
               active: true
+  /api/partners/me:
+    get:
+      operationId: get_api_partners_me
+      summary: "Profil Mitra Sendiri [SYNC_REQUIRED]"
+      description: "Mengembalikan detail mitra (`partner_id` dari session) beserta `phone` WhatsApp notifikasi. Endpoint `GET /api/partners` tidak membocorkan nomor WhatsApp mitra lain.\n\n- **Status Kontrak:** `SYNC_REQUIRED`\n- **Autentikasi / Akses:** Cookie Session (`mitra`)\n- **Referensi Proposal:** Portal Mitra & Pengaturan WhatsApp"
+      tags:
+        - 03-partners-demands
+      responses:
+        "200":
+          description: Profil mitra berhasil dimuat.
+          content:
+            application/json:
+              examples:
+                200_ok:
+                  summary: 200 OK
+                  description: Profil mitra berhasil dimuat.
+                  value:
+                    success: true
+                    message: Profil mitra berhasil dimuat.
+                    data:
+                      partner:
+                        id: partner-resto-bahari
+                        name: Resto Bahari
+                        kind: resto
+                        capacity_kg: 60
+                        grades:
+                          - A
+                        base_price: 32000
+                        yesterday_price: 30000
+                        tengkulak_price: 26000
+                        phone: "6281234567890"
+        "401":
+          description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+          content:
+            application/json:
+              examples:
+                401_unauthorized:
+                  summary: 401 Unauthorized
+                  description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+                  value:
+                    *value
+        "403":
+          description: "Endpoint ini khusus role mitra. Mitra tidak berhak mengakses (Guardrail #1)."
+          content:
+            application/json:
+              examples:
+                403_forbidden_role:
+                  summary: 403 Forbidden (Role)
+                  description: "Endpoint ini khusus role mitra. Mitra tidak berhak mengakses (Guardrail #1)."
+                  value:
+                    success: false
+                    message: "Akses ditolak: endpoint ini khusus mitra."
+                    code: FORBIDDEN_ROLE
+    patch:
+      operationId: patch_api_partners_me
+      summary: "Perbarui Nomor WhatsApp Mitra [SYNC_REQUIRED]"
+      description: "Menerima `phone` format E.164 tanpa `+` (contoh `6281234567890`) atau `null` untuk menghapus. Nomor yang sudah dipakai mitra lain ditolak `409 PHONE_ALREADY_USED`.\n\n- **Status Kontrak:** `SYNC_REQUIRED`\n- **Autentikasi / Akses:** Cookie Session (`mitra`)\n- **Referensi Proposal:** Portal Mitra & Pengaturan WhatsApp"
+      tags:
+        - 03-partners-demands
+      responses:
+        "200":
+          description: Nomor WhatsApp notifikasi berhasil disimpan.
+          content:
+            application/json:
+              examples:
+                200_ok:
+                  summary: 200 OK
+                  description: Nomor WhatsApp notifikasi berhasil disimpan.
+                  value:
+                    success: true
+                    message: Nomor WhatsApp notifikasi berhasil disimpan.
+                    data:
+                      partner:
+                        id: partner-resto-bahari
+                        name: Resto Bahari
+                        kind: resto
+                        capacity_kg: 60
+                        grades:
+                          - A
+                        base_price: 32000
+                        yesterday_price: 30000
+                        tengkulak_price: 26000
+                        phone: "6281234567890"
+        "400":
+          description: Payload/parameter tidak lolos validasi skema.
+          content:
+            application/json:
+              examples:
+                400_validation_error:
+                  summary: 400 Validation Error
+                  description: Payload/parameter tidak lolos validasi skema.
+                  value:
+                    success: false
+                    message: Validasi gagal pada input yang dikirim.
+                    code: VALIDATION_ERROR
+                    errors:
+                      - field: phone
+                        message: "Nomor WhatsApp harus format 628... (10-17 digit tanpa + atau spasi)."
+        "401":
+          description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+          content:
+            application/json:
+              examples:
+                401_unauthorized:
+                  summary: 401 Unauthorized
+                  description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+                  value:
+                    *value
+        "403":
+          description: "Endpoint ini khusus role mitra. Mitra tidak berhak mengakses (Guardrail #1)."
+          content:
+            application/json:
+              examples:
+                403_forbidden_role:
+                  summary: 403 Forbidden (Role)
+                  description: "Endpoint ini khusus role mitra. Mitra tidak berhak mengakses (Guardrail #1)."
+                  value:
+                    success: false
+                    message: "Akses ditolak: endpoint ini khusus mitra."
+                    code: FORBIDDEN_ROLE
+        "409":
+          description: Nomor WhatsApp sudah dipakai mitra lain.
+          content:
+            application/json:
+              examples:
+                409_phone_already_used:
+                  summary: 409 Phone Already Used
+                  description: Nomor WhatsApp sudah dipakai mitra lain.
+                  value:
+                    success: false
+                    message: Nomor WhatsApp sudah digunakan mitra lain.
+                    code: PHONE_ALREADY_USED
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example:
+              phone: "6281234567890"
   /api/batches/intake:
     post:
       operationId: post_api_batches_intake
@@ -1758,7 +1896,7 @@ paths:
     get:
       operationId: get_api_deals
       summary: "Daftar Transaksi & Piutang [SYNC_REQUIRED]"
-      description: "Memakai `receivable` (bukan `total`) agar seragam dengan skema database dan laporan harian.\n\n- **Status Kontrak:** `SYNC_REQUIRED`\n- **Autentikasi / Akses:** Cookie Session (`pelelang`)\n- **Referensi Proposal:** Fitur #5, Tool `deals.list`"
+      description: "Memakai `receivable` (bukan `total`) agar seragam dengan skema database dan laporan harian. Untuk role `mitra`, server wajib menyaring hanya transaksi milik `session.user.partner_id` (read-only).\n\n- **Status Kontrak:** `SYNC_REQUIRED`\n- **Autentikasi / Akses:** Cookie Session (`pelelang | mitra scoped`)\n- **Referensi Proposal:** Fitur #5, Tool `deals.list`"
       tags:
         - 07-deals
       responses:
@@ -1796,18 +1934,6 @@ paths:
                   description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
                   value:
                     *value
-        "403":
-          description: "Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1)."
-          content:
-            application/json:
-              examples:
-                403_forbidden_role:
-                  summary: 403 Forbidden (Role)
-                  description: "Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1)."
-                  value:
-                    success: false
-                    message: "Akses ditolak: endpoint ini khusus pelelang."
-                    code: FORBIDDEN_ROLE
   "/api/deals/{id}/settle":
     post:
       operationId: post_api_deals_id_settle
