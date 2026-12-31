@@ -8,8 +8,13 @@ import { IntakePage } from "./pages/IntakePage";
 import { LandingPage } from "./pages/LandingPage";
 import { LoginPage } from "./pages/LoginPage";
 import { OffersPage } from "./pages/OffersPage";
+import { PartnerDashboardPage } from "./pages/PartnerDashboardPage";
+import { PartnerDealsPage } from "./pages/PartnerDealsPage";
+import { PartnerDemandsPage } from "./pages/PartnerDemandsPage";
 import { PartnerOffersPage } from "./pages/PartnerOffersPage";
+import { PartnerSettingsPage } from "./pages/PartnerSettingsPage";
 import { ReportsTracePage } from "./pages/ReportsTracePage";
+import { TpiSettingsPage } from "./pages/TpiSettingsPage";
 
 export const router = createBrowserRouter([
   { path: "/", element: <LandingPage /> },
@@ -20,12 +25,14 @@ export const router = createBrowserRouter([
       {
         element: <AppShell />,
         children: [
-          { path: "/dashboard", element: <DashboardPage /> },
-          { path: "/intake", element: <IntakePage /> },
-          { path: "/allocations", element: <AllocationsPage /> },
-          { path: "/offers", element: <OffersPage /> },
-          { path: "/deals", element: <DealsPage /> },
-          { path: "/reports", element: <ReportsTracePage /> },
+          { path: "/tpi", element: <Navigate to="/tpi/dashboard" replace /> },
+          { path: "/tpi/dashboard", element: <DashboardPage /> },
+          { path: "/tpi/intake", element: <IntakePage /> },
+          { path: "/tpi/allocations", element: <AllocationsPage /> },
+          { path: "/tpi/offers", element: <OffersPage /> },
+          { path: "/tpi/deals", element: <DealsPage /> },
+          { path: "/tpi/reports", element: <ReportsTracePage /> },
+          { path: "/tpi/settings", element: <TpiSettingsPage /> },
         ],
       },
     ],
@@ -35,7 +42,14 @@ export const router = createBrowserRouter([
     children: [
       {
         element: <AppShell />,
-        children: [{ path: "/mitra", element: <PartnerOffersPage /> }],
+        children: [
+          { path: "/mitra", element: <Navigate to="/mitra/dashboard" replace /> },
+          { path: "/mitra/dashboard", element: <PartnerDashboardPage /> },
+          { path: "/mitra/offers", element: <PartnerOffersPage /> },
+          { path: "/mitra/demands", element: <PartnerDemandsPage /> },
+          { path: "/mitra/deals", element: <PartnerDealsPage /> },
+          { path: "/mitra/settings", element: <PartnerSettingsPage /> },
+        ],
       },
     ],
   },

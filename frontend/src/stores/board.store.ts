@@ -12,12 +12,16 @@ import type {
   OfferRecord,
   OfferStatus,
   Partner,
+  PartnerDemand,
+  PartnerDemandInput,
+  PartnerProfile,
   SupplyItem,
 } from "../types/api";
 
 interface BoardState {
   health: HealthData | null;
   partners: Partner[];
+  partnerProfile: PartnerProfile | null;
   demands: DemandBoardRow[];
   supply: SupplyItem[];
   allocations: AllocationDetail[];
@@ -35,12 +39,16 @@ interface BoardState {
   loadDeals: () => Promise<void>;
   loadReportsAndTrace: (runId?: string) => Promise<void>;
   loadMitraBoard: () => Promise<void>;
+  loadPartnerProfile: () => Promise<void>;
+  updatePartnerPhone: (phone: string | null) => Promise<string>;
+  saveMitraDemand: (payload: PartnerDemandInput) => Promise<PartnerDemand>;
   clearError: () => void;
 }
 
 export const useBoardStore = create<BoardState>((set) => ({
   health: null,
   partners: [],
+  partnerProfile: null,
   demands: [],
   supply: [],
   allocations: [],
@@ -161,20 +169,50 @@ export const useBoardStore = create<BoardState>((set) => ({
   loadMitraBoard: async () => {
     set({ loading: true, error: null });
     try {
-      const [offersRes, demandsRes, partnersRes] = await Promise.all([
+      const [offersRes, demandsRes, partnersRes, dealsRes, profileRes] = await Promise.all([
         api.get<ApiEnvelope<{ items: OfferRecord[] }>>("/api/offers"),
         api.get<ApiEnvelope<{ items: DemandBoardRow[] }>>("/api/demands"),
         api.get<ApiEnvelope<{ items: Partner[] }>>("/api/partners"),
+        api.get<ApiEnvelope<{ items: DealRecord[] }>>("/api/deals"),
+        api.get<ApiEnvelope<{ partner: PartnerProfile }>>("/api/partners/me"),
       ]);
       set({
         offers: unwrap(offersRes).items,
         demands: unwrap(demandsRes).items,
         partners: unwrap(partnersRes).items,
+        deals: unwrap(dealsRes).items,
+        partnerProfile: unwrap(profileRes).partner,
         loading: false,
       });
     } catch (error) {
       set({ error: extractApiError(error), loading: false });
     }
+  },
+
+  loadPartnerProfile: async () => {
+    set({ loading: true, error: null });
+    try {
+      const profileRes =
+        await api.get<ApiEnvelope<{ partner: PartnerProfile }>>("/api/partners/me");
+      set({ partnerProfile: unwrap(profileRes).partner, loading: false });
+    } catch (error) {
+      set({ error: extractApiError(error), loading: false });
+    }
+  },
+
+  updatePartnerPhone: async (phone) => {
+    const res = await api.patch<ApiEnvelope<{ partner: PartnerProfile }>>("/api/partners/me", {
+      phone,
+    });
+    set({ partnerProfile: unwrap(res).partner });
+    return res.data.message;
+  },
+
+  saveMitraDemand: async (payload) => {
+    const res = await api.post<ApiEnvelope<{ demand: PartnerDemand }>>("/api/demands", payload);
+    const demandsRes = await api.get<ApiEnvelope<{ items: DemandBoardRow[] }>>("/api/demands");
+    set({ demands: unwrap(demandsRes).items });
+    return unwrap(res).demand;
   },
 
   clearError: () => set({ error: null }),

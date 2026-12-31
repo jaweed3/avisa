@@ -19,7 +19,9 @@ export function LoginPage() {
     setSubmitting(true);
     try {
       const user = await signIn(email.trim(), password);
-      void navigate(user.role === "mitra" ? "/mitra" : "/dashboard", { replace: true });
+      void navigate(user.role === "mitra" ? "/mitra/dashboard" : "/tpi/dashboard", {
+        replace: true,
+      });
     } catch {
       // Pesan error sudah disimpan di store auth.
     } finally {

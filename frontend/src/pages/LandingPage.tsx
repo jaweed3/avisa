@@ -217,7 +217,11 @@ export function LandingPage() {
   );
 
   const isAuthenticated = Boolean(user);
-  const primaryCtaTo = user ? (user.role === "mitra" ? "/mitra" : "/dashboard") : "/login";
+  const primaryCtaTo = user
+    ? user.role === "mitra"
+      ? "/mitra/dashboard"
+      : "/tpi/dashboard"
+    : "/login";
   const primaryCtaLabel = user
     ? user.role === "mitra"
       ? "Portal Mitra"

@@ -21,7 +21,7 @@ export function RolesSection() {
                 <LayoutDashboard className="h-3.5 w-3.5" />
                 Desktop Board
               </span>
-              <span className="font-mono text-xs text-ocean-200">/dashboard</span>
+              <span className="font-mono text-xs text-ocean-200">/tpi/dashboard</span>
             </div>
             <h3 className="mt-4 text-xl font-extrabold tracking-[-0.02em] text-white">
               Pelelang / Koperasi TPI
@@ -46,16 +46,16 @@ export function RolesSection() {
             <div className="flex items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-lagoon-teal px-3 py-1 text-[11px] font-extrabold uppercase text-white">
                 <Smartphone className="h-3.5 w-3.5" />
-                Mobile-First
+                Portal Responsif
               </span>
-              <span className="font-mono text-xs text-ocean-200">/mitra</span>
+              <span className="font-mono text-xs text-ocean-200">/mitra/dashboard</span>
             </div>
             <h3 className="mt-4 text-xl font-extrabold tracking-[-0.02em] text-white">
               Mitra Pembeli (Resto · Pasar · Pengolah)
             </h3>
             <p className="mt-2 text-xs leading-relaxed text-ocean-100/90 sm:text-sm">
-              Lihat penawaran aktif langsung dari ponsel, lalu terima, tolak, atau ajukan nego
-              dengan batas pengaman server.
+              Kelola penawaran masuk, kebutuhan harian, riwayat transaksi, dan pengaturan WhatsApp
+              dari sidebar terpadu di desktop maupun drawer mobile.
             </p>
             <div className="mt-4 space-y-2">
               {SEED_PARTNER_GROUPS.map((group) => (

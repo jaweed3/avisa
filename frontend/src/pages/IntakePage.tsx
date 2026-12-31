@@ -80,7 +80,7 @@ export function IntakePage() {
       await api.post("/api/batches", { batches: cleaned });
       setSuccess(`${cleaned.length} batch berhasil dikonfirmasi dan masuk papan stok.`);
       setDrafts([]);
-      setTimeout(() => void navigate("/allocations"), 700);
+      setTimeout(() => void navigate("/tpi/allocations"), 700);
     } catch (err) {
       setError(extractApiError(err));
     } finally {

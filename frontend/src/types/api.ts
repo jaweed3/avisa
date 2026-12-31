@@ -47,9 +47,21 @@ export interface Partner {
   tengkulak_price: number;
 }
 
+export interface PartnerProfile extends Partner {
+  phone: string | null;
+}
+
 export interface PartnerDemand {
   id: string;
   partner_id: string;
+  species: string | null;
+  grade: Grade;
+  kg_per_day: number;
+  max_price_per_kg: number;
+  active: boolean;
+}
+
+export interface PartnerDemandInput {
   species: string | null;
   grade: Grade;
   kg_per_day: number;

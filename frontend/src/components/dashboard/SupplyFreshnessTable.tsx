@@ -15,7 +15,7 @@ export function SupplyFreshnessTable({ supply }: SupplyFreshnessTableProps) {
         <h2 className="text-base font-semibold text-slate-900">
           Stok Masuk &amp; Prioritas Kesegaran
         </h2>
-        <Link to="/allocations" className="text-sm font-medium text-ocean-700 hover:underline">
+        <Link to="/tpi/allocations" className="text-sm font-medium text-ocean-700 hover:underline">
           Kelola rencana alokasi →
         </Link>
       </div>
