@@ -3,7 +3,7 @@ import { checkInternalKey } from "../http/internal-key";
 import { AUDIO_TYPES, MAX_AUDIO_BYTES, normalizeAudioMime } from "../http/audio";
 import { parseIntake } from "../intake/service";
 import { ok } from "../lib/response";
-import { GroqStt } from "../llm/stt";
+import { createStt } from "../llm/stt";
 import { UpstreamError, ValidationError } from "../shared/errors";
 import { intakeRequestSchema } from "../shared/schemas";
 
@@ -44,8 +44,12 @@ export const intakeRoutes = new Elysia()
     }
     let text: string;
     try {
-      text = await new GroqStt().transcribe(file, file.name || "audio.webm");
-    } catch {
+      text = await createStt().transcribe(file, file.name || "audio.webm");
+    } catch (error) {
+      console.error(
+        "[ai-service] transkripsi gagal:",
+        error instanceof Error ? error.message : String(error),
+      );
       throw new UpstreamError(
         "Transkripsi audio gagal diproses oleh provider STT.",
         "STT_UPSTREAM_ERROR",

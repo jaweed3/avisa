@@ -3,11 +3,12 @@ import { env } from "../config/env";
 import { ok } from "../lib/response";
 import { hasLlmKey } from "../llm/client";
 import { llmConfig } from "../llm/config";
-import { sttConfig } from "../llm/stt";
+import { sttStatus } from "../llm/stt";
 
 export const healthRoutes = new Elysia().get("/health", () => {
   const llmAvailable = hasLlmKey();
   const cfg = llmConfig();
+  const stt = sttStatus();
   return ok(
     llmAvailable ? "AI service aktif." : "AI service aktif dalam mode cadangan deterministik.",
     {
@@ -17,7 +18,8 @@ export const healthRoutes = new Elysia().get("/health", () => {
       provider: cfg.provider,
       model: cfg.model,
       fallback_models: cfg.models.slice(1),
-      stt_model: sttConfig().model,
+      stt_provider: stt.provider,
+      stt_model: stt.model,
     },
   );
 });
