@@ -1,5 +1,5 @@
-import { AlertTriangle, Pencil, Plus, RefreshCw } from "lucide-react";
-import { useEffect, useState, type FormEvent } from "react";
+import { AlertTriangle, Pencil, Plus, RefreshCw, X } from "lucide-react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { AlertBanner } from "../components/ui/AlertBanner";
 import { EmptyState } from "../components/ui/EmptyState";
 import { PageHeader } from "../components/ui/PageHeader";
@@ -18,15 +18,18 @@ export function PartnerDemandsPage() {
   const [kgPerDay, setKgPerDay] = useState("50");
   const [maxPrice, setMaxPrice] = useState("30000");
   const [active, setActive] = useState(true);
+  const [editingRow, setEditingRow] = useState<{ id: string; label: string } | null>(null);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<{ tone: "success" | "error"; message: string } | null>(null);
+  const initializedRef = useRef(false);
 
   useEffect(() => {
     void loadMitraBoard();
   }, [loadMitraBoard]);
 
   useEffect(() => {
-    if (partnerProfile) {
+    if (partnerProfile && !initializedRef.current) {
+      initializedRef.current = true;
       setGrade(partnerProfile.grades[0] ?? "A");
       setMaxPrice(String(partnerProfile.base_price));
     }
@@ -39,9 +42,9 @@ export function PartnerDemandsPage() {
   const formError = !allowedGrades.includes(grade)
     ? `Akun Anda hanya terdaftar untuk Grade ${allowedGrades.join(", ")}.`
     : !Number.isFinite(kgNum) || kgNum <= 0
-      ? "Target harian harus > 0 kg."
-      : !Number.isFinite(priceNum) || priceNum <= 0
-        ? "Plafon harga harus > Rp 0."
+      ? "Target harian harus lebih dari 0 kg."
+      : !Number.isFinite(priceNum) || priceNum < 500
+        ? "Harga maksimum harus minimal Rp 500/kg."
         : null;
   const exceedsCapacity =
     Boolean(partnerProfile) && Number.isFinite(kgNum) && kgNum > (partnerProfile?.capacity_kg ?? 0);
@@ -52,6 +55,10 @@ export function PartnerDemandsPage() {
     setKgPerDay(String(row.demand.kg_per_day));
     setMaxPrice(String(row.demand.max_price_per_kg));
     setActive(row.demand.active);
+    setEditingRow({
+      id: row.demand.id,
+      label: `${row.demand.species ? row.demand.species : "Semua spesies"} · Grade ${row.demand.grade}`,
+    });
     setNotice(null);
   };
 
@@ -61,6 +68,7 @@ export function PartnerDemandsPage() {
     setKgPerDay("50");
     setMaxPrice(String(partnerProfile?.base_price ?? 30000));
     setActive(true);
+    setEditingRow(null);
   };
 
   const handleSubmit = async (e: FormEvent) => {
@@ -73,14 +81,17 @@ export function PartnerDemandsPage() {
     setNotice(null);
     try {
       const cleanedSpecies = species.trim().toLowerCase();
-      await saveMitraDemand({
+      const saved = await saveMitraDemand({
         species: cleanedSpecies ? cleanedSpecies : null,
         grade,
         kg_per_day: kgNum,
         max_price_per_kg: priceNum,
         active,
       });
-      setNotice({ tone: "success", message: "Kebutuhan harian berhasil disimpan." });
+      setNotice({
+        tone: "success",
+        message: `Kebutuhan harian tersimpan: ${saved.species ?? "Semua spesies"} · Grade ${saved.grade} · ${formatKg(saved.kg_per_day)} · Maks. ${formatRupiah(saved.max_price_per_kg)}/kg.`,
+      });
       resetForm();
     } catch (err) {
       setNotice({ tone: "error", message: extractApiError(err) });
@@ -93,7 +104,7 @@ export function PartnerDemandsPage() {
     <div>
       <PageHeader
         title="Kebutuhan Harian"
-        description="Atur target pasokan harian dan plafon harga per kg agar agent mengalokasikan ikan yang sesuai untuk usaha Anda."
+        description="Atur target pasokan harian dan harga maksimum per kg agar agent mengalokasikan ikan yang sesuai untuk usaha Anda."
         actions={
           <button
             type="button"
@@ -142,14 +153,19 @@ export function PartnerDemandsPage() {
                     <th className="px-3 py-3">Ikan</th>
                     <th className="px-2.5 py-3">Grade</th>
                     <th className="px-2.5 py-3">Target / Sisa</th>
-                    <th className="px-2.5 py-3">Plafon Harga</th>
+                    <th className="px-2.5 py-3">Harga Maks.</th>
                     <th className="px-2.5 py-3">Status</th>
                     <th className="px-3 py-3 text-right">Aksi</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {demands.map((row) => (
-                    <tr key={row.demand.id} className="hover:bg-slate-50/80">
+                    <tr
+                      key={row.demand.id}
+                      className={
+                        editingRow?.id === row.demand.id ? "bg-ocean-50/60" : "hover:bg-slate-50/80"
+                      }
+                    >
                       <td className="px-3 py-3 font-medium capitalize text-slate-900">
                         {row.demand.species ?? "Semua spesies"}
                       </td>
@@ -193,14 +209,34 @@ export function PartnerDemandsPage() {
             className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-[0_1px_2px_rgba(4,26,54,0.04)]"
           >
             <div className="flex items-center gap-2">
-              <Plus className="h-4 w-4 text-ocean-600" />
+              {editingRow ? (
+                <Pencil className="h-4 w-4 text-ocean-600" />
+              ) : (
+                <Plus className="h-4 w-4 text-ocean-600" />
+              )}
               <h2 className="font-display text-base font-bold text-ocean-900">
-                Tambah / Perbarui Kebutuhan
+                {editingRow ? "Perbarui Kebutuhan" : "Tambah / Perbarui Kebutuhan"}
               </h2>
             </div>
             <p className="mt-1 text-xs text-slate-500">
               Kombinasi spesies + grade yang sama akan memperbarui baris sebelumnya.
             </p>
+            {editingRow && (
+              <div className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-ocean-200 bg-ocean-50 px-3 py-2 text-xs text-ocean-900">
+                <span className="truncate font-medium capitalize">
+                  Mengubah: <strong>{editingRow.label}</strong>
+                </span>
+                <button
+                  type="button"
+                  onClick={resetForm}
+                  aria-label="Batal ubah"
+                  className="inline-flex shrink-0 items-center gap-0.5 rounded-lg bg-white px-2 py-0.5 text-[11px] font-semibold text-ocean-700 ring-1 ring-ocean-200 hover:bg-ocean-100"
+                >
+                  <X className="h-3 w-3" />
+                  Batal
+                </button>
+              </div>
+            )}
 
             <div className="mt-4 space-y-3.5">
               <div>
@@ -268,7 +304,7 @@ export function PartnerDemandsPage() {
                   htmlFor="demand-price"
                   className="block text-xs font-semibold text-slate-700"
                 >
-                  Plafon Harga / kg (Rp)
+                  Harga Maksimum / kg (Rp)
                 </label>
                 <input
                   id="demand-price"
@@ -278,8 +314,12 @@ export function PartnerDemandsPage() {
                   required
                   value={maxPrice}
                   onChange={(e) => setMaxPrice(e.target.value)}
+                  placeholder="mis. 32000"
                   className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm tabular-nums focus:border-ocean-600 focus:outline-none focus:ring-2 focus:ring-ocean-100"
                 />
+                <p className="mt-1 text-[11px] text-slate-500">
+                  Batas harga tawaran tertinggi per kg untuk aturan kebutuhan ini.
+                </p>
               </div>
 
               <label className="flex items-center gap-2 text-xs font-medium text-slate-700">
