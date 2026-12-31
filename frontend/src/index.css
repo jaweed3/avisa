@@ -334,6 +334,59 @@ html {
   animation: avisaFishLeft 28s linear -7s infinite;
 }
 
+@keyframes avisaFishDart {
+  0% {
+    transform: scale(1) translateX(0);
+  }
+  30% {
+    transform: scale(1.22, 0.88) translateX(28px);
+  }
+  65% {
+    transform: scale(1.08, 0.96) translateX(16px);
+  }
+  100% {
+    transform: scale(1) translateX(0);
+  }
+}
+
+@keyframes avisaFishDartLeft {
+  0% {
+    transform: scale(1) translateX(0);
+  }
+  30% {
+    transform: scale(1.22, 0.88) translateX(-28px);
+  }
+  65% {
+    transform: scale(1.08, 0.96) translateX(-16px);
+  }
+  100% {
+    transform: scale(1) translateX(0);
+  }
+}
+
+@keyframes avisaBurstBubble {
+  0% {
+    transform: translate(0, 0) scale(0.4);
+    opacity: 0.95;
+  }
+  100% {
+    transform: translate(var(--bx, 0px), var(--by, -48px)) scale(1.15);
+    opacity: 0;
+  }
+}
+
+.avisa-fish-dart {
+  animation: avisaFishDart 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.avisa-fish-dart-left {
+  animation: avisaFishDartLeft 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.avisa-burst-bubble {
+  animation: avisaBurstBubble 0.72s ease-out forwards;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .avisa-float-slow,
   .avisa-wave-drift,
@@ -350,7 +403,10 @@ html {
   .avisa-kelp-sway-alt,
   .avisa-fish-right,
   .avisa-fish-right-slow,
-  .avisa-fish-left {
+  .avisa-fish-left,
+  .avisa-fish-dart,
+  .avisa-fish-dart-left,
+  .avisa-burst-bubble {
     animation: none !important;
   }
 }
