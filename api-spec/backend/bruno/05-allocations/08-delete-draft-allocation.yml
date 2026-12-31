@@ -1,0 +1,118 @@
+info:
+  name: Hapus Draft Alokasi
+  type: http
+  seq: 8
+  tags:
+    - 05-allocations
+http:
+  method: DELETE
+  url: "{{baseUrl}}/api/allocations/{{allocationId}}"
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+examples:
+  - name: 200 OK
+    description: Draft alokasi berhasil dihapus.
+    request:
+      url: "{{baseUrl}}/api/allocations/{{allocationId}}"
+      method: DELETE
+    response:
+      status: 200
+      statusText: OK
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": true,
+            "message": "Draft alokasi berhasil dihapus.",
+            "data": {
+              "id": "687f9fb6-7442-4401-9d30-14cd4def3768"
+            }
+          }
+  - name: 401 Unauthorized
+    description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+    request:
+      url: "{{baseUrl}}/api/allocations/{{allocationId}}"
+      method: DELETE
+    response:
+      status: 401
+      statusText: Unauthorized
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Silakan login terlebih dahulu.",
+            "code": "UNAUTHENTICATED"
+          }
+  - name: 403 Forbidden (Role)
+    description: "Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1)."
+    request:
+      url: "{{baseUrl}}/api/allocations/{{allocationId}}"
+      method: DELETE
+    response:
+      status: 403
+      statusText: Forbidden
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Akses ditolak: endpoint ini khusus pelelang.",
+            "code": "FORBIDDEN_ROLE"
+          }
+  - name: 409 Bukan Draft
+    description: Alokasi sudah disetujui dan tidak bisa dihapus.
+    request:
+      url: "{{baseUrl}}/api/allocations/{{allocationId}}"
+      method: DELETE
+    response:
+      status: 409
+      statusText: Conflict
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Alokasi berstatus approved, hanya draft yang bisa dihapus.",
+            "code": "INVALID_STATE_TRANSITION"
+          }
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: 200
+    - expression: res.body.success
+      operator: eq
+      value: true
+docs: |-
+  ## Hapus Draft Alokasi
+  
+  - **Endpoint:** `DELETE /api/allocations/{id}`
+  - **Status Kontrak:** `SYNC_REQUIRED`
+  - **Autentikasi / Akses:** Cookie Session (`pelelang`)
+  - **Referensi Proposal:** Operasional Draft Alokasi
+  
+  Hanya alokasi berstatus `draft` yang boleh dihapus. Alokasi `approved` ditolak `409 INVALID_STATE_TRANSITION`.
+  
+  ### Daftar Kode Response
+  | HTTP | Kode (`code`) | Keterangan |
+  |---|---|---|
+  | `200` | — | Draft alokasi berhasil dihapus. |
+  | `401` | `UNAUTHENTICATED` | Cookie session Better Auth tidak ada atau sudah kedaluwarsa. |
+  | `403` | `FORBIDDEN_ROLE` | Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1). |
+  | `409` | `INVALID_STATE_TRANSITION` | Alokasi sudah disetujui dan tidak bisa dihapus. |

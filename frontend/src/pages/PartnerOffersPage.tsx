@@ -3,13 +3,23 @@ import { useEffect, useState } from "react";
 import { PartnerOfferCard } from "../components/offers/PartnerOfferCard";
 import { AlertBanner } from "../components/ui/AlertBanner";
 import { EmptyState } from "../components/ui/EmptyState";
+import { PageHeader } from "../components/ui/PageHeader";
 import { api, extractApiError, unwrap } from "../lib/api";
-import { formatKg } from "../lib/format";
 import { useBoardStore } from "../stores/board.store";
-import type { ApiEnvelope, OfferRespondData } from "../types/api";
+import type { ApiEnvelope, OfferRespondData, OfferStatus } from "../types/api";
+
+const FILTER_OPTIONS: Array<{ value: OfferStatus | ""; label: string }> = [
+  { value: "", label: "Semua" },
+  { value: "sent", label: "Menunggu" },
+  { value: "negotiating", label: "Eskalasi Nego" },
+  { value: "accepted", label: "Diterima" },
+  { value: "rejected", label: "Ditolak" },
+  { value: "expired", label: "Kedaluwarsa" },
+];
 
 export function PartnerOffersPage() {
-  const { offers, demands, loading, error, loadMitraBoard, clearError } = useBoardStore();
+  const { offers, loading, error, loadMitraBoard, clearError } = useBoardStore();
+  const [statusFilter, setStatusFilter] = useState<OfferStatus | "">("");
   const [nowMs, setNowMs] = useState(Date.now());
   const [busyId, setBusyId] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ tone: "success" | "error"; message: string } | null>(null);
@@ -22,6 +32,8 @@ export function PartnerOffersPage() {
     const timer = window.setInterval(() => setNowMs(Date.now()), 1000);
     return () => window.clearInterval(timer);
   }, []);
+
+  const filteredOffers = statusFilter ? offers.filter((o) => o.status === statusFilter) : offers;
 
   const respond = async (
     offerId: string,
@@ -44,51 +56,65 @@ export function PartnerOffersPage() {
   };
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-lg font-semibold text-slate-900">Penawaran Masuk</h1>
-          <p className="text-xs text-slate-600">
-            Hanya penawaran milik akun mitra Anda yang ditampilkan.
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={() => void loadMitraBoard()}
-          className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700"
-        >
-          <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
-          Segarkan
-        </button>
-      </div>
+    <div>
+      <PageHeader
+        title="Penawaran Masuk"
+        description="Hanya penawaran milik akun mitra Anda yang ditampilkan. Terima, ajukan nego, atau tolak sebelum tenggat berakhir."
+        actions={
+          <button
+            type="button"
+            onClick={() => void loadMitraBoard()}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+          >
+            <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
+            Segarkan
+          </button>
+        }
+      />
 
       {error && <AlertBanner tone="error" message={error} onClose={clearError} />}
       {notice && (
         <AlertBanner tone={notice.tone} message={notice.message} onClose={() => setNotice(null)} />
       )}
 
-      {demands.length > 0 && (
-        <div className="rounded-xl border border-ocean-200 bg-ocean-50 p-3.5 text-xs text-ocean-900">
-          <p className="font-semibold">Sisa Kebutuhan Hari Ini</p>
-          <p className="mt-1">
-            {demands
-              .map(
-                (row) =>
-                  `${row.demand.species ?? "Semua"} (Grade ${row.demand.grade}): ${formatKg(row.remaining_demand_kg)}`,
-              )
-              .join(" · ")}
-          </p>
-        </div>
-      )}
+      <div className="mb-5 flex flex-wrap gap-2">
+        {FILTER_OPTIONS.map((opt) => {
+          const count = opt.value
+            ? offers.filter((o) => o.status === opt.value).length
+            : offers.length;
+          const active = statusFilter === opt.value;
+          return (
+            <button
+              key={opt.value || "all"}
+              type="button"
+              onClick={() => setStatusFilter(opt.value)}
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
+                active
+                  ? "border-ocean-600 bg-ocean-600 text-white shadow-sm"
+                  : "border-slate-200 bg-white text-slate-700 hover:border-ocean-200 hover:bg-ocean-50"
+              }`}
+            >
+              {opt.label}
+              <span
+                className={`rounded-full px-1.5 py-0.5 font-mono text-[10px] tabular-nums ${
+                  active ? "bg-white/20 text-white" : "bg-slate-100 text-slate-600"
+                }`}
+              >
+                {count}
+              </span>
+            </button>
+          );
+        })}
+      </div>
 
-      {offers.length === 0 ? (
+      {filteredOffers.length === 0 ? (
         <EmptyState
-          title="Belum ada penawaran masuk"
-          description="Penawaran baru muncul begitu pelelang menyetujui rencana alokasi."
+          title="Belum ada penawaran pada filter ini"
+          description="Penawaran baru muncul otomatis begitu pelelang menyetujui rencana alokasi."
         />
       ) : (
-        <div className="space-y-3">
-          {offers.map((offer) => (
+        <div className="grid gap-4 md:grid-cols-2">
+          {filteredOffers.map((offer) => (
             <PartnerOfferCard
               key={offer.id}
               offer={offer}

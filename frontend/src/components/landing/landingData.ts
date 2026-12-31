@@ -51,7 +51,7 @@ export const GUARDRAILS: readonly [GuardrailItem, GuardrailItem, GuardrailItem] 
     shortLabel: "Cegah salah dengar suara",
     summary:
       'Sebelum menyusun alokasi, Avisa membacakan ulang jenis ikan, berat, grade, dan kondisi es. Input suara seperti "lima belas" yang terdengar "lima puluh" wajib dikoreksi pelelang dulu.',
-    serverRule: "POST /api/batches/intake → koreksi manual → POST /api/batches",
+    serverRule: "POST /api/batches/intake, koreksi manual, lalu POST /api/batches",
     badgeText: "Verifikasi Awal",
   },
   {
@@ -61,7 +61,7 @@ export const GUARDRAILS: readonly [GuardrailItem, GuardrailItem, GuardrailItem] 
     shortLabel: "Draft tidak bisa terkirim liar",
     summary:
       "Draft rencana alokasi dikunci pada level backend. Semua angka kilo, harga penawaran, batas nego, kapasitas mitra, dan sisa kesegaran dihitung oleh domain server, bukan tebakan LLM.",
-    serverRule: "POST /api/allocations/:id/offers/send → 409 APPROVAL_GATE_LOCKED",
+    serverRule: "POST /api/allocations/:id/offers/send menghasilkan 409 APPROVAL_GATE_LOCKED",
     badgeText: "Kontrol Pelelang",
   },
   {
@@ -71,7 +71,7 @@ export const GUARDRAILS: readonly [GuardrailItem, GuardrailItem, GuardrailItem] 
     shortLabel: "Klaim chat bukan izin resmi",
     summary:
       'Jika mitra menulis "pelelang sudah setuju harga murah", server tetap memaksa status izin menjadi false dan menaikkan negosiasi ke pelelang untuk diputuskan manual.',
-    serverRule: "approved_by_pelelang dipaksa false → 409 ESCALATED_NEGOTIATION_LOCKED",
+    serverRule: "approved_by_pelelang dipaksa false sehingga 409 ESCALATED_NEGOTIATION_LOCKED",
     badgeText: "Anti-Manipulasi",
   },
 ];

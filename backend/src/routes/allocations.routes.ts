@@ -1,7 +1,11 @@
 import { Elysia } from "elysia";
 import { auditContext } from "../lib/audit";
 import { requireRole } from "../lib/auth-guard";
-import { httpPlanSchema, httpReviseLinesSchema } from "../lib/http-schemas";
+import {
+  httpManualAllocationSchema,
+  httpPlanSchema,
+  httpReviseLinesSchema,
+} from "../lib/http-schemas";
 import { ok } from "../lib/response";
 import {
   serializeAllocationApproval,
@@ -11,6 +15,8 @@ import {
 } from "../lib/serializers";
 import {
   approveAllocation,
+  createManualAllocation,
+  deleteDraftAllocation,
   getAllocation,
   listAllocations,
   planAllocation,
@@ -46,6 +52,24 @@ export const allocationsRoutes = new Elysia()
       allocation: serializeAllocationPlan(plan),
     });
   })
+  .post("/allocations/manual", async ({ request, body, set }) => {
+    const actor = await requireRole(request.headers, ["pelelang"]);
+    const parsed = httpManualAllocationSchema.parse(body);
+    const created = await createManualAllocation(
+      parsed.items.map((item) => ({
+        batchId: item.batch_id,
+        partnerId: item.partner_id,
+        kg: item.kg,
+        pricePerKg: item.price_per_kg,
+        reason: item.reason,
+      })),
+      auditContext(request, actor),
+    );
+    set.status = 201;
+    return ok("Draft alokasi manual berhasil disimpan.", {
+      allocation: serializeAllocationDetail(created),
+    });
+  })
   .patch("/allocations/:id/lines", async ({ request, params, body }) => {
     const actor = await requireRole(request.headers, ["pelelang"]);
     const parsed = httpReviseLinesSchema.parse(body);
@@ -62,6 +86,11 @@ export const allocationsRoutes = new Elysia()
       allocation: serializeAllocationDetail(updated),
     });
   })
+  .delete("/allocations/:id", async ({ request, params }) => {
+    const actor = await requireRole(request.headers, ["pelelang"]);
+    const deleted = await deleteDraftAllocation(params.id, auditContext(request, actor));
+    return ok("Draft alokasi berhasil dihapus.", deleted);
+  })
   .post("/allocations/:id/approve", async ({ request, params }) => {
     const actor = await requireRole(request.headers, ["pelelang"]);
     const approval = await approveAllocation(params.id, auditContext(request, actor));
@@ -73,5 +102,7 @@ export const allocationsRoutes = new Elysia()
   .post("/allocations/:id/offers/send", async ({ request, params }) => {
     const actor = await requireRole(request.headers, ["pelelang"]);
     const offers = await sendOffers(params.id, auditContext(request, actor));
-    return ok("Penawaran berhasil dikirim ke mitra.", { items: offers.map(serializeOffer) });
+    return ok("Penawaran berhasil dikirim ke mitra.", {
+      items: offers.map((offer) => serializeOffer(offer)),
+    });
   });

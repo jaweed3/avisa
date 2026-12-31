@@ -31,3 +31,13 @@ export function formatCountdown(deadlineIso: string, nowMs: number): string {
 export function shortCode(id: string): string {
   return `#${id.slice(0, 6)}`;
 }
+
+export function dealTicketCode(deal: { id: string; ticket_code?: string | null }): string {
+  if (deal.ticket_code) return deal.ticket_code;
+  const raw =
+    deal.id
+      .replace(/[^a-zA-Z0-9]/g, "")
+      .slice(0, 4)
+      .toUpperCase() || "0000";
+  return `AVS-${raw}`;
+}

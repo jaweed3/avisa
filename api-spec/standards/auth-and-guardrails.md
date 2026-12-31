@@ -27,7 +27,7 @@
 
 Keamanan **tidak** bergantung pada prompt LLM; seluruh pengaman ditegakkan deterministik di kode `backend/`:
 
-1. **Isolasi Role**: Mitra tidak pernah dapat menjalankan aksi pelelang (`POST /api/batches*`, `POST /api/demands`, `/api/allocations*`, `POST /api/offers/expire`, `POST /api/offers/{id}/redistribute`, `/api/deals*`, `/api/reports/daily`, `/api/agent/*`) → `403 FORBIDDEN_ROLE`.
+1. **Isolasi Role**: Mitra tidak pernah dapat menjalankan aksi pelelang (`POST/PATCH/DELETE /api/batches*`, `/api/allocations*`, `POST /api/offers/expire`, `POST /api/offers/{id}/redistribute`, `POST /api/deals/{id}/settle`, `POST /api/deals/{id}/pay`, `POST /api/deals/{id}/cancel`, `GET /api/reports/daily`, `/api/agent/*`) → `403 FORBIDDEN_ROLE`. Mitra hanya boleh membaca `GET /api/batches/photos/{date}/{filename}` (proxy privat S3 foto batch), `GET /api/deals`, membaca/menyimpan `GET/POST /api/demands`, dan mengubah `phone` WhatsApp lewat `GET/PATCH /api/partners/me` milik `session.user.partner_id` sendiri.
 2. **Approval Gate**: Pengiriman dan pengalihan penawaran wajib ditolak bila alokasi belum berstatus `approved` → `409 APPROVAL_GATE_LOCKED`. Target KPI Proposal §F: **0 penawaran terkirim tanpa persetujuan pelelang**.
 3. **Kepemilikan Offer, Anti-Spoof, & Idempotensi**:
    - Mitra hanya dapat membaca (`GET /api/offers` dipaksa filter server ke `session.user.partner_id`) dan merespons penawarannya sendiri (`403 FORBIDDEN_OFFER_OWNER`).
@@ -43,14 +43,17 @@ Keamanan **tidak** bergantung pada prompt LLM; seluruh pengaman ditegakkan deter
 | `GET /api/health` | ✓ | ✓ | ✓ | — |
 | `/api/auth/*` (kecuali `sign-up`) | ✓ | ✓ | ✓ | — |
 | `GET /api/partners` | — | ✓ | ✓ | — |
+| `GET/PATCH /api/partners/me` | — | ✓ (self) | — | — |
 | `GET /api/demands` | — | ✓ (scoped) | ✓ (semua) | — |
-| `POST /api/demands` | — | — | ✓ | — |
-| `POST /api/batches*`, `GET /api/supply` | — | — | ✓ | — |
+| `POST /api/demands` | — | ✓ (scoped) | ✓ | — |
+| `POST/PATCH/DELETE /api/batches*` (kec. `photos` GET), `GET /api/supply` | — | — | ✓ | — |
+| `GET /api/batches/photos/{date}/{filename}` | — | ✓ (auth proxy) | ✓ (auth proxy) | — |
 | `/api/allocations*` | — | — | ✓ | — |
 | `GET /api/offers` | — | ✓ (scoped) | ✓ (semua) | — |
 | `POST /api/offers/{id}/respond` | — | ✓ (owner, no spoof) | ✓ (bisa approve eskalasi) | — |
 | `POST /api/offers/expire`, `redistribute` | — | — | ✓ | — |
-| `/api/deals*`, `GET /api/reports/daily`, `/api/agent/*` | — | — | ✓ | — |
+| `GET /api/deals` | — | ✓ (scoped) | ✓ (semua) | — |
+| `POST /api/deals/{id}/settle`, `pay`, `cancel`, `GET /api/reports/daily`, `/api/agent/*` | — | — | ✓ | — |
 | `ai-service`: `GET /health` | ✓ | — | — | — |
 | `ai-service`: `/intake/*`, `/reply/*`, `/agent/*` | — | — | — | ✓ (bila diset) |
 

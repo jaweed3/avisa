@@ -47,9 +47,21 @@ export interface Partner {
   tengkulak_price: number;
 }
 
+export interface PartnerProfile extends Partner {
+  phone: string | null;
+}
+
 export interface PartnerDemand {
   id: string;
   partner_id: string;
+  species: string | null;
+  grade: Grade;
+  kg_per_day: number;
+  max_price_per_kg: number;
+  active: boolean;
+}
+
+export interface PartnerDemandInput {
   species: string | null;
   grade: Grade;
   kg_per_day: number;
@@ -70,6 +82,9 @@ export interface BatchInput {
   grade: Grade;
   ice: Ice;
   ask_price_per_kg?: number;
+  photos?: string[];
+  origin_label?: string | null;
+  condition_note?: string | null;
 }
 
 export interface BatchRecord {
@@ -80,6 +95,9 @@ export interface BatchRecord {
   ice: Ice;
   status: BatchStatus;
   ask_price_per_kg: number | null;
+  photos?: string[];
+  origin_label?: string | null;
+  condition_note?: string | null;
   landed_at: string;
   created_at: string;
 }
@@ -135,6 +153,13 @@ export interface OfferRecord {
   status: OfferStatus;
   deadline_at: string;
   created_at: string;
+  species?: string | null;
+  grade?: Grade | null;
+  ice?: Ice | null;
+  photos?: string[];
+  origin_label?: string | null;
+  condition_note?: string | null;
+  redistributed_offer_id?: string | null;
 }
 
 export interface RedistributedOffer {
@@ -161,6 +186,12 @@ export interface DealRecord {
   paid_amount: number;
   status: DealStatus;
   created_at: string;
+  ticket_code?: string | null;
+  pickup_deadline_at?: string | null;
+  pickup_location?: string | null;
+  species?: string | null;
+  grade?: Grade | null;
+  photo_url?: string | null;
 }
 
 export interface OfferRespondData {

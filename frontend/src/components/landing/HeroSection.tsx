@@ -1,7 +1,7 @@
 import { ArrowDown, ArrowRight } from "lucide-react";
 import { useRef } from "react";
-import { Link } from "react-router";
 import { gsap, useGSAP } from "../../lib/gsap";
+import { WaterTransitionLink } from "../ui/WaterTransitionLink";
 import { HeroHarborArtwork, HeroMetricsStrip } from "./HeroHarborScene";
 
 interface HeroSectionProps {
@@ -192,7 +192,7 @@ export function HeroSection({ isAuthenticated, primaryCtaTo, primaryCtaLabel }: 
           <div className="max-w-xl xl:max-w-2xl">
             <h1
               data-hero-intro
-              className="text-3xl font-black leading-[1.05] tracking-tight text-ocean-800 sm:text-5xl lg:text-[3.25rem]"
+              className="text-[2.15rem] font-extrabold leading-[1.05] tracking-[-0.028em] text-ocean-800 sm:text-[3.35rem] lg:text-[3.75rem]"
             >
               Jangan Biarkan Tangkapan Pagi Turun Mutu Karena Koordinasi Lambat.
             </h1>
@@ -200,13 +200,11 @@ export function HeroSection({ isAuthenticated, primaryCtaTo, primaryCtaLabel }: 
               data-hero-intro
               className="mt-4 max-w-lg text-sm font-medium leading-relaxed text-ocean-700 sm:text-base"
             >
-              Pelelang di TPI cukup input batch sekali lewat ketik atau suara—dengan konfirmasi baca
-              ulang sebelum jalan. <strong>Avisa</strong> menyusun alokasi sesuai kesegaran dan
-              kapasitas mitra, menunggu <strong>Approval Gate</strong> pelelang, lalu menangani
-              penawaran, nego, kunci deal, sampai redistribusi saat mitra diam.
+              <strong>Avisa</strong> adalah AI agent alokasi tangkapan TPI—membantu catat batch,
+              susun penawaran, nego, hingga kunci deal dengan kendali penuh pelelang.
             </p>
             <div data-hero-intro className="mt-6 flex flex-wrap items-center gap-3">
-              <Link
+              <WaterTransitionLink
                 to={primaryCtaTo}
                 className="inline-flex items-center gap-2 rounded-full bg-ocean-600 px-6 py-3 text-xs font-extrabold text-white shadow-md transition hover:bg-ocean-700 sm:text-sm"
               >
@@ -216,7 +214,7 @@ export function HeroSection({ isAuthenticated, primaryCtaTo, primaryCtaLabel }: 
                     : "Masuk ke Papan Operasi / Portal Mitra"}
                 </span>
                 <ArrowRight className="h-4 w-4" />
-              </Link>
+              </WaterTransitionLink>
               <a
                 href="#simulator"
                 className="inline-flex items-center gap-2 rounded-full border border-lagoon-teal/40 bg-white/90 px-5 py-3 text-xs font-extrabold text-ocean-600 shadow-sm transition hover:bg-white sm:text-sm"

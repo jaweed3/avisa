@@ -1,0 +1,101 @@
+[
+  {
+    "id": "a1d4f2-draft",
+    "status": "draft",
+    "created_offset_minutes": -12,
+    "approved_offset_minutes": null,
+    "items": [
+      {
+        "id": "line-draft-1",
+        "allocation_id": "a1d4f2-draft",
+        "batch_id": "b1a4e2-kakap-kritis",
+        "partner_id": "partner-resto-bahari",
+        "partner_name": "Resto Bahari",
+        "species": "kakap",
+        "grade": "A",
+        "batch_kg": 30,
+        "kg": 20,
+        "price_per_kg": 31000,
+        "yesterday_price": 30000,
+        "tengkulak_price": 26000,
+        "reason": "Prioritas kesegaran kritis (18 mnt); cocok dengan demand kakap Grade A."
+      },
+      {
+        "id": "line-draft-2",
+        "allocation_id": "a1d4f2-draft",
+        "batch_id": "b2c8d1-tongkol-segera",
+        "partner_id": "partner-pasar-segar",
+        "partner_name": "Pasar Segar",
+        "species": "tongkol",
+        "grade": "A",
+        "batch_kg": 80,
+        "kg": 35,
+        "price_per_kg": 29500,
+        "yesterday_price": 28000,
+        "tengkulak_price": 25500,
+        "reason": "Sisa kapasitas mencukupi (45 kg) dan harga masih di bawah plafon pasar."
+      }
+    ]
+  },
+  {
+    "id": "a2e8c6-approved",
+    "status": "approved",
+    "created_offset_minutes": -48,
+    "approved_offset_minutes": -42,
+    "items": [
+      {
+        "id": "line-appr-1",
+        "allocation_id": "a2e8c6-approved",
+        "batch_id": "b2c8d1-tongkol-segera",
+        "partner_id": "partner-resto-layar",
+        "partner_name": "Resto Layar",
+        "species": "tongkol",
+        "grade": "A",
+        "batch_kg": 80,
+        "kg": 30,
+        "price_per_kg": 30000,
+        "yesterday_price": 29000,
+        "tengkulak_price": 26000,
+        "reason": "Penawaran aktif dikirim setelah approval gate dibuka."
+      },
+      {
+        "id": "line-appr-2",
+        "allocation_id": "a2e8c6-approved",
+        "batch_id": "b5a9e4-layang-segera",
+        "partner_id": "partner-pengolah-abon",
+        "partner_name": "Pengolah Abon",
+        "species": "layang",
+        "grade": "B",
+        "batch_kg": 50,
+        "kg": 30,
+        "price_per_kg": 11000,
+        "yesterday_price": 10500,
+        "tengkulak_price": 8500,
+        "reason": "Grade B es menipis dialihkan ke pengolah abon."
+      }
+    ]
+  },
+  {
+    "id": "a3b9d1-done",
+    "status": "done",
+    "created_offset_minutes": -125,
+    "approved_offset_minutes": -118,
+    "items": [
+      {
+        "id": "line-done-1",
+        "allocation_id": "a3b9d1-done",
+        "batch_id": "b4f1c3-kembung-alloc",
+        "partner_id": "partner-pengolah-pindang",
+        "partner_name": "Pengolah Pindang",
+        "species": "kembung",
+        "grade": "B",
+        "batch_kg": 45,
+        "kg": 45,
+        "price_per_kg": 11500,
+        "yesterday_price": 11500,
+        "tengkulak_price": 9000,
+        "reason": "Seluruh batch kembung sudah terkunci dan selesai dialokasikan."
+      }
+    ]
+  }
+]

@@ -22,7 +22,7 @@ api-spec/
 │   ├── proposal-traceability.md       # Keterlacakan Fitur 1–5, Gambar 1–2, 16 tool, §F, Lampiran I.1–I.6
 │   └── service-boundary.md            # Batas BE (:3000) <-> AI Service (:3001) & alur fallback
 ├── backend/
-│   ├── README.md                      # Panduan kontrak Backend (31 endpoint)
+│   ├── README.md                      # Panduan kontrak Backend (33 endpoint)
 │   ├── openapi.yaml                   # OpenAPI 3.1.0 lengkap (schemas + examples)
 │   └── bruno/                         # Koleksi Bruno OpenCollection siap pakai
 ├── ai-service/

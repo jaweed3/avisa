@@ -1,0 +1,122 @@
+[
+  {
+    "batch": {
+      "id": "b1a4e2-kakap-kritis",
+      "species": "kakap",
+      "kg": 30,
+      "grade": "A",
+      "ice": "habis",
+      "status": "confirmed",
+      "ask_price_per_kg": 31000,
+      "photos": [
+        "/assets/images/hero-tpi-pagi-16x9.jpg",
+        "/assets/images/pelagic-fish-school-16x9.jpg"
+      ],
+      "origin_label": "KM Sinar Laut · Dermaga Barat",
+      "condition_note": "Mata jernih, insang merah segar, es box sudah habis — perlu segera didistribusikan.",
+      "landed_offset_minutes": -185
+    },
+    "allocated_kg": 10,
+    "remaining_kg": 20,
+    "freshness_minutes_left": 18,
+    "urgency": "kritis"
+  },
+  {
+    "batch": {
+      "id": "b2c8d1-tongkol-segera",
+      "species": "tongkol",
+      "kg": 80,
+      "grade": "A",
+      "ice": "menipis",
+      "status": "confirmed",
+      "ask_price_per_kg": 29500,
+      "photos": ["/assets/images/pelagic-fish-school-16x9.jpg"],
+      "origin_label": "KM Bahari Jaya · Dermaga 1",
+      "condition_note": "Daging kenyal, sisik utuh mengkilap, es curah tersisa ±30%.",
+      "landed_offset_minutes": -110
+    },
+    "allocated_kg": 45,
+    "remaining_kg": 35,
+    "freshness_minutes_left": 55,
+    "urgency": "segera"
+  },
+  {
+    "batch": {
+      "id": "b3e7a9-cakalang-aman",
+      "species": "cakalang",
+      "kg": 60,
+      "grade": "A",
+      "ice": "aman",
+      "status": "confirmed",
+      "ask_price_per_kg": null,
+      "photos": [
+        "/assets/images/spot-empty-state-pier.jpg",
+        "/assets/images/hero-tpi-pagi-16x9.jpg"
+      ],
+      "origin_label": "KM Karya Nelayan · Dermaga 2",
+      "condition_note": "Baru mendarat pagi ini, boks es penuh, cocok untuk resto bakar/sashimi lokal.",
+      "landed_offset_minutes": -35
+    },
+    "allocated_kg": 0,
+    "remaining_kg": 60,
+    "freshness_minutes_left": 210,
+    "urgency": "aman"
+  },
+  {
+    "batch": {
+      "id": "b4f1c3-kembung-alloc",
+      "species": "kembung",
+      "kg": 45,
+      "grade": "B",
+      "ice": "aman",
+      "status": "allocated",
+      "ask_price_per_kg": 11500,
+      "photos": ["/assets/images/hero-tpi-pagi-16x9.jpg"],
+      "origin_label": "Perahu Maju · Dermaga Timur",
+      "condition_note": "Ukuran campur, kondisi es cukup baik, ideal untuk pemindangan.",
+      "landed_offset_minutes": -60
+    },
+    "allocated_kg": 45,
+    "remaining_kg": 0,
+    "freshness_minutes_left": 165,
+    "urgency": "aman"
+  },
+  {
+    "batch": {
+      "id": "b5a9e4-layang-segera",
+      "species": "layang",
+      "kg": 50,
+      "grade": "B",
+      "ice": "menipis",
+      "status": "confirmed",
+      "ask_price_per_kg": null,
+      "photos": ["/assets/images/spot-approval-gate.jpg"],
+      "origin_label": "KM Harapan · Dermaga 3",
+      "condition_note": "Tekstur mulai lunak di bagian perut, disarankan segera ke pengolah abon/sambal.",
+      "landed_offset_minutes": -140
+    },
+    "allocated_kg": 30,
+    "remaining_kg": 20,
+    "freshness_minutes_left": 42,
+    "urgency": "segera"
+  },
+  {
+    "batch": {
+      "id": "b6d2f8-tuna-expired",
+      "species": "tuna",
+      "kg": 15,
+      "grade": "B",
+      "ice": "habis",
+      "status": "expired",
+      "ask_price_per_kg": 10000,
+      "photos": [],
+      "origin_label": "KM Samudra Kecil · Dermaga Timur",
+      "condition_note": "Melewati batas kesegaran; menunggu keputusan akhir pelelang.",
+      "landed_offset_minutes": -320
+    },
+    "allocated_kg": 0,
+    "remaining_kg": 15,
+    "freshness_minutes_left": 0,
+    "urgency": "kritis"
+  }
+]

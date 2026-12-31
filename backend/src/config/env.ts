@@ -40,6 +40,14 @@ const envSchema = z.object({
   /** Endpoint service AI terpisah (ai-service/). */
   AI_SERVICE_URL: z.string().url().default("http://localhost:3001"),
   AI_SERVICE_KEY: z.string().default(""),
+  /** Object storage S3-compatible (RustFS lokal via docker-compose). */
+  S3_ENDPOINT: z.string().url().default("http://127.0.0.1:9000"),
+  S3_REGION: z.string().min(1).default("us-east-1"),
+  S3_BUCKET: z.string().min(1).default("avisa"),
+  S3_ACCESS_KEY_ID: z.string().default(""),
+  S3_SECRET_ACCESS_KEY: z.string().default(""),
+  S3_VIRTUAL_HOSTED_STYLE: booleanFlag(false),
+  S3_PUBLIC_URL: z.string().default(""),
   WA_MODE: z.enum(["simulated", "baileys"]).default("simulated"),
   WA_AUTH_DIR: z.string().min(1).default(".wa-auth"),
   WA_PELELANG_PHONE: z.string().default(""),
@@ -84,6 +92,19 @@ export function assertSafeRuntimeConfig(loaded: AppEnv = env): string[] {
   }
   if (!loaded.DB_PASSWORD || loaded.DB_PASSWORD === "avisa_dev") {
     problems.push("DB_PASSWORD produksi tidak boleh kosong atau default dev.");
+  }
+  if (
+    loaded.S3_ACCESS_KEY_ID === "avisa_dev" ||
+    loaded.S3_ACCESS_KEY_ID === "rustfsadmin" ||
+    loaded.S3_SECRET_ACCESS_KEY === "avisa_dev" ||
+    loaded.S3_SECRET_ACCESS_KEY === "rustfsadmin"
+  ) {
+    problems.push(
+      "Kredensial S3 produksi tidak boleh memakai default dev (avisa_dev/rustfsadmin).",
+    );
+  }
+  if (loaded.S3_ACCESS_KEY_ID && loaded.S3_SECRET_ACCESS_KEY.length < 8) {
+    problems.push("S3_SECRET_ACCESS_KEY minimal 8 karakter bila S3_ACCESS_KEY_ID diisi.");
   }
   if (problems.length > 0) {
     throw new Error(`Konfigurasi produksi tidak aman:\n- ${problems.join("\n- ")}`);

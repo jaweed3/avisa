@@ -6,20 +6,25 @@ interface DailyReportStatsProps {
   report: DailyReport;
 }
 
+function formatSignedRupiah(value: number): string {
+  const prefix = value > 0 ? "+" : value < 0 ? "-" : "±";
+  return `${prefix}${formatRupiah(Math.abs(value))}`;
+}
+
 export function DailyReportStats({ report }: DailyReportStatsProps) {
   return (
     <>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
-          label="Total Stok / Terkunci"
+          label="Stok Terkunci / Terjual"
           value={formatKg(report.dealt_kg)}
           hint={`dari ${formatKg(report.total_kg)} (${report.batches} batch)`}
           tone="accent"
         />
         <StatCard
-          label="Nilai Transaksi"
+          label="Nilai Transaksi Aktif"
           value={formatRupiah(report.total_value)}
-          hint={`${report.deals} transaksi`}
+          hint={`${report.deals} transaksi (non-batal)`}
         />
         <StatCard
           label="Sisa Piutang"
@@ -35,30 +40,31 @@ export function DailyReportStats({ report }: DailyReportStatsProps) {
       </div>
 
       <section className="mt-6">
-        <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-600">
+        <h2 className="mb-3 font-sans text-xs font-bold uppercase tracking-wider text-slate-500">
           Indikator Dampak &amp; Kepatuhan (Proposal §F)
         </h2>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <StatCard
             label="Kecepatan Alokasi"
             value={`${report.allocation_speed_minutes} mnt`}
-            hint="Rata-rata konfirmasi → deal terkunci"
+            hint="Rata-rata konfirmasi hingga deal terkunci"
           />
           <StatCard
-            label="Stok Terserap"
+            label="Stok Aktif Terserap"
             value={`${report.absorption_rate_pct}%`}
-            hint="Persentase kg terkunci"
+            hint="Rasio dealt / stok non-expired"
             tone={report.absorption_rate_pct >= 80 ? "accent" : "warning"}
           />
           <StatCard
-            label="Selisih Harga"
-            value={`+${formatRupiah(report.avg_diff_vs_tengkulak)}`}
-            hint={`vs kemarin: ${report.avg_diff_vs_yesterday >= 0 ? "+" : ""}${formatRupiah(report.avg_diff_vs_yesterday)}/kg`}
+            label="Selisih Harga vs Tengkulak"
+            value={formatSignedRupiah(report.avg_diff_vs_tengkulak)}
+            hint={`vs kemarin: ${formatSignedRupiah(report.avg_diff_vs_yesterday)}/kg`}
+            tone={report.avg_diff_vs_tengkulak >= 0 ? "default" : "danger"}
           />
           <StatCard
-            label="Kepatuhan Approval"
+            label="Offer Tanpa Approval"
             value={String(report.unapproved_offers_sent)}
-            hint="Target: 0 offer tanpa persetujuan"
+            hint="Target kepatuhan: 0 offer"
             tone={report.unapproved_offers_sent === 0 ? "accent" : "danger"}
           />
         </div>

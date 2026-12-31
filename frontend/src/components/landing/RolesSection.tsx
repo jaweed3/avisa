@@ -9,7 +9,7 @@ export function RolesSection() {
           <span className="inline-block rounded-full border border-ocean-200/30 bg-ocean-900/75 px-4 py-1 text-xs font-extrabold uppercase tracking-wider text-ocean-100">
             Dua Tampilan Sesuai Peran
           </span>
-          <h2 className="mt-3 text-2xl font-black tracking-tight text-white sm:text-4xl">
+          <h2 className="mt-3 text-2xl font-extrabold tracking-[-0.02em] text-white sm:text-4xl">
             Papan Desktop Pelelang &amp; Portal Mobile Mitra
           </h2>
         </div>
@@ -21,9 +21,11 @@ export function RolesSection() {
                 <LayoutDashboard className="h-3.5 w-3.5" />
                 Desktop Board
               </span>
-              <span className="font-mono text-xs text-ocean-200">/dashboard</span>
+              <span className="font-mono text-xs text-ocean-200">/tpi/dashboard</span>
             </div>
-            <h3 className="mt-4 text-xl font-black text-white">Pelelang / Koperasi TPI</h3>
+            <h3 className="mt-4 text-xl font-extrabold tracking-[-0.02em] text-white">
+              Pelelang / Koperasi TPI
+            </h3>
             <p className="mt-2 text-xs leading-relaxed text-ocean-100/90 sm:text-sm">
               Enam modul terintegrasi dengan autentikasi berbasis role di server untuk mengawal
               seluruh siklus tangkapan harian.
@@ -44,16 +46,16 @@ export function RolesSection() {
             <div className="flex items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-lagoon-teal px-3 py-1 text-[11px] font-extrabold uppercase text-white">
                 <Smartphone className="h-3.5 w-3.5" />
-                Mobile-First
+                Portal Responsif
               </span>
-              <span className="font-mono text-xs text-ocean-200">/mitra</span>
+              <span className="font-mono text-xs text-ocean-200">/mitra/dashboard</span>
             </div>
-            <h3 className="mt-4 text-xl font-black text-white">
+            <h3 className="mt-4 text-xl font-extrabold tracking-[-0.02em] text-white">
               Mitra Pembeli (Resto · Pasar · Pengolah)
             </h3>
             <p className="mt-2 text-xs leading-relaxed text-ocean-100/90 sm:text-sm">
-              Lihat penawaran aktif langsung dari ponsel, lalu terima, tolak, atau ajukan nego
-              dengan batas pengaman server.
+              Kelola penawaran masuk, kebutuhan harian, riwayat transaksi, dan pengaturan WhatsApp
+              dari sidebar terpadu di desktop maupun drawer mobile.
             </p>
             <div className="mt-4 space-y-2">
               {SEED_PARTNER_GROUPS.map((group) => (

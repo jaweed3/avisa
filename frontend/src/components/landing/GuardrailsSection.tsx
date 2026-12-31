@@ -27,7 +27,7 @@ export function GuardrailsSection() {
           <span className="inline-block rounded-full border border-ocean-200/30 bg-ocean-900/75 px-4 py-1 text-xs font-extrabold uppercase tracking-wider text-teal-bright">
             Kenapa Bukan Sekadar Chatbot?
           </span>
-          <h2 className="mt-3 text-2xl font-black tracking-tight text-white sm:text-4xl">
+          <h2 className="mt-3 text-2xl font-extrabold tracking-[-0.02em] text-white sm:text-4xl">
             Tiga Lapis Guardrail di Balik Layar Server
           </h2>
           <p className="mx-auto mt-2.5 max-w-2xl text-sm text-ocean-100/90">
@@ -53,7 +53,7 @@ export function GuardrailsSection() {
                   }`}
                 >
                   <span
-                    className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-sm font-black ${
+                    className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl font-display text-sm font-extrabold tabular-nums ${
                       active ? "bg-lagoon-teal text-white" : "bg-ocean-900 text-ocean-200"
                     }`}
                   >
@@ -87,7 +87,7 @@ export function GuardrailsSection() {
               <span className="inline-block rounded-full bg-white/20 px-3 py-1 text-[11px] font-bold uppercase tracking-wide text-white">
                 {currentGuardrail.badgeText}
               </span>
-              <h3 className="mt-3 text-xl font-black leading-snug text-white">
+              <h3 className="mt-3 text-xl font-extrabold leading-snug tracking-[-0.02em] text-white">
                 {currentGuardrail.title}
               </h3>
               <p className="mt-2.5 text-sm leading-relaxed text-teal-50">

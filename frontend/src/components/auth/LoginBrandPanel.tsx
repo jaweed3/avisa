@@ -1,4 +1,5 @@
 import { Lock, ShieldAlert, ShieldCheck } from "lucide-react";
+import { BrandLogo } from "../ui/BrandLogo";
 
 export function LoginBrandPanel() {
   return (
@@ -12,14 +13,10 @@ export function LoginBrandPanel() {
       <div className="absolute inset-0 bg-gradient-to-br from-ocean-900/92 via-ocean-800/82 to-lagoon-teal/78" />
 
       <div className="relative z-10 flex items-center justify-center md:block">
-        <img
-          src="/assets/brand/logo-white.svg"
-          alt="Avisa — TPI Allocation Agent"
-          className="h-10 w-auto md:h-11"
-        />
+        <BrandLogo variant="white" size="lg" subtitle="TPI Allocation Agent" />
 
         <div className="hidden md:block">
-          <h1 className="mt-8 text-2xl font-black leading-tight tracking-tight lg:text-3xl">
+          <h1 className="mt-8 text-2xl font-extrabold leading-tight tracking-[-0.02em] lg:text-3xl">
             Alokasi tangkapan cepat, kendali tetap di tangan pelelang.
           </h1>
           <p className="mt-3 text-sm leading-relaxed text-ocean-100">

@@ -1,8 +1,11 @@
 import { Elysia } from "elysia";
+import { getDb } from "../db/client";
+import { findBatch, findBatchesByIds } from "../db/repo/batches";
 import { auditContext } from "../lib/audit";
 import { requireRole, sanitizeOfferRespondInput } from "../lib/auth-guard";
 import {
   httpApproveNegotiationSchema,
+  httpRedistributeSchema,
   httpRespondSchema,
   toRespondInput,
 } from "../lib/http-schemas";
@@ -40,7 +43,12 @@ export const offersRoutes = new Elysia()
         : undefined;
     const items = await listOffers(partnerId);
     const filtered = statusFilter ? items.filter((offer) => offer.status === statusFilter) : items;
-    return ok("Daftar penawaran berhasil dimuat.", { items: filtered.map(serializeOffer) });
+    const batchIds = [...new Set(filtered.map((offer) => offer.batchId))];
+    const batchRows = await findBatchesByIds(getDb(), batchIds);
+    const batchById = new Map(batchRows.map((batch) => [batch.id, batch]));
+    return ok("Daftar penawaran berhasil dimuat.", {
+      items: filtered.map((offer) => serializeOffer(offer, batchById.get(offer.batchId))),
+    });
   })
   .post("/offers/:id/respond", async ({ request, params, body }) => {
     const actor = await requireRole(request.headers, ["pelelang", "mitra"]);
@@ -52,6 +60,8 @@ export const offersRoutes = new Elysia()
       actor.role === "mitra" ? (actor.partnerId ?? undefined) : undefined,
       auditContext(request, actor),
     );
+    const dealBatch =
+      outcome.status === "accepted" ? await findBatch(getDb(), outcome.deal.batchId) : null;
     const message =
       outcome.status === "accepted"
         ? outcome.via === "negotiate"
@@ -64,7 +74,7 @@ export const offersRoutes = new Elysia()
             : "Penawaran ditolak; belum ada mitra alternatif yang memenuhi kapasitas.";
     return ok(message, {
       offer: { id: outcome.offerId, status: outcome.status },
-      deal: outcome.status === "accepted" ? serializeDeal(outcome.deal) : null,
+      deal: outcome.status === "accepted" ? serializeDeal(outcome.deal, dealBatch) : null,
       next: offerOutcomeMessage(outcome),
       redistributed:
         outcome.status === "rejected" ? serializeRedistributedOffer(outcome.redistributed) : null,
@@ -78,13 +88,15 @@ export const offersRoutes = new Elysia()
       parsed.decision,
       auditContext(request, actor),
     );
+    const dealBatch =
+      outcome.status === "accepted" ? await findBatch(getDb(), outcome.deal.batchId) : null;
     const message =
       parsed.decision === "accept"
         ? "Keputusan pelelang dicatat: nego disetujui dan transaksi dikunci di harga nego."
         : "Keputusan pelelang dicatat: nego ditolak dan stok dialihkan.";
     return ok(message, {
       offer: { id: outcome.offerId, status: outcome.status },
-      deal: outcome.status === "accepted" ? serializeDeal(outcome.deal) : null,
+      deal: outcome.status === "accepted" ? serializeDeal(outcome.deal, dealBatch) : null,
       next: offerOutcomeMessage(outcome),
       redistributed:
         outcome.status === "rejected" ? serializeRedistributedOffer(outcome.redistributed) : null,
@@ -98,9 +110,17 @@ export const offersRoutes = new Elysia()
       items: results.map(serializeExpiredResult),
     });
   })
-  .post("/offers/:id/redistribute", async ({ request, params }) => {
+  .post("/offers/:id/redistribute", async ({ request, params, body }) => {
     const actor = await requireRole(request.headers, ["pelelang"]);
-    const redistributed = await redistributeOffer(params.id, auditContext(request, actor));
+    const parsed = httpRedistributeSchema.parse(body ?? {});
+    const manual = parsed.partner_id
+      ? {
+          partnerId: parsed.partner_id,
+          kg: parsed.kg,
+          pricePerKg: parsed.price_per_kg,
+        }
+      : undefined;
+    const redistributed = await redistributeOffer(params.id, auditContext(request, actor), manual);
     return ok(
       redistributed
         ? "Stok berhasil dialihkan ke mitra alternatif."

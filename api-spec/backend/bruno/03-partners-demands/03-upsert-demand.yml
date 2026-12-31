@@ -221,10 +221,10 @@ docs: |-
   
   - **Endpoint:** `POST /api/demands`
   - **Status Kontrak:** `SYNC_REQUIRED`
-  - **Autentikasi / Akses:** Cookie Session (`pelelang`)
+  - **Autentikasi / Akses:** Cookie Session (`pelelang | mitra scoped`)
   - **Referensi Proposal:** Fitur #2 (Kapasitas & Plafon Harga Mitra)
   
-  `species: null` berarti kebutuhan berlaku untuk semua spesies pada `grade` tersebut.
+  `species: null` berarti kebutuhan berlaku untuk semua spesies pada `grade` tersebut. Untuk role `mitra`, `partner_id` opsional dan wajib sama dengan `session.user.partner_id` (mitra lain ditolak `403 FORBIDDEN_ROLE`). Untuk role `pelelang`, `partner_id` wajib diisi.
   
   ### Daftar Kode Response
   | HTTP | Kode (`code`) | Keterangan |

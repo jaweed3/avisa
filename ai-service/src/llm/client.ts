@@ -95,10 +95,11 @@ export function llmConfig() {
   const preset = LLM_PRESETS[provider];
   const timeoutRaw = Number(process.env.LLM_TIMEOUT_MS ?? 60_000);
   const baseUrl = (
-    process.env.LLM_BASE_URL ?? (provider === "custom" ? "" : preset.baseUrl)
+    process.env.LLM_BASE_URL?.trim() || (provider === "custom" ? "" : preset.baseUrl)
   ).replace(/\/$/, "");
   const apiKey = firstEnv([...preset.envKeys, "LLM_API_KEY"]);
-  const primary = process.env.LLM_MODEL ?? (provider === "custom" ? "" : preset.defaultModel);
+  const primary =
+    process.env.LLM_MODEL?.trim() || (provider === "custom" ? "" : preset.defaultModel);
   const fallbackRaw = process.env.LLM_FALLBACK_MODELS ?? preset.fallbackModels.join(",");
   const fallbacks = fallbackRaw
     .split(",")
@@ -113,7 +114,7 @@ export function llmConfig() {
     apiKey,
     model: models[0] ?? "",
     models,
-    sttModel: process.env.STT_MODEL ?? "whisper-large-v3-turbo",
+    sttModel: process.env.STT_MODEL?.trim() || "whisper-large-v3-turbo",
     /** Batas waktu satu panggilan chat: provider hang tidak boleh menggantung run. */
     timeoutMs: Number.isFinite(timeoutRaw) && timeoutRaw > 0 ? timeoutRaw : 60_000,
   };

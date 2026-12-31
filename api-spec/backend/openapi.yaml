@@ -344,7 +344,7 @@ paths:
     post:
       operationId: post_api_demands
       summary: "Simpan Kebutuhan Mitra [SYNC_REQUIRED]"
-      description: "`species: null` berarti kebutuhan berlaku untuk semua spesies pada `grade` tersebut.\n\n- **Status Kontrak:** `SYNC_REQUIRED`\n- **Autentikasi / Akses:** Cookie Session (`pelelang`)\n- **Referensi Proposal:** Fitur #2 (Kapasitas & Plafon Harga Mitra)"
+      description: "`species: null` berarti kebutuhan berlaku untuk semua spesies pada `grade` tersebut. Untuk role `mitra`, `partner_id` opsional dan wajib sama dengan `session.user.partner_id` (mitra lain ditolak `403 FORBIDDEN_ROLE`). Untuk role `pelelang`, `partner_id` wajib diisi.\n\n- **Status Kontrak:** `SYNC_REQUIRED`\n- **Autentikasi / Akses:** Cookie Session (`pelelang | mitra scoped`)\n- **Referensi Proposal:** Fitur #2 (Kapasitas & Plafon Harga Mitra)"
       tags:
         - 03-partners-demands
       responses:
@@ -428,6 +428,144 @@ paths:
               kg_per_day: 25
               max_price_per_kg: 12000
               active: true
+  /api/partners/me:
+    get:
+      operationId: get_api_partners_me
+      summary: "Profil Mitra Sendiri [SYNC_REQUIRED]"
+      description: "Mengembalikan detail mitra (`partner_id` dari session) beserta `phone` WhatsApp notifikasi. Endpoint `GET /api/partners` tidak membocorkan nomor WhatsApp mitra lain.\n\n- **Status Kontrak:** `SYNC_REQUIRED`\n- **Autentikasi / Akses:** Cookie Session (`mitra`)\n- **Referensi Proposal:** Portal Mitra & Pengaturan WhatsApp"
+      tags:
+        - 03-partners-demands
+      responses:
+        "200":
+          description: Profil mitra berhasil dimuat.
+          content:
+            application/json:
+              examples:
+                200_ok:
+                  summary: 200 OK
+                  description: Profil mitra berhasil dimuat.
+                  value:
+                    success: true
+                    message: Profil mitra berhasil dimuat.
+                    data:
+                      partner:
+                        id: partner-resto-bahari
+                        name: Resto Bahari
+                        kind: resto
+                        capacity_kg: 60
+                        grades:
+                          - A
+                        base_price: 32000
+                        yesterday_price: 30000
+                        tengkulak_price: 26000
+                        phone: "6281234567890"
+        "401":
+          description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+          content:
+            application/json:
+              examples:
+                401_unauthorized:
+                  summary: 401 Unauthorized
+                  description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+                  value:
+                    *value
+        "403":
+          description: "Endpoint ini khusus role mitra. Mitra tidak berhak mengakses (Guardrail #1)."
+          content:
+            application/json:
+              examples:
+                403_forbidden_role:
+                  summary: 403 Forbidden (Role)
+                  description: "Endpoint ini khusus role mitra. Mitra tidak berhak mengakses (Guardrail #1)."
+                  value:
+                    success: false
+                    message: "Akses ditolak: endpoint ini khusus mitra."
+                    code: FORBIDDEN_ROLE
+    patch:
+      operationId: patch_api_partners_me
+      summary: "Perbarui Nomor WhatsApp Mitra [SYNC_REQUIRED]"
+      description: "Menerima `phone` format E.164 tanpa `+` (contoh `6281234567890`) atau `null` untuk menghapus. Nomor yang sudah dipakai mitra lain ditolak `409 PHONE_ALREADY_USED`.\n\n- **Status Kontrak:** `SYNC_REQUIRED`\n- **Autentikasi / Akses:** Cookie Session (`mitra`)\n- **Referensi Proposal:** Portal Mitra & Pengaturan WhatsApp"
+      tags:
+        - 03-partners-demands
+      responses:
+        "200":
+          description: Nomor WhatsApp notifikasi berhasil disimpan.
+          content:
+            application/json:
+              examples:
+                200_ok:
+                  summary: 200 OK
+                  description: Nomor WhatsApp notifikasi berhasil disimpan.
+                  value:
+                    success: true
+                    message: Nomor WhatsApp notifikasi berhasil disimpan.
+                    data:
+                      partner:
+                        id: partner-resto-bahari
+                        name: Resto Bahari
+                        kind: resto
+                        capacity_kg: 60
+                        grades:
+                          - A
+                        base_price: 32000
+                        yesterday_price: 30000
+                        tengkulak_price: 26000
+                        phone: "6281234567890"
+        "400":
+          description: Payload/parameter tidak lolos validasi skema.
+          content:
+            application/json:
+              examples:
+                400_validation_error:
+                  summary: 400 Validation Error
+                  description: Payload/parameter tidak lolos validasi skema.
+                  value:
+                    success: false
+                    message: Validasi gagal pada input yang dikirim.
+                    code: VALIDATION_ERROR
+                    errors:
+                      - field: phone
+                        message: "Nomor WhatsApp harus format 628... (10-17 digit tanpa + atau spasi)."
+        "401":
+          description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+          content:
+            application/json:
+              examples:
+                401_unauthorized:
+                  summary: 401 Unauthorized
+                  description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+                  value:
+                    *value
+        "403":
+          description: "Endpoint ini khusus role mitra. Mitra tidak berhak mengakses (Guardrail #1)."
+          content:
+            application/json:
+              examples:
+                403_forbidden_role:
+                  summary: 403 Forbidden (Role)
+                  description: "Endpoint ini khusus role mitra. Mitra tidak berhak mengakses (Guardrail #1)."
+                  value:
+                    success: false
+                    message: "Akses ditolak: endpoint ini khusus mitra."
+                    code: FORBIDDEN_ROLE
+        "409":
+          description: Nomor WhatsApp sudah dipakai mitra lain.
+          content:
+            application/json:
+              examples:
+                409_phone_already_used:
+                  summary: 409 Phone Already Used
+                  description: Nomor WhatsApp sudah dipakai mitra lain.
+                  value:
+                    success: false
+                    message: Nomor WhatsApp sudah digunakan mitra lain.
+                    code: PHONE_ALREADY_USED
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example:
+              phone: "6281234567890"
   /api/batches/intake:
     post:
       operationId: post_api_batches_intake
@@ -985,6 +1123,66 @@ paths:
           required: true
           schema:
             type: string
+    delete:
+      operationId: delete_api_allocations_id
+      summary: "Hapus Draft Alokasi [SYNC_REQUIRED]"
+      description: "Hanya alokasi berstatus `draft` yang boleh dihapus. Alokasi `approved` ditolak `409 INVALID_STATE_TRANSITION`.\n\n- **Status Kontrak:** `SYNC_REQUIRED`\n- **Autentikasi / Akses:** Cookie Session (`pelelang`)\n- **Referensi Proposal:** Operasional Draft Alokasi"
+      tags:
+        - 05-allocations
+      responses:
+        "200":
+          description: Draft alokasi berhasil dihapus.
+          content:
+            application/json:
+              examples:
+                200_ok:
+                  summary: 200 OK
+                  description: Draft alokasi berhasil dihapus.
+                  value:
+                    success: true
+                    message: Draft alokasi berhasil dihapus.
+                    data:
+                      id: 687f9fb6-7442-4401-9d30-14cd4def3768
+        "401":
+          description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+          content:
+            application/json:
+              examples:
+                401_unauthorized:
+                  summary: 401 Unauthorized
+                  description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+                  value:
+                    *value
+        "403":
+          description: "Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1)."
+          content:
+            application/json:
+              examples:
+                403_forbidden_role:
+                  summary: 403 Forbidden (Role)
+                  description: "Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1)."
+                  value:
+                    success: false
+                    message: "Akses ditolak: endpoint ini khusus pelelang."
+                    code: FORBIDDEN_ROLE
+        "409":
+          description: Alokasi sudah disetujui dan tidak bisa dihapus.
+          content:
+            application/json:
+              examples:
+                409_bukan_draft:
+                  summary: 409 Bukan Draft
+                  description: Alokasi sudah disetujui dan tidak bisa dihapus.
+                  value:
+                    success: false
+                    message: "Alokasi berstatus approved, hanya draft yang bisa dihapus."
+                    code: INVALID_STATE_TRANSITION
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
   "/api/allocations/{id}/lines":
     patch:
       operationId: patch_api_allocations_id_lines
@@ -1215,6 +1413,13 @@ paths:
                           negotiated_price_per_kg: null
                           negotiated_kg: null
                           status: sent
+                          redistributed_offer_id: null
+                          species: tongkol
+                          grade: A
+                          ice: aman
+                          photos: []
+                          origin_label: null
+                          condition_note: null
                           deadline_at: 2026-12-30T08:06:00.000Z
                           created_at: 2026-12-30T07:36:00.000Z
         "401":
@@ -1304,6 +1509,13 @@ paths:
                           negotiated_price_per_kg: null
                           negotiated_kg: null
                           status: sent
+                          redistributed_offer_id: null
+                          species: tongkol
+                          grade: A
+                          ice: aman
+                          photos: []
+                          origin_label: null
+                          condition_note: null
                           deadline_at: 2026-12-30T08:06:00.000Z
                           created_at: 2026-12-30T07:36:00.000Z
         "401":
@@ -1563,7 +1775,7 @@ paths:
     post:
       operationId: post_api_offers_id_redistribute
       summary: "Redistribusi Manual [PLANNED] [PLANNED]"
-      description: "Menutup padanan HTTP eksplisit untuk tool `offers.redistribute`. Wajib ditolak bila alokasi induknya belum `approved` (`409 APPROVAL_GATE_LOCKED`).\n\n- **Status Kontrak:** `PLANNED`\n- **Autentikasi / Akses:** Cookie Session (`pelelang`)\n- **Referensi Proposal:** Tool #8 `offers.redistribute` & §D.2"
+      description: "Menutup padanan HTTP eksplisit untuk tool `offers.redistribute`. Menerima body opsional `{ partner_id, kg, price_per_kg }` untuk pengalihan manual saat AI offline. Wajib ditolak bila alokasi induknya belum `approved` (`409 APPROVAL_GATE_LOCKED`) atau offer sudah pernah dialihkan ulang (`409 INVALID_STATE_TRANSITION`).\n\n- **Status Kontrak:** `PLANNED`\n- **Autentikasi / Akses:** Cookie Session (`pelelang`)\n- **Referensi Proposal:** Tool #8 `offers.redistribute` & §D.2"
       tags:
         - 06-offers
       responses:
@@ -1758,7 +1970,7 @@ paths:
     get:
       operationId: get_api_deals
       summary: "Daftar Transaksi & Piutang [SYNC_REQUIRED]"
-      description: "Memakai `receivable` (bukan `total`) agar seragam dengan skema database dan laporan harian.\n\n- **Status Kontrak:** `SYNC_REQUIRED`\n- **Autentikasi / Akses:** Cookie Session (`pelelang`)\n- **Referensi Proposal:** Fitur #5, Tool `deals.list`"
+      description: "Memakai `receivable` (bukan `total`) agar seragam dengan skema database dan laporan harian. Untuk role `mitra`, server wajib menyaring hanya transaksi milik `session.user.partner_id` (read-only).\n\n- **Status Kontrak:** `SYNC_REQUIRED`\n- **Autentikasi / Akses:** Cookie Session (`pelelang | mitra scoped`)\n- **Referensi Proposal:** Fitur #5, Tool `deals.list`"
       tags:
         - 07-deals
       responses:
@@ -1784,6 +1996,12 @@ paths:
                           price_per_kg: 32000
                           receivable: 1920000
                           paid_amount: 0
+                          ticket_code: AVS-7K2M
+                          pickup_location: Dermaga TPI · Loket Penimbangan 1
+                          pickup_deadline_at: 2026-12-30T09:40:00.000Z
+                          species: tongkol
+                          grade: A
+                          photo_url: null
                           status: locked
                           created_at: 2026-12-30T07:40:00.000Z
         "401":
@@ -1796,18 +2014,6 @@ paths:
                   description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
                   value:
                     *value
-        "403":
-          description: "Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1)."
-          content:
-            application/json:
-              examples:
-                403_forbidden_role:
-                  summary: 403 Forbidden (Role)
-                  description: "Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1)."
-                  value:
-                    success: false
-                    message: "Akses ditolak: endpoint ini khusus pelelang."
-                    code: FORBIDDEN_ROLE
   "/api/deals/{id}/settle":
     post:
       operationId: post_api_deals_id_settle
@@ -2028,6 +2234,499 @@ paths:
         content:
           application/json:
             example: {}
+  /api/batches/photos:
+    post:
+      operationId: post_api_batches_photos
+      summary: "Upload Foto Batch (Private S3 Proxy) [SYNC_REQUIRED]"
+      description: "Memvalidasi MIME & magic bytes gambar, menyimpan objek ke prefix rapi `batches/photos/{YYYY-MM-DD}/{uuid}.{ext}`, dan mengembalikan path proxy autentikasi backend `/api/batches/photos/{date}/{filename}` (tanpa URL publik S3 langsung).\n\n- **Status Kontrak:** `SYNC_REQUIRED`\n- **Autentikasi / Akses:** Cookie Session (`pelelang`)\n- **Referensi Proposal:** Dokumentasi Fisik Batch & Proxy S3 Privat"
+      tags:
+        - 04-intake-supply
+      responses:
+        "201":
+          description: Foto tersimpan di RustFS S3 privat dan siap diakses via proxy backend.
+          content:
+            application/json:
+              examples:
+                201_created:
+                  summary: 201 Created
+                  description: Foto tersimpan di RustFS S3 privat dan siap diakses via proxy backend.
+                  value:
+                    success: true
+                    message: Foto batch berhasil diunggah.
+                    data:
+                      key: batches/photos/2026-12-31/8f3d2c1a-4b5e-4c6d-9e7f-0123456789ab.png
+                      url: /api/batches/photos/2026-12-31/8f3d2c1a-4b5e-4c6d-9e7f-0123456789ab.png
+        "400":
+          description: Payload/parameter tidak lolos validasi skema.
+          content:
+            application/json:
+              examples:
+                400_validation_error:
+                  summary: 400 Validation Error
+                  description: Payload/parameter tidak lolos validasi skema.
+                  value:
+                    success: false
+                    message: Validasi gagal pada input yang dikirim.
+                    code: VALIDATION_ERROR
+                    errors:
+                      - field: file
+                        message: "Format foto hanya mendukung JPG, PNG, atau WebP."
+        "401":
+          description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+          content:
+            application/json:
+              examples:
+                401_unauthorized:
+                  summary: 401 Unauthorized
+                  description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+                  value:
+                    *value
+        "403":
+          description: "Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1)."
+          content:
+            application/json:
+              examples:
+                403_forbidden_role:
+                  summary: 403 Forbidden (Role)
+                  description: "Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1)."
+                  value:
+                    success: false
+                    message: "Akses ditolak: endpoint ini khusus pelelang."
+                    code: FORBIDDEN_ROLE
+        "503":
+          description: RustFS S3 belum aktif atau bucket belum tersedia.
+          content:
+            application/json:
+              examples:
+                503_storage_unavailable:
+                  summary: 503 Storage Unavailable
+                  description: RustFS S3 belum aktif atau bucket belum tersedia.
+                  value:
+                    success: false
+                    message: Gagal menyimpan foto ke S3. Pastikan RustFS aktif dan bucket tersedia.
+                    code: STORAGE_UNAVAILABLE
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - file
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: "File foto JPG, PNG, atau WebP (maks 5 MB)."
+  "/api/batches/photos/{date}/{filename}":
+    get:
+      operationId: get_api_batches_photos_date_filename
+      summary: "Baca Foto Batch (Proxy S3 Privat) [SYNC_REQUIRED]"
+      description: "Hanya dapat diakses pengguna terautentikasi (`pelelang` atau `mitra`). Parameter `date` dan `filename` divalidasi ketat dengan regex terhadap path traversal.\n\n- **Status Kontrak:** `SYNC_REQUIRED`\n- **Autentikasi / Akses:** Cookie Session (`pelelang | mitra`)\n- **Referensi Proposal:** Dokumentasi Fisik Batch & Proxy S3 Privat"
+      tags:
+        - 04-intake-supply
+      responses:
+        "200":
+          description: "Bytes gambar dengan Content-Type asli dan Cache-Control: private, max-age=3600."
+          content:
+            application/json:
+              examples:
+                200_ok_binary_image:
+                  summary: 200 OK (Binary Image)
+                  description: "Bytes gambar dengan Content-Type asli dan Cache-Control: private, max-age=3600."
+                  value: "<binary image bytes>"
+        "400":
+          description: Payload/parameter tidak lolos validasi skema.
+          content:
+            application/json:
+              examples:
+                400_validation_error:
+                  summary: 400 Validation Error
+                  description: Payload/parameter tidak lolos validasi skema.
+                  value:
+                    success: false
+                    message: Validasi gagal pada input yang dikirim.
+                    code: VALIDATION_ERROR
+                    errors:
+                      - field: path
+                        message: Path foto tidak valid.
+        "401":
+          description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+          content:
+            application/json:
+              examples:
+                401_unauthorized:
+                  summary: 401 Unauthorized
+                  description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+                  value:
+                    *value
+        "404":
+          description: Objek foto tidak ditemukan di bucket S3.
+          content:
+            application/json:
+              examples:
+                404_not_found:
+                  summary: 404 Not Found
+                  description: Objek foto tidak ditemukan di bucket S3.
+                  value:
+                    success: false
+                    message: Foto batch tidak ditemukan.
+                    code: NOT_FOUND
+        "503":
+          description: RustFS S3 sedang tidak tersedia.
+          content:
+            application/json:
+              examples:
+                503_storage_unavailable:
+                  summary: 503 Storage Unavailable
+                  description: RustFS S3 sedang tidak tersedia.
+                  value:
+                    success: false
+                    message: Penyimpanan foto S3 sedang tidak tersedia.
+                    code: STORAGE_UNAVAILABLE
+      parameters:
+        - name: date
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: filename
+          in: path
+          required: true
+          schema:
+            type: string
+  "/api/batches/{id}":
+    patch:
+      operationId: patch_api_batches_id
+      summary: "Perbarui Batch Stok [SYNC_REQUIRED]"
+      description: "Berat tidak boleh kurang dari jumlah yang sudah dialokasikan (`409 CAPACITY_EXCEEDED`). Penurunan grade tetap wajib lewat `POST /api/batches/{id}/downgrade`. Field `photos` hanya menerima path proxy `/api/batches/photos/YYYY-MM-DD/nama-file`.\n\n- **Status Kontrak:** `SYNC_REQUIRED`\n- **Autentikasi / Akses:** Cookie Session (`pelelang`)\n- **Referensi Proposal:** CRUD Kelola Stok TPI"
+      tags:
+        - 04-intake-supply
+      responses:
+        "200":
+          description: Perubahan data batch berhasil disimpan.
+          content:
+            application/json:
+              examples:
+                200_ok:
+                  summary: 200 OK
+                  description: Perubahan data batch berhasil disimpan.
+                  value:
+                    success: true
+                    message: Data batch berhasil diperbarui.
+                    data:
+                      batch:
+                        id: 2bd136e4-a772-43d2-9fb0-16c30717bb8f
+                        species: tongkol
+                        kg: 110
+                        grade: A
+                        ice: menipis
+                        status: confirmed
+                        ask_price_per_kg: 31000
+                        origin_label: KM Sinar Laut · Dermaga Barat
+                        condition_note: "Es mulai mencair, segera alokasikan."
+                        photos: []
+                        landed_at: 2026-12-30T07:35:29.000Z
+                        created_at: 2026-12-30T07:35:29.000Z
+        "401":
+          description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+          content:
+            application/json:
+              examples:
+                401_unauthorized:
+                  summary: 401 Unauthorized
+                  description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+                  value:
+                    *value
+        "403":
+          description: "Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1)."
+          content:
+            application/json:
+              examples:
+                403_forbidden_role:
+                  summary: 403 Forbidden (Role)
+                  description: "Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1)."
+                  value:
+                    success: false
+                    message: "Akses ditolak: endpoint ini khusus pelelang."
+                    code: FORBIDDEN_ROLE
+        "404":
+          description: Batch tidak ditemukan.
+          content:
+            application/json:
+              examples:
+                404_batch_not_found:
+                  summary: 404 Batch Not Found
+                  description: Batch tidak ditemukan.
+                  value:
+                    success: false
+                    message: Batch tidak ditemukan.
+                    code: BATCH_NOT_FOUND
+        "409":
+          description: Berat baru lebih kecil dari jumlah yang sudah dialokasikan.
+          content:
+            application/json:
+              examples:
+                409_berat_teralokasi:
+                  summary: 409 Berat < Teralokasi
+                  description: Berat baru lebih kecil dari jumlah yang sudah dialokasikan.
+                  value:
+                    success: false
+                    message: Berat tidak boleh kurang dari jumlah yang sudah dialokasikan (60 kg).
+                    code: CAPACITY_EXCEEDED
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example:
+              species: tongkol
+              kg: 110
+              ice: menipis
+              ask_price_per_kg: 31000
+              origin_label: KM Sinar Laut · Dermaga Barat
+              condition_note: "Es mulai mencair, segera alokasikan."
+    delete:
+      operationId: delete_api_batches_id
+      summary: "Hapus Batch Belum Teralokasi [SYNC_REQUIRED]"
+      description: "Hanya batch dengan `allocated_kg === 0` dan tanpa penawaran `sent`/`negotiating` yang boleh dihapus. Bila sudah teralokasi ditolak `409 INVALID_STATE_TRANSITION`.\n\n- **Status Kontrak:** `SYNC_REQUIRED`\n- **Autentikasi / Akses:** Cookie Session (`pelelang`)\n- **Referensi Proposal:** CRUD Kelola Stok TPI"
+      tags:
+        - 04-intake-supply
+      responses:
+        "200":
+          description: Batch berhasil dihapus.
+          content:
+            application/json:
+              examples:
+                200_ok:
+                  summary: 200 OK
+                  description: Batch berhasil dihapus.
+                  value:
+                    success: true
+                    message: Batch berhasil dihapus.
+                    data:
+                      id: 2bd136e4-a772-43d2-9fb0-16c30717bb8f
+        "401":
+          description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+          content:
+            application/json:
+              examples:
+                401_unauthorized:
+                  summary: 401 Unauthorized
+                  description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+                  value:
+                    *value
+        "403":
+          description: "Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1)."
+          content:
+            application/json:
+              examples:
+                403_forbidden_role:
+                  summary: 403 Forbidden (Role)
+                  description: "Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1)."
+                  value:
+                    success: false
+                    message: "Akses ditolak: endpoint ini khusus pelelang."
+                    code: FORBIDDEN_ROLE
+        "404":
+          description: Batch tidak ditemukan.
+          content:
+            application/json:
+              examples:
+                404_batch_not_found:
+                  summary: 404 Batch Not Found
+                  description: Batch tidak ditemukan.
+                  value:
+                    success: false
+                    message: Batch tidak ditemukan.
+                    code: BATCH_NOT_FOUND
+        "409":
+          description: Batch sudah memiliki alokasi atau penawaran aktif.
+          content:
+            application/json:
+              examples:
+                409_sudah_teralokasi:
+                  summary: 409 Sudah Teralokasi
+                  description: Batch sudah memiliki alokasi atau penawaran aktif.
+                  value:
+                    success: false
+                    message: Batch tidak bisa dihapus karena sudah dialokasikan (60 kg) atau memiliki penawaran aktif.
+                    code: INVALID_STATE_TRANSITION
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+  /api/allocations/manual:
+    post:
+      operationId: post_api_allocations_manual
+      summary: "Susun Draft Alokasi Manual [SYNC_REQUIRED]"
+      description: "Memastikan TPI tetap bisa menyusun draft alokasi saat `ai-service` mati. Memvalidasi kecocokan grade mitra, sisa stok batch (`409 CAPACITY_EXCEEDED`), batch tidak expired, dan sisa kapasitas harian mitra.\n\n- **Status Kontrak:** `SYNC_REQUIRED`\n- **Autentikasi / Akses:** Cookie Session (`pelelang`)\n- **Referensi Proposal:** Operasional Manual Saat AI Offline"
+      tags:
+        - 05-allocations
+      responses:
+        "201":
+          description: Draft alokasi manual berhasil dibuat.
+          content:
+            application/json:
+              examples:
+                201_created:
+                  summary: 201 Created
+                  description: Draft alokasi manual berhasil dibuat.
+                  value:
+                    success: true
+                    message: Draft alokasi manual berhasil disimpan.
+                    data:
+                      allocation:
+                        id: 687f9fb6-7442-4401-9d30-14cd4def3768
+                        status: draft
+                        created_at: 2026-12-31T06:00:00.000Z
+                        approved_at: null
+                        items: []
+        "400":
+          description: Payload/parameter tidak lolos validasi skema.
+          content:
+            application/json:
+              examples:
+                400_validation_error:
+                  summary: 400 Validation Error
+                  description: Payload/parameter tidak lolos validasi skema.
+                  value:
+                    success: false
+                    message: Validasi gagal pada input yang dikirim.
+                    code: VALIDATION_ERROR
+                    errors:
+                      - field: "items[0]"
+                        message: Resto Bahari tidak menerima Grade B.
+        "401":
+          description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+          content:
+            application/json:
+              examples:
+                401_unauthorized:
+                  summary: 401 Unauthorized
+                  description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+                  value:
+                    *value
+        "403":
+          description: "Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1)."
+          content:
+            application/json:
+              examples:
+                403_forbidden_role:
+                  summary: 403 Forbidden (Role)
+                  description: "Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1)."
+                  value:
+                    success: false
+                    message: "Akses ditolak: endpoint ini khusus pelelang."
+                    code: FORBIDDEN_ROLE
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example:
+              items:
+                - batch_id: "{{batchId}}"
+                  partner_id: "{{partnerId}}"
+                  kg: 40
+                  price_per_kg: 31500
+                  reason: Pembagian manual pelelang.
+  "/api/deals/{id}/pay":
+    post:
+      operationId: post_api_deals_id_pay
+      summary: "Catat Pelunasan Lanjutan Piutang [SYNC_REQUIRED]"
+      description: "Hanya berlaku untuk deal berstatus `settled` dengan `outstanding > 0`. Nominal melebihi sisa piutang ditolak `400 VALIDATION_ERROR`.\n\n- **Status Kontrak:** `SYNC_REQUIRED`\n- **Autentikasi / Akses:** Cookie Session (`pelelang`)\n- **Referensi Proposal:** Pelunasan Piutang Bertahap"
+      tags:
+        - 07-deals
+      responses:
+        "200":
+          description: Pelunasan berhasil dicatat.
+          content:
+            application/json:
+              examples:
+                200_ok:
+                  summary: 200 OK
+                  description: Pelunasan berhasil dicatat.
+                  value:
+                    success: true
+                    message: Pelunasan berhasil dicatat.
+                    data:
+                      deal:
+                        id: 575f20f2-54f8-4051-808a-be78970b9d14
+                        status: settled
+                        kg: 60
+                        actual_kg: 58.5
+                        price_per_kg: 32000
+                        receivable: 1872000
+                        paid_amount: 1872000
+                        outstanding: 0
+        "400":
+          description: Payload/parameter tidak lolos validasi skema.
+          content:
+            application/json:
+              examples:
+                400_validation_error:
+                  summary: 400 Validation Error
+                  description: Payload/parameter tidak lolos validasi skema.
+                  value:
+                    success: false
+                    message: Validasi gagal pada input yang dikirim.
+                    code: VALIDATION_ERROR
+                    errors:
+                      - field: amount
+                        message: Nominal pelunasan harus di antara 1 hingga 500000.
+        "401":
+          description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+          content:
+            application/json:
+              examples:
+                401_unauthorized:
+                  summary: 401 Unauthorized
+                  description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+                  value:
+                    *value
+        "403":
+          description: "Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1)."
+          content:
+            application/json:
+              examples:
+                403_forbidden_role:
+                  summary: 403 Forbidden (Role)
+                  description: "Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1)."
+                  value:
+                    success: false
+                    message: "Akses ditolak: endpoint ini khusus pelelang."
+                    code: FORBIDDEN_ROLE
+        "409":
+          description: Deal bukan berstatus settled atau sudah lunas.
+          content:
+            application/json:
+              examples:
+                409_sudah_lunas_belum_settled:
+                  summary: 409 Sudah Lunas / Belum Settled
+                  description: Deal bukan berstatus settled atau sudah lunas.
+                  value:
+                    success: false
+                    message: Transaksi ini sudah lunas.
+                    code: INVALID_STATE_TRANSITION
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example:
+              amount: 500000
   "/api/deals/{id}/cancel":
     post:
       operationId: post_api_deals_id_cancel

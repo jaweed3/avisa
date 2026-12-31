@@ -12,7 +12,7 @@ export function SimulatorSection({ primaryCtaTo }: SimulatorSectionProps) {
           <span className="inline-block rounded-full border border-teal-bright/40 bg-ocean-900/75 px-4 py-1 text-xs font-extrabold uppercase tracking-wider text-teal-bright">
             Uji Coba Interaktif
           </span>
-          <h2 className="mt-3 text-2xl font-black tracking-tight text-white sm:text-4xl">
+          <h2 className="mt-3 text-2xl font-extrabold tracking-[-0.02em] text-white sm:text-4xl">
             Coba Sendiri Approval Gate &amp; Anti-Manipulasi
           </h2>
           <p className="mx-auto mt-2 max-w-2xl text-sm text-ocean-100/90">

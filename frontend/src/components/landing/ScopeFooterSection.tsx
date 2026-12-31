@@ -1,5 +1,5 @@
 import { ArrowRight, Check, ShieldCheck, XCircle } from "lucide-react";
-import { Link } from "react-router";
+import { WaterTransitionLink } from "../ui/WaterTransitionLink";
 import { DEMO_TRANSPARENCY, SCOPE_IN, SCOPE_OUT } from "./landingData";
 
 interface ScopeFooterSectionProps {
@@ -21,7 +21,7 @@ export function ScopeFooterSection({
             data-anim="scope-card"
             className="rounded-2xl border border-lock-green/35 bg-ocean-900/80 p-5"
           >
-            <h3 className="flex items-center gap-2 text-sm font-extrabold uppercase tracking-wide text-emerald-300">
+            <h3 className="flex items-center gap-2 font-sans text-sm font-extrabold uppercase tracking-wide text-emerald-300">
               <Check className="h-4 w-4" />
               Di Dalam Cakupan
             </h3>
@@ -39,7 +39,7 @@ export function ScopeFooterSection({
             data-anim="scope-card"
             className="rounded-2xl border border-urgency-coral/35 bg-ocean-900/80 p-5"
           >
-            <h3 className="flex items-center gap-2 text-sm font-extrabold uppercase tracking-wide text-rose-300">
+            <h3 className="flex items-center gap-2 font-sans text-sm font-extrabold uppercase tracking-wide text-rose-300">
               <XCircle className="h-4 w-4" />
               Di Luar Cakupan (Terkunci)
             </h3>
@@ -57,7 +57,7 @@ export function ScopeFooterSection({
             data-anim="scope-card"
             className="rounded-2xl border border-teal-bright/35 bg-ocean-900/80 p-5"
           >
-            <h3 className="flex items-center gap-2 text-sm font-extrabold uppercase tracking-wide text-teal-bright">
+            <h3 className="flex items-center gap-2 font-sans text-sm font-extrabold uppercase tracking-wide text-teal-bright">
               <ShieldCheck className="h-4 w-4" />
               Transparansi Mode Demo
             </h3>
@@ -77,7 +77,9 @@ export function ScopeFooterSection({
           className="flex flex-col items-start justify-between gap-5 rounded-3xl border border-ocean-200/25 bg-gradient-to-br from-ocean-600/90 to-ocean-900/95 p-7 shadow-2xl md:flex-row md:items-center"
         >
           <div>
-            <h3 className="text-2xl font-black text-white">Siap Menguji Alur Lengkap Avisa?</h3>
+            <h3 className="text-2xl font-extrabold tracking-[-0.02em] text-white">
+              Siap Menguji Alur Lengkap Avisa?
+            </h3>
             <p className="mt-1.5 max-w-xl text-sm text-ocean-100/90">
               Masuk sebagai <strong>Pelelang TPI</strong> atau salah satu akun{" "}
               <strong>Mitra demo sintetis</strong> untuk mencoba input batch, Approval Gate,
@@ -91,13 +93,13 @@ export function ScopeFooterSection({
             >
               Ulangi Simulasi
             </a>
-            <Link
+            <WaterTransitionLink
               to={primaryCtaTo}
               className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-teal-bright to-lagoon-teal px-6 py-2.5 text-xs font-extrabold text-ocean-900 shadow-lg transition hover:brightness-110 sm:text-sm"
             >
               <span>{isAuthenticated ? `Buka ${primaryCtaLabel}` : "Masuk dengan Akun Demo"}</span>
               <ArrowRight className="h-4 w-4" />
-            </Link>
+            </WaterTransitionLink>
           </div>
         </div>
       </div>

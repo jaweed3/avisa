@@ -78,7 +78,6 @@ describe.skipIf(!dbUp)("RBAC, endpoint [PLANNED], dan metrik Proposal §F", () =
     for (const path of [
       "/api/supply",
       "/api/allocations",
-      "/api/deals",
       "/api/reports/daily",
       "/api/agent/runs",
       "/api/agent/trace",
@@ -202,17 +201,23 @@ describe.skipIf(!dbUp)("RBAC, endpoint [PLANNED], dan metrik Proposal §F", () =
       }),
     );
     expect(rejectRes.status).toBe(200);
+    const rejectBody = (await rejectRes.json()) as {
+      data: { redistributed: { id: string } | null };
+    };
 
-    // Redistribusi manual pada offer rejected
+    // Guardrail anti double-redistribute: offer yang sudah dialihkan saat reject ditolak 409
     const redistRes = await app.handle(
       new Request(`http://localhost/api/offers/${offerId}/redistribute`, {
         method: "POST",
         headers: { cookie: pelelangCookie },
       }),
     );
-    expect(redistRes.status).toBe(200);
-    const redistBody = (await redistRes.json()) as { success: boolean; data: unknown };
-    expect(redistBody.success).toBe(true);
+    if (rejectBody.data.redistributed) {
+      expect(redistRes.status).toBe(409);
+      expect(((await redistRes.json()) as { code: string }).code).toBe("INVALID_STATE_TRANSITION");
+    } else {
+      expect(redistRes.status).toBe(200);
+    }
 
     // Guardrail #2: offer pada alokasi draft ditolak APPROVAL_GATE_LOCKED
     const draftPlan = await planAllocation([batch.id]);

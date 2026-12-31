@@ -35,6 +35,13 @@ export function serializePartner(p: Partner) {
   };
 }
 
+export function serializePartnerSelf(p: Partner, phone: string | null) {
+  return {
+    ...serializePartner(p),
+    phone,
+  };
+}
+
 export function serializeDemand(d: PartnerDemand) {
   return {
     id: d.id,
@@ -67,6 +74,9 @@ export function serializeBatch(b: BatchRecord | NewBatchRow) {
     ask_price_per_kg: b.askPricePerKg ?? null,
     bound_partner_id: b.boundPartnerId ?? null,
     bound_reason: b.boundReason ?? null,
+    origin_label: b.originLabel ?? null,
+    condition_note: b.conditionNote ?? null,
+    photos: Array.isArray(b.photos) ? b.photos : [],
     landed_at: iso(b.landedAt),
     created_at: iso("createdAt" in b ? b.createdAt : b.landedAt),
   };
@@ -136,7 +146,7 @@ export function serializeAllocationDetail(allocation: AllocationDetail) {
   };
 }
 
-export function serializeOffer(offer: OfferRecord) {
+export function serializeOffer(offer: OfferRecord, batch?: BatchRecord | null) {
   return {
     id: offer.id,
     allocation_id: offer.allocationId,
@@ -146,9 +156,20 @@ export function serializeOffer(offer: OfferRecord) {
     price_per_kg: offer.pricePerKg,
     negotiated_price_per_kg: offer.negotiatedPricePerKg,
     negotiated_kg: offer.negotiatedKg,
+    redistributed_offer_id: offer.redistributedOfferId ?? null,
     status: offer.status,
     deadline_at: iso(offer.deadlineAt),
     created_at: iso(offer.createdAt),
+    ...(batch
+      ? {
+          species: batch.species,
+          grade: batch.grade,
+          ice: batch.ice,
+          photos: Array.isArray(batch.photos) ? batch.photos : [],
+          origin_label: batch.originLabel ?? null,
+          condition_note: batch.conditionNote ?? null,
+        }
+      : {}),
   };
 }
 
@@ -159,7 +180,7 @@ export function serializeAllocationApproval(approval: AllocationApproval) {
       status: approval.status,
       approved_at: new Date().toISOString(),
     },
-    offers: approval.offers.map(serializeOffer),
+    offers: approval.offers.map((offer) => serializeOffer(offer)),
   };
 }
 
@@ -185,7 +206,11 @@ export function serializeExpiredResult(result: ExpiredOfferResult) {
   };
 }
 
-export function serializeDeal(deal: DealRecord | Omit<DealRecord, "createdAt" | "actualKg">) {
+export function serializeDeal(
+  deal: DealRecord | Omit<DealRecord, "createdAt" | "actualKg">,
+  batch?: BatchRecord | null,
+) {
+  const photos = batch && Array.isArray(batch.photos) ? batch.photos : [];
   return {
     id: deal.id,
     offer_id: deal.offerId,
@@ -196,8 +221,18 @@ export function serializeDeal(deal: DealRecord | Omit<DealRecord, "createdAt" | 
     price_per_kg: deal.pricePerKg,
     receivable: deal.receivable,
     paid_amount: deal.paidAmount,
+    ticket_code: deal.ticketCode ?? null,
+    pickup_location: deal.pickupLocation ?? null,
+    pickup_deadline_at: iso(deal.pickupDeadlineAt),
     status: deal.status,
     created_at: "createdAt" in deal ? iso(deal.createdAt) : new Date().toISOString(),
+    ...(batch
+      ? {
+          species: batch.species,
+          grade: batch.grade,
+          photo_url: photos[0] ?? null,
+        }
+      : {}),
   };
 }
 

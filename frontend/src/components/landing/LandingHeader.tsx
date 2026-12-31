@@ -1,6 +1,7 @@
 import { ArrowRight, Menu, ShieldCheck, X } from "lucide-react";
 import { useState } from "react";
-import { Link } from "react-router";
+import { BrandLogo } from "../ui/BrandLogo";
+import { WaterTransitionLink } from "../ui/WaterTransitionLink";
 import { SECTION_LINKS } from "./landingData";
 
 interface LandingHeaderProps {
@@ -27,28 +28,12 @@ export function LandingHeader({
       }`}
     >
       <div className="mx-auto flex h-full max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-        <a href="#hero" className="group flex shrink-0 items-center gap-2.5">
-          <img
-            src="/assets/brand/favicon.svg"
-            alt="Logo Avisa"
-            className="h-9 w-9 rounded-xl shadow-sm transition group-hover:scale-105"
+        <a href="#hero" className="group shrink-0">
+          <BrandLogo
+            variant={isOverOcean ? "white" : "primary"}
+            size="md"
+            subtitle="TPI Allocation Agent"
           />
-          <div>
-            <span
-              className={`block text-lg font-black leading-none tracking-tight transition-colors ${
-                isOverOcean ? "text-white" : "text-ocean-600"
-              }`}
-            >
-              AVISA
-            </span>
-            <span
-              className={`block text-[10px] font-bold uppercase tracking-wide transition-colors ${
-                isOverOcean ? "text-teal-bright" : "text-lagoon-teal"
-              }`}
-            >
-              TPI Allocation Agent
-            </span>
-          </div>
         </a>
 
         <nav
@@ -90,13 +75,13 @@ export function LandingHeader({
             />
             Uji Simulasi
           </a>
-          <Link
+          <WaterTransitionLink
             to={primaryCtaTo}
             className="inline-flex items-center gap-1.5 rounded-full bg-lagoon-teal px-4 py-2 text-xs font-extrabold text-white shadow-sm transition hover:bg-teal-bright hover:text-ocean-900"
           >
             <span>{primaryCtaLabel}</span>
             <ArrowRight className="h-3.5 w-3.5" />
-          </Link>
+          </WaterTransitionLink>
           <button
             type="button"
             onClick={() => setMobileMenuOpen((prev) => !prev)}

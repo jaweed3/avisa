@@ -4,6 +4,7 @@ import {
   double,
   index,
   int,
+  json,
   mysqlTable,
   text,
   uniqueIndex,
@@ -62,6 +63,10 @@ export const batches = mysqlTable("batches", {
   /** Batch terikat ke satu mitra (utang/langganan): tidak boleh dialokasikan bebas. */
   boundPartnerId: varchar("bound_partner_id", { length: 36 }),
   boundReason: varchar("bound_reason", { length: 20 }),
+  /** Asal kapal/dermaga, catatan kondisi fisik, dan array path proxy foto backend. */
+  originLabel: varchar("origin_label", { length: 160 }),
+  conditionNote: text("condition_note"),
+  photos: json("photos").$type<string[]>(),
   landedAt: datetime("landed_at")
     .notNull()
     .$defaultFn(() => new Date()),
@@ -103,6 +108,8 @@ export const offers = mysqlTable(
     /** Hasil nego mitra yang menunggu keputusan pelelang; null kalau belum nego. */
     negotiatedPricePerKg: int("negotiated_price_per_kg"),
     negotiatedKg: double("negotiated_kg"),
+    /** Offer pengganti bila offer ini ditolak/kedaluwarsa lalu dialihkan (anti double-redistribute). */
+    redistributedOfferId: varchar("redistributed_offer_id", { length: 36 }),
     status: varchar("status", { length: 20 }).notNull().default("sent"),
     deadlineAt: datetime("deadline_at").notNull(),
     createdAt: createdAt(),
@@ -126,8 +133,15 @@ export const deals = mysqlTable(
     pricePerKg: int("price_per_kg").notNull(),
     receivable: int("receivable").notNull(),
     paidAmount: int("paid_amount").notNull().default(0),
+    /** Kode tiket bukti hak ambil unik (contoh: AVS-4M9K). */
+    ticketCode: varchar("ticket_code", { length: 16 }),
+    pickupLocation: varchar("pickup_location", { length: 160 }),
+    pickupDeadlineAt: datetime("pickup_deadline_at"),
     status: varchar("status", { length: 20 }).notNull().default("locked"),
     createdAt: createdAt(),
   },
-  (table) => [index("idx_deal_batch").on(table.batchId)],
+  (table) => [
+    index("idx_deal_batch").on(table.batchId),
+    uniqueIndex("idx_deal_ticket_code").on(table.ticketCode),
+  ],
 );

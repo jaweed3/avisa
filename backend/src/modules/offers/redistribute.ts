@@ -9,13 +9,14 @@ import {
   findOfferForUpdate,
   findOffers,
   insertOffers,
+  setOfferRedistributed,
   setOfferStatus,
   type NewOfferRow,
 } from "../../db/repo/offers";
-import { lockPartnerRows } from "../../db/repo/partners";
+import { findPartner, lockPartnerRows } from "../../db/repo/partners";
 import type { Executor } from "../../db/types";
 import { enqueueNotification } from "../notifications/service";
-import { ConflictError, NotFoundError } from "../../shared/errors";
+import { ConflictError, NotFoundError, ValidationError } from "../../shared/errors";
 import { newId } from "../../shared/id";
 import { allocate } from "../allocation/allocate";
 import { buildCandidates, supplyBatchOf } from "../demand/service";
@@ -94,6 +95,7 @@ export async function redistributeInTx(
     deadlineAt: deadline,
   };
   await insertOffers(exec, [row]);
+  await setOfferRedistributed(exec, offer.id, row.id);
   await enqueueNotification(exec, {
     partnerId: row.partnerId,
     text: offerMessage({
@@ -111,9 +113,16 @@ export async function redistributeInTx(
   return { ...row, partnerName: line.partnerName };
 }
 
+export interface ManualRedistributeInput {
+  partnerId: string;
+  kg?: number;
+  pricePerKg?: number;
+}
+
 export async function redistributeOffer(
   offerId: string,
   ctx?: AuditContext,
+  manual?: ManualRedistributeInput,
 ): Promise<RedistributedOffer | null> {
   return getDb().transaction(async (tx) => {
     const offer = await findOfferForUpdate(tx, offerId);
@@ -132,7 +141,72 @@ export async function redistributeOffer(
         "INVALID_STATE_TRANSITION",
       );
     }
-    return redistributeInTx(tx, offer, ctx);
+    if (offer.redistributedOfferId) {
+      throw new ConflictError(
+        "Penawaran ini sudah pernah dialihkan ulang ke mitra lain.",
+        "INVALID_STATE_TRANSITION",
+      );
+    }
+    if (!manual) return redistributeInTx(tx, offer, ctx);
+
+    const batch = await findBatch(tx, offer.batchId);
+    if (!batch) throw new NotFoundError("Batch tidak ditemukan.", "BATCH_NOT_FOUND");
+    await lockPartnerRows(tx);
+    const partner = await findPartner(tx, manual.partnerId);
+    if (!partner) throw new NotFoundError("Mitra tujuan tidak ditemukan.", "PARTNER_NOT_FOUND");
+    if (!partner.grades.includes(batch.grade)) {
+      throw new ValidationError(
+        `${partner.name} tidak menerima Grade ${batch.grade}.`,
+        "VALIDATION_ERROR",
+      );
+    }
+    const targetKg = manual.kg ?? offer.kg;
+    const targetPrice = manual.pricePerKg ?? partner.basePrice;
+    if (targetKg <= 0) {
+      throw new ValidationError("Berat pengalihan harus lebih dari 0 kg.", "VALIDATION_ERROR");
+    }
+    const used = await usedPartnerCapacity(tx);
+    const freeKg = Math.max(0, partner.capacityKg - (used.get(partner.id) ?? 0));
+    if (targetKg > freeKg + 1e-9) {
+      throw new ConflictError(
+        `Kapasitas bebas ${partner.name} tersisa ${freeKg} kg.`,
+        "CAPACITY_EXCEEDED",
+      );
+    }
+    const deadline = new Date(Date.now() + OFFER_DEADLINE_MINUTES * 60_000);
+    const row: NewOfferRow = {
+      id: newId(),
+      allocationId: offer.allocationId,
+      batchId: offer.batchId,
+      partnerId: partner.id,
+      kg: targetKg,
+      pricePerKg: targetPrice,
+      status: "sent",
+      deadlineAt: deadline,
+    };
+    await insertOffers(tx, [row]);
+    await setOfferRedistributed(tx, offer.id, row.id);
+    await enqueueNotification(tx, {
+      partnerId: row.partnerId,
+      text: offerMessage({
+        offerId: row.id,
+        species: batch.species,
+        grade: batch.grade,
+        kg: row.kg,
+        pricePerKg: row.pricePerKg,
+        deadlineAt: deadline,
+        redistributed: true,
+      }),
+      dedupeKey: `offer:${row.id}`,
+    });
+    await logEvent(
+      tx,
+      "offer.redistributed",
+      row.id,
+      { from: offer.id, manual: true, ...row },
+      ctx,
+    );
+    return { ...row, partnerName: partner.name };
   });
 }
 

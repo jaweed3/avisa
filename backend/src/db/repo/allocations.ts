@@ -95,6 +95,11 @@ export async function updateAllocationLine(
     .where(eq(allocationLines.id, lineId));
 }
 
+export async function deleteAllocationDraft(exec: Executor, id: string): Promise<void> {
+  await exec.delete(allocationLines).where(eq(allocationLines.allocationId, id));
+  await exec.delete(allocations).where(eq(allocations.id, id));
+}
+
 /** Baris draft alokasi yang dibuat dalam rentang hari: reservasi tentatif kapasitas. */
 export async function findDraftAllocationLinesCreatedBetween(
   exec: Executor,

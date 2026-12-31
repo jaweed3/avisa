@@ -29,6 +29,7 @@ Semua error pada endpoint bisnis (kecuali `/api/auth/*` native Better Auth) waji
 | `409` | `INVALID_STATE_TRANSITION` | BE | Transisi status ilegal (mis. approve ulang alokasi yang sudah `approved`, atau accept offer yang sudah `expired`/`rejected`). |
 | `409` | `INSUFFICIENT_STOCK` | BE | Sisa stok batch tidak mencukupi saat `SELECT ... FOR UPDATE` penguncian deal (balapan dua mitra). |
 | `409` | `CAPACITY_EXCEEDED` | BE | Rencana/revisi/approval melebihi sisa kapasitas harian mitra (Asia/Jakarta). |
+| `409` | `PHONE_ALREADY_USED` | BE | Nomor WhatsApp pada `PATCH /api/partners/me` sudah terdaftar untuk mitra lain. |
 | `409` | `DEAL_ALREADY_SETTLED` | BE | Deal bukan berstatus `locked` sehingga tidak bisa di-`settle` ulang. |
 | `409` | `ESCALATED_NEGOTIATION_LOCKED` | BE | Offer sedang `negotiating` di luar batas izin dan belum ada approval eksplisit dari `pelelang`. |
 | `409` | `IDEMPOTENCY_CONFLICT` | BE | `Idempotency-Key` yang sama dikirim ulang untuk method/route berbeda. |
@@ -42,4 +43,5 @@ Semua error pada endpoint bisnis (kecuali `/api/auth/*` native Better Auth) waji
 | `502` | `STT_UPSTREAM_ERROR` | AI, BE | Transkripsi audio Groq `whisper-large-v3-turbo` gagal. |
 | `503` | `AI_SERVICE_UNAVAILABLE` | BE | `ai-service` (`AI_SERVICE_URL`) mati, timeout, atau tidak terjangkau. |
 | `503` | `DATABASE_UNAVAILABLE` | BE | MySQL tidak dapat dihubungi saat health check atau transaksi. |
+| `503` | `STORAGE_UNAVAILABLE` | BE | Object storage RustFS S3 belum dikonfigurasi, mati, atau bucket tidak tersedia. |
 | `503` | `AGENT_DISABLED` | BE | Kill switch `AGENT_ENABLED=0`: `/api/agent/run` dimatikan. |

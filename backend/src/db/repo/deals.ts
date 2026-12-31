@@ -13,6 +13,9 @@ export interface NewDealRow {
   pricePerKg: number;
   receivable: number;
   paidAmount: number;
+  ticketCode: string | null;
+  pickupLocation: string | null;
+  pickupDeadlineAt: Date | null;
   status: DealStatus;
 }
 
@@ -27,8 +30,10 @@ export async function insertDeal(exec: Executor, row: NewDealRow): Promise<NewDe
   return row;
 }
 
-export async function findDeals(exec: Executor): Promise<DealRecord[]> {
-  const rows = await exec.select().from(deals);
+export async function findDeals(exec: Executor, partnerId?: string): Promise<DealRecord[]> {
+  const rows = partnerId
+    ? await exec.select().from(deals).where(eq(deals.partnerId, partnerId))
+    : await exec.select().from(deals);
   return rows.map(toDeal);
 }
 
@@ -68,6 +73,14 @@ export async function markDealSettled(
     .update(deals)
     .set({ ...patch, status: "settled" })
     .where(eq(deals.id, id));
+}
+
+export async function updateDealPaidAmount(
+  exec: Executor,
+  id: string,
+  paidAmount: number,
+): Promise<void> {
+  await exec.update(deals).set({ paidAmount }).where(eq(deals.id, id));
 }
 
 /** Deal hari operasional yang mengikat kapasitas: terkunci atau sudah settle. */

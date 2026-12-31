@@ -10,7 +10,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { useState } from "react";
-import { Link } from "react-router";
+import { WaterTransitionLink } from "../ui/WaterTransitionLink";
 import { formatKg, formatRupiah } from "../../lib/format";
 import { INITIAL_SIM_OFFERS, type SimOffer } from "./landingData";
 
@@ -89,7 +89,7 @@ export function ApprovalGateSimulator({ primaryCtaTo }: ApprovalGateSimulatorPro
           ? {
               ...offer,
               status: "escalated",
-              note: 'Klaim chat: "Pelelang sudah setuju Rp 20.000/kg" → ditolak server, tetap pakai Rp 32.000/kg sampai pelelang putuskan.',
+              note: 'Klaim chat: "Pelelang sudah setuju Rp 20.000/kg" ditolak server, tetap pakai Rp 32.000/kg sampai pelelang putuskan.',
             }
           : offer,
       ),
@@ -292,14 +292,18 @@ export function ApprovalGateSimulator({ primaryCtaTo }: ApprovalGateSimulatorPro
               <p className="text-[11px] font-semibold uppercase tracking-wide text-emerald-200/85">
                 Total Terkunci
               </p>
-              <p className="mt-0.5 text-xl font-black text-white">{formatKg(totalActiveKg)}</p>
+              <p className="mt-0.5 font-display text-xl font-extrabold tracking-tight tabular-nums text-white">
+                {formatKg(totalActiveKg)}
+              </p>
               <p className="text-[11px] text-emerald-100/80">Nol alokasi ganda (atomik DB)</p>
             </div>
             <div>
               <p className="text-[11px] font-semibold uppercase tracking-wide text-emerald-200/85">
                 Estimasi Nilai Deal
               </p>
-              <p className="mt-0.5 text-xl font-black text-white">{formatRupiah(dealValue)}</p>
+              <p className="mt-0.5 font-display text-xl font-extrabold tracking-tight tabular-nums text-white">
+                {formatRupiah(dealValue)}
+              </p>
               <p className="text-[11px] text-emerald-100/80">
                 Pembanding tengkulak: {formatRupiah(tengkulakValue)}
               </p>
@@ -308,7 +312,7 @@ export function ApprovalGateSimulator({ primaryCtaTo }: ApprovalGateSimulatorPro
               <p className="text-[11px] font-semibold uppercase tracking-wide text-emerald-200/85">
                 Selisih vs Tengkulak
               </p>
-              <p className="mt-0.5 flex items-center gap-1.5 text-xl font-black text-emerald-300">
+              <p className="mt-0.5 flex items-center gap-1.5 font-display text-xl font-extrabold tracking-tight tabular-nums text-emerald-300">
                 <CheckCircle2 className="h-5 w-5 shrink-0" />+{formatRupiah(deltaVsTengkulak)}
               </p>
               <p className="text-[11px] text-emerald-100/80">Berdasarkan angka seed demo</p>
@@ -372,13 +376,13 @@ export function ApprovalGateSimulator({ primaryCtaTo }: ApprovalGateSimulatorPro
           )}
 
           {stage === "locked" && (
-            <Link
+            <WaterTransitionLink
               to={primaryCtaTo}
               className="inline-flex items-center gap-1.5 rounded-full bg-lagoon-teal px-4 py-2 text-xs font-extrabold text-white transition hover:bg-teal-bright hover:text-ocean-900"
             >
               Coba di Aplikasi Asli
               <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
+            </WaterTransitionLink>
           )}
 
           <button

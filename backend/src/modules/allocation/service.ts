@@ -3,6 +3,7 @@ import { PELELANG_ID } from "../../infra/whatsapp/mode";
 import { enqueueNotification } from "../notifications/service";
 import type { AuditContext } from "../../shared/agent";
 import {
+  deleteAllocationDraft,
   findAllocation,
   findAllocationForUpdate,
   findAllocationLines,
@@ -17,14 +18,18 @@ import {
   type NewAllocationLineRow,
 } from "../../db/repo/allocations";
 import {
+  deleteBatchRow,
   findBatch,
   findBatchesByIds,
   findBatchesLandedBetween,
   insertBatches,
   lockBatchRow,
+  updateBatchFields,
   updateBatchGrade,
+  type BatchUpdatePatch,
   type NewBatchRow,
 } from "../../db/repo/batches";
+import { findOffers } from "../../db/repo/offers";
 import { logEvent } from "../../db/repo/events";
 import type { AllocationLineRecord, AllocationRecord, BatchRecord } from "../../db/repo/mappers";
 import { findPartners, lockPartnerRows } from "../../db/repo/partners";
@@ -86,12 +91,65 @@ export async function confirmBatches(
     askPricePerKg: b.askPricePerKg ?? null,
     boundPartnerId: b.boundPartnerId ?? null,
     boundReason: b.boundReason ?? null,
+    originLabel: b.originLabel ?? null,
+    conditionNote: b.conditionNote ?? null,
+    photos: b.photos ?? [],
     landedAt: new Date(),
   }));
   return getDb().transaction(async (tx) => {
     await insertBatches(tx, rows);
     for (const row of rows) await logEvent(tx, "batch.confirmed", row.id, row, ctx);
     return rows;
+  });
+}
+
+export async function updateBatch(
+  batchId: string,
+  patch: BatchUpdatePatch,
+  ctx?: AuditContext,
+): Promise<BatchRecord> {
+  return getDb().transaction(async (tx) => {
+    await lockBatchRow(tx, batchId);
+    const batch = await findBatch(tx, batchId);
+    if (!batch) throw new NotFoundError("Batch tidak ditemukan.", "BATCH_NOT_FOUND");
+    if (patch.kg !== undefined) {
+      const committed = await sumCommittedKgByBatch(tx, [batchId]);
+      const allocatedKg = committed.get(batchId) ?? 0;
+      if (patch.kg < allocatedKg - 1e-9) {
+        throw new ConflictError(
+          `Berat tidak boleh kurang dari jumlah yang sudah dialokasikan (${allocatedKg} kg).`,
+          "CAPACITY_EXCEEDED",
+        );
+      }
+    }
+    await updateBatchFields(tx, batchId, patch);
+    await logEvent(tx, "batch.updated", batchId, patch, ctx);
+    const fresh = await findBatch(tx, batchId);
+    if (!fresh) throw new NotFoundError("Batch tidak ditemukan.", "BATCH_NOT_FOUND");
+    return fresh;
+  });
+}
+
+export async function deleteBatch(batchId: string, ctx?: AuditContext): Promise<{ id: string }> {
+  return getDb().transaction(async (tx) => {
+    await lockBatchRow(tx, batchId);
+    const batch = await findBatch(tx, batchId);
+    if (!batch) throw new NotFoundError("Batch tidak ditemukan.", "BATCH_NOT_FOUND");
+    const committed = await sumCommittedKgByBatch(tx, [batchId]);
+    const allocatedKg = committed.get(batchId) ?? 0;
+    const batchOffers = await findOffers(tx, { batchId });
+    const hasActiveOffer = batchOffers.some(
+      (o) => o.status === "sent" || o.status === "negotiating",
+    );
+    if (allocatedKg > 0 || hasActiveOffer) {
+      throw new ConflictError(
+        `Batch tidak bisa dihapus karena sudah dialokasikan (${allocatedKg} kg) atau memiliki penawaran aktif.`,
+        "INVALID_STATE_TRANSITION",
+      );
+    }
+    await deleteBatchRow(tx, batchId);
+    await logEvent(tx, "batch.deleted", batchId, { id: batchId }, ctx);
+    return { id: batchId };
   });
 }
 
@@ -128,9 +186,9 @@ export async function planAllocation(
     );
     const now = new Date();
     const lines: AllocationLineDraft[] = [];
-    // Batch yang paling cepat turun mutu dikerjakan lebih dulu supaya mitra
-    // terbatas jatuh ke batch paling mendesak, bukan urutan input.
-    for (const batch of byUrgency(batchRows, now)) {
+    // Batch yang paling cepat turun mutu dikerjakan lebih dulu; batch expired dikecualikan.
+    const eligible = batchRows.filter((batch) => batch.status !== "expired");
+    for (const batch of byUrgency(eligible, now)) {
       const remaining = Math.max(0, batch.kg - (committed.get(batch.id) ?? 0));
       if (remaining <= 0) continue;
       const supply = { ...supplyBatchOf(batch), kg: remaining };
@@ -158,6 +216,119 @@ export async function planAllocation(
     );
     await logEvent(tx, "allocation.planned", allocationId, { lines }, ctx);
     return { id: allocationId, status: "draft" as const, items: lines };
+  });
+}
+
+export interface ManualAllocationLineInput {
+  batchId: string;
+  partnerId: string;
+  kg: number;
+  pricePerKg: number;
+  reason?: string;
+}
+
+/** Buat draft alokasi manual multi-baris agar operasional tetap berjalan saat AI offline. */
+export async function createManualAllocation(
+  items: ManualAllocationLineInput[],
+  ctx?: AuditContext,
+): Promise<AllocationDetail> {
+  const allocationId = await getDb().transaction(async (tx) => {
+    await lockPartnerRows(tx);
+    const partnerList = await findPartners(tx);
+    const partnerById = new Map(partnerList.map((p) => [p.id, p]));
+    const batchIds = [...new Set(items.map((item) => item.batchId))];
+    for (const bId of batchIds) await lockBatchRow(tx, bId);
+    const batchRows = await findBatchesByIds(tx, batchIds);
+    const batchById = new Map(batchRows.map((b) => [b.id, b]));
+    const committed = await sumCommittedKgByBatch(tx, batchIds);
+    const used = await usedPartnerCapacity(tx);
+
+    const requestedByBatch = new Map<string, number>();
+    const lineRows: NewAllocationLineRow[] = [];
+
+    for (let i = 0; i < items.length; i++) {
+      const entry = items[i]!;
+      const batch = batchById.get(entry.batchId);
+      if (!batch) {
+        throw new NotFoundError(`Baris ${i + 1}: batch tidak ditemukan.`, "BATCH_NOT_FOUND");
+      }
+      if (batch.status === "expired") {
+        throw new ConflictError(
+          `Baris ${i + 1}: batch ${batch.species} sudah kedaluwarsa.`,
+          "INVALID_STATE_TRANSITION",
+        );
+      }
+      const partner = partnerById.get(entry.partnerId);
+      if (!partner) {
+        throw new NotFoundError(`Baris ${i + 1}: mitra tidak ditemukan.`, "PARTNER_NOT_FOUND");
+      }
+      if (!partner.grades.includes(batch.grade)) {
+        throw new ValidationError(
+          `Baris ${i + 1}: ${partner.name} tidak menerima Grade ${batch.grade}.`,
+          "VALIDATION_ERROR",
+        );
+      }
+      const nextBatchKg = (requestedByBatch.get(batch.id) ?? 0) + entry.kg;
+      const remaining = Math.max(0, batch.kg - (committed.get(batch.id) ?? 0));
+      if (nextBatchKg > remaining + 1e-9) {
+        throw new ConflictError(
+          `Baris ${i + 1}: total ${batch.species} (${nextBatchKg} kg) melebihi sisa stok (${remaining} kg).`,
+          "CAPACITY_EXCEEDED",
+        );
+      }
+      requestedByBatch.set(batch.id, nextBatchKg);
+
+      lineRows.push({
+        id: newId(),
+        allocationId: "",
+        batchId: batch.id,
+        partnerId: partner.id,
+        kg: entry.kg,
+        pricePerKg: entry.pricePerKg,
+        yesterdayPrice: partner.yesterdayPrice,
+        tengkulakPrice: partner.tengkulakPrice,
+        reason: entry.reason?.trim() || "Disusun manual oleh pelelang (tanpa LLM).",
+      });
+    }
+
+    assertCapacityAvailable(
+      partnerList,
+      used,
+      lineRows.map((l) => ({ partnerId: l.partnerId, kg: l.kg })),
+    );
+
+    const id = newId();
+    await insertAllocation(tx, { id, status: "draft" });
+    await insertAllocationLines(
+      tx,
+      lineRows.map((row) => ({ ...row, allocationId: id })),
+    );
+    await logEvent(tx, "allocation.planned", id, { manual: true, count: lineRows.length }, ctx);
+    return id;
+  });
+
+  const detail = await getAllocation(allocationId);
+  if (!detail) throw new NotFoundError("Alokasi tidak ditemukan.", "ALLOCATION_NOT_FOUND");
+  return detail;
+}
+
+/** Hapus draft alokasi sebelum disetujui pelelang; reservasi stok/kapasitas otomatis bebas. */
+export async function deleteDraftAllocation(
+  allocationId: string,
+  ctx?: AuditContext,
+): Promise<{ id: string }> {
+  return getDb().transaction(async (tx) => {
+    const alloc = await findAllocationForUpdate(tx, allocationId);
+    if (!alloc) throw new NotFoundError("Alokasi tidak ditemukan.", "ALLOCATION_NOT_FOUND");
+    if (alloc.status !== "draft") {
+      throw new ConflictError(
+        `Alokasi berstatus ${alloc.status}, hanya draft yang bisa dihapus.`,
+        "INVALID_STATE_TRANSITION",
+      );
+    }
+    await deleteAllocationDraft(tx, allocationId);
+    await logEvent(tx, "allocation.deleted", allocationId, { id: allocationId }, ctx);
+    return { id: allocationId };
   });
 }
 
@@ -278,10 +449,36 @@ export async function reviseAllocationLines(
     const proposed = currentLines.map((line) => {
       const edit = editById.get(line.id);
       return {
+        batchId: line.batchId,
         partnerId: line.partnerId,
         kg: edit?.kg ?? line.kg,
       };
     });
+    const batchIds = [...new Set(proposed.map((line) => line.batchId))];
+    for (const bId of batchIds) await lockBatchRow(tx, bId);
+    const batchRows = await findBatchesByIds(tx, batchIds);
+    const batchById = new Map(batchRows.map((b) => [b.id, b]));
+    const committed = await sumCommittedKgByBatch(tx, batchIds);
+    const oldByBatch = new Map<string, number>();
+    for (const old of currentLines) {
+      oldByBatch.set(old.batchId, (oldByBatch.get(old.batchId) ?? 0) + old.kg);
+    }
+    const nextByBatch = new Map<string, number>();
+    for (const line of proposed) {
+      nextByBatch.set(line.batchId, (nextByBatch.get(line.batchId) ?? 0) + line.kg);
+    }
+    for (const [bId, reqKg] of nextByBatch.entries()) {
+      const batch = batchById.get(bId);
+      if (!batch) continue;
+      const otherCommitted = Math.max(0, (committed.get(bId) ?? 0) - (oldByBatch.get(bId) ?? 0));
+      const available = Math.max(0, batch.kg - otherCommitted);
+      if (reqKg > available + 1e-9) {
+        throw new ConflictError(
+          `Total ${batch.species} (${reqKg} kg) melebihi sisa stok (${available} kg).`,
+          "CAPACITY_EXCEEDED",
+        );
+      }
+    }
     const used = await usedPartnerCapacity(tx, { excludeAllocationId: allocationId });
     assertCapacityAvailable(partnerList, used, proposed);
 

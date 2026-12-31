@@ -169,7 +169,7 @@ docs: |-
   - **Autentikasi / Akses:** Cookie Session (`pelelang`)
   - **Referensi Proposal:** Tool #8 `offers.redistribute` & §D.2
   
-  Menutup padanan HTTP eksplisit untuk tool `offers.redistribute`. Wajib ditolak bila alokasi induknya belum `approved` (`409 APPROVAL_GATE_LOCKED`).
+  Menutup padanan HTTP eksplisit untuk tool `offers.redistribute`. Menerima body opsional `{ partner_id, kg, price_per_kg }` untuk pengalihan manual saat AI offline. Wajib ditolak bila alokasi induknya belum `approved` (`409 APPROVAL_GATE_LOCKED`) atau offer sudah pernah dialihkan ulang (`409 INVALID_STATE_TRANSITION`).
   
   ### Daftar Kode Response
   | HTTP | Kode (`code`) | Keterangan |

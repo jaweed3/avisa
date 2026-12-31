@@ -1,0 +1,152 @@
+info:
+  name: Upload Foto Batch (Private S3 Proxy)
+  type: http
+  seq: 6
+  tags:
+    - 04-intake-supply
+http:
+  method: POST
+  url: "{{baseUrl}}/api/batches/photos"
+  body:
+    type: multipart-form
+    data:
+      - name: file
+        type: file
+        value: []
+        description: "File foto JPG, PNG, atau WebP (maks 5 MB)."
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+examples:
+  - name: 201 Created
+    description: Foto tersimpan di RustFS S3 privat dan siap diakses via proxy backend.
+    request:
+      url: "{{baseUrl}}/api/batches/photos"
+      method: POST
+    response:
+      status: 201
+      statusText: Created
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": true,
+            "message": "Foto batch berhasil diunggah.",
+            "data": {
+              "key": "batches/photos/2026-12-31/8f3d2c1a-4b5e-4c6d-9e7f-0123456789ab.png",
+              "url": "/api/batches/photos/2026-12-31/8f3d2c1a-4b5e-4c6d-9e7f-0123456789ab.png"
+            }
+          }
+  - name: 400 Validation Error
+    description: Payload/parameter tidak lolos validasi skema.
+    request:
+      url: "{{baseUrl}}/api/batches/photos"
+      method: POST
+    response:
+      status: 400
+      statusText: Bad Request
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Validasi gagal pada input yang dikirim.",
+            "code": "VALIDATION_ERROR",
+            "errors": [
+              {
+                "field": "file",
+                "message": "Format foto hanya mendukung JPG, PNG, atau WebP."
+              }
+            ]
+          }
+  - name: 401 Unauthorized
+    description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+    request:
+      url: "{{baseUrl}}/api/batches/photos"
+      method: POST
+    response:
+      status: 401
+      statusText: Unauthorized
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Silakan login terlebih dahulu.",
+            "code": "UNAUTHENTICATED"
+          }
+  - name: 403 Forbidden (Role)
+    description: "Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1)."
+    request:
+      url: "{{baseUrl}}/api/batches/photos"
+      method: POST
+    response:
+      status: 403
+      statusText: Forbidden
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Akses ditolak: endpoint ini khusus pelelang.",
+            "code": "FORBIDDEN_ROLE"
+          }
+  - name: 503 Storage Unavailable
+    description: RustFS S3 belum aktif atau bucket belum tersedia.
+    request:
+      url: "{{baseUrl}}/api/batches/photos"
+      method: POST
+    response:
+      status: 503
+      statusText: Service Unavailable
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Gagal menyimpan foto ke S3. Pastikan RustFS aktif dan bucket tersedia.",
+            "code": "STORAGE_UNAVAILABLE"
+          }
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: 201
+    - expression: res.body.success
+      operator: eq
+      value: true
+docs: |-
+  ## Upload Foto Batch (Private S3 Proxy)
+  
+  - **Endpoint:** `POST /api/batches/photos`
+  - **Status Kontrak:** `SYNC_REQUIRED`
+  - **Autentikasi / Akses:** Cookie Session (`pelelang`)
+  - **Referensi Proposal:** Dokumentasi Fisik Batch & Proxy S3 Privat
+  
+  Memvalidasi MIME & magic bytes gambar, menyimpan objek ke prefix rapi `batches/photos/{YYYY-MM-DD}/{uuid}.{ext}`, dan mengembalikan path proxy autentikasi backend `/api/batches/photos/{date}/{filename}` (tanpa URL publik S3 langsung).
+  
+  ### Daftar Kode Response
+  | HTTP | Kode (`code`) | Keterangan |
+  |---|---|---|
+  | `201` | — | Foto tersimpan di RustFS S3 privat dan siap diakses via proxy backend. |
+  | `400` | `VALIDATION_ERROR` | Payload/parameter tidak lolos validasi skema. |
+  | `401` | `UNAUTHENTICATED` | Cookie session Better Auth tidak ada atau sudah kedaluwarsa. |
+  | `403` | `FORBIDDEN_ROLE` | Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1). |
+  | `503` | `STORAGE_UNAVAILABLE` | RustFS S3 belum aktif atau bucket belum tersedia. |

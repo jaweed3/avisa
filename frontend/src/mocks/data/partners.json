@@ -1,0 +1,79 @@
+[
+  {
+    "id": "partner-resto-bahari",
+    "name": "Resto Bahari",
+    "kind": "resto",
+    "capacity_kg": 60,
+    "grades": ["A"],
+    "base_price": 32000,
+    "yesterday_price": 30000,
+    "tengkulak_price": 26000,
+    "phone": null
+  },
+  {
+    "id": "partner-resto-layar",
+    "name": "Resto Layar",
+    "kind": "resto",
+    "capacity_kg": 50,
+    "grades": ["A"],
+    "base_price": 30000,
+    "yesterday_price": 29000,
+    "tengkulak_price": 26000,
+    "phone": "6281234567802"
+  },
+  {
+    "id": "partner-pasar-segar",
+    "name": "Pasar Segar",
+    "kind": "pasar",
+    "capacity_kg": 80,
+    "grades": ["A"],
+    "base_price": 29000,
+    "yesterday_price": 28000,
+    "tengkulak_price": 25500,
+    "phone": "6281234567803"
+  },
+  {
+    "id": "partner-pasar-subuh",
+    "name": "Pasar Subuh",
+    "kind": "pasar",
+    "capacity_kg": 60,
+    "grades": ["A"],
+    "base_price": 28000,
+    "yesterday_price": 27500,
+    "tengkulak_price": 25000,
+    "phone": null
+  },
+  {
+    "id": "partner-pengolah-pindang",
+    "name": "Pengolah Pindang",
+    "kind": "pengolah",
+    "capacity_kg": 100,
+    "grades": ["B"],
+    "base_price": 12000,
+    "yesterday_price": 11500,
+    "tengkulak_price": 9000,
+    "phone": "6281234567805"
+  },
+  {
+    "id": "partner-pengolah-abon",
+    "name": "Pengolah Abon",
+    "kind": "pengolah",
+    "capacity_kg": 60,
+    "grades": ["B"],
+    "base_price": 11000,
+    "yesterday_price": 10500,
+    "tengkulak_price": 8500,
+    "phone": "6281234567806"
+  },
+  {
+    "id": "partner-umkm-sambal",
+    "name": "UMKM Sambal",
+    "kind": "umkm",
+    "capacity_kg": 40,
+    "grades": ["B"],
+    "base_price": 10000,
+    "yesterday_price": 9800,
+    "tengkulak_price": 8000,
+    "phone": null
+  }
+]

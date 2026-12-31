@@ -29,10 +29,18 @@ for (const [path, methods] of Object.entries(doc.paths ?? {})) {
 /** Operasi yang sah untuk mitra (scoped ke partner_id miliknya di server). */
 const MITRA_ALLOWED = new Set([
   "GET /api/partners",
+  "GET /api/partners/me",
+  "PATCH /api/partners/me",
   "GET /api/demands",
+  "POST /api/demands",
+  "GET /api/batches/photos/{date}/{filename}",
   "GET /api/offers",
   "POST /api/offers/{id}/respond",
+  "GET /api/deals",
 ]);
+
+/** Operasi khusus mitra (pelelang ditolak 403). */
+const MITRA_ONLY = new Set(["GET /api/partners/me", "PATCH /api/partners/me"]);
 
 function isPublic(path: string): boolean {
   return path === "/api/health" || path.startsWith("/api/auth/");
@@ -79,6 +87,30 @@ describe("matriks RBAC dari api-spec (semua operasi non-publik)", () => {
           code: "FORBIDDEN_ROLE",
         });
       }
+    }
+  });
+
+  test("session pelelang: endpoint khusus mitra (/api/partners/me) ditolak 403 FORBIDDEN_ROLE", async () => {
+    resetRateLimits();
+    const pelelangCookie = await loginCookie(app, "pelelang@avisa.demo");
+    for (const key of MITRA_ONLY) {
+      const [method, path] = key.split(" ") as [string, string];
+      const res = await app.handle(
+        new Request(`http://localhost${path}`, {
+          method,
+          headers: {
+            cookie: pelelangCookie,
+            ...(method === "GET" ? {} : { "content-type": "application/json" }),
+          },
+          ...(method === "GET" ? {} : { body: JSON.stringify({ phone: null }) }),
+        }),
+      );
+      const body = (await res.json()) as { code?: string };
+      expect({ op: key, status: res.status, code: body.code }).toEqual({
+        op: key,
+        status: 403,
+        code: "FORBIDDEN_ROLE",
+      });
     }
   });
 });

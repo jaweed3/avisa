@@ -16,6 +16,7 @@ export type ErrorCode =
   | "OFFER_NOT_FOUND"
   | "DEAL_NOT_FOUND"
   | "PARTNER_NOT_FOUND"
+  | "PHONE_ALREADY_USED"
   | "APPROVAL_GATE_LOCKED"
   | "INVALID_STATE_TRANSITION"
   | "RATE_LIMITED"
@@ -34,6 +35,7 @@ export type ErrorCode =
   | "LLM_UPSTREAM_ERROR"
   | "STT_UPSTREAM_ERROR"
   | "AI_SERVICE_UNAVAILABLE"
+  | "STORAGE_UNAVAILABLE"
   | "DATABASE_UNAVAILABLE";
 
 /** Error yang punya makna HTTP dan kode mesin baku (api-spec/standards/error-codes.md). */

@@ -1,0 +1,215 @@
+info:
+  name: Susun Draft Alokasi Manual
+  type: http
+  seq: 7
+  tags:
+    - 05-allocations
+http:
+  method: POST
+  url: "{{baseUrl}}/api/allocations/manual"
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "items": [
+          {
+            "batch_id": "{{batchId}}",
+            "partner_id": "{{partnerId}}",
+            "kg": 40,
+            "price_per_kg": 31500,
+            "reason": "Pembagian manual pelelang."
+          }
+        ]
+      }
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+examples:
+  - name: 201 Created
+    description: Draft alokasi manual berhasil dibuat.
+    request:
+      url: "{{baseUrl}}/api/allocations/manual"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "items": [
+              {
+                "batch_id": "{{batchId}}",
+                "partner_id": "{{partnerId}}",
+                "kg": 40,
+                "price_per_kg": 31500,
+                "reason": "Pembagian manual pelelang."
+              }
+            ]
+          }
+    response:
+      status: 201
+      statusText: Created
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": true,
+            "message": "Draft alokasi manual berhasil disimpan.",
+            "data": {
+              "allocation": {
+                "id": "687f9fb6-7442-4401-9d30-14cd4def3768",
+                "status": "draft",
+                "created_at": "2026-12-31T06:00:00.000Z",
+                "approved_at": null,
+                "items": []
+              }
+            }
+          }
+  - name: 400 Validation Error
+    description: Payload/parameter tidak lolos validasi skema.
+    request:
+      url: "{{baseUrl}}/api/allocations/manual"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "items": [
+              {
+                "batch_id": "{{batchId}}",
+                "partner_id": "{{partnerId}}",
+                "kg": 40,
+                "price_per_kg": 31500,
+                "reason": "Pembagian manual pelelang."
+              }
+            ]
+          }
+    response:
+      status: 400
+      statusText: Bad Request
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Validasi gagal pada input yang dikirim.",
+            "code": "VALIDATION_ERROR",
+            "errors": [
+              {
+                "field": "items[0]",
+                "message": "Resto Bahari tidak menerima Grade B."
+              }
+            ]
+          }
+  - name: 401 Unauthorized
+    description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+    request:
+      url: "{{baseUrl}}/api/allocations/manual"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "items": [
+              {
+                "batch_id": "{{batchId}}",
+                "partner_id": "{{partnerId}}",
+                "kg": 40,
+                "price_per_kg": 31500,
+                "reason": "Pembagian manual pelelang."
+              }
+            ]
+          }
+    response:
+      status: 401
+      statusText: Unauthorized
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Silakan login terlebih dahulu.",
+            "code": "UNAUTHENTICATED"
+          }
+  - name: 403 Forbidden (Role)
+    description: "Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1)."
+    request:
+      url: "{{baseUrl}}/api/allocations/manual"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "items": [
+              {
+                "batch_id": "{{batchId}}",
+                "partner_id": "{{partnerId}}",
+                "kg": 40,
+                "price_per_kg": 31500,
+                "reason": "Pembagian manual pelelang."
+              }
+            ]
+          }
+    response:
+      status: 403
+      statusText: Forbidden
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Akses ditolak: endpoint ini khusus pelelang.",
+            "code": "FORBIDDEN_ROLE"
+          }
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: 201
+    - expression: res.body.data.allocation.status
+      operator: eq
+      value: draft
+docs: |-
+  ## Susun Draft Alokasi Manual
+  
+  - **Endpoint:** `POST /api/allocations/manual`
+  - **Status Kontrak:** `SYNC_REQUIRED`
+  - **Autentikasi / Akses:** Cookie Session (`pelelang`)
+  - **Referensi Proposal:** Operasional Manual Saat AI Offline
+  
+  Memastikan TPI tetap bisa menyusun draft alokasi saat `ai-service` mati. Memvalidasi kecocokan grade mitra, sisa stok batch (`409 CAPACITY_EXCEEDED`), batch tidak expired, dan sisa kapasitas harian mitra.
+  
+  ### Daftar Kode Response
+  | HTTP | Kode (`code`) | Keterangan |
+  |---|---|---|
+  | `201` | — | Draft alokasi manual berhasil dibuat. |
+  | `400` | `VALIDATION_ERROR` | Payload/parameter tidak lolos validasi skema. |
+  | `401` | `UNAUTHENTICATED` | Cookie session Better Auth tidak ada atau sudah kedaluwarsa. |
+  | `403` | `FORBIDDEN_ROLE` | Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1). |

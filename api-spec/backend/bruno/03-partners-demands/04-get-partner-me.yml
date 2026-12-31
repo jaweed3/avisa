@@ -1,0 +1,110 @@
+info:
+  name: Profil Mitra Sendiri
+  type: http
+  seq: 4
+  tags:
+    - 03-partners-demands
+http:
+  method: GET
+  url: "{{baseUrl}}/api/partners/me"
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+examples:
+  - name: 200 OK
+    description: Profil mitra berhasil dimuat.
+    request:
+      url: "{{baseUrl}}/api/partners/me"
+      method: GET
+    response:
+      status: 200
+      statusText: OK
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": true,
+            "message": "Profil mitra berhasil dimuat.",
+            "data": {
+              "partner": {
+                "id": "partner-resto-bahari",
+                "name": "Resto Bahari",
+                "kind": "resto",
+                "capacity_kg": 60,
+                "grades": [
+                  "A"
+                ],
+                "base_price": 32000,
+                "yesterday_price": 30000,
+                "tengkulak_price": 26000,
+                "phone": "6281234567890"
+              }
+            }
+          }
+  - name: 401 Unauthorized
+    description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+    request:
+      url: "{{baseUrl}}/api/partners/me"
+      method: GET
+    response:
+      status: 401
+      statusText: Unauthorized
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Silakan login terlebih dahulu.",
+            "code": "UNAUTHENTICATED"
+          }
+  - name: 403 Forbidden (Role)
+    description: "Endpoint ini khusus role mitra. Mitra tidak berhak mengakses (Guardrail #1)."
+    request:
+      url: "{{baseUrl}}/api/partners/me"
+      method: GET
+    response:
+      status: 403
+      statusText: Forbidden
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Akses ditolak: endpoint ini khusus mitra.",
+            "code": "FORBIDDEN_ROLE"
+          }
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: 200
+    - expression: res.body.success
+      operator: eq
+      value: true
+docs: |-
+  ## Profil Mitra Sendiri
+  
+  - **Endpoint:** `GET /api/partners/me`
+  - **Status Kontrak:** `SYNC_REQUIRED`
+  - **Autentikasi / Akses:** Cookie Session (`mitra`)
+  - **Referensi Proposal:** Portal Mitra & Pengaturan WhatsApp
+  
+  Mengembalikan detail mitra (`partner_id` dari session) beserta `phone` WhatsApp notifikasi. Endpoint `GET /api/partners` tidak membocorkan nomor WhatsApp mitra lain.
+  
+  ### Daftar Kode Response
+  | HTTP | Kode (`code`) | Keterangan |
+  |---|---|---|
+  | `200` | — | Profil mitra berhasil dimuat. |
+  | `401` | `UNAUTHENTICATED` | Cookie session Better Auth tidak ada atau sudah kedaluwarsa. |
+  | `403` | `FORBIDDEN_ROLE` | Endpoint ini khusus role mitra. Mitra tidak berhak mengakses (Guardrail #1). |
