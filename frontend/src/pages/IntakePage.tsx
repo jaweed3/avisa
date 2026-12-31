@@ -4,21 +4,32 @@ import { Link } from "react-router";
 import { IntakeComposer } from "../components/intake/IntakeComposer";
 import { IntakeMessageBubble, IntakeTypingBubble } from "../components/intake/IntakeMessageBubble";
 import { IntakeWelcome } from "../components/intake/IntakeWelcome";
-import { createMessageId, type IntakeChatMessage } from "../components/intake/types";
+import {
+  createMessageId,
+  type IntakeChatMessage,
+  type SavedIntakeBatch,
+} from "../components/intake/types";
+import { DeleteBatchDialog } from "../components/stock/StockActionDialogs";
 import { StatusBadge } from "../components/ui/StatusBadge";
 import { api, extractApiError, unwrap } from "../lib/api";
+import { getDeleteWindowSecondsLeft } from "../lib/batchDeleteWindow";
 import { USE_MOCK } from "../lib/env";
-import { formatKg } from "../lib/format";
+import { formatKg, shortCode } from "../lib/format";
 import { useBoardStore } from "../stores/board.store";
-import type { ApiEnvelope, BatchInput, IntakeData } from "../types/api";
+import type { ApiEnvelope, BatchInput, BatchRecord, IntakeData } from "../types/api";
 
 export function IntakePage() {
-  const { health, loadHealth } = useBoardStore();
+  const { health, loadHealth, deleteBatch } = useBoardStore();
   const [messages, setMessages] = useState<IntakeChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [uploadingAudio, setUploadingAudio] = useState(false);
   const [thinkingLabel, setThinkingLabel] = useState("Mengekstrak data tangkapan...");
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const [pendingDelete, setPendingDelete] = useState<{
+    messageId: string;
+    batch: SavedIntakeBatch;
+  } | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -28,6 +39,29 @@ export function IntakePage() {
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, busy]);
+
+  useEffect(() => {
+    const checkActive = (ts: number) =>
+      messages.some(
+        (m) =>
+          m.role === "assistant" &&
+          m.kind === "saved" &&
+          (m.savedBatches ?? []).some(
+            (b) => !b.deleted && getDeleteWindowSecondsLeft(b.created_at, ts) > 0,
+          ),
+      ) ||
+      Boolean(pendingDelete && getDeleteWindowSecondsLeft(pendingDelete.batch.created_at, ts) > 0);
+
+    if (!checkActive(Date.now())) return;
+    const timer = window.setInterval(() => {
+      const next = Date.now();
+      setNowMs(next);
+      if (!checkActive(next)) {
+        window.clearInterval(timer);
+      }
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [messages, pendingDelete]);
 
   const appendExtractionReply = (data: IntakeData) => {
     const totalKg = data.batches.reduce((sum, b) => sum + (Number(b.kg) || 0), 0);
@@ -193,18 +227,37 @@ export function IntakePage() {
         ...(item.condition_note?.trim() ? { condition_note: item.condition_note.trim() } : {}),
       }));
       const totalKg = cleaned.reduce((sum, b) => sum + b.kg, 0);
-      await api.post("/api/batches", { batches: cleaned });
+      const res = await api.post<ApiEnvelope<{ items: BatchRecord[] }>>("/api/batches", {
+        batches: cleaned,
+      });
+      const createdItems = unwrap(res)?.items;
+      const savedBatches: SavedIntakeBatch[] = Array.isArray(createdItems)
+        ? createdItems.map((item) => ({
+            id: item.id,
+            species: item.species,
+            kg: item.kg,
+            grade: item.grade,
+            created_at: item.created_at,
+          }))
+        : [];
+      setNowMs(Date.now());
       setMessages((prev) => [
         ...prev.map((m) =>
           m.id === messageId && m.role === "assistant" && m.kind === "draft"
-            ? { ...m, kind: "saved" as const, savedCount: cleaned.length, savedKg: totalKg }
+            ? {
+                ...m,
+                kind: "saved" as const,
+                savedCount: cleaned.length,
+                savedKg: totalKg,
+                savedBatches,
+              }
             : m,
         ),
         {
           id: createMessageId("saved"),
           role: "assistant",
           kind: "saved-followup",
-          text: `${cleaned.length} batch (${formatKg(totalKg)}) berhasil disimpan ke papan stok hari ini. Siap disusun menjadi rencana alokasi?`,
+          text: `${cleaned.length} batch (${formatKg(totalKg)}) berhasil disimpan ke papan stok hari ini. Jika ada salah input, setiap batch masih bisa dihapus selama 1 menit pertama.`,
           savedCount: cleaned.length,
           savedKg: totalKg,
           timestamp: new Date().toISOString(),
@@ -221,6 +274,53 @@ export function IntakePage() {
           timestamp: new Date().toISOString(),
         },
       ]);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleConfirmDeleteSaved = async () => {
+    if (!pendingDelete) return;
+    if (getDeleteWindowSecondsLeft(pendingDelete.batch.created_at, Date.now()) <= 0) {
+      setNowMs(Date.now());
+      setPendingDelete(null);
+      return;
+    }
+    setBusy(true);
+    try {
+      await deleteBatch(pendingDelete.batch.id);
+      setMessages((prev) => [
+        ...prev.map((m) =>
+          m.id === pendingDelete.messageId && m.role === "assistant" && m.kind === "saved"
+            ? {
+                ...m,
+                savedBatches: (m.savedBatches ?? []).map((b) =>
+                  b.id === pendingDelete.batch.id ? { ...b, deleted: true } : b,
+                ),
+              }
+            : m,
+        ),
+        {
+          id: createMessageId("del"),
+          role: "assistant",
+          kind: "saved-followup",
+          text: `Batch ${pendingDelete.batch.species} (${shortCode(pendingDelete.batch.id)}) seberat ${formatKg(pendingDelete.batch.kg)} telah dihapus dari papan stok.`,
+          timestamp: new Date().toISOString(),
+        },
+      ]);
+      setPendingDelete(null);
+    } catch (err) {
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: createMessageId("err"),
+          role: "assistant",
+          kind: "error",
+          text: extractApiError(err),
+          timestamp: new Date().toISOString(),
+        },
+      ]);
+      setPendingDelete(null);
     } finally {
       setBusy(false);
     }
@@ -291,11 +391,16 @@ export function IntakePage() {
                 key={msg.id}
                 message={msg}
                 busy={busy}
+                nowMs={nowMs}
                 onAddRow={handleAddRow}
                 onRemoveRow={handleRemoveRow}
                 onUpdateRow={handleUpdateRow}
                 onConfirm={(id) => void handleConfirm(id)}
                 onRetry={(text) => void sendText(text)}
+                onRequestDeleteSaved={(messageId, batch) => {
+                  setNowMs(Date.now());
+                  setPendingDelete({ messageId, batch });
+                }}
               />
             ))}
             {busy && <IntakeTypingBubble label={thinkingLabel} />}
@@ -313,6 +418,16 @@ export function IntakePage() {
         onSend={() => void sendText(input)}
         onAudioUpload={(e) => void handleAudioUpload(e)}
       />
+
+      {pendingDelete && (
+        <DeleteBatchDialog
+          target={pendingDelete.batch}
+          nowMs={nowMs}
+          busy={busy}
+          onClose={() => setPendingDelete(null)}
+          onConfirm={() => void handleConfirmDeleteSaved()}
+        />
+      )}
     </div>
   );
 }

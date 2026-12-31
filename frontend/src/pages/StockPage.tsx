@@ -1,7 +1,11 @@
 import { MessageSquarePlus, Plus, RefreshCw, Search } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
-import { DeleteBatchDialog, DowngradeBatchDialog } from "../components/stock/StockActionDialogs";
+import {
+  DeleteBatchDialog,
+  DowngradeBatchDialog,
+  type DeleteBatchTarget,
+} from "../components/stock/StockActionDialogs";
 import { StockFormModal, type StockFormPayload } from "../components/stock/StockFormModal";
 import { StockTable } from "../components/stock/StockTable";
 import { AlertBanner } from "../components/ui/AlertBanner";
@@ -10,6 +14,7 @@ import { PageHeader } from "../components/ui/PageHeader";
 import { PhotoPreviewModal } from "../components/ui/PhotoPreviewModal";
 import { StatCard } from "../components/ui/StatCard";
 import { extractApiError } from "../lib/api";
+import { getDeleteWindowSecondsLeft } from "../lib/batchDeleteWindow";
 import { formatKg, shortCode } from "../lib/format";
 import { useBoardStore } from "../stores/board.store";
 import type { BatchInput, SupplyItem } from "../types/api";
@@ -72,12 +77,30 @@ export function StockPage() {
   );
   const [formError, setFormError] = useState<string | null>(null);
   const [downgradeItem, setDowngradeItem] = useState<SupplyItem | null>(null);
-  const [deleteItem, setDeleteItem] = useState<SupplyItem | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<DeleteBatchTarget | null>(null);
   const [previewItem, setPreviewItem] = useState<SupplyItem | null>(null);
+  const [nowMs, setNowMs] = useState(() => Date.now());
 
   useEffect(() => {
     void loadSupply();
   }, [loadSupply]);
+
+  useEffect(() => {
+    const checkActive = (ts: number) =>
+      supply.some(
+        (i) => i.allocated_kg === 0 && getDeleteWindowSecondsLeft(i.batch.created_at, ts) > 0,
+      ) || Boolean(deleteTarget && getDeleteWindowSecondsLeft(deleteTarget.created_at, ts) > 0);
+
+    if (!checkActive(Date.now())) return;
+    const timer = window.setInterval(() => {
+      const next = Date.now();
+      setNowMs(next);
+      if (!checkActive(next)) {
+        window.clearInterval(timer);
+      }
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [supply, deleteTarget]);
 
   const totalKg = supply.reduce((sum, i) => sum + i.batch.kg, 0);
   const readyKg = supply
@@ -138,9 +161,10 @@ export function StockPage() {
           ...(payload.photos && payload.photos.length > 0 ? { photos: payload.photos } : {}),
         };
         await createBatch(clean);
+        setNowMs(Date.now());
         setNotice({
           tone: "success",
-          message: `Batch ${payload.species} (${formatKg(payload.kg)}) berhasil ditambahkan.`,
+          message: `Batch ${payload.species} (${formatKg(payload.kg)}) berhasil ditambahkan. Jika salah input, batch bisa dihapus dalam 1 menit pertama.`,
         });
       } else if (formState.item) {
         await updateBatch(formState.item.batch.id, {
@@ -181,16 +205,25 @@ export function StockPage() {
   };
 
   const handleConfirmDelete = async () => {
-    if (!deleteItem) return;
+    if (!deleteTarget) return;
+    if (getDeleteWindowSecondsLeft(deleteTarget.created_at, Date.now()) <= 0) {
+      setNowMs(Date.now());
+      setNotice({
+        tone: "error",
+        message: "Batas waktu hapus 1 menit pertama sudah lewat.",
+      });
+      setDeleteTarget(null);
+      return;
+    }
     setBusy(true);
     setNotice(null);
     try {
-      await deleteBatch(deleteItem.batch.id);
+      await deleteBatch(deleteTarget.id);
       setNotice({
         tone: "success",
-        message: `Batch ${deleteItem.batch.species} (${shortCode(deleteItem.batch.id)}) dihapus.`,
+        message: `Batch ${deleteTarget.species} (${shortCode(deleteTarget.id)}) dihapus.`,
       });
-      setDeleteItem(null);
+      setDeleteTarget(null);
     } catch (err) {
       setNotice({ tone: "error", message: extractApiError(err) });
     } finally {
@@ -202,7 +235,7 @@ export function StockPage() {
     <div>
       <PageHeader
         title="Kelola Stok Tangkapan"
-        description="Tambah stok manual, perbarui kondisi es/harga/foto, turunkan grade saat mutu jatuh, atau hapus batch yang belum teralokasi."
+        description="Tambah stok manual, perbarui kondisi es/harga/foto, turunkan grade saat mutu jatuh, atau hapus batch salah input dalam 1 menit pertama."
         actions={
           <>
             <button
@@ -328,13 +361,22 @@ export function StockPage() {
       ) : (
         <StockTable
           items={filteredItems}
+          nowMs={nowMs}
           onPreviewPhoto={setPreviewItem}
           onEdit={(item) => {
             setFormError(null);
             setFormState({ mode: "edit", item });
           }}
           onDowngrade={setDowngradeItem}
-          onDelete={setDeleteItem}
+          onDelete={(item) => {
+            setNowMs(Date.now());
+            setDeleteTarget({
+              id: item.batch.id,
+              species: item.batch.species,
+              kg: item.batch.kg,
+              created_at: item.batch.created_at,
+            });
+          }}
         />
       )}
 
@@ -358,11 +400,12 @@ export function StockPage() {
         />
       )}
 
-      {deleteItem && (
+      {deleteTarget && (
         <DeleteBatchDialog
-          item={deleteItem}
+          target={deleteTarget}
+          nowMs={nowMs}
           busy={busy}
-          onClose={() => setDeleteItem(null)}
+          onClose={() => setDeleteTarget(null)}
           onConfirm={() => void handleConfirmDelete()}
         />
       )}

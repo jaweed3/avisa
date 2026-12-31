@@ -47,6 +47,15 @@ export interface UserChatMessage {
   timestamp: string;
 }
 
+export interface SavedIntakeBatch {
+  id: string;
+  species: string;
+  kg: number;
+  grade: BatchInput["grade"];
+  created_at: string;
+  deleted?: boolean;
+}
+
 export interface AssistantDraftMessage {
   id: string;
   role: "assistant";
@@ -57,6 +66,7 @@ export interface AssistantDraftMessage {
   batches: BatchInput[];
   savedCount?: number;
   savedKg?: number;
+  savedBatches?: SavedIntakeBatch[];
   timestamp: string;
 }
 

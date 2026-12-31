@@ -4,6 +4,7 @@ import {
   type AxiosResponse,
   type InternalAxiosRequestConfig,
 } from "axios";
+import { BATCH_DELETE_WINDOW_MS } from "../lib/batchDeleteWindow";
 import agentRaw from "./data/agent.json";
 import allocationsRaw from "./data/allocations.json";
 import dealsRaw from "./data/deals.json";
@@ -717,6 +718,15 @@ export const mockAdapter: AxiosAdapter = async (config) => {
     const idx = state.supply.findIndex((s) => s.batch.id === deleteBatchMatch[1]);
     if (idx === -1) throwMockError(config, 404, "BATCH_NOT_FOUND", "Batch tidak ditemukan.");
     const item = state.supply[idx]!;
+    const elapsedMs = Date.now() - new Date(item.batch.created_at).getTime();
+    if (!Number.isFinite(elapsedMs) || elapsedMs >= BATCH_DELETE_WINDOW_MS) {
+      throwMockError(
+        config,
+        409,
+        "DELETE_WINDOW_EXPIRED",
+        "Batas waktu hapus 1 menit pertama sudah lewat. Gunakan Edit atau Turun Grade jika perlu koreksi.",
+      );
+    }
     const hasActiveOffer = state.offers.some(
       (o) => o.batch_id === item.batch.id && (o.status === "sent" || o.status === "negotiating"),
     );
