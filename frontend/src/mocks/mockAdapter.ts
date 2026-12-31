@@ -1598,15 +1598,134 @@ export const mockAdapter: AxiosAdapter = async (config) => {
 
   const settleMatch = path.match(/^\/api\/deals\/([^/]+)\/settle$/);
   if (method === "POST" && settleMatch) {
+    if (user.role !== "pelelang") {
+      throwMockError(config, 403, "FORBIDDEN_ROLE", "Endpoint ini khusus role pelelang.");
+    }
     const deal = state.deals.find((d) => d.id === settleMatch[1]);
     if (!deal) throwMockError(config, 404, "DEAL_NOT_FOUND", "Transaksi tidak ditemukan.");
+    if (deal.status !== "locked") {
+      throwMockError(
+        config,
+        409,
+        "INVALID_STATE_TRANSITION",
+        `Transaksi berstatus ${deal.status}, tidak bisa diselesaikan ulang.`,
+      );
+    }
     const actualKg = Number(body.actual_kg ?? deal.kg);
-    const paidAmount = Number(body.paid_amount ?? 0);
+    const paidAmount = Math.round(Number(body.paid_amount ?? 0));
+    if (!Number.isFinite(actualKg) || actualKg < 0) {
+      throwMockError(config, 400, "VALIDATION_ERROR", "Berat timbang aktual harus >= 0 kg.");
+    }
+    if (!Number.isFinite(paidAmount) || paidAmount < 0) {
+      throwMockError(config, 400, "VALIDATION_ERROR", "Nominal dibayar harus >= Rp 0.");
+    }
+    const receivable = actualKg === 0 ? 0 : Math.round(actualKg * deal.price_per_kg);
+    if (paidAmount > receivable) {
+      throwMockError(
+        config,
+        400,
+        "VALIDATION_ERROR",
+        `Nominal dibayar tidak boleh melebihi tagihan (${receivable}).`,
+      );
+    }
+    if (actualKg !== deal.kg) {
+      adjustPartnerFreeKg(deal.partner_id, deal.kg - actualKg);
+      adjustSupplyAllocated(deal.batch_id, actualKg - deal.kg);
+    }
     deal.actual_kg = actualKg;
-    deal.receivable = Math.round(actualKg * deal.price_per_kg);
-    deal.paid_amount = paidAmount;
+    deal.receivable = receivable;
+    deal.paid_amount = actualKg === 0 ? 0 : paidAmount;
     deal.status = "settled";
-    return makeResponse(config, 200, okBody("Transaksi diselesaikan (mock).", { deal }));
+    return makeResponse(
+      config,
+      200,
+      okBody(
+        actualKg === 0
+          ? "Transaksi ditutup sebagai batal ambil; stok & piutang dikoreksi (mock)."
+          : deal.paid_amount >= deal.receivable
+            ? "Transaksi diselesaikan & lunas (mock)."
+            : "Transaksi diselesaikan dengan sisa piutang (mock).",
+        { deal: enrichDeal(deal) },
+      ),
+    );
+  }
+
+  const cancelDealMatch = path.match(/^\/api\/deals\/([^/]+)\/cancel$/);
+  if (method === "POST" && cancelDealMatch) {
+    if (user.role !== "pelelang") {
+      throwMockError(config, 403, "FORBIDDEN_ROLE", "Endpoint ini khusus role pelelang.");
+    }
+    const deal = state.deals.find((d) => d.id === cancelDealMatch[1]);
+    if (!deal) throwMockError(config, 404, "DEAL_NOT_FOUND", "Transaksi tidak ditemukan.");
+    if (deal.status !== "locked") {
+      throwMockError(
+        config,
+        409,
+        "INVALID_STATE_TRANSITION",
+        `Transaksi berstatus ${deal.status}, hanya transaksi locked yang bisa dibatalkan.`,
+      );
+    }
+    deal.status = "cancelled";
+    deal.receivable = 0;
+    deal.paid_amount = 0;
+    adjustPartnerFreeKg(deal.partner_id, deal.kg);
+    adjustSupplyAllocated(deal.batch_id, -deal.kg);
+    const reason = typeof body.reason === "string" ? body.reason.trim() : "";
+    return makeResponse(
+      config,
+      200,
+      okBody(
+        reason
+          ? `Transaksi dibatalkan (${reason}); stok & piutang dikoreksi (mock).`
+          : "Transaksi dibatalkan; stok & piutang dikoreksi (mock).",
+        { deal: enrichDeal(deal) },
+      ),
+    );
+  }
+
+  const payDealMatch = path.match(/^\/api\/deals\/([^/]+)\/pay$/);
+  if (method === "POST" && payDealMatch) {
+    if (user.role !== "pelelang") {
+      throwMockError(config, 403, "FORBIDDEN_ROLE", "Endpoint ini khusus role pelelang.");
+    }
+    const deal = state.deals.find((d) => d.id === payDealMatch[1]);
+    if (!deal) throwMockError(config, 404, "DEAL_NOT_FOUND", "Transaksi tidak ditemukan.");
+    if (deal.status !== "settled") {
+      throwMockError(
+        config,
+        409,
+        "INVALID_STATE_TRANSITION",
+        "Pelunasan lanjutan hanya untuk transaksi berstatus settled.",
+      );
+    }
+    const outstanding = Math.max(0, deal.receivable - deal.paid_amount);
+    if (outstanding <= 0) {
+      throwMockError(config, 409, "INVALID_STATE_TRANSITION", "Transaksi ini sudah lunas.");
+    }
+    const amount = Math.round(Number(body.amount ?? 0));
+    if (!Number.isFinite(amount) || amount <= 0) {
+      throwMockError(config, 400, "VALIDATION_ERROR", "Nominal pelunasan harus > Rp 0.");
+    }
+    if (amount > outstanding) {
+      throwMockError(
+        config,
+        400,
+        "VALIDATION_ERROR",
+        `Nominal pelunasan melebihi sisa piutang (${outstanding}).`,
+      );
+    }
+    deal.paid_amount += amount;
+    const sisa = Math.max(0, deal.receivable - deal.paid_amount);
+    return makeResponse(
+      config,
+      200,
+      okBody(
+        sisa === 0
+          ? "Pelunasan dicatat; transaksi kini Lunas (mock)."
+          : `Pembayaran dicatat; sisa piutang ${sisa} (mock).`,
+        { deal: enrichDeal(deal) },
+      ),
+    );
   }
 
   // --- Reports & Agent Trace ---

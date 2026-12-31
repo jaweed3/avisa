@@ -39,6 +39,11 @@ Daftar item yang saat ini sudah berjalan di **Frontend (`VITE_USE_MOCK=true`)** 
 - [ ] Dukung body opsional `{ partner_id?, kg?, price_per_kg? }` pada `POST /api/offers/:id/redistribute` agar pelelang dapat memilih mitra pengganti secara manual saat AI mati atau auto-redistribute tidak menemukan kandidat (validasi grade sama, `kg <= capacity_free_kg`, `price_per_kg > 0`).
 - [ ] Cegah double-redistribute pada satu offer `rejected`/`expired` (simpan relasi `redistributed_offer_id` atau tolak `409 INVALID_STATE_TRANSITION`).
 
+## 8. Transaksi & Pelunasan Piutang (`/tpi/deals`)
+- [x] `POST /api/deals/:id/cancel` sudah tersedia di backend dan kini terhubung di UI (`/tpi/deals`).
+- [ ] Tambah endpoint `POST /api/deals/:id/pay` (atau `PATCH /api/deals/:id/payment`) untuk mencatat pembayaran lanjutan pada deal `settled` yang masih bersisa piutang (`paid_amount < receivable`).
+- [ ] Pastikan `POST /api/deals/:id/settle` memvalidasi `status === "locked"`, `actual_kg >= 0`, `paid_amount >= 0`, dan `paid_amount <= receivable`.
+
 ---
 
 > **Catatan:** Jika seluruh item di atas sudah terpenuhi dan terverifikasi terhadap backend & ai-service asli, **file `FE_BE_SYNC_TODO.md` ini bisa dihapus**.

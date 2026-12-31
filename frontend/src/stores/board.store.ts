@@ -70,6 +70,9 @@ interface BoardState {
   ) => Promise<{ message: string; redistributed: RedistributedOffer | null }>;
   decideNegotiation: (offerId: string, decision: "accept" | "reject") => Promise<OfferRespondData>;
   loadDeals: () => Promise<void>;
+  settleDeal: (dealId: string, actualKg: number, paidAmount: number) => Promise<string>;
+  cancelDeal: (dealId: string, reason?: string) => Promise<string>;
+  recordDealPayment: (dealId: string, amount: number) => Promise<string>;
   loadReportsAndTrace: (runId?: string) => Promise<void>;
   loadMitraBoard: () => Promise<void>;
   loadPartnerProfile: () => Promise<void>;
@@ -372,6 +375,51 @@ export const useBoardStore = create<BoardState>((set) => ({
     } catch (error) {
       set({ error: extractApiError(error), loading: false });
     }
+  },
+
+  settleDeal: async (dealId, actualKg, paidAmount) => {
+    const res = await api.post<ApiEnvelope<{ deal: DealRecord }>>(`/api/deals/${dealId}/settle`, {
+      actual_kg: actualKg,
+      paid_amount: paidAmount,
+    });
+    const [dealsRes, supplyRes, demandsRes] = await Promise.all([
+      api.get<ApiEnvelope<{ items: DealRecord[] }>>("/api/deals"),
+      api.get<ApiEnvelope<{ items: SupplyItem[] }>>("/api/supply"),
+      api.get<ApiEnvelope<{ items: DemandBoardRow[] }>>("/api/demands"),
+    ]);
+    set({
+      deals: unwrap(dealsRes).items,
+      supply: unwrap(supplyRes).items,
+      demands: unwrap(demandsRes).items,
+    });
+    return res.data.message;
+  },
+
+  cancelDeal: async (dealId, reason) => {
+    const res = await api.post<ApiEnvelope<{ deal: DealRecord }>>(
+      `/api/deals/${dealId}/cancel`,
+      reason?.trim() ? { reason: reason.trim() } : {},
+    );
+    const [dealsRes, supplyRes, demandsRes] = await Promise.all([
+      api.get<ApiEnvelope<{ items: DealRecord[] }>>("/api/deals"),
+      api.get<ApiEnvelope<{ items: SupplyItem[] }>>("/api/supply"),
+      api.get<ApiEnvelope<{ items: DemandBoardRow[] }>>("/api/demands"),
+    ]);
+    set({
+      deals: unwrap(dealsRes).items,
+      supply: unwrap(supplyRes).items,
+      demands: unwrap(demandsRes).items,
+    });
+    return res.data.message;
+  },
+
+  recordDealPayment: async (dealId, amount) => {
+    const res = await api.post<ApiEnvelope<{ deal: DealRecord }>>(`/api/deals/${dealId}/pay`, {
+      amount,
+    });
+    const dealsRes = await api.get<ApiEnvelope<{ items: DealRecord[] }>>("/api/deals");
+    set({ deals: unwrap(dealsRes).items });
+    return res.data.message;
   },
 
   loadReportsAndTrace: async (runId) => {
