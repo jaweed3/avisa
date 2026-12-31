@@ -192,7 +192,7 @@ export function HeroSection({ isAuthenticated, primaryCtaTo, primaryCtaLabel }: 
           <div className="max-w-xl xl:max-w-2xl">
             <h1
               data-hero-intro
-              className="text-3xl font-extrabold leading-[1.07] tracking-[-0.025em] text-ocean-800 sm:text-5xl lg:text-[3.25rem]"
+              className="text-[2.15rem] font-extrabold leading-[1.05] tracking-[-0.028em] text-ocean-800 sm:text-[3.35rem] lg:text-[3.75rem]"
             >
               Jangan Biarkan Tangkapan Pagi Turun Mutu Karena Koordinasi Lambat.
             </h1>
@@ -200,10 +200,8 @@ export function HeroSection({ isAuthenticated, primaryCtaTo, primaryCtaLabel }: 
               data-hero-intro
               className="mt-4 max-w-lg text-sm font-medium leading-relaxed text-ocean-700 sm:text-base"
             >
-              Pelelang di TPI cukup input batch sekali lewat ketik atau suara—dengan konfirmasi baca
-              ulang sebelum jalan. <strong>Avisa</strong> menyusun alokasi sesuai kesegaran dan
-              kapasitas mitra, menunggu <strong>Approval Gate</strong> pelelang, lalu menangani
-              penawaran, nego, kunci deal, sampai redistribusi saat mitra diam.
+              <strong>Avisa</strong> adalah AI agent alokasi tangkapan TPI—membantu catat batch,
+              susun penawaran, nego, hingga kunci deal dengan kendali penuh pelelang.
             </p>
             <div data-hero-intro className="mt-6 flex flex-wrap items-center gap-3">
               <Link
