@@ -33,6 +33,7 @@ const MITRA_ALLOWED = new Set([
   "PATCH /api/partners/me",
   "GET /api/demands",
   "POST /api/demands",
+  "GET /api/batches/photos/{date}/{filename}",
   "GET /api/offers",
   "POST /api/offers/{id}/respond",
   "GET /api/deals",
