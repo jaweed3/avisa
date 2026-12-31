@@ -220,7 +220,7 @@ export function OffersPage() {
               >
                 {opt.label}
                 <span
-                  className={`rounded-full px-1.5 py-0.5 font-mono text-[10px] tabular-nums ${
+                  className={`inline-flex min-w-[18px] items-center justify-center rounded-full px-1.5 py-0.5 font-sans text-[11px] font-semibold leading-none tabular-nums ${
                     active ? "bg-white/20 text-white" : "bg-slate-100 text-slate-600"
                   }`}
                 >
