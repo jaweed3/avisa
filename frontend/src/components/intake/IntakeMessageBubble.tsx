@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { formatKg } from "../../lib/format";
 import type { BatchInput } from "../../types/api";
 import { StatusBadge } from "../ui/StatusBadge";
+import { AssistantAvatar } from "./AssistantAvatar";
 import { BatchCorrectionPanel } from "./BatchCorrectionPanel";
 import { formatTimeWib, type IntakeChatMessage } from "./types";
 
@@ -21,22 +22,10 @@ interface IntakeMessageBubbleProps {
   onRetry: (text: string) => void;
 }
 
-function AssistantAvatar() {
-  return (
-    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-ocean-600 to-lagoon-teal shadow-xs">
-      <img
-        src="/assets/logos/png/logo-avisa-dark-bg.png"
-        alt="Avisa AI"
-        className="h-5 w-5 object-contain"
-      />
-    </span>
-  );
-}
-
 export function IntakeTypingBubble({ label }: { label: string }) {
   return (
     <div className="flex items-start gap-2.5">
-      <AssistantAvatar />
+      <AssistantAvatar pose="loading" size="sm" />
       <div className="rounded-2xl rounded-bl-md border border-ocean-100 bg-white px-4 py-3 shadow-[0_1px_2px_rgba(4,26,54,0.04)]">
         <div className="flex items-center gap-2 text-xs text-slate-600">
           <span className="flex gap-1" aria-hidden="true">
@@ -84,7 +73,7 @@ export function IntakeMessageBubble({
   if (message.kind === "error") {
     return (
       <div className="flex items-start gap-2.5">
-        <AssistantAvatar />
+        <AssistantAvatar pose="error" size="sm" />
         <div className="max-w-[92%] sm:max-w-[82%]">
           <div className="rounded-2xl rounded-bl-md border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-900">
             <div className="flex items-start gap-2">
@@ -114,7 +103,7 @@ export function IntakeMessageBubble({
   if (message.kind === "saved-followup") {
     return (
       <div className="flex items-start gap-2.5">
-        <AssistantAvatar />
+        <AssistantAvatar pose="done" size="sm" />
         <div className="max-w-[92%] sm:max-w-[82%]">
           <div className="rounded-2xl rounded-bl-md border border-emerald-200 bg-gradient-to-br from-emerald-50 to-white px-4 py-3.5 text-sm text-slate-800 shadow-[0_1px_2px_rgba(4,26,54,0.04)]">
             <div className="flex items-start gap-2">
@@ -150,10 +139,12 @@ export function IntakeMessageBubble({
   }
 
   const draft = message;
+  const draftPose =
+    draft.kind === "saved" ? "done" : draft.source === "fallback" ? "fallback" : "greeting";
 
   return (
     <div className="flex items-start gap-2.5">
-      <AssistantAvatar />
+      <AssistantAvatar pose={draftPose} size="sm" />
       <div className="min-w-0 max-w-[92%] flex-1 sm:max-w-[88%]">
         <div className="rounded-2xl rounded-bl-md border border-ocean-100 bg-white px-4 py-3.5 shadow-[0_1px_3px_rgba(4,26,54,0.05)]">
           <div className="flex flex-wrap items-center justify-between gap-2">
