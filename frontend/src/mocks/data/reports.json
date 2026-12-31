@@ -1,0 +1,16 @@
+{
+  "batches": 6,
+  "total_kg": 280,
+  "dealt_kg": 130,
+  "unallocated_kg": 150,
+  "total_value": 2742000,
+  "outstanding_receivable": 1724500,
+  "deals": 4,
+  "expired_offers": 1,
+  "rejected_offers": 2,
+  "allocation_speed_minutes": 11,
+  "absorption_rate_pct": 84,
+  "avg_diff_vs_yesterday": 1150,
+  "avg_diff_vs_tengkulak": 4650,
+  "unapproved_offers_sent": 0
+}

@@ -1,0 +1,142 @@
+[
+  {
+    "demand": {
+      "id": "demand-bahari-all-a",
+      "partner_id": "partner-resto-bahari",
+      "species": null,
+      "grade": "A",
+      "kg_per_day": 60,
+      "max_price_per_kg": 32000,
+      "active": true
+    },
+    "partner_name": "Resto Bahari",
+    "capacity_free_kg": 25,
+    "remaining_demand_kg": 25
+  },
+  {
+    "demand": {
+      "id": "demand-bahari-kakap-a",
+      "partner_id": "partner-resto-bahari",
+      "species": "kakap",
+      "grade": "A",
+      "kg_per_day": 20,
+      "max_price_per_kg": 35000,
+      "active": true
+    },
+    "partner_name": "Resto Bahari",
+    "capacity_free_kg": 25,
+    "remaining_demand_kg": 10
+  },
+  {
+    "demand": {
+      "id": "demand-bahari-cumi-b",
+      "partner_id": "partner-resto-bahari",
+      "species": "cumi",
+      "grade": "B",
+      "kg_per_day": 15,
+      "max_price_per_kg": 14000,
+      "active": false
+    },
+    "partner_name": "Resto Bahari",
+    "capacity_free_kg": 25,
+    "remaining_demand_kg": 0
+  },
+  {
+    "demand": {
+      "id": "demand-layar-all-a",
+      "partner_id": "partner-resto-layar",
+      "species": null,
+      "grade": "A",
+      "kg_per_day": 50,
+      "max_price_per_kg": 30000,
+      "active": true
+    },
+    "partner_name": "Resto Layar",
+    "capacity_free_kg": 20,
+    "remaining_demand_kg": 20
+  },
+  {
+    "demand": {
+      "id": "demand-layar-kakap-a",
+      "partner_id": "partner-resto-layar",
+      "species": "kakap",
+      "grade": "A",
+      "kg_per_day": 20,
+      "max_price_per_kg": 34000,
+      "active": true
+    },
+    "partner_name": "Resto Layar",
+    "capacity_free_kg": 20,
+    "remaining_demand_kg": 0
+  },
+  {
+    "demand": {
+      "id": "demand-segar-all-a",
+      "partner_id": "partner-pasar-segar",
+      "species": null,
+      "grade": "A",
+      "kg_per_day": 80,
+      "max_price_per_kg": 29000,
+      "active": true
+    },
+    "partner_name": "Pasar Segar",
+    "capacity_free_kg": 45,
+    "remaining_demand_kg": 45
+  },
+  {
+    "demand": {
+      "id": "demand-subuh-all-a",
+      "partner_id": "partner-pasar-subuh",
+      "species": null,
+      "grade": "A",
+      "kg_per_day": 60,
+      "max_price_per_kg": 28000,
+      "active": true
+    },
+    "partner_name": "Pasar Subuh",
+    "capacity_free_kg": 60,
+    "remaining_demand_kg": 60
+  },
+  {
+    "demand": {
+      "id": "demand-pindang-all-b",
+      "partner_id": "partner-pengolah-pindang",
+      "species": null,
+      "grade": "B",
+      "kg_per_day": 100,
+      "max_price_per_kg": 12000,
+      "active": true
+    },
+    "partner_name": "Pengolah Pindang",
+    "capacity_free_kg": 55,
+    "remaining_demand_kg": 55
+  },
+  {
+    "demand": {
+      "id": "demand-abon-all-b",
+      "partner_id": "partner-pengolah-abon",
+      "species": null,
+      "grade": "B",
+      "kg_per_day": 60,
+      "max_price_per_kg": 12000,
+      "active": true
+    },
+    "partner_name": "Pengolah Abon",
+    "capacity_free_kg": 30,
+    "remaining_demand_kg": 30
+  },
+  {
+    "demand": {
+      "id": "demand-sambal-all-b",
+      "partner_id": "partner-umkm-sambal",
+      "species": null,
+      "grade": "B",
+      "kg_per_day": 40,
+      "max_price_per_kg": 11000,
+      "active": true
+    },
+    "partner_name": "UMKM Sambal",
+    "capacity_free_kg": 40,
+    "remaining_demand_kg": 40
+  }
+]

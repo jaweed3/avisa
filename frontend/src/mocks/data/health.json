@@ -1,0 +1,5 @@
+{
+  "db": true,
+  "ai_service": true,
+  "llm": false
+}

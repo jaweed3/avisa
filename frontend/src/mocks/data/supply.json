@@ -1,0 +1,98 @@
+[
+  {
+    "batch": {
+      "id": "batch-kakap-kritis",
+      "species": "kakap",
+      "kg": 30,
+      "grade": "A",
+      "ice": "habis",
+      "status": "confirmed",
+      "ask_price_per_kg": 31000,
+      "landed_offset_minutes": -185
+    },
+    "allocated_kg": 10,
+    "remaining_kg": 20,
+    "freshness_minutes_left": 18,
+    "urgency": "kritis"
+  },
+  {
+    "batch": {
+      "id": "batch-tongkol-segera",
+      "species": "tongkol",
+      "kg": 80,
+      "grade": "A",
+      "ice": "menipis",
+      "status": "confirmed",
+      "ask_price_per_kg": 29500,
+      "landed_offset_minutes": -110
+    },
+    "allocated_kg": 45,
+    "remaining_kg": 35,
+    "freshness_minutes_left": 55,
+    "urgency": "segera"
+  },
+  {
+    "batch": {
+      "id": "batch-cakalang-aman",
+      "species": "cakalang",
+      "kg": 60,
+      "grade": "A",
+      "ice": "aman",
+      "status": "confirmed",
+      "ask_price_per_kg": null,
+      "landed_offset_minutes": -35
+    },
+    "allocated_kg": 0,
+    "remaining_kg": 60,
+    "freshness_minutes_left": 210,
+    "urgency": "aman"
+  },
+  {
+    "batch": {
+      "id": "batch-kembung-allocated",
+      "species": "kembung",
+      "kg": 45,
+      "grade": "B",
+      "ice": "aman",
+      "status": "allocated",
+      "ask_price_per_kg": 11500,
+      "landed_offset_minutes": -60
+    },
+    "allocated_kg": 45,
+    "remaining_kg": 0,
+    "freshness_minutes_left": 165,
+    "urgency": "aman"
+  },
+  {
+    "batch": {
+      "id": "batch-layang-segera",
+      "species": "layang",
+      "kg": 50,
+      "grade": "B",
+      "ice": "menipis",
+      "status": "confirmed",
+      "ask_price_per_kg": null,
+      "landed_offset_minutes": -140
+    },
+    "allocated_kg": 30,
+    "remaining_kg": 20,
+    "freshness_minutes_left": 42,
+    "urgency": "segera"
+  },
+  {
+    "batch": {
+      "id": "batch-tuna-expired",
+      "species": "tuna",
+      "kg": 15,
+      "grade": "B",
+      "ice": "habis",
+      "status": "expired",
+      "ask_price_per_kg": 10000,
+      "landed_offset_minutes": -320
+    },
+    "allocated_kg": 0,
+    "remaining_kg": 15,
+    "freshness_minutes_left": 0,
+    "urgency": "kritis"
+  }
+]

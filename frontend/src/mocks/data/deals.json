@@ -1,0 +1,67 @@
+[
+  {
+    "id": "deal-bahari-locked",
+    "offer_id": "offer-bahari-accepted",
+    "batch_id": "batch-tongkol-segera",
+    "partner_id": "partner-resto-bahari",
+    "kg": 25,
+    "actual_kg": null,
+    "price_per_kg": 31500,
+    "receivable": 787500,
+    "paid_amount": 0,
+    "status": "locked",
+    "created_offset_minutes": -38
+  },
+  {
+    "id": "deal-bahari-settled",
+    "offer_id": "offer-bahari-prev-1",
+    "batch_id": "batch-kakap-kritis",
+    "partner_id": "partner-resto-bahari",
+    "kg": 30,
+    "actual_kg": 27,
+    "price_per_kg": 31000,
+    "receivable": 837000,
+    "paid_amount": 500000,
+    "status": "settled",
+    "created_offset_minutes": -160
+  },
+  {
+    "id": "deal-bahari-cancelled",
+    "offer_id": "offer-bahari-rejected",
+    "batch_id": "batch-cakalang-aman",
+    "partner_id": "partner-resto-bahari",
+    "kg": 10,
+    "actual_kg": null,
+    "price_per_kg": 32000,
+    "receivable": 0,
+    "paid_amount": 0,
+    "status": "cancelled",
+    "created_offset_minutes": -210
+  },
+  {
+    "id": "deal-pindang-settled",
+    "offer_id": "offer-pindang-accepted",
+    "batch_id": "batch-kembung-allocated",
+    "partner_id": "partner-pengolah-pindang",
+    "kg": 45,
+    "actual_kg": 45,
+    "price_per_kg": 11500,
+    "receivable": 517500,
+    "paid_amount": 517500,
+    "status": "settled",
+    "created_offset_minutes": -105
+  },
+  {
+    "id": "deal-layar-locked",
+    "offer_id": "offer-layar-prev-1",
+    "batch_id": "batch-cakalang-aman",
+    "partner_id": "partner-resto-layar",
+    "kg": 20,
+    "actual_kg": null,
+    "price_per_kg": 30000,
+    "receivable": 600000,
+    "paid_amount": 0,
+    "status": "locked",
+    "created_offset_minutes": -22
+  }
+]

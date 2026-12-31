@@ -1,6 +1,7 @@
 import { Menu } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Outlet, useLocation, useNavigate } from "react-router";
+import { USE_MOCK } from "../../lib/api";
 import { useAuthStore } from "../../stores/auth.store";
 import { useBoardStore } from "../../stores/board.store";
 import { getActiveNavMeta, getNavGroups } from "./nav";
@@ -91,6 +92,14 @@ export function AppShell() {
             </div>
 
             <div className="flex shrink-0 items-center gap-2.5">
+              {USE_MOCK && (
+                <span
+                  title="Frontend sedang memakai data JSON mock (VITE_USE_MOCK=true)"
+                  className="inline-flex items-center rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-amber-800"
+                >
+                  Mock JSON
+                </span>
+              )}
               <span
                 className={`hidden items-center rounded-full border px-2.5 py-1 text-[11px] font-bold sm:inline-flex ${
                   isMitra

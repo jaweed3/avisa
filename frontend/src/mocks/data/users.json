@@ -1,0 +1,58 @@
+[
+  {
+    "id": "user-pelelang-demo",
+    "name": "Pelelang TPI Demo",
+    "email": "pelelang@avisa.demo",
+    "role": "pelelang",
+    "partnerId": null
+  },
+  {
+    "id": "user-mitra-bahari",
+    "name": "Resto Bahari",
+    "email": "bahari@avisa.demo",
+    "role": "mitra",
+    "partnerId": "partner-resto-bahari"
+  },
+  {
+    "id": "user-mitra-layar",
+    "name": "Resto Layar",
+    "email": "layar@avisa.demo",
+    "role": "mitra",
+    "partnerId": "partner-resto-layar"
+  },
+  {
+    "id": "user-mitra-segar",
+    "name": "Pasar Segar",
+    "email": "segar@avisa.demo",
+    "role": "mitra",
+    "partnerId": "partner-pasar-segar"
+  },
+  {
+    "id": "user-mitra-subuh",
+    "name": "Pasar Subuh",
+    "email": "subuh@avisa.demo",
+    "role": "mitra",
+    "partnerId": "partner-pasar-subuh"
+  },
+  {
+    "id": "user-mitra-pindang",
+    "name": "Pengolah Pindang",
+    "email": "pindang@avisa.demo",
+    "role": "mitra",
+    "partnerId": "partner-pengolah-pindang"
+  },
+  {
+    "id": "user-mitra-abon",
+    "name": "Pengolah Abon",
+    "email": "abon@avisa.demo",
+    "role": "mitra",
+    "partnerId": "partner-pengolah-abon"
+  },
+  {
+    "id": "user-mitra-sambal",
+    "name": "UMKM Sambal",
+    "email": "sambal@avisa.demo",
+    "role": "mitra",
+    "partnerId": "partner-umkm-sambal"
+  }
+]

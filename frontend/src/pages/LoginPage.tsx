@@ -5,6 +5,7 @@ import { DemoAccountPicker } from "../components/auth/DemoAccountPicker";
 import { LoginBackdrop } from "../components/auth/LoginBackdrop";
 import { LoginBrandPanel } from "../components/auth/LoginBrandPanel";
 import { AlertBanner } from "../components/ui/AlertBanner";
+import { USE_MOCK } from "../lib/api";
 import { useAuthStore } from "../stores/auth.store";
 
 export function LoginPage() {
@@ -47,9 +48,16 @@ export function LoginPage() {
         <LoginBrandPanel />
 
         <div className="flex flex-col justify-center p-8 md:col-span-6 lg:p-10">
-          <h2 className="text-xl font-extrabold tracking-[-0.02em] text-ocean-800">
-            Masuk ke Avisa
-          </h2>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-xl font-extrabold tracking-[-0.02em] text-ocean-800">
+              Masuk ke Avisa
+            </h2>
+            {USE_MOCK && (
+              <span className="rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-amber-800">
+                Mock JSON
+              </span>
+            )}
+          </div>
           <p className="mt-1 text-sm text-slate-600">
             Gunakan akun pelelang TPI atau mitra koperasi untuk membuka papan kerja.
           </p>

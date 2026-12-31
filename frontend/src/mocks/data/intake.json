@@ -1,0 +1,21 @@
+{
+  "batches": [
+    {
+      "species": "tongkol",
+      "kg": 120,
+      "grade": "A",
+      "ice": "aman",
+      "ask_price_per_kg": 30000
+    },
+    {
+      "species": "cakalang",
+      "kg": 45,
+      "grade": "B",
+      "ice": "menipis"
+    }
+  ],
+  "warnings": [
+    "Mode mock aktif: periksa ulang angka '45 kg' vs '50 kg' dan pastikan kondisi es cakalang sudah benar sebelum konfirmasi."
+  ],
+  "source": "fallback"
+}

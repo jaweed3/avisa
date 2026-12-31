@@ -1,0 +1,102 @@
+{
+  "runs": [
+    {
+      "id": "run-done-001",
+      "goal": "Alokasikan batch pagi (kakap, tongkol, cakalang, kembung) sesuai kesegaran dan plafon harga mitra.",
+      "tasks": [
+        { "label": "Baca stok & kesegaran", "tool": "supply.list", "status": "done" },
+        { "label": "Cek kebutuhan mitra", "tool": "demand.list", "status": "done" },
+        { "label": "Susun rencana alokasi", "tool": "allocation.plan", "status": "done" },
+        { "label": "Tunggu approval gate", "tool": "offers.send", "status": "done" }
+      ],
+      "status": "done",
+      "created_offset_minutes": -45,
+      "finished_offset_minutes": -41
+    },
+    {
+      "id": "run-running-002",
+      "goal": "Pantau offer mendekati tenggat dan siapkan redistribusi jika mitra tidak menjawab.",
+      "tasks": [
+        { "label": "Cek offer aktif", "tool": "offers.list", "status": "done" },
+        { "label": "Proses kedaluwarsa", "tool": "offers.expire", "status": "running" },
+        { "label": "Alihkan stok sisa", "tool": "offers.redistribute", "status": "pending" }
+      ],
+      "status": "running",
+      "created_offset_minutes": -6,
+      "finished_offset_minutes": null
+    },
+    {
+      "id": "run-failed-003",
+      "goal": "Coba kirim ulang penawaran draft tanpa persetujuan pelelang (uji guardrail).",
+      "tasks": [
+        { "label": "Cek alokasi draft", "tool": "offers.send", "status": "failed" }
+      ],
+      "status": "failed",
+      "created_offset_minutes": -90,
+      "finished_offset_minutes": -89
+    }
+  ],
+  "traces": {
+    "run-done-001": [
+      {
+        "id": "tr-1",
+        "run_id": "run-done-001",
+        "allocation_id": "alloc-approved-002",
+        "step": 1,
+        "tool": "supply.list",
+        "thinking": "Urutkan batch dari sisa kesegaran paling pendek agar kakap & tongkol tidak turun grade.",
+        "input": {},
+        "output": "{ \"batches\": 6, \"top_urgency\": \"batch-kakap-kritis (18 mnt, es habis)\" }",
+        "created_offset_minutes": -45
+      },
+      {
+        "id": "tr-2",
+        "run_id": "run-done-001",
+        "allocation_id": "alloc-approved-002",
+        "step": 2,
+        "tool": "demand.list",
+        "thinking": "Cocokkan Grade A ke resto/pasar dan Grade B ke pengolah yang masih punya kapasitas bebas.",
+        "input": {},
+        "output": "{ \"eligible_partners\": 7, \"grade_a_free_kg\": 150, \"grade_b_free_kg\": 125 }",
+        "created_offset_minutes": -44
+      },
+      {
+        "id": "tr-3",
+        "run_id": "run-done-001",
+        "allocation_id": "alloc-approved-002",
+        "step": 3,
+        "tool": "allocation.plan",
+        "thinking": "Susun draft alokasi prioritas Resto Bahari, Resto Layar, Pasar Segar, dan Pengolah Abon.",
+        "input": { "batch_ids": ["batch-kakap-kritis", "batch-tongkol-segera"] },
+        "output": "{ \"allocation_id\": \"alloc-approved-002\", \"status\": \"draft\", \"lines\": 2 }",
+        "created_offset_minutes": -43
+      }
+    ],
+    "run-running-002": [
+      {
+        "id": "tr-4",
+        "run_id": "run-running-002",
+        "allocation_id": "alloc-approved-002",
+        "step": 1,
+        "tool": "offers.list",
+        "thinking": "Memeriksa penawaran aktif yang hampir melewati tenggat.",
+        "input": { "status": "sent" },
+        "output": "{ \"active_offers\": 2, \"due_soon\": 1 }",
+        "created_offset_minutes": -6
+      }
+    ],
+    "run-failed-003": [
+      {
+        "id": "tr-5",
+        "run_id": "run-failed-003",
+        "allocation_id": "alloc-draft-001",
+        "step": 1,
+        "tool": "offers.send",
+        "thinking": "Guardrail server menolak pengiriman karena alokasi masih draft.",
+        "input": { "allocation_id": "alloc-draft-001" },
+        "output": "{ \"success\": false, \"code\": \"APPROVAL_GATE_LOCKED\", \"message\": \"Alokasi belum disetujui pelelang.\" }",
+        "created_offset_minutes": -89
+      }
+    ]
+  }
+}
