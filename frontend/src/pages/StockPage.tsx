@@ -51,9 +51,11 @@ function matchFilter(item: SupplyItem, filter: StockFilter): boolean {
 export function StockPage() {
   const {
     supply,
+    partners,
     loading,
     error,
     loadSupply,
+    loadPartners,
     createBatch,
     updateBatch,
     downgradeBatch,
@@ -77,7 +79,8 @@ export function StockPage() {
 
   useEffect(() => {
     void loadSupply();
-  }, [loadSupply]);
+    void loadPartners();
+  }, [loadSupply, loadPartners]);
 
   const totalKg = supply.reduce((sum, i) => sum + i.batch.kg, 0);
   const readyKg = supply
@@ -136,6 +139,12 @@ export function StockPage() {
           ...(payload.origin_label ? { origin_label: payload.origin_label } : {}),
           ...(payload.condition_note ? { condition_note: payload.condition_note } : {}),
           ...(payload.photos && payload.photos.length > 0 ? { photos: payload.photos } : {}),
+          ...(payload.bound_partner_id
+            ? {
+                bound_partner_id: payload.bound_partner_id,
+                bound_reason: payload.bound_reason ?? "langganan",
+              }
+            : {}),
         };
         await createBatch(clean);
         setNotice({
@@ -328,6 +337,7 @@ export function StockPage() {
       ) : (
         <StockTable
           items={filteredItems}
+          partnerNameById={(id) => partners.find((partner) => partner.id === id)?.name ?? id}
           onPreviewPhoto={setPreviewItem}
           onEdit={(item) => {
             setFormError(null);
@@ -342,6 +352,7 @@ export function StockPage() {
         <StockFormModal
           mode={formState.mode}
           item={formState.item}
+          partners={partners}
           busy={busy}
           error={formError}
           onClose={() => setFormState(null)}

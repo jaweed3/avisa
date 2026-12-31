@@ -45,6 +45,7 @@ interface BoardState {
   error: string | null;
   loadHealth: () => Promise<void>;
   loadSupply: () => Promise<void>;
+  loadPartners: () => Promise<void>;
   createBatch: (input: BatchInput) => Promise<void>;
   updateBatch: (
     id: string,
@@ -74,6 +75,8 @@ interface BoardState {
   cancelDeal: (dealId: string, reason?: string) => Promise<string>;
   recordDealPayment: (dealId: string, amount: number) => Promise<string>;
   loadReportsAndTrace: (runId?: string) => Promise<void>;
+  closeDay: () => Promise<string>;
+  runAgent: (goal: string) => Promise<string>;
   loadMitraBoard: () => Promise<void>;
   loadPartnerProfile: () => Promise<void>;
   updatePartnerPhone: (phone: string | null) => Promise<string>;
@@ -98,7 +101,7 @@ const INITIAL_BOARD_STATE = {
   error: null,
 };
 
-export const useBoardStore = create<BoardState>((set) => ({
+export const useBoardStore = create<BoardState>((set, get) => ({
   ...INITIAL_BOARD_STATE,
 
   loadHealth: async () => {
@@ -117,6 +120,15 @@ export const useBoardStore = create<BoardState>((set) => ({
       set({ supply: unwrap(supplyRes).items, loading: false });
     } catch (error) {
       set({ error: extractApiError(error), loading: false });
+    }
+  },
+
+  loadPartners: async () => {
+    try {
+      const partnersRes = await api.get<ApiEnvelope<{ items: Partner[] }>>("/api/partners");
+      set({ partners: unwrap(partnersRes).items });
+    } catch (error) {
+      set({ error: extractApiError(error) });
     }
   },
 
@@ -441,6 +453,37 @@ export const useBoardStore = create<BoardState>((set) => ({
       });
     } catch (error) {
       set({ error: extractApiError(error), loading: false });
+    }
+  },
+
+  closeDay: async () => {
+    const res = await api.post<ApiEnvelope<DailyReport>>("/api/reports/daily/close", {});
+    const closed = unwrap(res);
+    const traceUrl = "/api/agent/trace";
+    const [runsRes, traceRes] = await Promise.all([
+      api.get<ApiEnvelope<{ items: AgentRunRecord[] }>>("/api/agent/runs"),
+      api.get<ApiEnvelope<AgentLogData>>(traceUrl),
+    ]);
+    set({
+      report: closed,
+      agentRuns: unwrap(runsRes).items,
+      agentLog: unwrap(traceRes),
+      loading: false,
+      error: null,
+    });
+    return res.data.message;
+  },
+
+  runAgent: async (goal) => {
+    set({ loading: true, error: null });
+    try {
+      const res = await api.post<ApiEnvelope<{ run_id: string }>>("/api/agent/run", { goal });
+      const runId = unwrap(res).run_id;
+      await get().loadReportsAndTrace(runId);
+      return runId;
+    } catch (error) {
+      set({ error: extractApiError(error), loading: false });
+      throw error;
     }
   },
 

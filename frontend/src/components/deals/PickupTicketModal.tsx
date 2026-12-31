@@ -10,6 +10,7 @@ import {
 import type { DealRecord } from "../../types/api";
 import { BrandLogo } from "../ui/BrandLogo";
 import { StatusBadge } from "../ui/StatusBadge";
+import { dealOutstanding } from "../../lib/deals";
 
 interface PickupTicketModalProps {
   deal: DealRecord;
@@ -26,7 +27,7 @@ const STATUS_LABEL: Record<DealRecord["status"], string> = {
 export function PickupTicketModal({ deal, partnerName, onClose }: PickupTicketModalProps) {
   const [copied, setCopied] = useState(false);
   const ticketCode = dealTicketCode(deal);
-  const outstanding = Math.max(0, deal.receivable - deal.paid_amount);
+  const outstanding = dealOutstanding(deal);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

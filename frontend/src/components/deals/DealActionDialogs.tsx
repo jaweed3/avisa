@@ -2,6 +2,7 @@ import { AlertTriangle, CheckCircle2, Wallet, X, XCircle } from "lucide-react";
 import { useEffect, useState } from "react";
 import { dealTicketCode, formatKg, formatRupiah, shortCode } from "../../lib/format";
 import type { DealRecord } from "../../types/api";
+import { dealOutstanding } from "../../lib/deals";
 
 interface SettleDealDialogProps {
   deal: DealRecord;
@@ -248,7 +249,7 @@ export function PayOutstandingDialog({
   onClose,
   onConfirm,
 }: PayOutstandingDialogProps) {
-  const outstanding = Math.max(0, deal.receivable - deal.paid_amount);
+  const outstanding = dealOutstanding(deal);
   const [amountInput, setAmountInput] = useState(String(outstanding));
 
   useEffect(() => {
