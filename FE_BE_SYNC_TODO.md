@@ -7,7 +7,7 @@ Daftar item yang saat ini sudah berjalan di **Frontend (`VITE_USE_MOCK=true`)** 
 - [x] `GET /api/supply` — daftar stok, teralokasi, sisa, kesegaran, urgency (sudah ada di backend).
 - [x] `POST /api/batches/:id/downgrade` — turun grade A → B & kedaluwarsakan offer aktif (sudah ada di backend, `human-only`).
 - [ ] `PATCH /api/batches/:id` — ubah detail batch (`species`, `kg`, `ice`, `ask_price_per_kg`, `origin_label`, `condition_note`, `photos`). Validasi wajib di server: `kg >= allocated_kg`, perubahan Grade A → B wajib lewat `/downgrade`, khusus role `pelelang`.
-- [ ] `DELETE /api/batches/:id` — hapus batch. Validasi wajib di server: **hanya diizinkan dalam 1 menit pertama (60 detik)** sejak `created_at` (tolak `409 DELETE_WINDOW_EXPIRED` jika lewat) dan tolak `409 INVALID_STATE_TRANSITION` jika `allocated_kg > 0` atau ada offer/deal aktif, khusus role `pelelang`.
+- [ ] `DELETE /api/batches/:id` — hapus batch. Validasi wajib di server: tolak `409 INVALID_STATE_TRANSITION` jika `allocated_kg > 0` atau ada offer/deal aktif, khusus role `pelelang`.
 
 ## 2. Foto & Detail Akad Tangkapan (TPI → Mitra)
 - [ ] Tambah kolom opsional pada `batches` (atau tabel `batch_photos`): `origin_label`, `condition_note`, `photos[]` (object key di RustFS S3 lewat `backend/src/infra/s3.ts`).

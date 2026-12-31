@@ -1,12 +1,10 @@
 import { ArrowDownRight, Camera, Lock, Pencil, Trash2 } from "lucide-react";
-import { getDeleteWindowSecondsLeft } from "../../lib/batchDeleteWindow";
 import { formatKg, formatRupiah, shortCode } from "../../lib/format";
 import type { SupplyItem } from "../../types/api";
 import { StatusBadge } from "../ui/StatusBadge";
 
 interface StockTableProps {
   items: SupplyItem[];
-  nowMs: number;
   onPreviewPhoto: (item: SupplyItem) => void;
   onEdit: (item: SupplyItem) => void;
   onDowngrade: (item: SupplyItem) => void;
@@ -15,7 +13,6 @@ interface StockTableProps {
 
 export function StockTable({
   items,
-  nowMs,
   onPreviewPhoto,
   onEdit,
   onDowngrade,
@@ -43,12 +40,7 @@ export function StockTable({
                 ? Math.min(100, Math.round((item.allocated_kg / item.batch.kg) * 100))
                 : 0;
             const canDowngrade = item.batch.grade === "A" && item.batch.status !== "expired";
-            const isAllocatedLocked = item.allocated_kg > 0;
-            const secondsLeft = getDeleteWindowSecondsLeft(item.batch.created_at, nowMs);
-            const canDelete = !isAllocatedLocked && secondsLeft > 0;
-            const lockTitle = isAllocatedLocked
-              ? `Terkunci: sudah dialokasikan ${formatKg(item.allocated_kg)}`
-              : "Terkunci: batas hapus 1 menit pertama sudah lewat";
+            const canDelete = item.allocated_kg === 0;
 
             return (
               <tr key={item.batch.id} className="hover:bg-slate-50/80">
@@ -174,24 +166,15 @@ export function StockTable({
                       disabled={!canDelete}
                       onClick={() => onDelete(item)}
                       title={
-                        canDelete ? `Hapus salah input (sisa ${secondsLeft} detik)` : lockTitle
-                      }
-                      className="relative inline-flex items-center justify-center rounded-lg border border-rose-200 bg-rose-50/70 p-1.5 text-rose-600 transition hover:bg-rose-100 disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-white disabled:text-slate-300 disabled:hover:bg-white"
-                      aria-label={
                         canDelete
-                          ? `Hapus batch (sisa ${secondsLeft} detik)`
-                          : isAllocatedLocked
-                            ? "Batch terkunci alokasi"
-                            : "Batas hapus 1 menit sudah lewat"
+                          ? "Hapus batch"
+                          : `Terkunci: sudah dialokasikan ${formatKg(item.allocated_kg)}`
                       }
+                      className="inline-flex items-center justify-center rounded-lg border border-rose-200 bg-white p-1.5 text-rose-600 transition hover:bg-rose-50 disabled:cursor-not-allowed disabled:border-slate-200 disabled:text-slate-300 disabled:hover:bg-white"
+                      aria-label={canDelete ? "Hapus batch" : "Batch terkunci alokasi"}
                     >
                       {canDelete ? (
-                        <>
-                          <Trash2 className="h-3.5 w-3.5" />
-                          <span className="pointer-events-none absolute -right-2 -top-2 rounded-full bg-rose-600 px-1 font-mono text-[9px] font-bold leading-[14px] tabular-nums text-white shadow-xs">
-                            {secondsLeft}d
-                          </span>
-                        </>
+                        <Trash2 className="h-3.5 w-3.5" />
                       ) : (
                         <Lock className="h-3.5 w-3.5" />
                       )}
