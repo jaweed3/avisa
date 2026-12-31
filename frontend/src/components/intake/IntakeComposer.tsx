@@ -1,5 +1,6 @@
 import { ArrowUp, Loader2, Mic, Paperclip, Square, X } from "lucide-react";
 import { useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent } from "react";
+import { AudioWaveformBar } from "./AudioWaveformBar";
 
 interface IntakeComposerProps {
   value: string;
@@ -58,6 +59,7 @@ export function IntakeComposer({
   const timerRef = useRef<number | null>(null);
 
   const [recording, setRecording] = useState(false);
+  const [activeStream, setActiveStream] = useState<MediaStream | null>(null);
   const [elapsedSec, setElapsedSec] = useState(0);
   const [micError, setMicError] = useState<string | null>(null);
 
@@ -79,6 +81,7 @@ export function IntakeComposer({
     }
     recorderRef.current = null;
     chunksRef.current = [];
+    setActiveStream(null);
     setRecording(false);
     setElapsedSec(0);
     onRecordingChange?.(false);
@@ -139,6 +142,7 @@ export function IntakeComposer({
       };
 
       recorder.start();
+      setActiveStream(stream);
       setRecording(true);
       setElapsedSec(0);
       onRecordingChange?.(true);
@@ -198,30 +202,36 @@ export function IntakeComposer({
         )}
 
         {recording ? (
-          <div className="flex items-center justify-between gap-2 rounded-2xl border border-rose-300 bg-rose-50/90 px-3 py-2.5 shadow-xs">
-            <div className="flex min-w-0 items-center gap-2.5">
-              <span className="h-2.5 w-2.5 shrink-0 animate-pulse rounded-full bg-rose-600" />
-              <span className="truncate text-sm font-semibold text-rose-900">Merekam suara...</span>
-              <span className="rounded-full bg-white px-2 py-0.5 font-mono text-xs font-semibold tabular-nums text-rose-700 ring-1 ring-rose-200">
+          <div className="flex items-center gap-2.5 rounded-2xl border border-ocean-700/80 bg-ocean-900 px-3 py-2 shadow-md shadow-ocean-900/15 sm:gap-3 sm:px-3.5">
+            <div className="flex shrink-0 items-center gap-2">
+              <span className="h-2.5 w-2.5 shrink-0 animate-pulse rounded-full bg-rose-500 shadow-[0_0_8px_rgba(244,63,94,0.85)]" />
+              <span className="font-mono text-xs font-semibold tabular-nums text-sky-100">
                 {formatDuration(elapsedSec)}
               </span>
             </div>
+
+            <div className="min-w-0 flex-1 overflow-hidden">
+              <AudioWaveformBar stream={activeStream} tone="dark" className="block h-9 w-full" />
+            </div>
+
             <div className="flex shrink-0 items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => stopRecording(true)}
-                className="inline-flex items-center gap-1 rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+                aria-label="Batal rekam"
+                className="inline-flex h-8 items-center gap-1 rounded-xl border border-white/15 bg-white/10 px-2 text-xs font-semibold text-sky-100 transition-colors hover:bg-white/20 sm:px-2.5"
               >
                 <X className="h-3.5 w-3.5" />
-                Batal
+                <span className="hidden sm:inline">Batal</span>
               </button>
               <button
                 type="button"
                 onClick={() => stopRecording(false)}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-rose-700"
+                className="inline-flex h-8 items-center gap-1.5 rounded-xl bg-rose-500 px-2.5 text-xs font-semibold text-white transition-colors hover:bg-rose-600 sm:px-3"
               >
                 <Square className="h-3 w-3 fill-current" />
-                Stop &amp; Ekstrak
+                <span className="sm:hidden">Stop</span>
+                <span className="hidden sm:inline">Stop &amp; Ekstrak</span>
               </button>
             </div>
           </div>
