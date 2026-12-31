@@ -5,12 +5,12 @@ import { DemoAccountPicker } from "../components/auth/DemoAccountPicker";
 import { LoginBackdrop } from "../components/auth/LoginBackdrop";
 import { LoginBrandPanel } from "../components/auth/LoginBrandPanel";
 import { AlertBanner } from "../components/ui/AlertBanner";
-import { USE_MOCK } from "../lib/api";
+import { IS_DEV, USE_MOCK } from "../lib/env";
 import { gsap, useGSAP } from "../lib/gsap";
 import { useAuthStore } from "../stores/auth.store";
 
 export function LoginPage() {
-  const [email, setEmail] = useState("pelelang@avisa.demo");
+  const [email, setEmail] = useState(IS_DEV ? "pelelang@avisa.demo" : "");
   const [password, setPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const { signIn, error, clearError } = useAuthStore();
@@ -38,11 +38,10 @@ export function LoginPage() {
     { scope: pageRef },
   );
 
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
+  const performSignIn = async (targetEmail: string, targetPassword: string) => {
     setSubmitting(true);
     try {
-      const user = await signIn(email.trim(), password);
+      const user = await signIn(targetEmail.trim(), targetPassword);
       void navigate(user.role === "mitra" ? "/mitra/dashboard" : "/tpi/dashboard", {
         replace: true,
       });
@@ -51,6 +50,18 @@ export function LoginPage() {
     } finally {
       setSubmitting(false);
     }
+  };
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    await performSignIn(email, password);
+  };
+
+  const handleQuickLogin = (pickedEmail: string, pickedPassword: string) => {
+    setEmail(pickedEmail);
+    setPassword(pickedPassword);
+    clearError();
+    void performSignIn(pickedEmail, pickedPassword);
   };
 
   return (
@@ -81,18 +92,39 @@ export function LoginPage() {
             <h2 className="text-xl font-extrabold tracking-[-0.02em] text-ocean-800">
               Masuk ke Avisa
             </h2>
-            {USE_MOCK && (
-              <span className="rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-amber-800">
-                Mock JSON
-              </span>
-            )}
+            <div className="flex items-center gap-1.5">
+              {IS_DEV && (
+                <span className="rounded-full border border-ocean-200 bg-ocean-50 px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-ocean-700">
+                  Dev
+                </span>
+              )}
+              {USE_MOCK && (
+                <span className="rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-amber-800">
+                  Mock JSON
+                </span>
+              )}
+            </div>
           </div>
           <p className="mt-1 text-sm text-slate-600">
             Gunakan akun pelelang TPI atau mitra koperasi untuk membuka papan kerja.
           </p>
 
+          {error && (
+            <div className="mt-4">
+              <AlertBanner tone="error" message={error} onClose={clearError} />
+            </div>
+          )}
+
+          {IS_DEV && <DemoAccountPicker disabled={submitting} onQuickLogin={handleQuickLogin} />}
+
           <form onSubmit={(e) => void submit(e)} className="mt-6 space-y-4">
-            {error && <AlertBanner tone="error" message={error} onClose={clearError} />}
+            {IS_DEV && (
+              <div className="flex items-center gap-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                <span className="h-px flex-1 bg-slate-200" />
+                atau masuk manual
+                <span className="h-px flex-1 bg-slate-200" />
+              </div>
+            )}
 
             <div>
               <label htmlFor="email" className="block text-sm font-semibold text-slate-700">
@@ -102,10 +134,11 @@ export function LoginPage() {
                 id="email"
                 type="email"
                 required
+                autoComplete="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm transition focus:border-ocean-600 focus:outline-none focus:ring-2 focus:ring-ocean-100"
-                placeholder="pelelang@avisa.demo"
+                placeholder={IS_DEV ? "pelelang@avisa.demo" : "nama@perusahaan.com"}
               />
             </div>
 
@@ -117,6 +150,7 @@ export function LoginPage() {
                 id="password"
                 type="password"
                 required
+                autoComplete="current-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm transition focus:border-ocean-600 focus:outline-none focus:ring-2 focus:ring-ocean-100"
@@ -132,14 +166,6 @@ export function LoginPage() {
               {submitting ? "Memeriksa sesi..." : "Masuk"}
             </button>
           </form>
-
-          <DemoAccountPicker
-            onPick={(pickedEmail, pickedPassword) => {
-              setEmail(pickedEmail);
-              setPassword(pickedPassword);
-              clearError();
-            }}
-          />
         </div>
       </div>
     </div>

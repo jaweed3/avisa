@@ -32,7 +32,6 @@ export function Sidebar({
 }: SidebarProps) {
   const isMitra = user.role === "mitra";
   const subtitle = isMitra ? "Portal Mitra Pembeli" : "Alokasi TPI & Koperasi";
-  const roleLabel = isMitra ? "Mitra" : "Pelelang TPI";
 
   return (
     <div className="flex h-full flex-col bg-gradient-to-b from-ocean-800 via-ocean-900 to-[#03142a] text-ocean-100">
@@ -57,22 +56,7 @@ export function Sidebar({
         )}
       </div>
 
-      <div className="px-4 pt-4">
-        <span
-          className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider ${
-            isMitra
-              ? "border-teal-bright/35 bg-lagoon-teal/20 text-teal-bright"
-              : "border-ocean-300/30 bg-ocean-bright/25 text-ocean-50"
-          }`}
-        >
-          <span
-            className={`h-1.5 w-1.5 rounded-full ${isMitra ? "bg-teal-bright" : "bg-ocean-200"}`}
-          />
-          {roleLabel}
-        </span>
-      </div>
-
-      <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-4">
+      <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-5">
         {groups.map((group) => (
           <div key={group.label}>
             <p className="mb-1.5 px-3 text-[10px] font-bold uppercase tracking-[0.14em] text-ocean-200/55">

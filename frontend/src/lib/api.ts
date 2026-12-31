@@ -1,10 +1,10 @@
 import axios, { AxiosError, type AxiosAdapter, type AxiosResponse } from "axios";
 import type { ApiEnvelope, ApiErrorBody } from "../types/api";
+import { USE_MOCK } from "./env";
+
+export { USE_MOCK };
 
 const baseURL = import.meta.env.VITE_API_BASE_URL ?? "";
-
-/** Toggle mode mock JSON lewat env VITE_USE_MOCK=true|false. */
-export const USE_MOCK = import.meta.env.VITE_USE_MOCK === "true";
 
 let mockAdapterPromise: Promise<AxiosAdapter> | null = null;
 const lazyMockAdapter: AxiosAdapter = async (config) => {
