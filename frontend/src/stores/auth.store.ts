@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { extractApiError } from "../lib/api";
 import { fetchSession, signInWithEmail, signOutSession } from "../lib/auth";
 import type { AuthUser } from "../types/api";
+import { useBoardStore } from "./board.store";
 
 interface AuthState {
   user: AuthUser | null;
@@ -45,6 +46,7 @@ export const useAuthStore = create<AuthState>((set) => ({
     try {
       await signOutSession();
     } finally {
+      useBoardStore.getState().reset();
       set({ user: null, status: "unauthenticated", error: null });
     }
   },

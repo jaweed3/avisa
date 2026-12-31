@@ -85,10 +85,13 @@ export function OffersPage() {
     setBusyId(offerId);
     setNotice(null);
     try {
-      const res = await api.post<ApiEnvelope<OfferRespondData>>(`/api/offers/${offerId}/respond`, {
-        action,
-        ...(action === "accept" ? { approved_by_pelelang: true } : {}),
-      });
+      const res = await api.post<ApiEnvelope<OfferRespondData>>(
+        `/api/offers/${offerId}/approve-negotiation`,
+        {
+          decision: action,
+          confirm: true,
+        },
+      );
       setNotice({ tone: "success", message: unwrap(res).next });
       await loadOffers(statusFilter);
     } catch (err) {

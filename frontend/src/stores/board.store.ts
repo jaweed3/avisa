@@ -43,9 +43,10 @@ interface BoardState {
   updatePartnerPhone: (phone: string | null) => Promise<string>;
   saveMitraDemand: (payload: PartnerDemandInput) => Promise<PartnerDemand>;
   clearError: () => void;
+  reset: () => void;
 }
 
-export const useBoardStore = create<BoardState>((set) => ({
+const INITIAL_BOARD_STATE = {
   health: null,
   partners: [],
   partnerProfile: null,
@@ -59,6 +60,10 @@ export const useBoardStore = create<BoardState>((set) => ({
   agentLog: null,
   loading: false,
   error: null,
+};
+
+export const useBoardStore = create<BoardState>((set) => ({
+  ...INITIAL_BOARD_STATE,
 
   loadHealth: async () => {
     try {
@@ -216,4 +221,5 @@ export const useBoardStore = create<BoardState>((set) => ({
   },
 
   clearError: () => set({ error: null }),
+  reset: () => set({ ...INITIAL_BOARD_STATE }),
 }));

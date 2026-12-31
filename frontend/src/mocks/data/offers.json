@@ -1,8 +1,8 @@
 [
   {
-    "id": "offer-bahari-sent",
-    "allocation_id": "alloc-approved-002",
-    "batch_id": "batch-kakap-kritis",
+    "id": "c1f4a2-bahari-sent",
+    "allocation_id": "a2e8c6-approved",
+    "batch_id": "b1a4e2-kakap-kritis",
     "partner_id": "partner-resto-bahari",
     "kg": 15,
     "price_per_kg": 31000,
@@ -13,9 +13,9 @@
     "created_offset_minutes": -16
   },
   {
-    "id": "offer-bahari-nego",
-    "allocation_id": "alloc-approved-002",
-    "batch_id": "batch-tongkol-segera",
+    "id": "c2e7b9-bahari-nego",
+    "allocation_id": "a2e8c6-approved",
+    "batch_id": "b2c8d1-tongkol-segera",
     "partner_id": "partner-resto-bahari",
     "kg": 20,
     "price_per_kg": 32000,
@@ -26,9 +26,9 @@
     "created_offset_minutes": -25
   },
   {
-    "id": "offer-bahari-accepted",
-    "allocation_id": "alloc-done-003",
-    "batch_id": "batch-tongkol-segera",
+    "id": "c3a8d4-bahari-acc",
+    "allocation_id": "a3b9d1-done",
+    "batch_id": "b2c8d1-tongkol-segera",
     "partner_id": "partner-resto-bahari",
     "kg": 25,
     "price_per_kg": 31500,
@@ -39,9 +39,9 @@
     "created_offset_minutes": -80
   },
   {
-    "id": "offer-bahari-rejected",
-    "allocation_id": "alloc-done-003",
-    "batch_id": "batch-cakalang-aman",
+    "id": "c4b1e6-bahari-rej",
+    "allocation_id": "a3b9d1-done",
+    "batch_id": "b3e7a9-cakalang-aman",
     "partner_id": "partner-resto-bahari",
     "kg": 10,
     "price_per_kg": 32500,
@@ -52,9 +52,9 @@
     "created_offset_minutes": -95
   },
   {
-    "id": "offer-bahari-expired",
-    "allocation_id": "alloc-done-003",
-    "batch_id": "batch-kakap-kritis",
+    "id": "c5d9f3-bahari-exp",
+    "allocation_id": "a3b9d1-done",
+    "batch_id": "b1a4e2-kakap-kritis",
     "partner_id": "partner-resto-bahari",
     "kg": 12,
     "price_per_kg": 31000,
@@ -65,9 +65,9 @@
     "created_offset_minutes": -115
   },
   {
-    "id": "offer-layar-sent",
-    "allocation_id": "alloc-approved-002",
-    "batch_id": "batch-tongkol-segera",
+    "id": "c6e2a8-layar-sent",
+    "allocation_id": "a2e8c6-approved",
+    "batch_id": "b2c8d1-tongkol-segera",
     "partner_id": "partner-resto-layar",
     "kg": 30,
     "price_per_kg": 30000,
@@ -78,9 +78,9 @@
     "created_offset_minutes": -10
   },
   {
-    "id": "offer-segar-nego",
-    "allocation_id": "alloc-approved-002",
-    "batch_id": "batch-tongkol-segera",
+    "id": "c7f5b1-segar-nego",
+    "allocation_id": "a2e8c6-approved",
+    "batch_id": "b2c8d1-tongkol-segera",
     "partner_id": "partner-pasar-segar",
     "kg": 35,
     "price_per_kg": 29000,
@@ -91,9 +91,9 @@
     "created_offset_minutes": -28
   },
   {
-    "id": "offer-abon-rejected",
-    "allocation_id": "alloc-approved-002",
-    "batch_id": "batch-layang-segera",
+    "id": "c8a3d7-abon-rej",
+    "allocation_id": "a2e8c6-approved",
+    "batch_id": "b5a9e4-layang-segera",
     "partner_id": "partner-pengolah-abon",
     "kg": 30,
     "price_per_kg": 11000,
@@ -104,9 +104,9 @@
     "created_offset_minutes": -62
   },
   {
-    "id": "offer-pindang-accepted",
-    "allocation_id": "alloc-done-003",
-    "batch_id": "batch-kembung-allocated",
+    "id": "c9b6e4-pindang-acc",
+    "allocation_id": "a3b9d1-done",
+    "batch_id": "b4f1c3-kembung-alloc",
     "partner_id": "partner-pengolah-pindang",
     "kg": 45,
     "price_per_kg": 11500,

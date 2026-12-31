@@ -33,7 +33,7 @@ export function DemoAccountPicker({ onPick }: DemoAccountPickerProps) {
             <div className="flex items-center justify-between gap-2">
               <p className="font-bold text-ocean-800">{item.label}</p>
               <span
-                className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                className={`shrink-0 whitespace-nowrap rounded px-1.5 py-0.5 text-[10px] font-bold ${
                   item.role === "pelelang"
                     ? "bg-ocean-100 text-ocean-800"
                     : item.tag === "Grade A"

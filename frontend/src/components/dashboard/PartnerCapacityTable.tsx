@@ -33,7 +33,7 @@ export function PartnerCapacityTable({ partners, demands }: PartnerCapacityTable
                   <td className="px-4 py-3 font-medium text-slate-900">{partner.name}</td>
                   <td className="px-4 py-3 capitalize text-slate-600">{partner.kind}</td>
                   <td className="px-4 py-3">{partner.grades.join(", ")}</td>
-                  <td className="px-4 py-3 tabular-nums">
+                  <td className="whitespace-nowrap px-4 py-3 tabular-nums">
                     {formatKg(partner.capacity_kg)}{" "}
                     <span className="text-slate-500">(bebas {formatKg(freeKg)})</span>
                   </td>
@@ -45,10 +45,13 @@ export function PartnerCapacityTable({ partners, demands }: PartnerCapacityTable
                     {partnerDemands.length === 0
                       ? "—"
                       : partnerDemands
-                          .map(
-                            (row) =>
-                              `${row.demand.species ?? "Semua"} (${row.demand.grade}): ${formatKg(row.remaining_demand_kg)}`,
-                          )
+                          .map((row) => {
+                            const speciesLabel = row.demand.species
+                              ? row.demand.species.charAt(0).toUpperCase() +
+                                row.demand.species.slice(1)
+                              : "Semua";
+                            return `${speciesLabel} (${row.demand.grade}): ${formatKg(row.remaining_demand_kg)}`;
+                          })
                           .join(" • ")}
                   </td>
                 </tr>

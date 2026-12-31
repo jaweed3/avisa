@@ -44,7 +44,8 @@ const MOCK_DELAY_MS = 120;
 const isoFromOffset = (offsetMinutes: number): string =>
   new Date(Date.now() + offsetMinutes * 60_000).toISOString();
 
-const randomId = (prefix: string): string => `${prefix}-${Math.random().toString(36).slice(2, 10)}`;
+const randomId = (prefix: string): string =>
+  `${Math.random().toString(16).slice(2, 8)}${Math.random().toString(16).slice(2, 6)}-${prefix}`;
 
 interface MockState {
   health: HealthData;
@@ -636,6 +637,67 @@ export const mockAdapter: AxiosAdapter = async (config) => {
       200,
       okBody("Stok dialihkan ke mitra alternatif (mock).", { redistributed }),
     );
+  }
+
+  const approveNegoMatch = path.match(/^\/api\/offers\/([^/]+)\/approve-negotiation$/);
+  if (method === "POST" && approveNegoMatch) {
+    if (user.role !== "pelelang") {
+      throwMockError(config, 403, "FORBIDDEN_ROLE", "Akses ditolak: endpoint ini khusus pelelang.");
+    }
+    if (body.confirm !== true) {
+      throwMockError(
+        config,
+        400,
+        "VALIDATION_ERROR",
+        "Field confirm wajib true untuk keputusan nego yang dieskalasi.",
+      );
+    }
+    const offer = state.offers.find((o) => o.id === approveNegoMatch[1]);
+    if (!offer) throwMockError(config, 404, "OFFER_NOT_FOUND", "Penawaran tidak ditemukan.");
+    const decision = String(body.decision ?? "");
+    if (decision === "accept") {
+      const dealKg = offer.negotiated_kg ?? offer.kg;
+      const dealPrice = offer.negotiated_price_per_kg ?? offer.price_per_kg;
+      offer.status = "accepted";
+      const deal: DealRecord = {
+        id: randomId("deal"),
+        offer_id: offer.id,
+        batch_id: offer.batch_id,
+        partner_id: offer.partner_id,
+        kg: dealKg,
+        actual_kg: null,
+        price_per_kg: dealPrice,
+        receivable: Math.round(dealKg * dealPrice),
+        paid_amount: 0,
+        status: "locked",
+        created_at: new Date().toISOString(),
+      };
+      state.deals.unshift(deal);
+      return makeResponse(
+        config,
+        200,
+        okBody("Keputusan pelelang dicatat: nego disetujui (mock).", {
+          offer: { id: offer.id, status: offer.status },
+          deal,
+          next: "Negosiasi disetujui pelelang dan transaksi dikunci (mode mock).",
+          redistributed: null,
+        }),
+      );
+    }
+    if (decision === "reject") {
+      offer.status = "rejected";
+      return makeResponse(
+        config,
+        200,
+        okBody("Keputusan pelelang dicatat: nego ditolak (mock).", {
+          offer: { id: offer.id, status: offer.status },
+          deal: null,
+          next: "Negosiasi ditolak pelelang; stok siap dialihkan (mode mock).",
+          redistributed: null,
+        }),
+      );
+    }
+    throwMockError(config, 400, "VALIDATION_ERROR", "Decision negosiasi tidak valid.");
   }
 
   const respondMatch = path.match(/^\/api\/offers\/([^/]+)\/respond$/);

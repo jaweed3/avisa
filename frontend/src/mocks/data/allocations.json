@@ -1,14 +1,14 @@
 [
   {
-    "id": "alloc-draft-001",
+    "id": "a1d4f2-draft",
     "status": "draft",
     "created_offset_minutes": -12,
     "approved_offset_minutes": null,
     "items": [
       {
         "id": "line-draft-1",
-        "allocation_id": "alloc-draft-001",
-        "batch_id": "batch-kakap-kritis",
+        "allocation_id": "a1d4f2-draft",
+        "batch_id": "b1a4e2-kakap-kritis",
         "partner_id": "partner-resto-bahari",
         "partner_name": "Resto Bahari",
         "species": "kakap",
@@ -22,8 +22,8 @@
       },
       {
         "id": "line-draft-2",
-        "allocation_id": "alloc-draft-001",
-        "batch_id": "batch-tongkol-segera",
+        "allocation_id": "a1d4f2-draft",
+        "batch_id": "b2c8d1-tongkol-segera",
         "partner_id": "partner-pasar-segar",
         "partner_name": "Pasar Segar",
         "species": "tongkol",
@@ -38,15 +38,15 @@
     ]
   },
   {
-    "id": "alloc-approved-002",
+    "id": "a2e8c6-approved",
     "status": "approved",
     "created_offset_minutes": -48,
     "approved_offset_minutes": -42,
     "items": [
       {
         "id": "line-appr-1",
-        "allocation_id": "alloc-approved-002",
-        "batch_id": "batch-tongkol-segera",
+        "allocation_id": "a2e8c6-approved",
+        "batch_id": "b2c8d1-tongkol-segera",
         "partner_id": "partner-resto-layar",
         "partner_name": "Resto Layar",
         "species": "tongkol",
@@ -60,8 +60,8 @@
       },
       {
         "id": "line-appr-2",
-        "allocation_id": "alloc-approved-002",
-        "batch_id": "batch-layang-segera",
+        "allocation_id": "a2e8c6-approved",
+        "batch_id": "b5a9e4-layang-segera",
         "partner_id": "partner-pengolah-abon",
         "partner_name": "Pengolah Abon",
         "species": "layang",
@@ -76,15 +76,15 @@
     ]
   },
   {
-    "id": "alloc-done-003",
+    "id": "a3b9d1-done",
     "status": "done",
     "created_offset_minutes": -125,
     "approved_offset_minutes": -118,
     "items": [
       {
         "id": "line-done-1",
-        "allocation_id": "alloc-done-003",
-        "batch_id": "batch-kembung-allocated",
+        "allocation_id": "a3b9d1-done",
+        "batch_id": "b4f1c3-kembung-alloc",
         "partner_id": "partner-pengolah-pindang",
         "partner_name": "Pengolah Pindang",
         "species": "kembung",

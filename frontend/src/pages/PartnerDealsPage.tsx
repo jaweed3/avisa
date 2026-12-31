@@ -90,7 +90,7 @@ export function PartnerDealsPage() {
                 const remain = Math.max(0, deal.receivable - deal.paid_amount);
                 return (
                   <tr key={deal.id} className="hover:bg-slate-50/80">
-                    <td className="px-4 py-3 font-mono text-xs font-semibold text-ocean-800">
+                    <td className="whitespace-nowrap px-4 py-3 font-mono text-xs font-semibold text-ocean-800">
                       {shortCode(deal.id)}
                     </td>
                     <td className="px-4 py-3">

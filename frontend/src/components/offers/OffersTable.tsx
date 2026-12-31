@@ -37,7 +37,7 @@ export function OffersTable({
         <tbody className="divide-y divide-slate-100">
           {offers.map((offer) => (
             <tr key={offer.id} className="hover:bg-slate-50">
-              <td className="px-4 py-3 font-mono text-xs font-semibold text-slate-700">
+              <td className="whitespace-nowrap px-4 py-3 font-mono text-xs font-semibold text-slate-700">
                 {shortCode(offer.id)}
               </td>
               <td className="px-4 py-3 font-medium text-slate-900">
@@ -66,7 +66,7 @@ export function OffersTable({
                       type="button"
                       disabled={busyId === offer.id}
                       onClick={() => onDecision(offer.id, "accept")}
-                      className="rounded-md bg-emerald-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-emerald-700 disabled:opacity-60"
+                      className="whitespace-nowrap rounded-md bg-emerald-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-emerald-700 disabled:opacity-60"
                     >
                       Setujui Nego
                     </button>
@@ -74,7 +74,7 @@ export function OffersTable({
                       type="button"
                       disabled={busyId === offer.id}
                       onClick={() => onDecision(offer.id, "reject")}
-                      className="rounded-md border border-rose-300 px-2.5 py-1 text-xs font-medium text-rose-700 hover:bg-rose-50 disabled:opacity-60"
+                      className="whitespace-nowrap rounded-md border border-rose-300 px-2.5 py-1 text-xs font-medium text-rose-700 hover:bg-rose-50 disabled:opacity-60"
                     >
                       Tolak &amp; Alihkan
                     </button>
@@ -84,7 +84,7 @@ export function OffersTable({
                     type="button"
                     disabled={busyId === `redist:${offer.id}`}
                     onClick={() => onRedistribute(offer.id)}
-                    className="inline-flex items-center gap-1 rounded-md border border-ocean-300 bg-ocean-50 px-2.5 py-1 text-xs font-medium text-ocean-800 hover:bg-ocean-100 disabled:opacity-60"
+                    className="inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-ocean-300 bg-ocean-50 px-2.5 py-1 text-xs font-medium text-ocean-800 hover:bg-ocean-100 disabled:opacity-60"
                   >
                     <RotateCcw className="h-3.5 w-3.5" />
                     Alihkan Ulang

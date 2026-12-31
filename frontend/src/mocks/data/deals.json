@@ -1,8 +1,8 @@
 [
   {
-    "id": "deal-bahari-locked",
-    "offer_id": "offer-bahari-accepted",
-    "batch_id": "batch-tongkol-segera",
+    "id": "d1a4c8-bahari-lock",
+    "offer_id": "c3a8d4-bahari-acc",
+    "batch_id": "b2c8d1-tongkol-segera",
     "partner_id": "partner-resto-bahari",
     "kg": 25,
     "actual_kg": null,
@@ -13,9 +13,9 @@
     "created_offset_minutes": -38
   },
   {
-    "id": "deal-bahari-settled",
-    "offer_id": "offer-bahari-prev-1",
-    "batch_id": "batch-kakap-kritis",
+    "id": "d2b7e3-bahari-setl",
+    "offer_id": "c0d1a5-bahari-prev",
+    "batch_id": "b1a4e2-kakap-kritis",
     "partner_id": "partner-resto-bahari",
     "kg": 30,
     "actual_kg": 27,
@@ -26,9 +26,9 @@
     "created_offset_minutes": -160
   },
   {
-    "id": "deal-bahari-cancelled",
-    "offer_id": "offer-bahari-rejected",
-    "batch_id": "batch-cakalang-aman",
+    "id": "d3c9f1-bahari-canc",
+    "offer_id": "c4b1e6-bahari-rej",
+    "batch_id": "b3e7a9-cakalang-aman",
     "partner_id": "partner-resto-bahari",
     "kg": 10,
     "actual_kg": null,
@@ -39,9 +39,9 @@
     "created_offset_minutes": -210
   },
   {
-    "id": "deal-pindang-settled",
-    "offer_id": "offer-pindang-accepted",
-    "batch_id": "batch-kembung-allocated",
+    "id": "d4e2a6-pindang-setl",
+    "offer_id": "c9b6e4-pindang-acc",
+    "batch_id": "b4f1c3-kembung-alloc",
     "partner_id": "partner-pengolah-pindang",
     "kg": 45,
     "actual_kg": 45,
@@ -52,9 +52,9 @@
     "created_offset_minutes": -105
   },
   {
-    "id": "deal-layar-locked",
-    "offer_id": "offer-layar-prev-1",
-    "batch_id": "batch-cakalang-aman",
+    "id": "d5f8b4-layar-lock",
+    "offer_id": "c0e2b6-layar-prev",
+    "batch_id": "b3e7a9-cakalang-aman",
     "partner_id": "partner-resto-layar",
     "kg": 20,
     "actual_kg": null,
