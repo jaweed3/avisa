@@ -1,5 +1,6 @@
 import { ImagePlus, X } from "lucide-react";
 import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
+import { extractApiError, resolveMediaUrl, uploadBatchPhoto } from "../../lib/api";
 import { formatKg } from "../../lib/format";
 import type { BatchInput, Grade, Ice, SupplyItem } from "../../types/api";
 
@@ -36,6 +37,7 @@ export function StockFormModal({
   const [originLabel, setOriginLabel] = useState(item?.batch.origin_label ?? "");
   const [conditionNote, setConditionNote] = useState(item?.batch.condition_note ?? "");
   const [photos, setPhotos] = useState<string[]>(item?.batch.photos ?? []);
+  const [uploadingPhotos, setUploadingPhotos] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -46,26 +48,23 @@ export function StockFormModal({
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
-  const handleAddPhotos = (event: ChangeEvent<HTMLInputElement>) => {
+  const handleAddPhotos = async (event: ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(event.target.files ?? []);
     if (files.length === 0) return;
     const picked = files.slice(0, Math.max(0, MAX_PHOTOS - photos.length));
     event.target.value = "";
     if (picked.length === 0) return;
 
-    void Promise.all(
-      picked.map(
-        (file) =>
-          new Promise<string>((resolve, reject) => {
-            const reader = new FileReader();
-            reader.onload = () => resolve(typeof reader.result === "string" ? reader.result : "");
-            reader.onerror = () => reject(new Error("Gagal membaca foto."));
-            reader.readAsDataURL(file);
-          }),
-      ),
-    ).then((urls) => {
+    setUploadingPhotos(true);
+    setLocalError(null);
+    try {
+      const urls = await Promise.all(picked.map((file) => uploadBatchPhoto(file)));
       setPhotos((prev) => [...prev, ...urls.filter(Boolean)]);
-    });
+    } catch (err) {
+      setLocalError(extractApiError(err));
+    } finally {
+      setUploadingPhotos(false);
+    }
   };
 
   const handleSubmit = (e: FormEvent) => {
@@ -273,7 +272,7 @@ export function StockFormModal({
               {photos.map((src, idx) => (
                 <div key={idx} className="relative h-14 w-16 shrink-0">
                   <img
-                    src={src}
+                    src={resolveMediaUrl(src)}
                     alt={`Foto stok ${idx + 1}`}
                     className="h-14 w-16 rounded-xl border border-slate-200 object-cover"
                   />
@@ -290,12 +289,13 @@ export function StockFormModal({
               {photos.length < MAX_PHOTOS && (
                 <label className="inline-flex h-14 cursor-pointer items-center gap-1.5 rounded-xl border border-dashed border-ocean-300 bg-ocean-50/40 px-3.5 text-xs font-semibold text-ocean-700 transition hover:bg-ocean-50">
                   <ImagePlus className="h-4 w-4" />
-                  Tambah Foto
+                  {uploadingPhotos ? "Mengunggah..." : "Tambah Foto"}
                   <input
                     type="file"
-                    accept="image/*"
+                    accept="image/jpeg,image/png,image/webp"
                     multiple
-                    onChange={handleAddPhotos}
+                    disabled={busy || uploadingPhotos}
+                    onChange={(e) => void handleAddPhotos(e)}
                     className="hidden"
                   />
                 </label>
@@ -313,7 +313,7 @@ export function StockFormModal({
             </button>
             <button
               type="submit"
-              disabled={busy}
+              disabled={busy || uploadingPhotos}
               className="rounded-xl bg-ocean-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-ocean-700 disabled:opacity-60"
             >
               {busy ? "Menyimpan..." : mode === "create" ? "Simpan Batch" : "Simpan Perubahan"}

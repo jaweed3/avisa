@@ -678,7 +678,7 @@ export const mockAdapter: AxiosAdapter = async (config) => {
     return makeResponse(
       config,
       200,
-      okBody(`${created.length} batch dikonfirmasi (mock).`, { items: created }),
+      okBody(`${created.length} batch dikonfirmasi (mock).`, { batches: created }),
     );
   }
 

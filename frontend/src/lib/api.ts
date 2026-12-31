@@ -6,6 +6,48 @@ export { USE_MOCK };
 
 const baseURL = import.meta.env.VITE_API_BASE_URL ?? "";
 
+export function resolveMediaUrl(url: string): string {
+  if (!url || !baseURL) return url;
+  if (/^(https?:|data:|blob:)/i.test(url)) return url;
+  return `${baseURL.replace(/\/+$/, "")}${url.startsWith("/") ? "" : "/"}${url}`;
+}
+
+const ALLOWED_PHOTO_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
+const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
+
+function readFileAsDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(typeof reader.result === "string" ? reader.result : "");
+    reader.onerror = () => reject(new Error("Gagal membaca file foto."));
+    reader.readAsDataURL(file);
+  });
+}
+
+/**
+ * Unggah foto batch melalui proxy backend private S3 (POST /api/batches/photos).
+ * Di mode mock (VITE_USE_MOCK=true), tetap memakai data URL agar demo UI berjalan tanpa S3.
+ */
+export async function uploadBatchPhoto(file: File): Promise<string> {
+  if (!ALLOWED_PHOTO_TYPES.has(file.type)) {
+    throw new Error("Format foto harus JPG, PNG, atau WebP.");
+  }
+  if (file.size === 0 || file.size > MAX_PHOTO_BYTES) {
+    throw new Error("Ukuran foto maksimal 5 MB.");
+  }
+  if (USE_MOCK) {
+    return readFileAsDataUrl(file);
+  }
+  const formData = new FormData();
+  formData.append("file", file);
+  const res = await api.post<ApiEnvelope<{ key: string; url: string }>>(
+    "/api/batches/photos",
+    formData,
+    { headers: { "Content-Type": "multipart/form-data" } },
+  );
+  return unwrap(res).url;
+}
+
 let mockAdapterPromise: Promise<AxiosAdapter> | null = null;
 const lazyMockAdapter: AxiosAdapter = async (config) => {
   if (!mockAdapterPromise) {

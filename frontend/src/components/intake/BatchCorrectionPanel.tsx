@@ -1,5 +1,6 @@
 import { Check, ChevronDown, ChevronUp, ImagePlus, Plus, Trash2, X } from "lucide-react";
 import { useState, type ChangeEvent } from "react";
+import { extractApiError, resolveMediaUrl, uploadBatchPhoto } from "../../lib/api";
 import { formatKg } from "../../lib/format";
 import type { BatchInput, Grade, Ice } from "../../types/api";
 
@@ -23,6 +24,8 @@ export function BatchCorrectionPanel({
   onConfirm,
 }: BatchCorrectionPanelProps) {
   const [expandedRows, setExpandedRows] = useState<Record<number, boolean>>({});
+  const [photoErrors, setPhotoErrors] = useState<Record<number, string | null>>({});
+  const [uploadingRow, setUploadingRow] = useState<number | null>(null);
   const totalKg = drafts.reduce((sum, item) => sum + (Number(item.kg) || 0), 0);
 
   const isRowExpanded = (idx: number, item: BatchInput) => {
@@ -34,7 +37,7 @@ export function BatchCorrectionPanel({
     setExpandedRows((prev) => ({ ...prev, [idx]: !currentOpen }));
   };
 
-  const handleAddPhotos = (idx: number, event: ChangeEvent<HTMLInputElement>) => {
+  const handleAddPhotos = async (idx: number, event: ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(event.target.files ?? []);
     if (files.length === 0) return;
     const current = drafts[idx]?.photos ?? [];
@@ -43,19 +46,16 @@ export function BatchCorrectionPanel({
     event.target.value = "";
     if (picked.length === 0) return;
 
-    void Promise.all(
-      picked.map(
-        (file) =>
-          new Promise<string>((resolve, reject) => {
-            const reader = new FileReader();
-            reader.onload = () => resolve(typeof reader.result === "string" ? reader.result : "");
-            reader.onerror = () => reject(new Error("Gagal membaca foto."));
-            reader.readAsDataURL(file);
-          }),
-      ),
-    ).then((urls) => {
+    setUploadingRow(idx);
+    setPhotoErrors((prev) => ({ ...prev, [idx]: null }));
+    try {
+      const urls = await Promise.all(picked.map((file) => uploadBatchPhoto(file)));
       onUpdateRow(idx, "photos", [...current, ...urls.filter(Boolean)]);
-    });
+    } catch (err) {
+      setPhotoErrors((prev) => ({ ...prev, [idx]: extractApiError(err) }));
+    } finally {
+      setUploadingRow(null);
+    }
   };
 
   const handleRemovePhoto = (idx: number, photoIdx: number) => {
@@ -231,7 +231,7 @@ export function BatchCorrectionPanel({
                       {photos.map((src, photoIdx) => (
                         <div key={photoIdx} className="relative h-9 w-9 shrink-0">
                           <img
-                            src={src}
+                            src={resolveMediaUrl(src)}
                             alt={`Foto ${item.species} ${photoIdx + 1}`}
                             className="h-9 w-9 rounded-lg border border-slate-200 object-cover"
                           />
@@ -249,18 +249,23 @@ export function BatchCorrectionPanel({
                       {photos.length < MAX_PHOTOS_PER_BATCH && (
                         <label className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-dashed border-ocean-300 bg-ocean-50/40 px-2 py-1.5 text-[11px] font-semibold text-ocean-700 transition hover:bg-ocean-50">
                           <ImagePlus className="h-3.5 w-3.5" />
-                          Foto
+                          {uploadingRow === idx ? "Mengunggah..." : "Foto"}
                           <input
                             type="file"
-                            accept="image/*"
+                            accept="image/jpeg,image/png,image/webp"
                             multiple
-                            disabled={busy}
-                            onChange={(e) => handleAddPhotos(idx, e)}
+                            disabled={busy || uploadingRow !== null}
+                            onChange={(e) => void handleAddPhotos(idx, e)}
                             className="hidden"
                           />
                         </label>
                       )}
                     </div>
+                    {photoErrors[idx] && (
+                      <p className="mt-1 text-[11px] font-medium text-rose-700">
+                        {photoErrors[idx]}
+                      </p>
+                    )}
                   </div>
                 </div>
               )}
