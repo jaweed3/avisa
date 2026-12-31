@@ -35,3 +35,9 @@ variables:
   - name: dealId
     value: 575f20f2-54f8-4051-808a-be78970b9d14
     enabled: true
+  - name: photoDate
+    value: 2026-12-31
+    enabled: true
+  - name: photoFilename
+    value: 8f3d2c1a-4b5e-4c6d-9e7f-0123456789ab.png
+    enabled: true

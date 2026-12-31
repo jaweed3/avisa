@@ -43,4 +43,5 @@ Semua error pada endpoint bisnis (kecuali `/api/auth/*` native Better Auth) waji
 | `502` | `STT_UPSTREAM_ERROR` | AI, BE | Transkripsi audio Groq `whisper-large-v3-turbo` gagal. |
 | `503` | `AI_SERVICE_UNAVAILABLE` | BE | `ai-service` (`AI_SERVICE_URL`) mati, timeout, atau tidak terjangkau. |
 | `503` | `DATABASE_UNAVAILABLE` | BE | MySQL tidak dapat dihubungi saat health check atau transaksi. |
+| `503` | `STORAGE_UNAVAILABLE` | BE | Object storage RustFS S3 belum dikonfigurasi, mati, atau bucket tidak tersedia. |
 | `503` | `AGENT_DISABLED` | BE | Kill switch `AGENT_ENABLED=0`: `/api/agent/run` dimatikan. |

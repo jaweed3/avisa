@@ -29,6 +29,8 @@ function normalizeBrunoPath(url: string): string {
     .replace(/\{\{allocationId\}\}/g, "{id}")
     .replace(/\{\{offerId\}\}/g, "{id}")
     .replace(/\{\{dealId\}\}/g, "{id}")
+    .replace(/\{\{photoDate\}\}/g, "{date}")
+    .replace(/\{\{photoFilename\}\}/g, "{filename}")
     .replace(/\{\{([^}]+)\}\}/g, "{$1}");
 }
 
@@ -103,6 +105,7 @@ function validateService(serviceName: "backend" | "ai-service", expectedCount: n
     brunoOps.add(opKey);
 
     const isNativeAuth = normPath.startsWith("/api/auth/");
+    const isBinaryProxy = normPath === "/api/batches/photos/{date}/{filename}";
     const isDisabledSignup = normPath === "/api/auth/sign-up/email";
 
     if (!parsed.docs || parsed.docs.trim().length < 20) {
@@ -152,6 +155,9 @@ function validateService(serviceName: "backend" | "ai-service", expectedCount: n
         fail(`${rel} [${ex.name}]: invalid response JSON (${String(e)})`);
         continue;
       }
+      if (isBinaryProxy && status >= 200 && status < 300) {
+        continue;
+      }
       if (!isNativeAuth) {
         checkSnakeCaseKeys(json, `${rel}:${ex.name}`);
         if (!json || typeof json !== "object" || Array.isArray(json)) {
@@ -194,7 +200,7 @@ function validateService(serviceName: "backend" | "ai-service", expectedCount: n
   );
 }
 
-validateService("backend", 33);
+validateService("backend", 40);
 validateService("ai-service", 6);
 
 if (errors.length > 0) {
