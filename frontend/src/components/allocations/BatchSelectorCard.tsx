@@ -1,4 +1,4 @@
-import { Sparkles } from "lucide-react";
+import { Bot } from "lucide-react";
 import { Link } from "react-router";
 import { formatKg, formatRupiah, shortCode } from "../../lib/format";
 import type { SupplyItem } from "../../types/api";
@@ -37,7 +37,7 @@ export function BatchSelectorCard({
       <div className="mb-3.5 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="flex items-center gap-2 font-display text-base font-bold text-ocean-900">
-            <Sparkles className="h-4 w-4 text-ocean-600" />
+            <Bot className="h-4 w-4 text-ocean-600" />
             Pilih Batch untuk Disusun Otomatis
           </h2>
           <p className="mt-0.5 text-xs text-slate-500">

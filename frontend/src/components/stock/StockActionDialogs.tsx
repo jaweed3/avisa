@@ -48,7 +48,7 @@ export function DowngradeBatchDialog({ item, busy, onClose, onConfirm }: Confirm
         </div>
 
         <h2 className="mt-4 font-display text-lg font-bold text-ocean-900">
-          Turunkan Grade A → B?
+          Turunkan Grade A ke B?
         </h2>
         <p className="mt-1.5 text-sm text-slate-600">
           Batch{" "}

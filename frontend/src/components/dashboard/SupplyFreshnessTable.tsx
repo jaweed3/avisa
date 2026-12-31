@@ -1,4 +1,4 @@
-import { Camera } from "lucide-react";
+import { ArrowRight, Camera } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
 import { formatKg, formatRupiah } from "../../lib/format";
@@ -21,11 +21,13 @@ export function SupplyFreshnessTable({ supply }: SupplyFreshnessTableProps) {
           Stok Masuk &amp; Prioritas Kesegaran
         </h2>
         <div className="flex items-center gap-4 text-sm font-medium text-ocean-700">
-          <Link to="/tpi/stock" className="hover:underline">
-            Kelola stok →
+          <Link to="/tpi/stock" className="inline-flex items-center gap-1 hover:underline">
+            <span>Kelola stok</span>
+            <ArrowRight className="h-3.5 w-3.5" />
           </Link>
-          <Link to="/tpi/allocations" className="hover:underline">
-            Rencana alokasi →
+          <Link to="/tpi/allocations" className="inline-flex items-center gap-1 hover:underline">
+            <span>Rencana alokasi</span>
+            <ArrowRight className="h-3.5 w-3.5" />
           </Link>
         </div>
       </div>

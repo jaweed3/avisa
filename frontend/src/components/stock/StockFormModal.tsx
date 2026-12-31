@@ -197,7 +197,7 @@ export function StockFormModal({
               </select>
               {mode === "edit" && item?.batch.grade === "A" && (
                 <p className="mt-1 text-[11px] text-amber-700">
-                  Untuk menurunkan A → B, gunakan aksi <strong>Turun Grade</strong> di tabel.
+                  Untuk menurunkan Grade A ke B, gunakan aksi <strong>Turun Grade</strong> di tabel.
                 </p>
               )}
             </div>

@@ -5,7 +5,7 @@ export interface PromptChip {
   label: string;
   prompt: string;
   hint: string;
-  icon: "fish" | "flame" | "anchor" | "sparkles";
+  icon: "fish" | "flame" | "anchor" | "tag";
 }
 
 export const PROMPT_CHIPS: PromptChip[] = [
@@ -35,7 +35,7 @@ export const PROMPT_CHIPS: PromptChip[] = [
     label: "Tenggiri kualitas resto",
     prompt: "tenggiri 35 kg grade A es aman harga 45rb",
     hint: "Dengan harga minta",
-    icon: "sparkles",
+    icon: "tag",
   },
 ];
 

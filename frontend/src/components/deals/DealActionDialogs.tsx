@@ -82,9 +82,9 @@ export function SettleDealDialog({
 
         <div className="mt-4 space-y-1.5 rounded-2xl border border-slate-200 bg-slate-50 p-3.5 text-xs tabular-nums">
           <div className="flex justify-between text-slate-600">
-            <span>Berat deal → Timbang aktual</span>
+            <span>Berat deal / Timbang aktual</span>
             <span className="font-semibold text-slate-900">
-              {formatKg(deal.kg)} → {formatKg(actualKg)}
+              {formatKg(deal.kg)} menjadi {formatKg(actualKg)}
             </span>
           </div>
           <div className="flex justify-between text-slate-600">

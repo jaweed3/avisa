@@ -1,4 +1,4 @@
-import { Activity, LogOut, RefreshCw, ShieldCheck, User } from "lucide-react";
+import { Activity, ArrowRight, LogOut, RefreshCw, ShieldCheck, User } from "lucide-react";
 import { useEffect } from "react";
 import { Link, useNavigate } from "react-router";
 import { PageHeader } from "../components/ui/PageHeader";
@@ -163,9 +163,10 @@ export function TpiSettingsPage() {
             </div>
             <Link
               to="/tpi/reports"
-              className="inline-flex shrink-0 items-center rounded-xl border border-ocean-200 bg-ocean-50 px-3.5 py-2 text-xs font-semibold text-ocean-800 transition hover:bg-ocean-100"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-ocean-200 bg-ocean-50 px-3.5 py-2 text-xs font-semibold text-ocean-800 transition hover:bg-ocean-100"
             >
-              Lihat Laporan &amp; Trace →
+              <span>Lihat Laporan &amp; Trace</span>
+              <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           </div>
           <p className="mt-3 text-xs text-slate-600">

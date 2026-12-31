@@ -1,4 +1,4 @@
-import { AlertTriangle, CheckCircle2, RotateCcw, Sparkles, Wrench, X, XCircle } from "lucide-react";
+import { AlertTriangle, Bot, CheckCircle2, RotateCcw, Wrench, X, XCircle } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { formatKg, formatRupiah, shortCode } from "../../lib/format";
 import type { DemandBoardRow, OfferRecord, Partner } from "../../types/api";
@@ -325,7 +325,7 @@ export function RedistributeOfferModal({
               mode === "auto" ? "bg-white text-ocean-900 shadow-xs" : "text-slate-600"
             }`}
           >
-            <Sparkles className="h-3.5 w-3.5" />
+            <Bot className="h-3.5 w-3.5" />
             Otomatis
           </button>
           <button

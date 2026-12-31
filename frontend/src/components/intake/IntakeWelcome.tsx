@@ -1,4 +1,4 @@
-import { Anchor, ArrowUpRight, Fish, Flame, Sparkles } from "lucide-react";
+import { Anchor, ArrowUpRight, Fish, Flame, Tag } from "lucide-react";
 import { PROMPT_CHIPS, type PromptChip } from "./types";
 
 interface IntakeWelcomeProps {
@@ -10,7 +10,7 @@ const CHIP_ICON = {
   fish: Fish,
   flame: Flame,
   anchor: Anchor,
-  sparkles: Sparkles,
+  tag: Tag,
 } as const;
 
 export function IntakeWelcome({ onPickPrompt, disabled = false }: IntakeWelcomeProps) {

@@ -157,7 +157,7 @@ export function StockTable({
                         className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-1.5 py-1 text-xs font-semibold text-amber-900 transition hover:bg-amber-100"
                       >
                         <ArrowDownRight className="h-3.5 w-3.5" />
-                        <span>A→B</span>
+                        <span>Ke B</span>
                       </button>
                     )}
 

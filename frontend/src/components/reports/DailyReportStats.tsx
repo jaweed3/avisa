@@ -47,7 +47,7 @@ export function DailyReportStats({ report }: DailyReportStatsProps) {
           <StatCard
             label="Kecepatan Alokasi"
             value={`${report.allocation_speed_minutes} mnt`}
-            hint="Rata-rata konfirmasi → deal terkunci"
+            hint="Rata-rata konfirmasi hingga deal terkunci"
           />
           <StatCard
             label="Stok Aktif Terserap"

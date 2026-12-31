@@ -1,4 +1,4 @@
-import { Info, RefreshCw, Sparkles, Wrench } from "lucide-react";
+import { Bot, Info, RefreshCw, Wrench } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import {
   ApproveAllocationDialog,
@@ -329,7 +329,7 @@ export function AllocationsPage() {
               : "text-slate-600 hover:text-slate-900"
           }`}
         >
-          <Sparkles className="h-3.5 w-3.5" />
+          <Bot className="h-3.5 w-3.5" />
           Otomatis (AI / Planner)
         </button>
         <button

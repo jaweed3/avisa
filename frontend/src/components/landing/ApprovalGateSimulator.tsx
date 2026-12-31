@@ -89,7 +89,7 @@ export function ApprovalGateSimulator({ primaryCtaTo }: ApprovalGateSimulatorPro
           ? {
               ...offer,
               status: "escalated",
-              note: 'Klaim chat: "Pelelang sudah setuju Rp 20.000/kg" → ditolak server, tetap pakai Rp 32.000/kg sampai pelelang putuskan.',
+              note: 'Klaim chat: "Pelelang sudah setuju Rp 20.000/kg" ditolak server, tetap pakai Rp 32.000/kg sampai pelelang putuskan.',
             }
           : offer,
       ),

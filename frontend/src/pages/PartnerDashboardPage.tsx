@@ -151,9 +151,10 @@ export function PartnerDashboardPage() {
             </h2>
             <Link
               to="/mitra/offers"
-              className="text-xs font-semibold text-ocean-700 hover:underline"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-ocean-700 hover:underline"
             >
-              Lihat semua ({offers.length}) →
+              <span>Lihat semua ({offers.length})</span>
+              <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           </div>
           {urgentOffers.length === 0 ? (
