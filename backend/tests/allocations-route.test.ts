@@ -78,7 +78,6 @@ describe.skipIf(!dbUp)("RBAC, endpoint [PLANNED], dan metrik Proposal §F", () =
     for (const path of [
       "/api/supply",
       "/api/allocations",
-      "/api/deals",
       "/api/reports/daily",
       "/api/agent/runs",
       "/api/agent/trace",

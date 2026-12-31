@@ -57,9 +57,18 @@ export function toBatchInput(row: z.output<typeof httpBatchInputSchema>): BatchI
   };
 }
 
+export const httpUpdatePartnerPhoneSchema = z
+  .object({
+    phone: z
+      .string()
+      .regex(/^62\d{8,15}$/, "Nomor WhatsApp harus format 628... (10-17 digit tanpa + atau spasi).")
+      .nullable(),
+  })
+  .strict();
+
 export const httpDemandInputSchema = z
   .object({
-    partner_id: z.string().min(1, "partner_id wajib diisi.").max(MAX_ID),
+    partner_id: z.string().min(1, "partner_id wajib diisi.").max(MAX_ID).optional(),
     species: z
       .string()
       .min(1)
@@ -73,9 +82,12 @@ export const httpDemandInputSchema = z
   })
   .strict();
 
-export function toDemandInput(row: z.output<typeof httpDemandInputSchema>): DemandInput {
+export function toDemandInput(
+  row: z.output<typeof httpDemandInputSchema>,
+  partnerId: string,
+): DemandInput {
   return {
-    partnerId: row.partner_id,
+    partnerId,
     species: row.species,
     grade: row.grade,
     kgPerDay: row.kg_per_day,

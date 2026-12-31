@@ -64,8 +64,8 @@ export async function reserveStock(exec: Executor, input: ReserveStockInput): Pr
   });
 }
 
-export async function listDeals(): Promise<DealRecord[]> {
-  return findDeals(getDb());
+export async function listDeals(partnerId?: string): Promise<DealRecord[]> {
+  return findDeals(getDb(), partnerId);
 }
 
 export type CancelledDeal = Omit<DealRecord, "status" | "receivable"> & {

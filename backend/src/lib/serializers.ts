@@ -35,6 +35,13 @@ export function serializePartner(p: Partner) {
   };
 }
 
+export function serializePartnerSelf(p: Partner, phone: string | null) {
+  return {
+    ...serializePartner(p),
+    phone,
+  };
+}
+
 export function serializeDemand(d: PartnerDemand) {
   return {
     id: d.id,

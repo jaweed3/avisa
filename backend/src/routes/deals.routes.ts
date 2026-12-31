@@ -8,8 +8,9 @@ import { cancelDeal, listDeals, settleDeal } from "../modules/deals/service";
 
 export const dealsRoutes = new Elysia()
   .get("/deals", async ({ request }) => {
-    await requireRole(request.headers, ["pelelang"]);
-    const items = await listDeals();
+    const actor = await requireRole(request.headers, ["pelelang", "mitra"]);
+    const partnerId = actor.role === "mitra" ? (actor.partnerId ?? undefined) : undefined;
+    const items = await listDeals(partnerId);
     return ok("Daftar transaksi berhasil dimuat.", { items: items.map(serializeDeal) });
   })
   .post("/deals/:id/settle", async ({ request, params, body }) => {

@@ -1,16 +1,44 @@
 import { Elysia } from "elysia";
 import { requireRole } from "../lib/auth-guard";
-import { httpDemandInputSchema, toDemandInput } from "../lib/http-schemas";
+import {
+  httpDemandInputSchema,
+  httpUpdatePartnerPhoneSchema,
+  toDemandInput,
+} from "../lib/http-schemas";
 import { ok } from "../lib/response";
-import { serializeDemand, serializeDemandBoardRow, serializePartner } from "../lib/serializers";
+import {
+  serializeDemand,
+  serializeDemandBoardRow,
+  serializePartner,
+  serializePartnerSelf,
+} from "../lib/serializers";
 import { listDemandBoard, savePartnerDemand } from "../modules/demand/service";
-import { listPartners } from "../modules/partners/service";
+import { getPartnerProfile, listPartners, updatePartnerPhone } from "../modules/partners/service";
+import { ForbiddenError, ValidationError } from "../shared/errors";
 
 export const partnersRoutes = new Elysia()
   .get("/partners", async ({ request }) => {
     await requireRole(request.headers, ["pelelang", "mitra"]);
     const items = await listPartners();
     return ok("Daftar mitra berhasil dimuat.", { items: items.map(serializePartner) });
+  })
+  .get("/partners/me", async ({ request }) => {
+    const actor = await requireRole(request.headers, ["mitra"]);
+    const profile = await getPartnerProfile(actor.partnerId!);
+    return ok("Profil mitra berhasil dimuat.", {
+      partner: serializePartnerSelf(profile.partner, profile.phone),
+    });
+  })
+  .patch("/partners/me", async ({ request, body }) => {
+    const actor = await requireRole(request.headers, ["mitra"]);
+    const parsed = httpUpdatePartnerPhoneSchema.parse(body);
+    const updated = await updatePartnerPhone(actor.partnerId!, parsed.phone);
+    return ok(
+      parsed.phone
+        ? "Nomor WhatsApp notifikasi berhasil disimpan."
+        : "Nomor WhatsApp notifikasi berhasil dihapus.",
+      { partner: serializePartnerSelf(updated.partner, updated.phone) },
+    );
   })
   .get("/demands", async ({ request }) => {
     const actor = await requireRole(request.headers, ["pelelang", "mitra"]);
@@ -24,8 +52,25 @@ export const partnersRoutes = new Elysia()
     });
   })
   .post("/demands", async ({ request, body }) => {
-    await requireRole(request.headers, ["pelelang"]);
+    const actor = await requireRole(request.headers, ["pelelang", "mitra"]);
     const parsed = httpDemandInputSchema.parse(body);
-    const saved = await savePartnerDemand(toDemandInput(parsed));
+    let targetPartnerId: string;
+    if (actor.role === "mitra") {
+      if (parsed.partner_id && parsed.partner_id !== actor.partnerId) {
+        throw new ForbiddenError(
+          "Akses ditolak: mitra hanya dapat mengatur kebutuhannya sendiri.",
+          "FORBIDDEN_ROLE",
+        );
+      }
+      targetPartnerId = actor.partnerId!;
+    } else {
+      if (!parsed.partner_id) {
+        throw new ValidationError("partner_id wajib diisi.", "VALIDATION_ERROR", [
+          { field: "partner_id", message: "partner_id wajib diisi." },
+        ]);
+      }
+      targetPartnerId = parsed.partner_id;
+    }
+    const saved = await savePartnerDemand(toDemandInput(parsed, targetPartnerId));
     return ok("Kebutuhan mitra berhasil disimpan.", { demand: serializeDemand(saved) });
   });

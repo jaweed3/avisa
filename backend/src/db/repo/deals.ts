@@ -27,8 +27,10 @@ export async function insertDeal(exec: Executor, row: NewDealRow): Promise<NewDe
   return row;
 }
 
-export async function findDeals(exec: Executor): Promise<DealRecord[]> {
-  const rows = await exec.select().from(deals);
+export async function findDeals(exec: Executor, partnerId?: string): Promise<DealRecord[]> {
+  const rows = partnerId
+    ? await exec.select().from(deals).where(eq(deals.partnerId, partnerId))
+    : await exec.select().from(deals);
   return rows.map(toDeal);
 }
 
