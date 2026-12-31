@@ -11,7 +11,8 @@
     "format": "prettier --write \"src/**/*.ts\" \"tests/**/*.ts\"",
     "format:check": "prettier --check \"src/**/*.ts\" \"tests/**/*.ts\"",
     "typecheck": "tsc --noEmit",
-    "check": "bun run lint && bun run format:check && bun run typecheck && bun test"
+    "check": "bun run lint && bun run format:check && bun run typecheck && bun test",
+    "fetch:tinyasr": "bun scripts/fetch-tinyasr.ts"
   },
   "dependencies": {
     "@elysiajs/cors": "^1.4.3",
