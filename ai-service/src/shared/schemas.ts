@@ -62,6 +62,20 @@ export const agentRunRequestSchema = z
     role: z.enum(["pelelang", "mitra", "agent"]).default("pelelang"),
     actor_id: z.string().min(1).max(64).default("pelelang"),
     run_id: z.string().min(1).max(64).optional(),
+    /** Token aktor dari backend (kanal WhatsApp): identitas untuk tool call tanpa cookie. */
+    actor_token: z.string().min(10).max(4096).optional(),
+    /** Riwayat percakapan kanal chat (mis. WA) supaya agent paham balasan pendek. */
+    history: z
+      .array(
+        z
+          .object({
+            role: z.enum(["user", "assistant"]),
+            content: z.string().min(1).max(2000),
+          })
+          .strict(),
+      )
+      .max(20)
+      .optional(),
     tasks: z
       .array(
         z

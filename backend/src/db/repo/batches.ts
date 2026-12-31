@@ -62,6 +62,12 @@ export async function findBatchesLandedBetween(
   return rows.map(toBatch);
 }
 
+/** Batch grade A yang masih layak dipantau kesegarannya untuk turun grade. */
+export async function findGradeABatches(exec: Executor): Promise<BatchRecord[]> {
+  const rows = await exec.select().from(batches).where(eq(batches.grade, "A"));
+  return rows.map(toBatch);
+}
+
 /** Semua batch: bahan laporan batch gagal dan turun grade. */
 export async function findAllBatches(exec: Executor): Promise<BatchRecord[]> {
   const rows = await exec.select().from(batches);

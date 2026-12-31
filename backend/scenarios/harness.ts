@@ -1,24 +1,38 @@
 import { eq } from "drizzle-orm";
 import { closeDb, getDb } from "../src/db/client";
+import { findOutboxByDedupeKey } from "../src/db/repo/outbox";
 import {
   agentTrace,
   allocationLines,
   batches,
+  dayClosings,
+  deals,
+  events,
   offers,
   partnerDemands,
   partners,
 } from "../src/db/schema";
 import { SEED_PARTNERS } from "../src/db/seed";
+import { PELELANG_ID } from "../src/infra/whatsapp/mode";
 import {
   approveAllocation,
   approveStaleAllocations,
+  autoDowngradeStaleBatches,
   confirmBatches,
   downgradeBatch,
+  listSupply,
   planAllocation,
 } from "../src/modules/allocation/service";
-import { cancelDeal, listDeals, settleDeal } from "../src/modules/deals/service";
+import {
+  cancelDeal,
+  listDeals,
+  payDealOutstanding,
+  releaseExpiredDealHolds,
+  settleDeal,
+} from "../src/modules/deals/service";
 import { expireOffers, listOffers, respondOffer } from "../src/modules/offers/service";
-import { dailyReport } from "../src/modules/reporting/service";
+import { closeDay, dailyReport, getDayReport } from "../src/modules/reporting/service";
+import { ConflictError } from "../src/shared/errors";
 import { runSchedulerTick } from "../src/workers/scheduler";
 import { parseIntakeBatches, resetDemoData, runPhase } from "../scripts/demo-lib";
 
@@ -82,22 +96,35 @@ export async function setupOffer(species: string, kg: number, grade: "A" | "B", 
 export {
   agentTrace,
   allocationLines,
+  approveAllocation,
   approveStaleAllocations,
+  autoDowngradeStaleBatches,
   batches,
   cancelDeal,
+  closeDay,
   closeDb,
+  ConflictError,
   confirmBatches,
   dailyReport,
+  dayClosings,
+  deals,
   downgradeBatch,
   eq,
+  events,
   expireOffers,
+  findOutboxByDedupeKey,
+  getDayReport,
   listDeals,
   listOffers,
+  listSupply,
   offers,
   parseIntakeBatches,
   partnerDemands,
   partners,
+  payDealOutstanding,
+  PELELANG_ID,
   planAllocation,
+  releaseExpiredDealHolds,
   resetDemoData,
   respondOffer,
   runPhase,

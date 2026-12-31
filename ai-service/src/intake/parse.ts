@@ -1,3 +1,4 @@
+import { UpstreamError } from "../shared/errors";
 import { batchInputSchema, type BatchInput } from "../shared/schemas";
 
 export interface ParseResult {
@@ -54,6 +55,8 @@ export function parseIntakeFallback(text: string): ParseResult {
 
 export function parseLlmBatches(raw: unknown): BatchInput[] {
   const parsed = batchInputSchema.array().safeParse(raw);
-  if (!parsed.success) throw new Error("Output LLM tidak sesuai schema batch.");
+  if (!parsed.success) {
+    throw new UpstreamError("Output LLM tidak sesuai schema batch.", "LLM_UPSTREAM_ERROR");
+  }
   return parsed.data;
 }

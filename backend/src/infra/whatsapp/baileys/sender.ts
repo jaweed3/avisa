@@ -1,5 +1,6 @@
 import type { WASocket } from "baileys";
 import { normalizePhone } from "../phone";
+import { env, liveEnvNumber } from "../../../config/env";
 
 export interface BaileysSenderOptions {
   /** Jeda minimum antar pesan (ms). Default dari env WA_SEND_INTERVAL_MS atau 1500. */
@@ -8,7 +9,7 @@ export interface BaileysSenderOptions {
 
 function resolveDelay(delayMs: number | undefined): number {
   if (typeof delayMs === "number" && Number.isFinite(delayMs)) return delayMs;
-  const fromEnv = Number(process.env.WA_SEND_INTERVAL_MS ?? 1500);
+  const fromEnv = liveEnvNumber("WA_SEND_INTERVAL_MS", env.WA_SEND_INTERVAL_MS);
   return Number.isFinite(fromEnv) ? fromEnv : 1500;
 }
 

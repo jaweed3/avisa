@@ -1,8 +1,10 @@
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
+import { MAX_AUDIO_BYTES } from "../../../shared/limits";
 import makeWASocket, {
   Browsers,
   DisconnectReason,
+  downloadMediaMessage,
   makeCacheableSignalKeyStore,
   useSqliteAuthState,
   type WASocket,
@@ -10,11 +12,14 @@ import makeWASocket, {
 import { HttpsProxyAgent } from "https-proxy-agent";
 import qrcode from "qrcode-terminal";
 import { waAuthDir, waProxyUrl } from "../mode";
+import { extractAudioMime, extractText, phoneFromJid } from "./message";
 
 export interface InboundWhatsAppMessage {
   waMessageId: string;
   fromPhone: string;
   text: string;
+  /** Pesan suara: byte audio (base64) + mime untuk ditranskripsi di router. */
+  audio?: { base64: string; mimeType: string };
 }
 
 export interface ConnectOptions {
@@ -23,6 +28,8 @@ export interface ConnectOptions {
   pairingNumber?: string;
   onMessage?: (message: InboundWhatsAppMessage) => Promise<void> | void;
   onOpen?: (sock: WASocket) => Promise<void> | void;
+  /** Nomor terdaftar di direktori Avisa; voice note nomor asing tidak diunduh. */
+  isRegisteredNumber?: (phone: string) => Promise<boolean>;
 }
 
 /**
@@ -74,32 +81,6 @@ function disconnectCode(error: unknown): number | undefined {
   }
   const code = (error as { code?: unknown }).code;
   return typeof code === "number" ? code : undefined;
-}
-
-/**
- * Nomor telepon dari JID WhatsApp: `6281234567890:12@s.whatsapp.net` -> `6281234567890`.
- * JID non-nomor (grup `@g.us`, `@lid`, broadcast) ditolak supaya tidak salah petakan mitra.
- */
-export function phoneFromJid(jid: string): string | null {
-  if (!jid) return null;
-  const [userPart, domain] = jid.split("@");
-  if (!userPart || !domain) return null;
-  if (domain !== "s.whatsapp.net" && domain !== "c.us") return null;
-  const digits = (userPart.split(":")[0] ?? "").replace(/\D/g, "");
-  return digits.length > 0 ? digits : null;
-}
-
-/** Teks dari pesan WhatsApp: teks biasa atau balasan ber-quote. Selain itu kosong. */
-export function extractText(message: unknown): string {
-  if (typeof message !== "object" || message === null) return "";
-  const record = message as Record<string, unknown>;
-  if (typeof record.conversation === "string") return record.conversation;
-  const extended = record.extendedTextMessage;
-  if (typeof extended === "object" && extended !== null) {
-    const text = (extended as Record<string, unknown>).text;
-    if (typeof text === "string") return text;
-  }
-  return "";
 }
 
 const digitsOnly = (raw: string): string => raw.replace(/\D/g, "");
@@ -205,12 +186,50 @@ export async function connectWhatsApp(options: ConnectOptions = {}): Promise<WAS
         continue;
       }
       const text = extractText(message.message).trim();
-      if (!text) {
+      const audioMime = text ? null : extractAudioMime(message.message);
+      if (!text && !audioMime) {
         const kinds = Object.keys(message.message ?? {}).join(",") || "kosong";
         console.log(`Pesan WhatsApp dari ${fromPhone} tanpa teks (${kinds}), dilewati.`);
         continue;
       }
       if (!options.onMessage) continue;
+      if (audioMime) {
+        // Voice note: hanya unduh dari nomor terdaftar (hemat bandwidth + tidak layani asing).
+        void (async () => {
+          try {
+            const registered = await (options.isRegisteredNumber?.(fromPhone) ?? true);
+            if (!registered) {
+              console.log(`Voice note WhatsApp ${waMessageId} dari nomor tak terdaftar, dilewati.`);
+              return;
+            }
+            const buffer = (await downloadMediaMessage(
+              message,
+              "buffer",
+              {},
+              { logger, reuploadRequest: sock.updateMediaMessage },
+            )) as Buffer;
+            if (!buffer || buffer.length === 0) {
+              console.log(`Voice note WhatsApp ${waMessageId} kosong, dilewati.`);
+              return;
+            }
+            if (buffer.length > MAX_AUDIO_BYTES) {
+              console.log(
+                `Voice note WhatsApp ${waMessageId} terlalu besar (${buffer.length} byte), dilewati.`,
+              );
+              return;
+            }
+            await options.onMessage?.({
+              waMessageId,
+              fromPhone,
+              text: "",
+              audio: { base64: buffer.toString("base64"), mimeType: audioMime },
+            });
+          } catch (error) {
+            console.error(`Gagal mengunduh voice note ${waMessageId}: ${errorMessage(error)}`);
+          }
+        })();
+        continue;
+      }
       void Promise.resolve(options.onMessage({ waMessageId, fromPhone, text })).catch((error) => {
         console.error(`Gagal memproses pesan WhatsApp ${waMessageId}: ${errorMessage(error)}`);
       });

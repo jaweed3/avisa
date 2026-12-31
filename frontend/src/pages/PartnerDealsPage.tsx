@@ -6,29 +6,34 @@ import { EmptyState } from "../components/ui/EmptyState";
 import { PageHeader } from "../components/ui/PageHeader";
 import { StatCard } from "../components/ui/StatCard";
 import { StatusBadge } from "../components/ui/StatusBadge";
+import { dealOutstanding, dealPaymentStatus } from "../lib/deals";
 import { dealTicketCode, formatKg, formatRupiah } from "../lib/format";
 import { useBoardStore } from "../stores/board.store";
 import type { DealRecord } from "../types/api";
 
-type PartnerDealFilter = "all" | "locked" | "outstanding" | "paid" | "cancelled";
+type PartnerDealFilter = "all" | "locked" | "outstanding" | "overdue" | "paid" | "cancelled";
 
 const FILTER_OPTIONS: Array<{ key: PartnerDealFilter; label: string }> = [
   { key: "all", label: "Semua" },
   { key: "locked", label: "Aktif" },
   { key: "outstanding", label: "Sisa Tagihan" },
+  { key: "overdue", label: "Menunggak" },
   { key: "paid", label: "Lunas" },
   { key: "cancelled", label: "Dibatalkan" },
 ];
 
 function matchPartnerDeal(deal: DealRecord, filter: PartnerDealFilter): boolean {
-  const remain = Math.max(0, deal.receivable - deal.paid_amount);
+  const remain = dealOutstanding(deal);
+  const paymentStatus = dealPaymentStatus(deal);
   switch (filter) {
     case "locked":
       return deal.status === "locked";
     case "outstanding":
-      return deal.status === "settled" && remain > 0;
+      return deal.status === "settled" && remain > 0 && paymentStatus !== "overdue";
+    case "overdue":
+      return paymentStatus === "overdue";
     case "paid":
-      return deal.status === "settled" && remain === 0;
+      return paymentStatus === "paid";
     case "cancelled":
       return deal.status === "cancelled";
     default:
@@ -53,7 +58,8 @@ export function PartnerDealsPage() {
     .reduce((sum, d) => sum + (d.actual_kg ?? d.kg), 0);
   const outstanding = deals
     .filter((d) => d.status !== "cancelled")
-    .reduce((sum, d) => sum + Math.max(0, d.receivable - d.paid_amount), 0);
+    .reduce((sum, d) => sum + dealOutstanding(d), 0);
+  const overdueCount = deals.filter((d) => dealPaymentStatus(d) === "overdue").length;
 
   const filteredDeals = useMemo(() => {
     const trimmed = query.trim().toLowerCase();
@@ -98,10 +104,23 @@ export function PartnerDealsPage() {
         <StatCard
           label="Sisa Tagihan"
           value={formatRupiah(outstanding)}
-          hint={outstanding > 0 ? "Belum tercatat lunas" : "Seluruh tagihan lunas"}
-          tone={outstanding > 0 ? "warning" : "default"}
+          hint={
+            overdueCount > 0
+              ? `${overdueCount} transaksi menunggak`
+              : outstanding > 0
+                ? "Belum tercatat lunas"
+                : "Seluruh tagihan lunas"
+          }
+          tone={overdueCount > 0 ? "danger" : outstanding > 0 ? "warning" : "default"}
         />
       </div>
+
+      {overdueCount > 0 && (
+        <div className="mb-4 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+          <strong className="font-semibold">{overdueCount} transaksi sudah menunggak.</strong>{" "}
+          Segera lunasi lewat tombol <em>Catat Pelunasan</em> agar tidak menumpuk.
+        </div>
+      )}
 
       {deals.length > 0 && (
         <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">

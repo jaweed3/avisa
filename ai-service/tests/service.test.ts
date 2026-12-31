@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { createApp } from "../src/app";
+import { createApp, normalizeAudioMime } from "../src/app";
 import { env } from "../src/config/env";
 import { parseIntakeFallback } from "../src/intake/parse";
 
@@ -106,7 +106,7 @@ describe("ai-service v1 HTTP contract", () => {
     expect(body.data.reply?.price_per_kg).toBe(20000);
   });
 
-  test("GET /agent/tools mengembalikan 16 spesifikasi tool dalam snake_case", async () => {
+  test("GET /agent/tools mengembalikan 21 spesifikasi tool dalam snake_case", async () => {
     const res = await app.handle(new Request("http://localhost/agent/tools"));
     expect(res.status).toBe(200);
     const body = (await res.json()) as {
@@ -114,7 +114,7 @@ describe("ai-service v1 HTTP contract", () => {
       data: { items: Array<{ side_effect: string; backend_endpoint: string | null }> };
     };
     expect(body.success).toBe(true);
-    expect(body.data.items).toHaveLength(16);
+    expect(body.data.items).toHaveLength(21);
     expect(body.data.items[0]?.side_effect).toBeDefined();
   });
 
@@ -129,5 +129,15 @@ describe("ai-service v1 HTTP contract", () => {
     const body = (await res.json()) as { success: boolean; code: string };
     expect(body.success).toBe(false);
     expect(body.code).toBe("INVALID_INTERNAL_KEY");
+  });
+});
+
+describe("normalisasi mime audio WhatsApp", () => {
+  test("parameter codecs dan alias x-m4a disamakan sebelum dicek", () => {
+    expect(normalizeAudioMime("audio/ogg; codecs=opus")).toBe("audio/ogg");
+    expect(normalizeAudioMime("audio/x-m4a")).toBe("audio/mp4");
+    expect(normalizeAudioMime("audio/mp3")).toBe("audio/mpeg");
+    expect(normalizeAudioMime("AUDIO/WEBM;codecs=opus")).toBe("audio/webm");
+    expect(normalizeAudioMime(undefined)).toBe("");
   });
 });

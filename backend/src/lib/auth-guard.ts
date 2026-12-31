@@ -1,5 +1,6 @@
 import { ForbiddenError, UnauthorizedError } from "../shared/errors";
 import type { RespondInput } from "../shared/schemas";
+import { ACTOR_TOKEN_HEADER, verifyActorToken } from "./actor-token";
 import { getAuth } from "./auth";
 
 export type UserRole = "pelelang" | "mitra";
@@ -16,7 +17,32 @@ export function normalizeRole(raw: unknown): UserRole {
   return raw === "pelelang" ? "pelelang" : "mitra";
 }
 
+/**
+ * Aktor dari token internal (aksi agent yang lahir di luar sesi browser, mis. WhatsApp).
+ * Token hanya membawa identitas; otorisasi peran tetap di requireRole di bawah.
+ */
+function actorFromToken(headers: Headers): AuthActor | null {
+  const token = headers.get(ACTOR_TOKEN_HEADER);
+  if (!token) return null;
+  const payload = verifyActorToken(token);
+  if (!payload) {
+    throw new UnauthorizedError(
+      "Token aktor tidak valid atau sudah kedaluwarsa.",
+      "INVALID_ACTOR_TOKEN",
+    );
+  }
+  return {
+    userId: payload.userId,
+    email: "",
+    name: payload.channel === "wa" ? `WhatsApp ${payload.role}` : payload.role,
+    role: payload.role,
+    partnerId: payload.partnerId,
+  };
+}
+
 export async function requireSession(headers: Headers): Promise<AuthActor> {
+  const fromToken = actorFromToken(headers);
+  if (fromToken) return fromToken;
   const session = await getAuth().api.getSession({ headers });
   if (!session) throw new UnauthorizedError();
   const user = session.user as {

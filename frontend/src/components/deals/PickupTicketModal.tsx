@@ -7,9 +7,11 @@ import {
   formatRupiah,
   shortCode,
 } from "../../lib/format";
+import { DEAL_STATUS_LABELS } from "../../lib/status-labels";
 import type { DealRecord } from "../../types/api";
 import { BrandLogo } from "../ui/BrandLogo";
 import { StatusBadge } from "../ui/StatusBadge";
+import { dealOutstanding } from "../../lib/deals";
 
 interface PickupTicketModalProps {
   deal: DealRecord;
@@ -17,16 +19,10 @@ interface PickupTicketModalProps {
   onClose: () => void;
 }
 
-const STATUS_LABEL: Record<DealRecord["status"], string> = {
-  locked: "Siap Diambil",
-  settled: "Selesai",
-  cancelled: "Dibatalkan",
-};
-
 export function PickupTicketModal({ deal, partnerName, onClose }: PickupTicketModalProps) {
   const [copied, setCopied] = useState(false);
   const ticketCode = dealTicketCode(deal);
-  const outstanding = Math.max(0, deal.receivable - deal.paid_amount);
+  const outstanding = dealOutstanding(deal);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -85,7 +81,7 @@ export function PickupTicketModal({ deal, partnerName, onClose }: PickupTicketMo
                 {ticketCode}
               </p>
             </div>
-            <StatusBadge value={deal.status} label={STATUS_LABEL[deal.status]} />
+            <StatusBadge value={deal.status} label={DEAL_STATUS_LABELS[deal.status]} />
           </div>
         </div>
 

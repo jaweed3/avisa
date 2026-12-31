@@ -1,37 +1,21 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { closeDb, getDb, pingDb } from "../src/db/client";
-import { migrate } from "../src/db/migrate";
 import { findOutboxByDedupeKey } from "../src/db/repo/outbox";
 import { setPartnerPhone } from "../src/db/repo/partners";
 import { outbox } from "../src/db/schema";
-import { seedPartners } from "../src/db/seed";
 import { flushOutbox } from "../src/modules/notifications/service";
 import { normalizePhone } from "../src/infra/whatsapp/phone";
 import { PELELANG_ID } from "../src/infra/whatsapp/mode";
 import { enqueueNotification } from "../src/modules/notifications/service";
 import type { TextSender } from "../src/infra/whatsapp/transport";
+import { resetTestDb } from "./helpers/db";
 
 const dbUp = await pingDb();
 const MESSAGE_KEY = "test:outbox:1";
 
 async function reset() {
-  await migrate();
-  await seedPartners();
+  await resetTestDb();
   const db = getDb();
-  for (const table of [
-    "agent_trace",
-    "agent_runs",
-    "inbound_messages",
-    "outbox",
-    "events",
-    "deals",
-    "offers",
-    "allocation_lines",
-    "allocations",
-    "batches",
-  ]) {
-    await db.execute(`DELETE FROM ${table}` as never);
-  }
   // Nomor lokal supaya tiap test bisa menentukan sendiri siapa yang punya nomor.
   for (const id of ["partner-pasar-segar", "partner-resto-bahari", "partner-pengolah-pindang"]) {
     await setPartnerPhone(db, id, null);

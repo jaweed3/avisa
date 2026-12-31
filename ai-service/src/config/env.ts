@@ -30,13 +30,23 @@ const envSchema = z.object({
   /** Daftar model cadangan dipisah koma saat model utama kena rate limit / gagal. */
   LLM_FALLBACK_MODELS: z.string().optional(),
   LLM_TIMEOUT_MS: z.coerce.number().int().positive().default(60_000),
-  /** STT punya kredensial sendiri (Groq Whisper), terpisah dari provider chat. */
+  /** Provider STT: "tinyasr" lokal in-process WASM (default) atau "groq" cloud Whisper. */
+  STT_PROVIDER: z.enum(["tinyasr", "groq"]).default("tinyasr"),
+  /** Folder model TinyASR (tinyasr.wasm, id-ms.tzf, silero_vad.onnx). Kosong = models/tinyasr. */
+  TINYASR_MODEL_DIR: z.string().default(""),
+  /** Nama file model TinyASR; kosong = otomatis (id/ms -> id-ms.tzf). */
+  TINYASR_MODEL_FILE: z.string().default(""),
+  /** Kode bahasa TinyASR (satu bahasa per transkripsi). */
+  TINYASR_LANG: z.string().min(2).default("id"),
+  /** Lebar beam full-context TinyASR (0 = default pustaka 4; 1 = greedy tercepat). */
+  TINYASR_BEAM: z.coerce.number().int().nonnegative().max(16).default(4),
+  /** Teks context biasing (glossary) TinyASR; kosong = glossary domain Avisa bawaan. */
+  TINYASR_CONTEXT: z.string().default(""),
+  /** Kredensial Groq Whisper untuk STT cloud (hanya bila STT_PROVIDER=groq). */
   STT_BASE_URL: z.string().url().default("https://api.groq.com/openai/v1"),
   STT_API_KEY: z.string().default(""),
   STT_MODEL: z.string().min(1).default("whisper-large-v3-turbo"),
 });
-
-export type AiEnv = z.output<typeof envSchema>;
 export const env = envSchema.parse(process.env);
 
 /**
@@ -53,4 +63,25 @@ export function assertSafeRuntimeConfig(
       "Konfigurasi produksi tidak aman: AI_SERVICE_KEY wajib diisi minimal 32 karakter.",
     );
   }
+}
+
+/** Nilai env yang dibaca saat pemanggilan (test boleh mengubah process.env saat runtime). */
+export function liveEnv(name: string): string | undefined {
+  const raw = process.env[name]?.trim();
+  return raw ? raw : undefined;
+}
+
+/** Nilai env pertama yang terisi dari daftar nama. */
+export function liveEnvFirst(names: string[]): string {
+  for (const name of names) {
+    const value = liveEnv(name);
+    if (value) return value;
+  }
+  return "";
+}
+
+/** Angka env positif dengan fallback nilai env skema. */
+export function liveEnvNumber(name: string, fallback: number): number {
+  const value = Number(liveEnv(name) ?? fallback);
+  return Number.isFinite(value) && value > 0 ? value : fallback;
 }

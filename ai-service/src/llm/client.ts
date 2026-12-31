@@ -1,126 +1,7 @@
-export interface LlmToolCall {
-  id: string;
-  name: string;
-  arguments: Record<string, unknown>;
-}
-export interface LlmMessage {
-  role: "system" | "user" | "assistant" | "tool";
-  content: string;
-  toolCallId?: string;
-  toolCalls?: LlmToolCall[];
-}
-export interface LlmToolSchema {
-  name: string;
-  description: string;
-  parameters: Record<string, unknown>;
-}
-export interface LlmUsage {
-  inputTokens: number;
-  outputTokens: number;
-}
-export interface LlmReply {
-  text: string;
-  /** Reasoning asli provider kalau ada, kosong kalau tidak dikembalikan. */
-  thinking?: string;
-  toolCalls: LlmToolCall[];
-  /** Pemakaian token dari provider, untuk budget per run. */
-  usage?: LlmUsage;
-}
-export interface LlmClient {
-  chat(
-    messages: LlmMessage[],
-    tools: LlmToolSchema[],
-    options?: { toolChoice?: "auto" | "required" },
-  ): Promise<LlmReply>;
-}
+import type { LlmClient, LlmMessage, LlmReply, LlmToolSchema } from "./types";
+import { llmConfig } from "./config";
+import { AppError, RateLimitError, UpstreamError } from "../shared/errors";
 
-export type LlmProvider = "opencode-go" | "groq" | "openrouter" | "custom";
-
-export interface LlmProviderPreset {
-  label: string;
-  baseUrl: string;
-  defaultModel: string;
-  /** Urutan env yang dibaca untuk API key; LLM_API_KEY selalu jadi cadangan terakhir. */
-  envKeys: string[];
-  /** Model murah/gratis yang dicoba kalau model utama gagal atau kena rate limit. */
-  fallbackModels: string[];
-}
-
-export const LLM_PRESETS: Record<LlmProvider, LlmProviderPreset> = {
-  "opencode-go": {
-    label: "OpenCode Go",
-    baseUrl: "https://opencode.ai/inference/go/openai/v1",
-    defaultModel: "hy4-flash",
-    envKeys: ["OPENCODE_GO_API_KEY"],
-    fallbackModels: ["glm-5.3-flash", "deepseek-v4.1-flash", "mimo-v2.6-flash"],
-  },
-  groq: {
-    label: "Groq",
-    baseUrl: "https://api.groq.com/openai/v1",
-    defaultModel: "openai/gpt-oss-20b",
-    envKeys: ["GROQ_API_KEY"],
-    fallbackModels: [],
-  },
-  openrouter: {
-    label: "OpenRouter",
-    baseUrl: "https://openrouter.ai/api/v1",
-    defaultModel: "google/gemini-2.0-flash-exp:free",
-    envKeys: ["OPENROUTER_API_KEY"],
-    fallbackModels: [],
-  },
-  custom: {
-    label: "OpenAI-compatible custom",
-    baseUrl: "",
-    defaultModel: "",
-    envKeys: [],
-    fallbackModels: [],
-  },
-};
-
-function parseProvider(raw: string | undefined): LlmProvider {
-  const value = (raw ?? "opencode-go").trim().toLowerCase();
-  return value in LLM_PRESETS ? (value as LlmProvider) : "custom";
-}
-
-function firstEnv(keys: string[]): string {
-  for (const key of keys) {
-    const value = process.env[key];
-    if (value) return value;
-  }
-  return "";
-}
-
-export function llmConfig() {
-  const provider = parseProvider(process.env.LLM_PROVIDER);
-  const preset = LLM_PRESETS[provider];
-  const timeoutRaw = Number(process.env.LLM_TIMEOUT_MS ?? 60_000);
-  const baseUrl = (
-    process.env.LLM_BASE_URL?.trim() || (provider === "custom" ? "" : preset.baseUrl)
-  ).replace(/\/$/, "");
-  const apiKey = firstEnv([...preset.envKeys, "LLM_API_KEY"]);
-  const primary =
-    process.env.LLM_MODEL?.trim() || (provider === "custom" ? "" : preset.defaultModel);
-  const fallbackRaw = process.env.LLM_FALLBACK_MODELS ?? preset.fallbackModels.join(",");
-  const fallbacks = fallbackRaw
-    .split(",")
-    .map((model) => model.trim())
-    .filter(Boolean)
-    .filter((model) => model !== primary);
-  const models = [primary, ...fallbacks].filter(Boolean);
-  return {
-    provider,
-    label: preset.label,
-    baseUrl,
-    apiKey,
-    model: models[0] ?? "",
-    models,
-    sttModel: process.env.STT_MODEL?.trim() || "whisper-large-v3-turbo",
-    /** Batas waktu satu panggilan chat: provider hang tidak boleh menggantung run. */
-    timeoutMs: Number.isFinite(timeoutRaw) && timeoutRaw > 0 ? timeoutRaw : 60_000,
-  };
-}
-
-/** Nama tool yang aman untuk semua provider OpenAI-compatible: [a-zA-Z0-9_-], maks 64. */
 const WIRE_TOOL_NAME = /^[a-zA-Z0-9_-]{1,64}$/;
 
 export interface WireToolNames {
@@ -160,6 +41,34 @@ export function hasLlmKey(): boolean {
 }
 
 /** Adapter OpenAI-compatible: provider + model ganti lewat env, kode tidak berubah. */
+/**
+ * Argumen tool dari provider bisa rusak (terpotong batas token, model halusinasi
+ * sintaks). Jangan jatuhkan run: bawa errornya ke loop supaya model bisa
+ * memperbaiki panggilannya.
+ */
+
+function parseToolArguments(raw: string | undefined): {
+  arguments: Record<string, unknown>;
+  argumentsError?: string;
+} {
+  const text = raw?.trim() || "{}";
+  try {
+    const value: unknown = JSON.parse(text);
+    if (value === null || typeof value !== "object" || Array.isArray(value)) {
+      return {
+        arguments: {},
+        argumentsError: "argumen tool harus berupa objek JSON",
+      };
+    }
+    return { arguments: value as Record<string, unknown> };
+  } catch {
+    return {
+      arguments: {},
+      argumentsError: `argumen tool bukan JSON valid: ${text.slice(0, 120)}`,
+    };
+  }
+}
+
 export class OpenAiCompatibleClient implements LlmClient {
   /** opencode-go butuh header x-opencode-session supaya request bisa di-route. */
   private readonly sessionId = crypto.randomUUID();
@@ -169,7 +78,7 @@ export class OpenAiCompatibleClient implements LlmClient {
     model: string,
     messages: LlmMessage[],
     tools: LlmToolSchema[],
-    options: { toolChoice?: "auto" | "required" },
+    options: { toolChoice?: "auto" | "required" | "none"; maxTokens?: number },
   ): Promise<Response> {
     return fetch(`${cfg.baseUrl}/chat/completions`, {
       method: "POST",
@@ -204,7 +113,7 @@ export class OpenAiCompatibleClient implements LlmClient {
         })),
         tool_choice: tools.length ? (options.toolChoice ?? "auto") : undefined,
         temperature: 0.2,
-        max_tokens: 2000,
+        max_tokens: options.maxTokens ?? 2000,
         reasoning_effort: "low",
       }),
       signal: AbortSignal.timeout(cfg.timeoutMs),
@@ -240,7 +149,7 @@ export class OpenAiCompatibleClient implements LlmClient {
       toolCalls: (msg?.tool_calls ?? []).map((c) => ({
         id: c.id,
         name: reverse.get(c.function.name) ?? c.function.name,
-        arguments: JSON.parse(c.function.arguments || "{}") as Record<string, unknown>,
+        ...parseToolArguments(c.function.arguments),
       })),
       ...(usage ? { usage } : {}),
     };
@@ -249,12 +158,22 @@ export class OpenAiCompatibleClient implements LlmClient {
   async chat(
     messages: LlmMessage[],
     tools: LlmToolSchema[],
-    options: { toolChoice?: "auto" | "required" } = {},
+    options: { toolChoice?: "auto" | "required" | "none"; maxTokens?: number } = {},
   ): Promise<LlmReply> {
     const cfg = llmConfig();
-    if (!cfg.apiKey) throw new Error("LLM_API_KEY kosong, pakai fallback deterministik.");
-    if (!cfg.baseUrl) throw new Error("LLM_BASE_URL kosong untuk provider custom.");
-    if (cfg.models.length === 0) throw new Error("LLM_MODEL kosong.");
+    if (!cfg.apiKey) {
+      throw new AppError(
+        "LLM_API_KEY kosong, pakai fallback deterministik.",
+        503,
+        "LLM_UPSTREAM_ERROR",
+      );
+    }
+    if (!cfg.baseUrl) {
+      throw new AppError("LLM_BASE_URL kosong untuk provider custom.", 503, "LLM_UPSTREAM_ERROR");
+    }
+    if (cfg.models.length === 0) {
+      throw new AppError("LLM_MODEL kosong.", 503, "LLM_UPSTREAM_ERROR");
+    }
 
     const { tools: wireTools, reverse } = toWireToolSchema(tools);
     let lastError = "LLM gagal: tidak ada model yang menjawab.";
@@ -290,7 +209,10 @@ export class OpenAiCompatibleClient implements LlmClient {
       // Semua model kena 429: tunggu sebentar lalu coba sekali lagi.
       await new Promise((resolve) => setTimeout(resolve, 5_000 * (round + 1)));
     }
-    throw new Error(lastError);
+    if (rateLimited) {
+      throw new RateLimitError("Semua model LLM kena rate limit provider. Coba lagi sebentar.");
+    }
+    throw new UpstreamError(lastError, "LLM_UPSTREAM_ERROR");
   }
 }
 

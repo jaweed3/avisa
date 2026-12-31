@@ -1,4 +1,4 @@
-import type { LlmClient, LlmMessage } from "../llm/client";
+import type { LlmClient, LlmMessage } from "../llm/types";
 
 export const GUIDE_POSES = [
   "basic",

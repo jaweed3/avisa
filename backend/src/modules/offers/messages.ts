@@ -104,5 +104,100 @@ export function escalationMessage(input: {
   );
 }
 
+/** Konfirmasi deal terkunci ke pelelang: mitra, kilo, harga, dan piutangnya. */
+export function dealLockedMessage(input: {
+  partnerName: string;
+  kg: number;
+  pricePerKg: number;
+  receivable: number;
+  dealId: string;
+}): string {
+  return (
+    `Deal terkunci: ${input.partnerName} mengambil ${formatKg(input.kg)} di ` +
+    `${formatRupiah(input.pricePerKg)}/kg, piutang ${formatRupiah(input.receivable)}. ` +
+    "Stok sudah direservasi untuk mitra ini dan tidak ditawarkan ke mitra lain. " +
+    "Menunggu pengambilan dan pembayaran."
+  );
+}
+
+/** Kabar penyelesaian transaksi ke mitra, termasuk sisa yang belum dibayar. */
+export function dealSettledMessage(input: {
+  kg: number;
+  actualKg: number;
+  receivable: number;
+  paidAmount: number;
+  outstanding: number;
+}): string {
+  const rest =
+    input.outstanding > 0
+      ? `Masih ada sisa ${formatRupiah(input.outstanding)} yang belum dibayar.`
+      : "Pembayaran lunas, terima kasih.";
+  return (
+    `Transaksi selesai: tercatat ${formatKg(input.actualKg)} dari ${formatKg(input.kg)} yang diambil. ` +
+    `Total ${formatRupiah(input.receivable)}, dibayar ${formatRupiah(input.paidAmount)}. ${rest}`
+  );
+}
+
+/** Kabar penyelesaian transaksi ke pelelang: nilai, yang sudah bayar, dan tunggakan. */
+export function dealSettledPelelangMessage(input: {
+  partnerName: string;
+  kg: number;
+  actualKg: number;
+  receivable: number;
+  paidAmount: number;
+  outstanding: number;
+}): string {
+  const rest =
+    input.outstanding > 0
+      ? `Sisa piutang ${formatRupiah(input.outstanding)} (menunggak).`
+      : "Piutang lunas.";
+  return (
+    `Transaksi ${input.partnerName} ditutup: ${formatKg(input.actualKg)} dari ${formatKg(input.kg)}, ` +
+    `nilai ${formatRupiah(input.receivable)}, dibayar ${formatRupiah(input.paidAmount)}. ${rest}`
+  );
+}
+
+/** Kabar pembatalan transaksi ke pelelang: stok dilepas dan piutang dinolkan. */
+export function dealCancelledPelelangMessage(input: {
+  partnerName: string;
+  kg: number;
+  pricePerKg: number;
+  reason?: string;
+}): string {
+  return (
+    `Transaksi ${input.partnerName} ${formatKg(input.kg)} di ${formatRupiah(input.pricePerKg)}/kg dibatalkan` +
+    `${input.reason ? ` (${input.reason})` : ""}. Stok dilepas dan piutangnya dinolkan.`
+  );
+}
+
+/** Kabar reservasi deal yang lewat batas waktu dan dilepas otomatis. */
+export function dealHoldExpiredMessage(input: {
+  partnerName: string;
+  kg: number;
+  receivable: number;
+  timeoutMinutes: number;
+}): string {
+  return (
+    `Reservasi stok ${input.partnerName} ${formatKg(input.kg)} (piutang ${formatRupiah(input.receivable)}) ` +
+    `lewat batas waktu ${input.timeoutMinutes} menit tanpa pengambilan. ` +
+    "Transaksi dibatalkan otomatis, stok dilepas ke alokasi berikutnya."
+  );
+}
+
+/** Reservasi lewat batas waktu tapi sudah ada pembayaran: butuh keputusan pelelang. */
+export function dealHoldNeedsDecisionMessage(input: {
+  partnerName: string;
+  kg: number;
+  receivable: number;
+  paidAmount: number;
+  timeoutMinutes: number;
+}): string {
+  return (
+    `Reservasi stok ${input.partnerName} ${formatKg(input.kg)} (piutang ${formatRupiah(input.receivable)}) ` +
+    `lewat batas waktu ${input.timeoutMinutes} menit, tetapi sudah ada pembayaran ` +
+    `${formatRupiah(input.paidAmount)}. Tidak dibatalkan otomatis, menunggu keputusan Bapak/Ibu pelelang.`
+  );
+}
+
 export const HELP_TEXT =
   "Bapak/Ibu bisa balas YA kalau cocok, TOLAK kalau belum, atau NEGO diikuti harga usulan, misalnya NEGO 27000.";

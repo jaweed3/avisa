@@ -50,6 +50,10 @@ const DDL = [
     INDEX idx_deal_batch (batch_id),
     UNIQUE KEY idx_deal_ticket_code (ticket_code)
   ) ENGINE=InnoDB`,
+  `CREATE TABLE IF NOT EXISTS day_closings (
+    business_date VARCHAR(10) PRIMARY KEY, report JSON NOT NULL,
+    closed_by VARCHAR(36) NULL, closed_at DATETIME NOT NULL, created_at DATETIME NOT NULL
+  ) ENGINE=InnoDB`,
   `CREATE TABLE IF NOT EXISTS events (
     id VARCHAR(36) PRIMARY KEY, type VARCHAR(60) NOT NULL, entity_id VARCHAR(36) NOT NULL,
     payload JSON NULL, actor_role VARCHAR(20) NULL, actor_id VARCHAR(36) NULL,
@@ -85,6 +89,20 @@ const DDL = [
     status VARCHAR(20) NOT NULL DEFAULT 'received', error TEXT NULL,
     received_at DATETIME NOT NULL, created_at DATETIME NOT NULL,
     UNIQUE KEY idx_inbound_wa_message (wa_message_id), INDEX idx_inbound_from_phone (from_phone)
+  ) ENGINE=InnoDB`,
+  `CREATE TABLE IF NOT EXISTS wa_pending_actions (
+    id VARCHAR(36) PRIMARY KEY, actor_id VARCHAR(36) NOT NULL, role VARCHAR(20) NOT NULL,
+    kind VARCHAR(40) NOT NULL, summary VARCHAR(500) NOT NULL, payload JSON NOT NULL,
+    status VARCHAR(20) NOT NULL DEFAULT 'pending', result TEXT NULL,
+    expires_at DATETIME NOT NULL, consumed_at DATETIME NULL, created_at DATETIME NOT NULL,
+    INDEX idx_wa_pending_actor (actor_id, status), INDEX idx_wa_pending_expires (expires_at)
+  ) ENGINE=InnoDB`,
+  `CREATE TABLE IF NOT EXISTS wa_accounts (
+    phone VARCHAR(20) PRIMARY KEY, role VARCHAR(20) NOT NULL, user_id VARCHAR(36) NOT NULL,
+    partner_id VARCHAR(36) NULL, status VARCHAR(20) NOT NULL DEFAULT 'verified',
+    verification_method VARCHAR(20) NOT NULL DEFAULT 'directory',
+    verified_at DATETIME NULL, created_at DATETIME NOT NULL,
+    INDEX idx_wa_account_user (user_id), INDEX idx_wa_account_partner (partner_id)
   ) ENGINE=InnoDB`,
   // Better Auth (4 tabel)
   `CREATE TABLE IF NOT EXISTS \`user\` (
@@ -173,6 +191,7 @@ const ALTERS = [
   "ALTER TABLE deals ADD COLUMN pickup_location VARCHAR(160) NULL",
   "ALTER TABLE deals ADD COLUMN pickup_deadline_at DATETIME NULL",
   "ALTER TABLE deals ADD UNIQUE KEY idx_deal_ticket_code (ticket_code)",
+  "ALTER TABLE inbound_messages ADD COLUMN kind VARCHAR(20) NULL",
 ];
 
 /** Kolom atau index yang sudah ada di database lama bukan error. */

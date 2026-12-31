@@ -3,3 +3,5 @@ dist/
 .env
 .env.*
 !.env.example
+# aset model STT (unduh via `bun run fetch:tinyasr`)
+models/

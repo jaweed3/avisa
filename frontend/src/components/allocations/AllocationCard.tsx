@@ -1,5 +1,6 @@
 import { AlertTriangle, CheckCircle2, Pencil, ShieldCheck, Trash2, X } from "lucide-react";
 import { formatDateTimeWib, formatKg, formatRupiah, shortCode } from "../../lib/format";
+import { ALLOCATION_STATUS_LABELS } from "../../lib/status-labels";
 import type { AllocationDetail } from "../../types/api";
 import { StatusBadge } from "../ui/StatusBadge";
 
@@ -18,12 +19,6 @@ interface AllocationCardProps {
   onRequestComplete: (allocation: AllocationDetail) => void;
   onRequestDelete: (allocation: AllocationDetail) => void;
 }
-
-const STATUS_LABEL: Record<AllocationDetail["status"], string> = {
-  draft: "Draft",
-  approved: "Disetujui",
-  done: "Selesai",
-};
 
 function formatDelta(diff: number): string {
   const prefix = diff > 0 ? "+" : diff < 0 ? "-" : "±";
@@ -70,7 +65,10 @@ export function AllocationCard({
           <span className="font-mono text-sm font-bold text-ocean-900">
             {shortCode(allocation.id)}
           </span>
-          <StatusBadge value={allocation.status} label={STATUS_LABEL[allocation.status]} />
+          <StatusBadge
+            value={allocation.status}
+            label={ALLOCATION_STATUS_LABELS[allocation.status]}
+          />
           <span className="text-xs text-slate-500">{formatDateTimeWib(allocation.created_at)}</span>
           <span className="hidden text-slate-300 sm:inline">•</span>
           <span className="text-xs font-semibold tabular-nums text-slate-700">

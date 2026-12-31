@@ -8,6 +8,7 @@ import {
   allocationLines,
   allocations,
   batches,
+  dayClosings,
   deals,
   events,
   offers,
@@ -31,6 +32,7 @@ export async function resetDemoData(): Promise<void> {
   const tables = [
     agentTrace,
     agentRuns,
+    dayClosings,
     outbox,
     events,
     deals,

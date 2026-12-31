@@ -1826,7 +1826,44 @@ export const mockAdapter: AxiosAdapter = async (config) => {
       comparedDeals += 1;
     }
 
+    const todayKey = new Date().toISOString().slice(0, 10);
+    const receivables = state.partners
+      .map((partner) => {
+        const partnerDeals = activeDeals.filter(
+          (d) => d.partner_id === partner.id && d.status === "settled",
+        );
+        const openDeals = partnerDeals.filter((d) => Math.max(0, d.receivable - d.paid_amount) > 0);
+        if (openDeals.length === 0) return null;
+        const receivable = partnerDeals.reduce((sum, d) => sum + d.receivable, 0);
+        const paid = partnerDeals.reduce((sum, d) => sum + d.paid_amount, 0);
+        const outstanding = openDeals.reduce(
+          (sum, d) => sum + Math.max(0, d.receivable - d.paid_amount),
+          0,
+        );
+        return {
+          partner_id: partner.id,
+          partner_name: partner.name,
+          open_deals: openDeals.length,
+          receivable,
+          paid,
+          outstanding,
+          overdue_amount: 0,
+          overdue_deals: 0,
+          overdue_days: 0,
+          status: "outstanding" as const,
+        };
+      })
+      .filter((row): row is NonNullable<typeof row> => row !== null);
+
     const liveReport: DailyReport = {
+      report_date: todayKey,
+      closed: false,
+      closed_at: null,
+      total_outstanding_receivable: Math.round(outstandingReceivable),
+      auto_approved_allocations: 0,
+      failed_batch_count: 0,
+      failed_batches: [],
+      receivables,
       batches: state.supply.length,
       total_kg: Number(totalKg.toFixed(1)),
       dealt_kg: Number(dealtKg.toFixed(1)),
@@ -1843,6 +1880,53 @@ export const mockAdapter: AxiosAdapter = async (config) => {
       unapproved_offers_sent: 0,
     };
     return makeResponse(config, 200, okBody("Laporan harian live mock dimuat.", liveReport));
+  }
+
+  if (method === "POST" && path === "/api/reports/daily/close") {
+    return makeResponse(
+      config,
+      200,
+      okBody("Hari operasional ditutup; laporan tersimpan (mock).", {
+        report_date: new Date().toISOString().slice(0, 10),
+        closed: true,
+        closed_at: new Date().toISOString(),
+        batches: state.supply.length,
+        total_kg: 0,
+        dealt_kg: 0,
+        unallocated_kg: 0,
+        total_value: 0,
+        outstanding_receivable: 0,
+        total_outstanding_receivable: 0,
+        deals: state.deals.filter((d) => d.status !== "cancelled").length,
+        expired_offers: 0,
+        rejected_offers: 0,
+        allocation_speed_minutes: 0,
+        absorption_rate_pct: 0,
+        avg_diff_vs_yesterday: 0,
+        avg_diff_vs_tengkulak: 0,
+        unapproved_offers_sent: 0,
+        auto_approved_allocations: 0,
+        failed_batch_count: 0,
+        failed_batches: [],
+        receivables: [],
+      }),
+    );
+  }
+
+  if (method === "POST" && path === "/api/agent/run") {
+    return makeResponse(
+      config,
+      200,
+      okBody("Orkestrasi agen selesai (mock).", {
+        run_id: state.agentRuns[0]?.id ?? "mock-run",
+        steps: 0,
+        text: "Mode mock: agen tidak benar-benar memanggil backend.",
+        source: "fallback",
+        tasks: [],
+        usage: null,
+        trace: [],
+      }),
+    );
   }
 
   if (method === "GET" && path === "/api/agent/runs") {

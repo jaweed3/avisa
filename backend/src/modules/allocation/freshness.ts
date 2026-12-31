@@ -19,6 +19,14 @@ export function urgency(batch: FreshBatch, now: Date): "kritis" | "segera" | "am
   return left <= 60 ? "kritis" : left <= 180 ? "segera" : "aman";
 }
 
+/**
+ * Jendela kesegaran batch sudah habis: mutunya sudah turun, jadi batch grade A
+ * tidak layak lagi ditawarkan sebagai grade A.
+ */
+export function isStale(batch: FreshBatch, now: Date): boolean {
+  return remainingMinutes(batch, now) <= 0;
+}
+
 export function byUrgency<T extends FreshBatch>(batches: T[], now: Date): T[] {
   return [...batches].sort((a, b) => remainingMinutes(a, now) - remainingMinutes(b, now));
 }

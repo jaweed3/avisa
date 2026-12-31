@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { getDb, pingDb } from "../src/db/client";
-import { migrate } from "../src/db/migrate";
 import { findDemands, saveDemand } from "../src/db/repo/demands";
 import { seedPartners } from "../src/db/seed";
 import {
@@ -11,27 +10,13 @@ import {
 } from "../src/modules/allocation/service";
 import { listDemandBoard } from "../src/modules/demand/service";
 import { listOffers, respondOffer } from "../src/modules/offers/service";
+import { resetTestDb } from "./helpers/db";
 
 const dbUp = await pingDb();
 
 async function reset() {
-  await migrate();
-  await seedPartners();
-  const db = getDb();
-  for (const table of [
-    "agent_trace",
-    "agent_runs",
-    "inbound_messages",
-    "outbox",
-    "events",
-    "deals",
-    "offers",
-    "allocation_lines",
-    "allocations",
-    "batches",
-  ]) {
-    await db.execute(`DELETE FROM ${table}` as never);
-  }
+  await resetTestDb();
+  // seed ulang demand supaya perubahan demand dari test sebelumnya kembali ke seed.
   await seedPartners();
 }
 
@@ -46,8 +31,8 @@ describe.skipIf(!dbUp)("alokasi dengan kebutuhan mitra", () => {
     const rows = await confirmBatches([{ species: "cakalang", kg: 150, grade: "B", ice: "aman" }]);
     const plan = await planAllocation(rows.map((r) => r.id));
     expect(lines(plan.items)).toEqual([
-      ["partner-pengolah-pindang", 100, 12000],
-      ["partner-pengolah-abon", 50, 11000],
+      ["partner-pengolah-pindang", 100, 11500],
+      ["partner-pengolah-abon", 50, 10500],
     ]);
   });
 
@@ -63,9 +48,9 @@ describe.skipIf(!dbUp)("alokasi dengan kebutuhan mitra", () => {
     const rows = await confirmBatches([{ species: "cakalang", kg: 150, grade: "B", ice: "aman" }]);
     const plan = await planAllocation(rows.map((r) => r.id));
     expect(lines(plan.items)).toEqual([
-      ["partner-pengolah-pindang", 100, 12000],
-      ["partner-pengolah-abon", 20, 11000],
-      ["partner-umkm-sambal", 30, 10000],
+      ["partner-pengolah-pindang", 100, 11500],
+      ["partner-pengolah-abon", 20, 10500],
+      ["partner-umkm-sambal", 30, 9800],
     ]);
   });
 
@@ -95,9 +80,9 @@ describe.skipIf(!dbUp)("alokasi dengan kebutuhan mitra", () => {
     const rows = await confirmBatches([{ species: "tongkol", kg: 120, grade: "A", ice: "aman" }]);
     const plan = await planAllocation(rows.map((r) => r.id));
     expect(lines(plan.items)).toEqual([
-      ["partner-resto-bahari", 60, 32000],
-      ["partner-resto-layar", 50, 30000],
-      ["partner-pasar-segar", 10, 29000],
+      ["partner-resto-bahari", 60, 30000],
+      ["partner-resto-layar", 50, 29000],
+      ["partner-pasar-segar", 10, 28000],
     ]);
   });
 

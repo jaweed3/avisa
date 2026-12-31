@@ -28,9 +28,6 @@ export const batchInputSchema = z.object({
 });
 export type BatchInput = z.output<typeof batchInputSchema>;
 
-export const intakeSchema = z.object({ text: z.string().min(1) });
-export const confirmBatchesSchema = z.object({ batches: z.array(batchInputSchema).min(1) });
-export const planSchema = z.object({ batchIds: z.array(z.string().min(1)).min(1) });
 const optionalPositive = z.preprocess(
   nullToUndefined,
   z.number().positive().max(1_000_000_000).optional(),
@@ -44,11 +41,6 @@ export const respondSchema = z.object({
   approvedByPelelang: z.boolean().optional(),
 });
 export type RespondInput = z.output<typeof respondSchema>;
-export const settleSchema = z.object({
-  actualKg: z.number().nonnegative(),
-  paidAmount: z.number().nonnegative().default(0),
-});
-
 export const partnerKindSchema = z.enum(["resto", "pasar", "pengolah", "umkm"]);
 export type PartnerKind = z.infer<typeof partnerKindSchema>;
 

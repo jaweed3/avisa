@@ -63,11 +63,6 @@ export async function buildCandidates(
   }
   return candidates;
 }
-
-export async function listDemands(): Promise<PartnerDemand[]> {
-  return findDemands(getDb());
-}
-
 export interface DemandBoardRow {
   demand: PartnerDemand;
   partnerName: string;

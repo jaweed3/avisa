@@ -1,5 +1,6 @@
 import { Ticket, Wallet, XCircle } from "lucide-react";
 import { useState } from "react";
+import { dealOutstanding, dealOverdueDays, dealPaymentStatus } from "../../lib/deals";
 import { dealTicketCode, formatKg, formatRupiah, shortCode } from "../../lib/format";
 import type { DealRecord } from "../../types/api";
 import { StatusBadge } from "../ui/StatusBadge";
@@ -25,7 +26,9 @@ export function DealCard({
 }: DealCardProps) {
   const [actualKg, setActualKg] = useState(String(deal.kg));
   const [paidAmount, setPaidAmount] = useState(String(deal.receivable));
-  const outstanding = Math.max(0, deal.receivable - deal.paid_amount);
+  const outstanding = dealOutstanding(deal);
+  const paymentStatus = dealPaymentStatus(deal);
+  const overdueDays = dealOverdueDays(deal);
   const ticketCode = dealTicketCode(deal);
 
   const actualKgNum = Number(actualKg);
@@ -70,6 +73,11 @@ export function DealCard({
               {shortCode(deal.id)}
             </span>
             <StatusBadge value={badgeValue} label={badgeLabel} />
+            {paymentStatus === "overdue" && (
+              <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-rose-100 px-2 py-0.5 text-[11px] font-bold text-rose-800">
+                Menunggak{overdueDays > 0 ? ` · ${overdueDays} hari` : ""}
+              </span>
+            )}
           </div>
           <p className="mt-1.5 font-display text-base font-bold text-ocean-900">
             {partnerName}

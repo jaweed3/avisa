@@ -76,8 +76,3 @@ export async function markOutboxFailed(exec: Executor, id: string, error: string
 export async function requeueOutbox(exec: Executor, id: string, error: string): Promise<void> {
   await exec.update(outbox).set({ status: "pending", error }).where(eq(outbox.id, id));
 }
-
-export async function findSimulatedOutbox(exec: Executor): Promise<OutboxRecord[]> {
-  const rows = await exec.select().from(outbox).where(eq(outbox.status, "simulated"));
-  return rows.map(toOutbox);
-}

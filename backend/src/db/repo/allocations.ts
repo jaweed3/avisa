@@ -211,20 +211,3 @@ export async function sumCommittedKgByBatch(
 }
 
 /** Total kg yang sudah masuk rencana alokasi per batch (draft maupun approved). */
-export async function sumAllocatedKgByBatch(
-  exec: Executor,
-  batchIds: string[],
-): Promise<Map<string, number>> {
-  const totals = new Map<string, number>();
-  if (batchIds.length === 0) return totals;
-  const rows = await exec
-    .select({
-      batchId: allocationLines.batchId,
-      kg: sql<number>`coalesce(sum(${allocationLines.kg}), 0)`,
-    })
-    .from(allocationLines)
-    .where(inArray(allocationLines.batchId, batchIds))
-    .groupBy(allocationLines.batchId);
-  for (const row of rows) totals.set(row.batchId, Number(row.kg));
-  return totals;
-}

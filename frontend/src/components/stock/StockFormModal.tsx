@@ -2,7 +2,7 @@ import { ImagePlus, X } from "lucide-react";
 import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import { extractApiError, resolveMediaUrl, uploadBatchPhoto } from "../../lib/api";
 import { formatKg } from "../../lib/format";
-import type { BatchInput, Grade, Ice, SupplyItem } from "../../types/api";
+import type { BatchInput, BoundReason, Grade, Ice, Partner, SupplyItem } from "../../types/api";
 
 export type StockFormPayload = Omit<BatchInput, "ask_price_per_kg"> & {
   ask_price_per_kg?: number | null;
@@ -11,6 +11,7 @@ export type StockFormPayload = Omit<BatchInput, "ask_price_per_kg"> & {
 interface StockFormModalProps {
   mode: "create" | "edit";
   item?: SupplyItem;
+  partners: Partner[];
   busy: boolean;
   error?: string | null;
   storageAvailable?: boolean;
@@ -23,6 +24,7 @@ const MAX_PHOTOS = 3;
 export function StockFormModal({
   mode,
   item,
+  partners,
   busy,
   error,
   storageAvailable = true,
@@ -39,6 +41,10 @@ export function StockFormModal({
   const [originLabel, setOriginLabel] = useState(item?.batch.origin_label ?? "");
   const [conditionNote, setConditionNote] = useState(item?.batch.condition_note ?? "");
   const [photos, setPhotos] = useState<string[]>(item?.batch.photos ?? []);
+  const [boundPartnerId, setBoundPartnerId] = useState(item?.batch.bound_partner_id ?? "");
+  const [boundReason, setBoundReason] = useState<BoundReason>(
+    item?.batch.bound_reason ?? "langganan",
+  );
   const [uploadingPhotos, setUploadingPhotos] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
 
@@ -100,6 +106,10 @@ export function StockFormModal({
       origin_label: originLabel.trim() || null,
       condition_note: conditionNote.trim() || null,
       photos,
+      // Batch terikat hanya disetel saat pembuatan: PATCH batch menolak field ini.
+      ...(mode === "create" && boundPartnerId
+        ? { bound_partner_id: boundPartnerId, bound_reason: boundReason }
+        : {}),
     });
   };
 
@@ -265,6 +275,69 @@ export function StockFormModal({
               className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-ocean-600 focus:outline-none focus:ring-2 focus:ring-ocean-100"
             />
           </div>
+
+          {mode === "create" ? (
+            <div className="grid gap-3.5 rounded-2xl border border-ocean-100 bg-ocean-50/40 p-3.5 sm:grid-cols-2">
+              <div>
+                <label
+                  htmlFor="stock-bound-partner"
+                  className="block text-xs font-semibold text-slate-700"
+                >
+                  Terikat ke Mitra (opsional)
+                </label>
+                <select
+                  id="stock-bound-partner"
+                  value={boundPartnerId}
+                  onChange={(e) => setBoundPartnerId(e.target.value)}
+                  className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm focus:border-ocean-600 focus:outline-none focus:ring-2 focus:ring-ocean-100"
+                >
+                  <option value="">Tidak terikat</option>
+                  {partners.map((partner) => (
+                    <option key={partner.id} value={partner.id}>
+                      {partner.name}
+                    </option>
+                  ))}
+                </select>
+                <p className="mt-1 text-[11px] text-slate-500">
+                  Batch terikat hanya akan ditawarkan ke mitra ini.
+                </p>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="stock-bound-reason"
+                  className="block text-xs font-semibold text-slate-700"
+                >
+                  Alasan Ikatan
+                </label>
+                <select
+                  id="stock-bound-reason"
+                  value={boundReason}
+                  disabled={!boundPartnerId}
+                  onChange={(e) => setBoundReason(e.target.value as BoundReason)}
+                  className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm focus:border-ocean-600 focus:outline-none focus:ring-2 focus:ring-ocean-100 disabled:bg-slate-100 disabled:text-slate-500"
+                >
+                  <option value="langganan">Langganan</option>
+                  <option value="utang">Utang</option>
+                </select>
+                <p className="mt-1 text-[11px] text-slate-500">
+                  Aktif hanya kalau mitra terikat dipilih.
+                </p>
+              </div>
+            </div>
+          ) : (
+            item?.batch.bound_partner_id && (
+              <p className="rounded-xl border border-ocean-100 bg-ocean-50/60 px-3.5 py-2.5 text-xs text-ocean-900">
+                Batch ini terikat ke{" "}
+                <strong>
+                  {partners.find((partner) => partner.id === item.batch.bound_partner_id)?.name ??
+                    item.batch.bound_partner_id}
+                </strong>{" "}
+                ({item.batch.bound_reason ?? "langganan"}). Ikatan hanya bisa diubah lewat batch
+                baru.
+              </p>
+            )
+          )}
 
           <div>
             <label className="block text-xs font-semibold text-slate-700">
