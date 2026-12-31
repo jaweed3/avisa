@@ -202,6 +202,15 @@ export interface OfferRespondData {
   redistributed: RedistributedOffer | null;
 }
 
+export interface FailedBatch {
+  batch_id: string;
+  species: string;
+  grade: Grade;
+  kg: number;
+  unallocated_kg: number;
+  reason: string;
+}
+
 export interface DailyReport {
   batches: number;
   total_kg: number;
@@ -217,6 +226,8 @@ export interface DailyReport {
   avg_diff_vs_yesterday: number;
   avg_diff_vs_tengkulak: number;
   unapproved_offers_sent: number;
+  auto_approved_allocations?: number;
+  failed_batches?: FailedBatch[];
 }
 
 export interface AgentTask {
