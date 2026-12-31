@@ -21,6 +21,10 @@ export const batchInputSchema = z.object({
   /** Batch terikat utang/langganan ke satu mitra: tidak dialokasikan bebas. */
   boundPartnerId: z.preprocess(nullToUndefined, z.string().min(1).max(64).optional()),
   boundReason: z.preprocess(nullToUndefined, z.enum(["utang", "langganan"]).optional()),
+  /** Detail fisik & foto tangkapan opsional (path proxy BE /api/batches/photos/...). */
+  originLabel: z.preprocess(nullToUndefined, z.string().max(160).optional()),
+  conditionNote: z.preprocess(nullToUndefined, z.string().max(1000).optional()),
+  photos: z.preprocess(nullToUndefined, z.array(z.string().min(1).max(500)).max(3).optional()),
 });
 export type BatchInput = z.output<typeof batchInputSchema>;
 

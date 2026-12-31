@@ -16,7 +16,20 @@ export interface NewBatchRow {
   /** Terikat ke satu mitra (utang/langganan): tidak boleh dialokasikan bebas. */
   boundPartnerId: string | null;
   boundReason: string | null;
+  originLabel: string | null;
+  conditionNote: string | null;
+  photos: string[];
   landedAt: Date;
+}
+
+export interface BatchUpdatePatch {
+  species?: string;
+  kg?: number;
+  ice?: Ice;
+  askPricePerKg?: number | null;
+  originLabel?: string | null;
+  conditionNote?: string | null;
+  photos?: string[];
 }
 
 export async function insertBatches(exec: Executor, rows: NewBatchRow[]): Promise<NewBatchRow[]> {
@@ -58,6 +71,27 @@ export async function findAllBatches(exec: Executor): Promise<BatchRecord[]> {
 /** Turunkan grade batch (mutu jatuh): nilai tersimpan, bukan keputusan LLM. */
 export async function updateBatchGrade(exec: Executor, id: string, grade: Grade): Promise<void> {
   await exec.update(batches).set({ grade }).where(eq(batches.id, id));
+}
+
+export async function updateBatchFields(
+  exec: Executor,
+  id: string,
+  patch: BatchUpdatePatch,
+): Promise<void> {
+  const values: Partial<typeof batches.$inferInsert> = {};
+  if (patch.species !== undefined) values.species = patch.species;
+  if (patch.kg !== undefined) values.kg = patch.kg;
+  if (patch.ice !== undefined) values.ice = patch.ice;
+  if (patch.askPricePerKg !== undefined) values.askPricePerKg = patch.askPricePerKg;
+  if (patch.originLabel !== undefined) values.originLabel = patch.originLabel;
+  if (patch.conditionNote !== undefined) values.conditionNote = patch.conditionNote;
+  if (patch.photos !== undefined) values.photos = patch.photos;
+  if (Object.keys(values).length === 0) return;
+  await exec.update(batches).set(values).where(eq(batches.id, id));
+}
+
+export async function deleteBatchRow(exec: Executor, id: string): Promise<void> {
+  await exec.delete(batches).where(eq(batches.id, id));
 }
 
 /** Kunci baris batch sampai transaksi selesai: reservasi stok diputuskan database. */

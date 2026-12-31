@@ -13,6 +13,9 @@ export interface NewDealRow {
   pricePerKg: number;
   receivable: number;
   paidAmount: number;
+  ticketCode: string | null;
+  pickupLocation: string | null;
+  pickupDeadlineAt: Date | null;
   status: DealStatus;
 }
 
@@ -70,6 +73,14 @@ export async function markDealSettled(
     .update(deals)
     .set({ ...patch, status: "settled" })
     .where(eq(deals.id, id));
+}
+
+export async function updateDealPaidAmount(
+  exec: Executor,
+  id: string,
+  paidAmount: number,
+): Promise<void> {
+  await exec.update(deals).set({ paidAmount }).where(eq(deals.id, id));
 }
 
 /** Deal hari operasional yang mengikat kapasitas: terkunci atau sudah settle. */

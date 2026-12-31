@@ -94,6 +94,9 @@ describe.skipIf(!dbUp)("Portal mitra scoped endpoints", () => {
       pricePerKg: 32000,
       receivable: 640000,
       paidAmount: 0,
+      ticketCode: null,
+      pickupLocation: null,
+      pickupDeadlineAt: null,
       status: "locked",
     });
     await insertDeal(db, {
@@ -105,6 +108,9 @@ describe.skipIf(!dbUp)("Portal mitra scoped endpoints", () => {
       pricePerKg: 30000,
       receivable: 450000,
       paidAmount: 0,
+      ticketCode: null,
+      pickupLocation: null,
+      pickupDeadlineAt: null,
       status: "locked",
     });
 

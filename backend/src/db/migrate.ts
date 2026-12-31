@@ -14,6 +14,7 @@ const DDL = [
     id VARCHAR(36) PRIMARY KEY, species VARCHAR(60) NOT NULL, kg DOUBLE NOT NULL,
     grade VARCHAR(1) NOT NULL, ice VARCHAR(10) NOT NULL, status VARCHAR(20) NOT NULL DEFAULT 'confirmed',
     ask_price_per_kg INT NULL, bound_partner_id VARCHAR(36) NULL, bound_reason VARCHAR(20) NULL,
+    origin_label VARCHAR(160) NULL, condition_note TEXT NULL, photos JSON NULL,
     landed_at DATETIME NOT NULL, created_at DATETIME NOT NULL
   ) ENGINE=InnoDB`,
   `CREATE TABLE IF NOT EXISTS partner_demands (
@@ -36,6 +37,7 @@ const DDL = [
     id VARCHAR(36) PRIMARY KEY, allocation_id VARCHAR(36) NOT NULL, batch_id VARCHAR(36) NOT NULL,
     partner_id VARCHAR(36) NOT NULL, kg DOUBLE NOT NULL, price_per_kg INT NOT NULL,
     negotiated_price_per_kg INT NULL, negotiated_kg DOUBLE NULL,
+    redistributed_offer_id VARCHAR(36) NULL,
     status VARCHAR(20) NOT NULL DEFAULT 'sent', deadline_at DATETIME NOT NULL, created_at DATETIME NOT NULL,
     INDEX idx_offer_partner (partner_id), INDEX idx_offer_status (status), INDEX idx_offer_deadline (deadline_at)
   ) ENGINE=InnoDB`,
@@ -43,8 +45,10 @@ const DDL = [
     id VARCHAR(36) PRIMARY KEY, offer_id VARCHAR(36) NOT NULL, batch_id VARCHAR(36) NOT NULL,
     partner_id VARCHAR(36) NOT NULL, kg DOUBLE NOT NULL, actual_kg DOUBLE NULL,
     price_per_kg INT NOT NULL, receivable INT NOT NULL, paid_amount INT NOT NULL DEFAULT 0,
+    ticket_code VARCHAR(16) NULL, pickup_location VARCHAR(160) NULL, pickup_deadline_at DATETIME NULL,
     status VARCHAR(20) NOT NULL DEFAULT 'locked', created_at DATETIME NOT NULL,
-    INDEX idx_deal_batch (batch_id)
+    INDEX idx_deal_batch (batch_id),
+    UNIQUE KEY idx_deal_ticket_code (ticket_code)
   ) ENGINE=InnoDB`,
   `CREATE TABLE IF NOT EXISTS events (
     id VARCHAR(36) PRIMARY KEY, type VARCHAR(60) NOT NULL, entity_id VARCHAR(36) NOT NULL,
@@ -161,6 +165,14 @@ const ALTERS = [
   "ALTER TABLE agent_runs ADD COLUMN actor_role VARCHAR(20) NULL",
   "ALTER TABLE agent_runs ADD COLUMN actor_id VARCHAR(36) NULL",
   "ALTER TABLE agent_runs ADD COLUMN token_usage JSON NULL",
+  "ALTER TABLE batches ADD COLUMN origin_label VARCHAR(160) NULL",
+  "ALTER TABLE batches ADD COLUMN condition_note TEXT NULL",
+  "ALTER TABLE batches ADD COLUMN photos JSON NULL",
+  "ALTER TABLE offers ADD COLUMN redistributed_offer_id VARCHAR(36) NULL",
+  "ALTER TABLE deals ADD COLUMN ticket_code VARCHAR(16) NULL",
+  "ALTER TABLE deals ADD COLUMN pickup_location VARCHAR(160) NULL",
+  "ALTER TABLE deals ADD COLUMN pickup_deadline_at DATETIME NULL",
+  "ALTER TABLE deals ADD UNIQUE KEY idx_deal_ticket_code (ticket_code)",
 ];
 
 /** Kolom atau index yang sudah ada di database lama bukan error. */

@@ -1,17 +1,24 @@
 import { Elysia } from "elysia";
+import { getDb } from "../db/client";
+import { findBatchesByIds } from "../db/repo/batches";
 import { auditContext } from "../lib/audit";
 import { requireRole } from "../lib/auth-guard";
-import { httpCancelDealSchema, httpSettleSchema } from "../lib/http-schemas";
+import { httpCancelDealSchema, httpPayDealSchema, httpSettleSchema } from "../lib/http-schemas";
 import { ok } from "../lib/response";
 import { serializeCancelledDeal, serializeDeal, serializeSettledDeal } from "../lib/serializers";
-import { cancelDeal, listDeals, settleDeal } from "../modules/deals/service";
+import { cancelDeal, listDeals, payDealOutstanding, settleDeal } from "../modules/deals/service";
 
 export const dealsRoutes = new Elysia()
   .get("/deals", async ({ request }) => {
     const actor = await requireRole(request.headers, ["pelelang", "mitra"]);
     const partnerId = actor.role === "mitra" ? (actor.partnerId ?? undefined) : undefined;
     const items = await listDeals(partnerId);
-    return ok("Daftar transaksi berhasil dimuat.", { items: items.map(serializeDeal) });
+    const batchIds = [...new Set(items.map((deal) => deal.batchId))];
+    const batchRows = await findBatchesByIds(getDb(), batchIds);
+    const batchById = new Map(batchRows.map((batch) => [batch.id, batch]));
+    return ok("Daftar transaksi berhasil dimuat.", {
+      items: items.map((deal) => serializeDeal(deal, batchById.get(deal.batchId))),
+    });
   })
   .post("/deals/:id/settle", async ({ request, params, body }) => {
     const actor = await requireRole(request.headers, ["pelelang"]);
@@ -28,6 +35,14 @@ export const dealsRoutes = new Elysia()
         : "Transaksi berhasil diselesaikan.",
       { deal: serializeSettledDeal(deal) },
     );
+  })
+  .post("/deals/:id/pay", async ({ request, params, body }) => {
+    const actor = await requireRole(request.headers, ["pelelang"]);
+    const input = httpPayDealSchema.parse(body);
+    const deal = await payDealOutstanding(params.id, input.amount, auditContext(request, actor));
+    return ok("Pelunasan berhasil dicatat.", {
+      deal: serializeSettledDeal(deal),
+    });
   })
   .post("/deals/:id/cancel", async ({ request, params, body }) => {
     const actor = await requireRole(request.headers, ["pelelang"]);
