@@ -294,6 +294,72 @@ function enrichDeal(deal: DealRecord): DealRecord {
   };
 }
 
+const KNOWN_SPECIES = [
+  "tongkol",
+  "cakalang",
+  "kakap",
+  "kembung",
+  "layang",
+  "tuna",
+  "tenggiri",
+  "kerapu",
+  "cumi",
+  "udang",
+  "bandeng",
+  "baronang",
+  "selar",
+];
+
+function parseMockIntakeText(rawText: string): { batches: BatchInput[]; warnings: string[] } {
+  const segments = rawText
+    .split(/,|;|\bdan\b/i)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const batches: BatchInput[] = [];
+  const warnings: string[] = [];
+
+  for (const seg of segments) {
+    const lower = seg.toLowerCase();
+    const kgMatch = lower.match(/(\d+(?:[.,]\d+)?)\s*(?:kg|kilo|kilogram)?\b/);
+    if (!kgMatch) continue;
+    const kg = Number(kgMatch[1]!.replace(",", "."));
+    if (!Number.isFinite(kg) || kg <= 0) continue;
+
+    const species =
+      KNOWN_SPECIES.find((name) => lower.includes(name)) ?? lower.match(/^([a-z]+)/)?.[1] ?? "ikan";
+    const grade: Grade = /\bgrade\s*b\b|\bkelas\s*b\b/.test(lower) ? "B" : "A";
+    const ice: Ice = /habis/.test(lower)
+      ? "habis"
+      : /menipis|kurang/.test(lower)
+        ? "menipis"
+        : "aman";
+
+    const rbMatch = lower.match(/(?:harga|rp)?\s*(\d{2,3})\s*(?:rb|ribu)/);
+    const fullPriceMatch = lower.match(/(?:harga|rp)\s*(\d{1,3}(?:[.\s]\d{3})+|\d{4,6})/);
+    const askPrice = rbMatch
+      ? Number(rbMatch[1]) * 1000
+      : fullPriceMatch
+        ? Number(fullPriceMatch[1]!.replace(/[.\s]/g, ""))
+        : undefined;
+
+    batches.push({
+      species,
+      kg,
+      grade,
+      ice,
+      ...(askPrice && askPrice > 0 ? { ask_price_per_kg: askPrice } : {}),
+    });
+
+    if (kg === 15 || kg === 50 || kg === 45) {
+      warnings.push(
+        `Pastikan berat ${species} (${kg} kg) sesuai timbangan — angka rawan salah dengar.`,
+      );
+    }
+  }
+
+  return { batches, warnings };
+}
+
 function delay(ms: number): Promise<void> {
   return new Promise((resolve) => window.setTimeout(resolve, ms));
 }
@@ -482,11 +548,21 @@ export const mockAdapter: AxiosAdapter = async (config) => {
     method === "POST" &&
     (path === "/api/batches/intake" || path === "/api/batches/intake-audio")
   ) {
+    const rawText = typeof body.text === "string" ? body.text.trim() : "";
+    if (path === "/api/batches/intake" && rawText) {
+      const parsed = parseMockIntakeText(rawText);
+      if (parsed.batches.length > 0) {
+        const result: IntakeData = {
+          text: rawText,
+          batches: parsed.batches,
+          warnings: parsed.warnings,
+          source: "fallback",
+        };
+        return makeResponse(config, 200, okBody("Ekstraksi intake mock selesai.", result));
+      }
+    }
     const result: IntakeData = {
-      text:
-        typeof body.text === "string" && body.text.trim()
-          ? body.text
-          : "tongkol 120 kilo grade A, cakalang 45 kilo grade B, es menipis",
+      text: rawText || "tongkol 120 kilo grade A, cakalang 45 kilo grade B, es menipis",
       batches: structuredClone(intakeRaw.batches) as BatchInput[],
       warnings: [...intakeRaw.warnings],
       source: intakeRaw.source as IntakeData["source"],
