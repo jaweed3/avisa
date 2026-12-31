@@ -140,6 +140,35 @@ export async function runAgent(
     }
   };
 
+  const retryFinalAnswer = async (
+    messages: LlmMessage[],
+    llm: LlmClient,
+    usage: AgentUsage,
+    maxTokens: number,
+  ): Promise<string> => {
+    const fallback =
+      "Agen berhenti tanpa jawaban akhir dari model. Periksa jejak langkah di bawah atau ulangi goal dengan kalimat yang lebih spesifik.";
+    try {
+      messages.push({
+        role: "user",
+        content:
+          "Tulis jawaban akhir singkat untuk pengguna sekarang (tanpa memanggil tool apa pun) berdasarkan hasil tool di atas.",
+      });
+      const retry = await llm.chat(messages, toLlmSchema(tools), {
+        toolChoice: "none",
+        maxTokens: 4000,
+      });
+      if (retry.usage) {
+        usage.inputTokens += retry.usage.inputTokens;
+        usage.outputTokens += retry.usage.outputTokens;
+      }
+      if (usage.inputTokens + usage.outputTokens > maxTokens) return fallback;
+      return retry.text.trim() || fallback;
+    } catch {
+      return fallback;
+    }
+  };
+
   try {
     for (let step = 1; step <= MAX_AGENT_STEPS; step++) {
       const pending = tasks.some((t) => t.status === "pending");
@@ -170,13 +199,19 @@ export async function runAgent(
       }
       if (reply.toolCalls.length === 0) {
         const thinking = reply.thinking?.trim() || reply.text.trim();
-        emit({ type: "final", step, text: reply.text });
-        await trace.record(ctx.runId, "agent.final", {}, reply.text, thinking, step, {
+        let finalText = reply.text.trim();
+        if (!finalText) {
+          // Model berhenti tanpa jawaban (mis. seluruh kuota token habis di reasoning).
+          // Minta jawaban akhir sekali lagi tanpa tool, lalu jatuh ke pesan deterministik.
+          finalText = await retryFinalAnswer(messages, llm, usage, maxTokens);
+        }
+        emit({ type: "final", step, text: finalText });
+        await trace.record(ctx.runId, "agent.final", {}, finalText, thinking, step, {
           kind: "final",
         });
         for (const task of tasks) if (task.status === "pending") task.status = "done";
         await trace.updateRun(ctx.runId, { tasks, status: "done" });
-        return { text: reply.text, steps: step, runId: ctx.runId, tasks, usage };
+        return { text: finalText, steps: step, runId: ctx.runId, tasks, usage };
       }
       messages.push({ role: "assistant", content: reply.text, toolCalls: reply.toolCalls });
       const stepCalls = reply.toolCalls.slice(0, MAX_TOOL_CALLS_PER_STEP);
@@ -198,6 +233,21 @@ export async function runAgent(
             409,
             "AGENT_TOOL_BUDGET_EXCEEDED",
           );
+        }
+        if (call.argumentsError) {
+          // Provider bisa mengirim argumen terpotong (mis. kena max_tokens). Itu
+          // umpan balik guardrail untuk model, bukan alasan menjatuhkan run.
+          await feedback(
+            step,
+            call.name,
+            {},
+            `Tool ${call.name} gagal: ${call.argumentsError}. Panggil ulang dengan objek JSON yang valid.`,
+            reply.thinking?.trim() || reply.text.trim(),
+            call.id,
+            "keep",
+            { kind: "guardrail", errorCode: "INVALID_TOOL_ARGUMENTS" },
+          );
+          continue;
         }
         const tool = tools.find((t) => t.name === call.name);
         if (!tool) {

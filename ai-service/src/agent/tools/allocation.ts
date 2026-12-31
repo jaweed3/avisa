@@ -3,16 +3,26 @@ import { callBackend } from "../backend-client";
 import { defineTool, type AnyTool, type ToolContext } from "../registry";
 import { obj } from "./schema";
 
+interface AllocationLineItem {
+  partner_name: string;
+  kg: number;
+  price_per_kg: number;
+  reason: string;
+}
+
+interface AllocationItem {
+  id: string;
+  status: string;
+  created_at: string | null;
+  approved_at: string | null;
+  items: AllocationLineItem[];
+}
+
 interface AllocationPlanResponse {
   allocation: {
     id: string;
     status: string;
-    items: Array<{
-      partner_name: string;
-      kg: number;
-      price_per_kg: number;
-      reason: string;
-    }>;
+    items: AllocationLineItem[];
   };
 }
 
@@ -21,7 +31,32 @@ const cookie = (ctx: ToolContext) => ({
   runId: ctx.runId,
 });
 
+function summarizeLines(lines: AllocationLineItem[]): string {
+  if (lines.length === 0) return "tanpa baris";
+  return lines.map((line) => `${line.partner_name} ${line.kg}kg Rp${line.price_per_kg}`).join(", ");
+}
+
 export const allocationTools: AnyTool[] = [
+  defineTool({
+    name: "allocation.list",
+    description:
+      "Daftar rencana alokasi terbaru beserta id, status (draft/approved), dan barisnya. Pakai ini untuk menemukan allocationId sebelum mengirim penawaran.",
+    input: z.object({}).strict(),
+    parameters: obj({}, []),
+    permission: "pelelang",
+    authority: "agent",
+    sideEffect: "read",
+    handler: async (_input, ctx) => {
+      const data = await callBackend<{ items: AllocationItem[] }>("/api/allocations", cookie(ctx));
+      if (data.items.length === 0) return "Belum ada rencana alokasi.";
+      return data.items
+        .map(
+          (allocation) =>
+            `allocationId=${allocation.id} status=${allocation.status} baris=[${summarizeLines(allocation.items)}]`,
+        )
+        .join("; ");
+    },
+  }),
   defineTool({
     name: "allocation.plan",
     description:

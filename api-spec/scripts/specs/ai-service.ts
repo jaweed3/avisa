@@ -23,7 +23,7 @@ export const aiServiceSpec: ServiceSpec = {
   title: "Avisa AI Service API",
   version: "1.0.0",
   description:
-    "Kontrak target v1 (envelope + snake_case) untuk layanan AI terpisah Avisa (LLM, Groq Whisper STT, parser fallback deterministik, dan orkestrasi 14 tool agen). Tanpa akses langsung ke database MySQL.",
+    "Kontrak target v1 (envelope + snake_case) untuk layanan AI terpisah Avisa (LLM, Groq Whisper STT, parser fallback deterministik, dan orkestrasi 19 tool agen: 13 tool agent + 6 keputusan manusia). Tanpa akses langsung ke database MySQL.",
   serverUrl: "http://localhost:3001",
   serverDescription: "AI Service lokal (Bun + Elysia)",
   collectionName: "Avisa AI Service API v1",
@@ -322,15 +322,15 @@ export const aiServiceSpec: ServiceSpec = {
       folderSeq: 4,
       file: "01-list-tools.yml",
       seq: 1,
-      name: "Daftar 14 Tool Specs",
+      name: "Daftar 19 Tool Specs",
       method: "GET",
       path: "/agent/tools",
       auth: "Internal (`x-internal-key`)",
       contractStatus: "SYNC_REQUIRED",
       proposalRef: "§D.3 Tabel Tool (11 proposal + 3 repo)",
-      summary: "Katalog 14 spesifikasi tool, permission, dan endpoint backend padanan",
+      summary: "Katalog 19 spesifikasi tool, permission, dan endpoint backend padanan",
       description:
-        "Mengembalikan katalog resmi 14 tool agen (termasuk `supply.list`, `demand.list`, dan `offers.list`) beserta aturan `permission` dan endpoint HTTP backend yang akan dipanggil.",
+        "Mengembalikan katalog resmi 19 tool (13 tool agent + 6 tool keputusan manusia seperti `allocation.approve`, `deals.pay`, `report.closeDay`) beserta aturan `permission` dan endpoint HTTP backend yang akan dipanggil.",
       tags: ["04-agent"],
       headers: [{ name: "x-internal-key", value: "{{internalKey}}" }],
       assertions: [
@@ -342,7 +342,7 @@ export const aiServiceSpec: ServiceSpec = {
           name: "200 OK",
           status: 200,
           statusText: "OK",
-          description: "Daftar lengkap 16 tool agen.",
+          description: "Daftar lengkap 19 tool agen.",
           body: ok("Daftar spesifikasi tool berhasil dimuat.", {
             items: [
               {
@@ -384,6 +384,14 @@ export const aiServiceSpec: ServiceSpec = {
                 side_effect: "write",
                 description: "Susun usulan rencana alokasi deterministik.",
                 backend_endpoint: "POST /api/allocations/plan",
+              },
+              {
+                name: "allocation.list",
+                permission: "pelelang",
+                authority: "agent",
+                side_effect: "read",
+                description: "Daftar rencana alokasi beserta status dan barisnya.",
+                backend_endpoint: "GET /api/allocations",
               },
               {
                 name: "allocation.approve",
@@ -468,12 +476,29 @@ export const aiServiceSpec: ServiceSpec = {
                 backend_endpoint: "POST /api/deals/{id}/cancel",
               },
               {
+                name: "deals.pay",
+                permission: "pelelang",
+                authority: "human",
+                side_effect: "write",
+                description:
+                  "Catat pelunasan lanjutan atas deal settled yang masih bersisa piutang.",
+                backend_endpoint: "POST /api/deals/{id}/pay",
+              },
+              {
                 name: "report.daily",
                 permission: "pelelang",
                 authority: "agent",
                 side_effect: "read",
                 description: "Ringkasan KPI harian.",
                 backend_endpoint: "GET /api/reports/daily",
+              },
+              {
+                name: "report.closeDay",
+                permission: "pelelang",
+                authority: "human",
+                side_effect: "write",
+                description: "Tutup hari operasional dan bekukan laporannya.",
+                backend_endpoint: "POST /api/reports/daily/close",
               },
             ],
           }),

@@ -348,6 +348,66 @@ describe("nama tool di wire", () => {
   });
 });
 
+describe("argumen tool rusak dari provider", () => {
+  test("JSON argumen terpotong tidak menjatuhkan chat; error dibawa ke loop", async () => {
+    const server = Bun.serve({
+      port: 0,
+      async fetch() {
+        return Response.json({
+          choices: [
+            {
+              message: {
+                content: "",
+                tool_calls: [
+                  {
+                    id: "call-1",
+                    type: "function",
+                    function: { name: "supply_list", arguments: '{"batchId": "abc' },
+                  },
+                ],
+              },
+            },
+          ],
+        });
+      },
+    });
+    const original = {
+      provider: process.env.LLM_PROVIDER,
+      baseUrl: process.env.LLM_BASE_URL,
+      apiKey: process.env.LLM_API_KEY,
+      model: process.env.LLM_MODEL,
+      fallback: process.env.LLM_FALLBACK_MODELS,
+    };
+    try {
+      process.env.LLM_PROVIDER = "custom";
+      process.env.LLM_BASE_URL = `http://localhost:${server.port}`;
+      process.env.LLM_API_KEY = "k-test";
+      process.env.LLM_MODEL = "model-uji";
+      process.env.LLM_FALLBACK_MODELS = "";
+      const reply = await new OpenAiCompatibleClient().chat(
+        [{ role: "user", content: "halo" }],
+        [{ name: "supply.list", description: "supply", parameters: { type: "object" } }],
+      );
+      const call = reply.toolCalls[0];
+      expect(call?.name).toBe("supply.list");
+      expect(call?.arguments).toEqual({});
+      expect(call?.argumentsError).toContain("bukan JSON valid");
+    } finally {
+      for (const [key, value] of [
+        ["LLM_PROVIDER", original.provider],
+        ["LLM_BASE_URL", original.baseUrl],
+        ["LLM_API_KEY", original.apiKey],
+        ["LLM_MODEL", original.model],
+        ["LLM_FALLBACK_MODELS", original.fallback],
+      ] as const) {
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
+      }
+      server.stop(true);
+    }
+  });
+});
+
 describe("pre-check approval gate di policy", () => {
   let backend: ReturnType<typeof Bun.serve>;
   const originalBackendUrl = env.BACKEND_URL;

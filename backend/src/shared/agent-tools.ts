@@ -5,6 +5,7 @@ export const AGENT_TOOL_NAMES = [
   "supply.list",
   "demand.list",
   "allocation.plan",
+  "allocation.list",
   "offers.list",
   "offers.send",
   "offers.respond",
@@ -20,6 +21,8 @@ export const HUMAN_ONLY_TOOLS = [
   "batch.downgrade",
   "deals.settle",
   "deals.cancel",
+  "deals.pay",
+  "report.closeDay",
 ] as const;
 
 export const ALL_TOOL_NAMES = [...AGENT_TOOL_NAMES, ...HUMAN_ONLY_TOOLS] as const;

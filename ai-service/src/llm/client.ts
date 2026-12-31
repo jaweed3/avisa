@@ -2,6 +2,8 @@ export interface LlmToolCall {
   id: string;
   name: string;
   arguments: Record<string, unknown>;
+  /** Terisi kalau argumen dari provider bukan JSON valid (mis. terpotong batas token). */
+  argumentsError?: string;
 }
 export interface LlmMessage {
   role: "system" | "user" | "assistant" | "tool";
@@ -30,7 +32,7 @@ export interface LlmClient {
   chat(
     messages: LlmMessage[],
     tools: LlmToolSchema[],
-    options?: { toolChoice?: "auto" | "required" },
+    options?: { toolChoice?: "auto" | "required" | "none"; maxTokens?: number },
   ): Promise<LlmReply>;
 }
 
@@ -160,6 +162,33 @@ export function hasLlmKey(): boolean {
 }
 
 /** Adapter OpenAI-compatible: provider + model ganti lewat env, kode tidak berubah. */
+/**
+ * Argumen tool dari provider bisa rusak (terpotong batas token, model halusinasi
+ * sintaks). Jangan jatuhkan run: bawa errornya ke loop supaya model bisa
+ * memperbaiki panggilannya.
+ */
+function parseToolArguments(raw: string | undefined): {
+  arguments: Record<string, unknown>;
+  argumentsError?: string;
+} {
+  const text = raw?.trim() || "{}";
+  try {
+    const value: unknown = JSON.parse(text);
+    if (value === null || typeof value !== "object" || Array.isArray(value)) {
+      return {
+        arguments: {},
+        argumentsError: "argumen tool harus berupa objek JSON",
+      };
+    }
+    return { arguments: value as Record<string, unknown> };
+  } catch {
+    return {
+      arguments: {},
+      argumentsError: `argumen tool bukan JSON valid: ${text.slice(0, 120)}`,
+    };
+  }
+}
+
 export class OpenAiCompatibleClient implements LlmClient {
   /** opencode-go butuh header x-opencode-session supaya request bisa di-route. */
   private readonly sessionId = crypto.randomUUID();
@@ -169,7 +198,7 @@ export class OpenAiCompatibleClient implements LlmClient {
     model: string,
     messages: LlmMessage[],
     tools: LlmToolSchema[],
-    options: { toolChoice?: "auto" | "required" },
+    options: { toolChoice?: "auto" | "required" | "none"; maxTokens?: number },
   ): Promise<Response> {
     return fetch(`${cfg.baseUrl}/chat/completions`, {
       method: "POST",
@@ -204,7 +233,7 @@ export class OpenAiCompatibleClient implements LlmClient {
         })),
         tool_choice: tools.length ? (options.toolChoice ?? "auto") : undefined,
         temperature: 0.2,
-        max_tokens: 2000,
+        max_tokens: options.maxTokens ?? 2000,
         reasoning_effort: "low",
       }),
       signal: AbortSignal.timeout(cfg.timeoutMs),
@@ -240,7 +269,7 @@ export class OpenAiCompatibleClient implements LlmClient {
       toolCalls: (msg?.tool_calls ?? []).map((c) => ({
         id: c.id,
         name: reverse.get(c.function.name) ?? c.function.name,
-        arguments: JSON.parse(c.function.arguments || "{}") as Record<string, unknown>,
+        ...parseToolArguments(c.function.arguments),
       })),
       ...(usage ? { usage } : {}),
     };
@@ -249,7 +278,7 @@ export class OpenAiCompatibleClient implements LlmClient {
   async chat(
     messages: LlmMessage[],
     tools: LlmToolSchema[],
-    options: { toolChoice?: "auto" | "required" } = {},
+    options: { toolChoice?: "auto" | "required" | "none"; maxTokens?: number } = {},
   ): Promise<LlmReply> {
     const cfg = llmConfig();
     if (!cfg.apiKey) throw new Error("LLM_API_KEY kosong, pakai fallback deterministik.");

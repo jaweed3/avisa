@@ -13,7 +13,7 @@ export interface ToolSpec {
 }
 
 /**
- * Katalog 14 tool agen Avisa beserta endpoint backend padanannya.
+ * Katalog 19 tool Avisa (13 tool agent + 6 keputusan manusia) beserta endpoint backend padanannya.
  * Implementasi eksekusi HTTP via backend-client.ts dipegang tim AI Service.
  */
 export const TOOL_SPECS: ToolSpec[] = [
@@ -56,6 +56,14 @@ export const TOOL_SPECS: ToolSpec[] = [
     side_effect: "write",
     description: "Susun usulan rencana alokasi deterministik dengan pembanding harga.",
     backend_endpoint: "POST /api/allocations/plan",
+  },
+  {
+    name: "allocation.list",
+    authority: "agent",
+    permission: "pelelang",
+    side_effect: "read",
+    description: "Daftar rencana alokasi beserta status dan barisnya.",
+    backend_endpoint: "GET /api/allocations",
   },
   {
     name: "allocation.approve",
@@ -140,11 +148,27 @@ export const TOOL_SPECS: ToolSpec[] = [
     backend_endpoint: "POST /api/deals/{id}/cancel",
   },
   {
+    name: "deals.pay",
+    authority: "human",
+    permission: "pelelang",
+    side_effect: "write",
+    description: "Catat pelunasan lanjutan atas deal settled yang masih bersisa piutang.",
+    backend_endpoint: "POST /api/deals/{id}/pay",
+  },
+  {
     name: "report.daily",
     authority: "agent",
     permission: "pelelang",
     side_effect: "read",
     description: "Ringkasan KPI harian.",
     backend_endpoint: "GET /api/reports/daily",
+  },
+  {
+    name: "report.closeDay",
+    authority: "human",
+    permission: "pelelang",
+    side_effect: "write",
+    description: "Tutup hari operasional dan bekukan laporannya.",
+    backend_endpoint: "POST /api/reports/daily/close",
   },
 ];

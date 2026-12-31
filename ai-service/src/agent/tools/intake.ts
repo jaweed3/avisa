@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { parseIntake } from "../../intake/service";
+import { ValidationError } from "../../shared/errors";
 import { batchInputSchema } from "../../shared/schemas";
 import { callBackend } from "../backend-client";
 import { defineTool, type AnyTool, type ToolContext } from "../registry";
@@ -54,16 +55,37 @@ export const intakeTools: AnyTool[] = [
         readback_confirmed: z.boolean(),
       })
       .strict(),
-    parameters: obj({ batches: { type: "array" }, readback_confirmed: { type: "boolean" } }, [
-      "batches",
-      "readback_confirmed",
-    ]),
+    parameters: obj(
+      {
+        batches: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              species: { type: "string" },
+              kg: { type: "number" },
+              grade: { type: "string", enum: ["A", "B"] },
+              ice: { type: "string", enum: ["aman", "menipis", "habis"] },
+              ask_price_per_kg: { type: "integer" },
+              bound_partner_id: { type: "string" },
+              bound_reason: { type: "string", enum: ["utang", "langganan"] },
+            },
+            required: ["species", "kg", "grade"],
+          },
+        },
+        readback_confirmed: { type: "boolean" },
+      },
+      ["batches", "readback_confirmed"],
+    ),
     permission: "pelelang",
     sideEffect: "write",
     handler: async (input, ctx) => {
       if (!input.readback_confirmed) {
-        throw new Error(
+        // Error domain, bukan Error biasa: loop mengembalikannya ke model sebagai
+        // umpan balik supaya agent menampilkan baca ulang, bukan menggugurkan run.
+        throw new ValidationError(
           "Baca ulang belum disetujui pelelang. Tampilkan baca ulang dari intake.parse dan tunggu persetujuan eksplisit.",
+          "READBACK_NOT_CONFIRMED",
         );
       }
       const data = await callBackend<ConfirmBatchesResponse>("/api/batches", {

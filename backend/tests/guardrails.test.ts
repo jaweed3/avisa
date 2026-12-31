@@ -130,20 +130,27 @@ describe.skipIf(!dbUp)("guardrail runtime backend", () => {
 
   test("rate limit run agent 429 setelah 10 panggilan per user", async () => {
     const pelelangCookie = await loginCookie(app, "pelelang@avisa.demo");
-    // ai-service tidak hidup di test: 10 percobaan pertama gagal 503/upstream, yang ke-11 kena limit.
-    let lastStatus = 0;
-    for (let attempt = 0; attempt < 11; attempt++) {
-      const res = await app.handle(
-        new Request("http://localhost/api/agent/run", {
-          method: "POST",
-          headers: { "content-type": "application/json", cookie: pelelangCookie },
-          body: JSON.stringify({ goal: "cek supply hari ini" }),
-        }),
-      );
-      lastStatus = res.status;
-      if (attempt < 10) expect(res.status).not.toBe(429);
+    // Test tidak boleh bergantung pada ai-service hidup: arahkan ke port mati supaya
+    // 10 percobaan pertama gagal cepat (bukan menunggu LLM) dan yang ke-11 kena limit.
+    const originalAiUrl = env.AI_SERVICE_URL;
+    (env as { AI_SERVICE_URL: string }).AI_SERVICE_URL = "http://127.0.0.1:9";
+    try {
+      let lastStatus = 0;
+      for (let attempt = 0; attempt < 11; attempt++) {
+        const res = await app.handle(
+          new Request("http://localhost/api/agent/run", {
+            method: "POST",
+            headers: { "content-type": "application/json", cookie: pelelangCookie },
+            body: JSON.stringify({ goal: "cek supply hari ini" }),
+          }),
+        );
+        lastStatus = res.status;
+        if (attempt < 10) expect(res.status).not.toBe(429);
+      }
+      expect(lastStatus).toBe(429);
+    } finally {
+      (env as { AI_SERVICE_URL: string }).AI_SERVICE_URL = originalAiUrl;
     }
-    expect(lastStatus).toBe(429);
   });
 
   test("kill switch AGENT_ENABLED=0 menolak /agent/run dengan 503 AGENT_DISABLED", async () => {

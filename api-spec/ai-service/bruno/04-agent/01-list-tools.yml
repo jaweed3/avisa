@@ -1,5 +1,5 @@
 info:
-  name: Daftar 14 Tool Specs
+  name: Daftar 19 Tool Specs
   type: http
   seq: 1
   tags:
@@ -17,7 +17,7 @@ settings:
   maxRedirects: 5
 examples:
   - name: 200 OK
-    description: Daftar lengkap 16 tool agen.
+    description: Daftar lengkap 19 tool agen.
     request:
       url: "{{baseUrl}}/agent/tools"
       method: GET
@@ -74,6 +74,14 @@ examples:
                   "side_effect": "write",
                   "description": "Susun usulan rencana alokasi deterministik.",
                   "backend_endpoint": "POST /api/allocations/plan"
+                },
+                {
+                  "name": "allocation.list",
+                  "permission": "pelelang",
+                  "authority": "agent",
+                  "side_effect": "read",
+                  "description": "Daftar rencana alokasi beserta status dan barisnya.",
+                  "backend_endpoint": "GET /api/allocations"
                 },
                 {
                   "name": "allocation.approve",
@@ -156,12 +164,28 @@ examples:
                   "backend_endpoint": "POST /api/deals/{id}/cancel"
                 },
                 {
+                  "name": "deals.pay",
+                  "permission": "pelelang",
+                  "authority": "human",
+                  "side_effect": "write",
+                  "description": "Catat pelunasan lanjutan atas deal settled yang masih bersisa piutang.",
+                  "backend_endpoint": "POST /api/deals/{id}/pay"
+                },
+                {
                   "name": "report.daily",
                   "permission": "pelelang",
                   "authority": "agent",
                   "side_effect": "read",
                   "description": "Ringkasan KPI harian.",
                   "backend_endpoint": "GET /api/reports/daily"
+                },
+                {
+                  "name": "report.closeDay",
+                  "permission": "pelelang",
+                  "authority": "human",
+                  "side_effect": "write",
+                  "description": "Tutup hari operasional dan bekukan laporannya.",
+                  "backend_endpoint": "POST /api/reports/daily/close"
                 }
               ]
             }
@@ -194,17 +218,17 @@ runtime:
       operator: eq
       value: true
 docs: |-
-  ## Daftar 14 Tool Specs
+  ## Daftar 19 Tool Specs
   
   - **Endpoint:** `GET /agent/tools`
   - **Status Kontrak:** `SYNC_REQUIRED`
   - **Autentikasi / Akses:** Internal (`x-internal-key`)
   - **Referensi Proposal:** §D.3 Tabel Tool (11 proposal + 3 repo)
   
-  Mengembalikan katalog resmi 14 tool agen (termasuk `supply.list`, `demand.list`, dan `offers.list`) beserta aturan `permission` dan endpoint HTTP backend yang akan dipanggil.
+  Mengembalikan katalog resmi 19 tool (13 tool agent + 6 tool keputusan manusia seperti `allocation.approve`, `deals.pay`, `report.closeDay`) beserta aturan `permission` dan endpoint HTTP backend yang akan dipanggil.
   
   ### Daftar Kode Response
   | HTTP | Kode (`code`) | Keterangan |
   |---|---|---|
-  | `200` | — | Daftar lengkap 16 tool agen. |
+  | `200` | — | Daftar lengkap 19 tool agen. |
   | `403` | `INVALID_INTERNAL_KEY` | Header x-internal-key tidak sesuai dengan AI_SERVICE_KEY. |

@@ -1,5 +1,6 @@
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
 import { runAgent } from "../src/agent/loop";
+import { TOOL_SPECS } from "../src/agent/tool-specs";
 import { tools } from "../src/agent/tools";
 import { createApp } from "../src/app";
 import { env } from "../src/config/env";
@@ -64,6 +65,30 @@ beforeAll(() => {
           ],
         });
       }
+      if (url.pathname === "/api/allocations" && request.method === "GET") {
+        return envelope("Daftar rencana alokasi berhasil dimuat.", {
+          items: [
+            {
+              id: "alloc-1",
+              status: "draft",
+              created_at: "2026-12-30T07:40:00.000Z",
+              approved_at: null,
+              items: [
+                {
+                  id: "line-1",
+                  allocation_id: "alloc-1",
+                  batch_id: "batch-1",
+                  partner_id: "partner-pasar-segar",
+                  partner_name: "Pasar Segar",
+                  kg: 120,
+                  price_per_kg: 29000,
+                  reason: "Grade A cocok.",
+                },
+              ],
+            },
+          ],
+        });
+      }
       if (url.pathname === "/api/allocations/plan") {
         return envelope(
           "Rencana alokasi draft berhasil disusun.",
@@ -120,6 +145,56 @@ beforeAll(() => {
             outstanding: 0,
           },
         });
+      }
+      if (url.pathname === "/api/deals" && request.method === "GET") {
+        return envelope("Daftar transaksi berhasil dimuat.", {
+          items: [
+            {
+              id: "deal-1",
+              partner_id: "partner-pasar-segar",
+              kg: 60,
+              actual_kg: 58,
+              price_per_kg: 30000,
+              receivable: 1740000,
+              paid_amount: 1740000,
+              outstanding: 0,
+              payment_status: "paid",
+              overdue_days: 0,
+              status: "settled",
+            },
+            {
+              id: "deal-2",
+              partner_id: "partner-resto-bahari",
+              kg: 40,
+              actual_kg: 40,
+              price_per_kg: 25000,
+              receivable: 1000000,
+              paid_amount: 500000,
+              outstanding: 500000,
+              payment_status: "overdue",
+              overdue_days: 2,
+              status: "settled",
+            },
+          ],
+        });
+      }
+      if (url.pathname === "/api/batches" && request.method === "POST") {
+        const payload = body as { batches?: Array<{ species: string; kg: number }> } | undefined;
+        return envelope(
+          "Batch terkonfirmasi berhasil disimpan.",
+          {
+            batches: (payload?.batches ?? []).map((batch, index) => ({
+              id: `batch-baru-${index + 1}`,
+              species: batch.species,
+              kg: batch.kg,
+              grade: "A",
+              ice: "aman",
+              status: "confirmed",
+              ask_price_per_kg: null,
+            })),
+          },
+          201,
+        );
       }
       if (url.pathname === "/api/batches/batch-1/downgrade") {
         return envelope("Grade batch diturunkan; penawaran aktif dialihkan ke pengolah.", {
@@ -267,8 +342,100 @@ describe("tool agent lewat backend HTTP", () => {
     expect(names).not.toContain("deals.settle");
     expect(names).not.toContain("batch.downgrade");
     expect(names).toContain("allocation.plan");
+    expect(names).toContain("allocation.list");
     expect(names).toContain("offers.respond");
-    expect(names).toHaveLength(12);
+    expect(names).toHaveLength(13);
+    const catalog = new Map(TOOL_SPECS.map((spec) => [spec.name, spec]));
+    expect(catalog.get("deals.pay")?.authority).toBe("human");
+    expect(catalog.get("report.closeDay")?.authority).toBe("human");
+    expect(catalog.size).toBe(19);
+  });
+
+  test("allocation.list mengembalikan id, status, dan baris rencana alokasi", async () => {
+    const listTool = tools.find((tool) => tool.name === "allocation.list");
+    expect(listTool).toBeDefined();
+    const output = await listTool!.handler(
+      {},
+      {
+        actorId: "user-1",
+        role: "pelelang",
+        runId: crypto.randomUUID(),
+      },
+    );
+
+    expect(calls.map((call) => `${call.method} ${call.path}`)).toEqual(["GET /api/allocations"]);
+    expect(output).toContain("allocationId=alloc-1 status=draft");
+    expect(output).toContain("Pasar Segar 120kg Rp29000");
+  });
+
+  test("deals.list melaporkan sisa piutang dan status menunggak", async () => {
+    const dealsTool = tools.find((tool) => tool.name === "deals.list");
+    expect(dealsTool).toBeDefined();
+    const toolOutput = await dealsTool!.handler(
+      {},
+      {
+        actorId: "user-1",
+        role: "pelelang",
+        runId: crypto.randomUUID(),
+      },
+    );
+
+    expect(calls.map((call) => `${call.method} ${call.path}`)).toEqual(["GET /api/deals"]);
+    expect(toolOutput).toContain("piutang Rp0");
+    expect(toolOutput).toMatch(/lunas/);
+    expect(toolOutput).toContain("piutang Rp500000");
+    expect(toolOutput).toMatch(/menunggak 2 hari/);
+  });
+
+  test("intake.confirm meneruskan bound_partner_id dan bound_reason ke backend", async () => {
+    const llm = new FakeLlmClient((messages) => {
+      const already = messages.some((message) => message.role === "tool");
+      return already
+        ? { text: "selesai", toolCalls: [] }
+        : {
+            text: "",
+            toolCalls: [
+              {
+                id: "1",
+                name: "intake.confirm",
+                arguments: {
+                  readback_confirmed: true,
+                  batches: [
+                    {
+                      species: "tongkol",
+                      kg: 25,
+                      grade: "A",
+                      ice: "aman",
+                      bound_partner_id: "partner-resto-bahari",
+                      bound_reason: "langganan",
+                    },
+                  ],
+                },
+              },
+            ],
+          };
+    });
+    await runAgent(
+      "konfirmasi batch terikat",
+      tools,
+      llm,
+      { actorId: "user-1", role: "pelelang", runId: crypto.randomUUID() },
+      { tasks: [{ label: "Simpan batch", tool: "intake.confirm" }] },
+    );
+
+    const posted = calls.find((call) => call.path === "/api/batches" && call.method === "POST");
+    expect(posted?.body).toEqual({
+      batches: [
+        {
+          species: "tongkol",
+          kg: 25,
+          grade: "A",
+          ice: "aman",
+          bound_partner_id: "partner-resto-bahari",
+          bound_reason: "langganan",
+        },
+      ],
+    });
   });
 
   test("POST /agent/run mengembalikan run_id, tasks, dan trace snake_case", async () => {
