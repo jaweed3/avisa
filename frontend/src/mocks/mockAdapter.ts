@@ -1730,7 +1730,50 @@ export const mockAdapter: AxiosAdapter = async (config) => {
 
   // --- Reports & Agent Trace ---
   if (method === "GET" && path === "/api/reports/daily") {
-    return makeResponse(config, 200, okBody("Laporan harian mock dimuat.", state.report));
+    const activeSupply = state.supply.filter((s) => s.batch.status !== "expired");
+    const totalKg = state.supply.reduce((sum, s) => sum + s.batch.kg, 0);
+    const activeTotalKg = activeSupply.reduce((sum, s) => sum + s.batch.kg, 0);
+    const unallocatedKg = activeSupply.reduce((sum, s) => sum + s.remaining_kg, 0);
+    const activeDeals = state.deals.filter((d) => d.status !== "cancelled");
+    const dealtKg = activeDeals.reduce((sum, d) => sum + (d.actual_kg ?? d.kg), 0);
+    const totalValue = activeDeals.reduce((sum, d) => sum + d.receivable, 0);
+    const outstandingReceivable = activeDeals.reduce(
+      (sum, d) => sum + Math.max(0, d.receivable - d.paid_amount),
+      0,
+    );
+    const expiredOffers = state.offers.filter((o) => o.status === "expired").length;
+    const rejectedOffers = state.offers.filter((o) => o.status === "rejected").length;
+    const absorptionRatePct =
+      activeTotalKg > 0 ? Math.min(100, Math.round((dealtKg / activeTotalKg) * 100)) : 0;
+
+    let sumDiffYesterday = 0;
+    let sumDiffTengkulak = 0;
+    let comparedDeals = 0;
+    for (const d of activeDeals) {
+      const partner = state.partners.find((p) => p.id === d.partner_id);
+      if (!partner) continue;
+      sumDiffYesterday += d.price_per_kg - partner.yesterday_price;
+      sumDiffTengkulak += d.price_per_kg - partner.tengkulak_price;
+      comparedDeals += 1;
+    }
+
+    const liveReport: DailyReport = {
+      batches: state.supply.length,
+      total_kg: Number(totalKg.toFixed(1)),
+      dealt_kg: Number(dealtKg.toFixed(1)),
+      unallocated_kg: Number(unallocatedKg.toFixed(1)),
+      total_value: Math.round(totalValue),
+      outstanding_receivable: Math.round(outstandingReceivable),
+      deals: activeDeals.length,
+      expired_offers: expiredOffers,
+      rejected_offers: rejectedOffers,
+      allocation_speed_minutes: state.report.allocation_speed_minutes,
+      absorption_rate_pct: absorptionRatePct,
+      avg_diff_vs_yesterday: comparedDeals > 0 ? Math.round(sumDiffYesterday / comparedDeals) : 0,
+      avg_diff_vs_tengkulak: comparedDeals > 0 ? Math.round(sumDiffTengkulak / comparedDeals) : 0,
+      unapproved_offers_sent: 0,
+    };
+    return makeResponse(config, 200, okBody("Laporan harian live mock dimuat.", liveReport));
   }
 
   if (method === "GET" && path === "/api/agent/runs") {
