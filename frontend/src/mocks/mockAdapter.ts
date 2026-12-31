@@ -555,6 +555,22 @@ export const mockAdapter: AxiosAdapter = async (config) => {
     if (!partner) {
       throwMockError(config, 404, "PARTNER_NOT_FOUND", "Mitra tidak ditemukan.");
     }
+    if (!partner.grades.includes(payload.grade)) {
+      throwMockError(
+        config,
+        400,
+        "VALIDATION_ERROR",
+        `${partner.name} tidak terdaftar untuk Grade ${payload.grade}.`,
+      );
+    }
+    const kgPerDay = Number(payload.kg_per_day);
+    const maxPrice = Math.round(Number(payload.max_price_per_kg));
+    if (!Number.isFinite(kgPerDay) || kgPerDay <= 0) {
+      throwMockError(config, 400, "VALIDATION_ERROR", "Target harian harus > 0 kg.");
+    }
+    if (!Number.isFinite(maxPrice) || maxPrice <= 0) {
+      throwMockError(config, 400, "VALIDATION_ERROR", "Plafon harga harus > Rp 0.");
+    }
     const species = payload.species ? String(payload.species).trim().toLowerCase() : null;
     const existing = state.demands.find(
       (row) =>
@@ -563,8 +579,8 @@ export const mockAdapter: AxiosAdapter = async (config) => {
         row.demand.grade === payload.grade,
     );
     if (existing) {
-      existing.demand.kg_per_day = Number(payload.kg_per_day);
-      existing.demand.max_price_per_kg = Number(payload.max_price_per_kg);
+      existing.demand.kg_per_day = kgPerDay;
+      existing.demand.max_price_per_kg = maxPrice;
       existing.demand.active = Boolean(payload.active);
       existing.remaining_demand_kg = existing.demand.active
         ? Math.min(existing.capacity_free_kg, existing.demand.kg_per_day)
@@ -581,13 +597,13 @@ export const mockAdapter: AxiosAdapter = async (config) => {
         partner_id: targetPartnerId,
         species,
         grade: payload.grade,
-        kg_per_day: Number(payload.kg_per_day),
-        max_price_per_kg: Number(payload.max_price_per_kg),
+        kg_per_day: kgPerDay,
+        max_price_per_kg: maxPrice,
         active: Boolean(payload.active),
       },
       partner_name: partner.name,
-      capacity_free_kg: partner.capacity_kg,
-      remaining_demand_kg: payload.active ? Number(payload.kg_per_day) : 0,
+      capacity_free_kg: getPartnerFreeKg(partner.id),
+      remaining_demand_kg: payload.active ? Math.min(getPartnerFreeKg(partner.id), kgPerDay) : 0,
     };
     state.demands.unshift(newRow);
     return makeResponse(
@@ -1517,6 +1533,22 @@ export const mockAdapter: AxiosAdapter = async (config) => {
   if (method === "POST" && respondMatch) {
     const offer = state.offers.find((o) => o.id === respondMatch[1]);
     if (!offer) throwMockError(config, 404, "OFFER_NOT_FOUND", "Penawaran tidak ditemukan.");
+    if (user.role === "mitra" && offer.partner_id !== user.partnerId) {
+      throwMockError(
+        config,
+        403,
+        "FORBIDDEN_ROLE",
+        "Anda hanya dapat merespon penawaran milik mitra Anda.",
+      );
+    }
+    if (offer.status !== "sent") {
+      throwMockError(
+        config,
+        409,
+        "INVALID_STATE_TRANSITION",
+        `Penawaran berstatus ${offer.status}, tidak dapat direspon ulang.`,
+      );
+    }
     const action = String(body.action ?? "");
     if (action === "accept") {
       const dealKg = offer.negotiated_kg ?? offer.kg;
@@ -1551,9 +1583,22 @@ export const mockAdapter: AxiosAdapter = async (config) => {
       );
     }
     if (action === "negotiate") {
+      const negoPrice = Math.round(Number(body.price_per_kg ?? offer.price_per_kg));
+      const negoKg = Number(body.kg ?? offer.kg);
+      if (!Number.isFinite(negoPrice) || negoPrice <= 0) {
+        throwMockError(config, 400, "VALIDATION_ERROR", "Harga nego harus > Rp 0.");
+      }
+      if (!Number.isFinite(negoKg) || negoKg <= 0 || negoKg > offer.kg) {
+        throwMockError(
+          config,
+          400,
+          "VALIDATION_ERROR",
+          `Berat nego harus di antara 0,5 kg hingga ${offer.kg} kg.`,
+        );
+      }
       offer.status = "negotiating";
-      offer.negotiated_price_per_kg = Number(body.price_per_kg ?? offer.price_per_kg);
-      offer.negotiated_kg = Number(body.kg ?? offer.kg);
+      offer.negotiated_price_per_kg = negoPrice;
+      offer.negotiated_kg = negoKg;
       return makeResponse(
         config,
         200,
@@ -1567,6 +1612,7 @@ export const mockAdapter: AxiosAdapter = async (config) => {
     }
     if (action === "reject") {
       offer.status = "rejected";
+      adjustPartnerFreeKg(offer.partner_id, offer.kg);
       return makeResponse(
         config,
         200,

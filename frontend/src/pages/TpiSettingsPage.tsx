@@ -3,6 +3,7 @@ import { useEffect } from "react";
 import { Link, useNavigate } from "react-router";
 import { PageHeader } from "../components/ui/PageHeader";
 import { StatusBadge } from "../components/ui/StatusBadge";
+import { IS_DEV, USE_MOCK } from "../lib/env";
 import { useAuthStore } from "../stores/auth.store";
 import { useBoardStore } from "../stores/board.store";
 
@@ -94,6 +95,24 @@ export function TpiSettingsPage() {
           </div>
 
           <dl className="mt-5 space-y-3 text-sm">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
+              <dt className="text-slate-600">Mode Data</dt>
+              <dd>
+                <StatusBadge
+                  value={USE_MOCK ? "fallback" : "approved"}
+                  label={USE_MOCK ? "Mock JSON (In-Memory)" : "Backend API Live"}
+                />
+              </dd>
+            </div>
+            <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
+              <dt className="text-slate-600">Mode Lingkungan</dt>
+              <dd>
+                <StatusBadge
+                  value={IS_DEV ? "running" : "locked"}
+                  label={IS_DEV ? "DEV" : "PROD"}
+                />
+              </dd>
+            </div>
             <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
               <dt className="text-slate-600">Database MySQL</dt>
               <dd>

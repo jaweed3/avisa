@@ -1,5 +1,5 @@
-import { RefreshCw, Ticket } from "lucide-react";
-import { useEffect, useState } from "react";
+import { RefreshCw, Search, Ticket } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
 import { PickupTicketModal } from "../components/deals/PickupTicketModal";
 import { AlertBanner } from "../components/ui/AlertBanner";
 import { EmptyState } from "../components/ui/EmptyState";
@@ -10,14 +10,36 @@ import { dealTicketCode, formatKg, formatRupiah } from "../lib/format";
 import { useBoardStore } from "../stores/board.store";
 import type { DealRecord } from "../types/api";
 
-const STATUS_LABEL: Record<string, string> = {
-  locked: "Aktif (Terkunci)",
-  settled: "Selesai",
-  cancelled: "Dibatalkan",
-};
+type PartnerDealFilter = "all" | "locked" | "outstanding" | "paid" | "cancelled";
+
+const FILTER_OPTIONS: Array<{ key: PartnerDealFilter; label: string }> = [
+  { key: "all", label: "Semua" },
+  { key: "locked", label: "Aktif" },
+  { key: "outstanding", label: "Sisa Tagihan" },
+  { key: "paid", label: "Lunas" },
+  { key: "cancelled", label: "Dibatalkan" },
+];
+
+function matchPartnerDeal(deal: DealRecord, filter: PartnerDealFilter): boolean {
+  const remain = Math.max(0, deal.receivable - deal.paid_amount);
+  switch (filter) {
+    case "locked":
+      return deal.status === "locked";
+    case "outstanding":
+      return deal.status === "settled" && remain > 0;
+    case "paid":
+      return deal.status === "settled" && remain === 0;
+    case "cancelled":
+      return deal.status === "cancelled";
+    default:
+      return true;
+  }
+}
 
 export function PartnerDealsPage() {
   const { deals, partnerProfile, loading, error, loadMitraBoard, clearError } = useBoardStore();
+  const [filter, setFilter] = useState<PartnerDealFilter>("all");
+  const [query, setQuery] = useState("");
   const [ticketDeal, setTicketDeal] = useState<DealRecord | null>(null);
 
   useEffect(() => {
@@ -32,6 +54,18 @@ export function PartnerDealsPage() {
   const outstanding = deals
     .filter((d) => d.status !== "cancelled")
     .reduce((sum, d) => sum + Math.max(0, d.receivable - d.paid_amount), 0);
+
+  const filteredDeals = useMemo(() => {
+    const trimmed = query.trim().toLowerCase();
+    return deals.filter((deal) => {
+      if (!matchPartnerDeal(deal, filter)) return false;
+      if (!trimmed) return true;
+      return (
+        dealTicketCode(deal).toLowerCase().includes(trimmed) ||
+        (deal.species ?? "").toLowerCase().includes(trimmed)
+      );
+    });
+  }, [deals, filter, query]);
 
   return (
     <div>
@@ -69,28 +103,87 @@ export function PartnerDealsPage() {
         />
       </div>
 
-      {deals.length === 0 ? (
+      {deals.length > 0 && (
+        <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex flex-wrap gap-1.5">
+            {FILTER_OPTIONS.map((opt) => {
+              const count = deals.filter((d) => matchPartnerDeal(d, opt.key)).length;
+              const active = filter === opt.key;
+              return (
+                <button
+                  key={opt.key}
+                  type="button"
+                  onClick={() => setFilter(opt.key)}
+                  className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
+                    active
+                      ? "border-ocean-600 bg-ocean-600 text-white shadow-sm"
+                      : "border-slate-200 bg-white text-slate-700 hover:border-ocean-200 hover:bg-ocean-50"
+                  }`}
+                >
+                  {opt.label}
+                  <span
+                    className={`rounded-full px-1.5 py-0.5 font-mono text-[10px] tabular-nums ${
+                      active ? "bg-white/20 text-white" : "bg-slate-100 text-slate-600"
+                    }`}
+                  >
+                    {count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="relative min-w-[200px] sm:w-64">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Cari tiket atau ikan..."
+              className="w-full rounded-xl border border-slate-300 bg-white py-2 pl-9 pr-3 text-sm focus:border-ocean-600 focus:outline-none focus:ring-2 focus:ring-ocean-100"
+            />
+          </div>
+        </div>
+      )}
+
+      {filteredDeals.length === 0 ? (
         <EmptyState
-          title="Belum ada transaksi tercatat"
-          description="Transaksi & kode tiket ambil muncul otomatis ketika Anda menerima penawaran atau negosiasi disetujui pelelang."
+          title={deals.length === 0 ? "Belum ada transaksi tercatat" : "Transaksi tidak ditemukan"}
+          description={
+            deals.length === 0
+              ? "Transaksi & kode tiket ambil muncul otomatis ketika Anda menerima penawaran atau negosiasi disetujui pelelang."
+              : "Ubah filter status atau periksa kode tiket AVS-XXXX."
+          }
         />
       ) : (
         <div className="overflow-x-auto rounded-2xl border border-slate-200/90 bg-white shadow-[0_1px_2px_rgba(4,26,54,0.04)]">
-          <table className="w-full min-w-[780px] text-left text-sm">
+          <table className="w-full min-w-[720px] text-left text-sm">
             <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
               <tr>
-                <th className="px-4 py-3">Kode Tiket</th>
-                <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3">Berat (Awal / Aktual)</th>
-                <th className="px-4 py-3">Harga / kg</th>
-                <th className="px-4 py-3">Tagihan</th>
-                <th className="px-4 py-3">Dibayar / Sisa</th>
+                <th className="px-4 py-3">Kode Tiket &amp; Ikan</th>
+                <th className="px-3 py-3">Status</th>
+                <th className="px-3 py-3">Berat</th>
+                <th className="px-3 py-3">Harga / kg</th>
+                <th className="px-3 py-3">Tagihan</th>
+                <th className="px-3 py-3">Dibayar / Sisa</th>
                 <th className="px-4 py-3 text-right">Bukti Ambil</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {deals.map((deal) => {
+              {filteredDeals.map((deal) => {
                 const remain = Math.max(0, deal.receivable - deal.paid_amount);
+                const badgeValue =
+                  deal.status === "settled" && remain > 0 ? "negotiating" : deal.status;
+                const badgeLabel =
+                  deal.status === "locked"
+                    ? "Aktif"
+                    : deal.status === "cancelled"
+                      ? "Dibatalkan"
+                      : deal.actual_kg === 0
+                        ? "Batal Ambil"
+                        : remain > 0
+                          ? "Sisa Tagihan"
+                          : "Lunas";
                 return (
                   <tr key={deal.id} className="hover:bg-slate-50/80">
                     <td className="whitespace-nowrap px-4 py-3">
@@ -98,26 +191,30 @@ export function PartnerDealsPage() {
                         <Ticket className="h-3 w-3 text-lagoon-teal" />
                         {dealTicketCode(deal)}
                       </span>
+                      {deal.species && (
+                        <p className="mt-1 text-xs font-medium capitalize text-slate-600">
+                          {deal.species}
+                          {deal.grade ? ` · Grade ${deal.grade}` : ""}
+                        </p>
+                      )}
                     </td>
-                    <td className="px-4 py-3">
-                      <StatusBadge
-                        value={deal.status}
-                        label={STATUS_LABEL[deal.status] ?? deal.status}
-                      />
+                    <td className="px-3 py-3">
+                      <StatusBadge value={badgeValue} label={badgeLabel} />
                     </td>
-                    <td className="whitespace-nowrap px-4 py-3 tabular-nums">
-                      {formatKg(deal.kg)}{" "}
-                      <span className="text-xs text-slate-500">
+                    <td className="whitespace-nowrap px-3 py-3 text-xs tabular-nums">
+                      <span className="font-semibold text-slate-900">{formatKg(deal.kg)}</span>
+                      <span className="text-slate-500">
+                        {" "}
                         / {deal.actual_kg !== null ? formatKg(deal.actual_kg) : "—"}
                       </span>
                     </td>
-                    <td className="whitespace-nowrap px-4 py-3 tabular-nums">
+                    <td className="whitespace-nowrap px-3 py-3 text-xs tabular-nums">
                       {formatRupiah(deal.price_per_kg)}
                     </td>
-                    <td className="whitespace-nowrap px-4 py-3 font-semibold tabular-nums text-slate-900">
+                    <td className="whitespace-nowrap px-3 py-3 text-xs font-semibold tabular-nums text-slate-900">
                       {formatRupiah(deal.receivable)}
                     </td>
-                    <td className="whitespace-nowrap px-4 py-3 text-xs tabular-nums">
+                    <td className="whitespace-nowrap px-3 py-3 text-xs tabular-nums">
                       <span className="text-emerald-700">{formatRupiah(deal.paid_amount)}</span>
                       <span className="text-slate-400"> / </span>
                       <span
