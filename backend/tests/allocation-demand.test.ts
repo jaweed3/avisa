@@ -46,8 +46,8 @@ describe.skipIf(!dbUp)("alokasi dengan kebutuhan mitra", () => {
     const rows = await confirmBatches([{ species: "cakalang", kg: 150, grade: "B", ice: "aman" }]);
     const plan = await planAllocation(rows.map((r) => r.id));
     expect(lines(plan.items)).toEqual([
-      ["partner-pengolah-pindang", 100, 12000],
-      ["partner-pengolah-abon", 50, 11000],
+      ["partner-pengolah-pindang", 100, 11500],
+      ["partner-pengolah-abon", 50, 10500],
     ]);
   });
 
@@ -63,9 +63,9 @@ describe.skipIf(!dbUp)("alokasi dengan kebutuhan mitra", () => {
     const rows = await confirmBatches([{ species: "cakalang", kg: 150, grade: "B", ice: "aman" }]);
     const plan = await planAllocation(rows.map((r) => r.id));
     expect(lines(plan.items)).toEqual([
-      ["partner-pengolah-pindang", 100, 12000],
-      ["partner-pengolah-abon", 20, 11000],
-      ["partner-umkm-sambal", 30, 10000],
+      ["partner-pengolah-pindang", 100, 11500],
+      ["partner-pengolah-abon", 20, 10500],
+      ["partner-umkm-sambal", 30, 9800],
     ]);
   });
 
@@ -95,9 +95,9 @@ describe.skipIf(!dbUp)("alokasi dengan kebutuhan mitra", () => {
     const rows = await confirmBatches([{ species: "tongkol", kg: 120, grade: "A", ice: "aman" }]);
     const plan = await planAllocation(rows.map((r) => r.id));
     expect(lines(plan.items)).toEqual([
-      ["partner-resto-bahari", 60, 32000],
-      ["partner-resto-layar", 50, 30000],
-      ["partner-pasar-segar", 10, 29000],
+      ["partner-resto-bahari", 60, 30000],
+      ["partner-resto-layar", 50, 29000],
+      ["partner-pasar-segar", 10, 28000],
     ]);
   });
 

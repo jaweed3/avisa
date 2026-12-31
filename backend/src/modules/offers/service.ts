@@ -22,7 +22,7 @@ import { newId } from "../../shared/id";
 import type { RespondInput } from "../../shared/schemas";
 import { negoFloor } from "../allocation/allocate";
 import { reserveStock } from "../deals/service";
-import { dealMessage, escalationMessage, offerMessage } from "./messages";
+import { dealLockedMessage, dealMessage, escalationMessage, offerMessage } from "./messages";
 import type { OfferOutcome } from "./outcome";
 import { redistributeInTx } from "./redistribute";
 import { assertTransition, OFFER_DEADLINE_MINUTES } from "./state";
@@ -122,6 +122,20 @@ async function acceptOffer(
       partnerId: offer.partnerId,
       text: dealMessage(created),
       dedupeKey: `deal:${created.id}`,
+    });
+    // Deal terkunci juga dikabari ke pelelang: dia yang mengurus pengambilan
+    // dan pembayaran, jadi butuh tahu stok sudah direservasi dan piutangnya.
+    const partner = await findPartner(tx, offer.partnerId);
+    await enqueueNotification(tx, {
+      partnerId: PELELANG_ID,
+      text: dealLockedMessage({
+        partnerName: partner?.name ?? offer.partnerId,
+        kg: created.kg,
+        pricePerKg: created.pricePerKg,
+        receivable: created.receivable,
+        dealId: created.id,
+      }),
+      dedupeKey: `deal-locked-pelelang:${created.id}`,
     });
     return created;
   });

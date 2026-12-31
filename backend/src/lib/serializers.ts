@@ -10,6 +10,7 @@ import type {
   AllocationPlan,
   SupplyItem,
 } from "../modules/allocation/service";
+import type { DealPaymentStatus } from "../modules/deals/aging";
 import type { CancelledDeal, SettledDeal } from "../modules/deals/service";
 import type { DemandBoardRow } from "../modules/demand/service";
 import type { RedistributedOffer } from "../modules/offers/outcome";
@@ -206,11 +207,22 @@ export function serializeExpiredResult(result: ExpiredOfferResult) {
   };
 }
 
+/** Turunan piutang yang dihitung service; kalau tidak ada, diturunkan dari baris deal. */
+interface DealDerived {
+  outstanding?: number;
+  paymentStatus?: DealPaymentStatus;
+  overdueDays?: number;
+}
+
 export function serializeDeal(
-  deal: DealRecord | Omit<DealRecord, "createdAt" | "actualKg">,
+  deal: (DealRecord | Omit<DealRecord, "createdAt" | "actualKg">) & DealDerived,
   batch?: BatchRecord | null,
 ) {
   const photos = batch && Array.isArray(batch.photos) ? batch.photos : [];
+  const outstanding = deal.outstanding ?? Math.max(0, deal.receivable - deal.paidAmount);
+  const paymentStatus: DealPaymentStatus =
+    deal.paymentStatus ??
+    (deal.status === "cancelled" ? "cancelled" : outstanding <= 0 ? "paid" : "outstanding");
   return {
     id: deal.id,
     offer_id: deal.offerId,
@@ -224,6 +236,9 @@ export function serializeDeal(
     ticket_code: deal.ticketCode ?? null,
     pickup_location: deal.pickupLocation ?? null,
     pickup_deadline_at: iso(deal.pickupDeadlineAt),
+    outstanding,
+    payment_status: paymentStatus,
+    overdue_days: deal.overdueDays ?? 0,
     status: deal.status,
     created_at: "createdAt" in deal ? iso(deal.createdAt) : new Date().toISOString(),
     ...(batch

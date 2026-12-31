@@ -56,8 +56,9 @@ export function allocate(
       tengkulakPrice: partner.tengkulakPrice,
       reason:
         `Grade ${batch.grade} cocok untuk ${partner.kind} ${partner.name}, ` +
-        `kapasitas bebas ${candidate.freeKg} kg, harga Rp${candidate.offerPricePerKg}/kg ` +
-        `(kemarin Rp${partner.yesterdayPrice}, tengkulak Rp${partner.tengkulakPrice}).`,
+        `kapasitas bebas ${candidate.freeKg} kg. Harga penawaran Rp${candidate.offerPricePerKg}/kg ` +
+        `disusun dengan pembanding harga kemarin Rp${partner.yesterdayPrice}/kg dan ` +
+        `harga tengkulak Rp${partner.tengkulakPrice}/kg.`,
     });
     remaining -= kg;
     candidate.freeKg -= kg;

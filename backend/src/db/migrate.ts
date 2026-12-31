@@ -50,6 +50,10 @@ const DDL = [
     INDEX idx_deal_batch (batch_id),
     UNIQUE KEY idx_deal_ticket_code (ticket_code)
   ) ENGINE=InnoDB`,
+  `CREATE TABLE IF NOT EXISTS day_closings (
+    business_date VARCHAR(10) PRIMARY KEY, report JSON NOT NULL,
+    closed_by VARCHAR(36) NULL, closed_at DATETIME NOT NULL, created_at DATETIME NOT NULL
+  ) ENGINE=InnoDB`,
   `CREATE TABLE IF NOT EXISTS events (
     id VARCHAR(36) PRIMARY KEY, type VARCHAR(60) NOT NULL, entity_id VARCHAR(36) NOT NULL,
     payload JSON NULL, actor_role VARCHAR(20) NULL, actor_id VARCHAR(36) NULL,

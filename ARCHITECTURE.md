@@ -55,7 +55,7 @@ frontend/
   src/                      pages (login + 6 layar operasional), stores (Zustand), api client (Axios), types
 api-spec/
   standards/                envelope, error codes, auth & guardrails, service boundary, traceability proposal
-  backend/                  openapi.yaml + bruno/ (28 endpoint operasional)
+  backend/                  openapi.yaml + bruno/ (32 endpoint operasional)
   ai-service/               openapi.yaml + bruno/ (6 endpoint)
   scripts/                  generate.ts + validate.ts + specs/
 ```
@@ -81,8 +81,11 @@ offers/redistribute → partners/capacity     alihan tidak melewati kapasitas mi
 offers/redistribute → demand/service        alihan juga mengikuti kebutuhan mitra
 demand/service      → partners/capacity     sisa kebutuhan memperhitungkan pemakaian hari ini
 offers/*            → notifications/service notifikasi keluar lewat antrean outbox
-deals/service       → notifications/service notifikasi pembatalan deal lewat outbox
-allocation/service  → notifications/service notifikasi auto-approve aturan cadangan
+deals/service       → notifications/service notifikasi deal (kunci, settle, batal, batas waktu) lewat outbox
+deals/service       → offers/messages       kalimat deal memakai perakit pesan yang sama
+allocation/service  → notifications/service notifikasi auto-approve aturan cadangan + rencana siap di-approve
+allocation/service  → deals/* (repo baca)  auto-downgrade menolak batch yang sudah punya deal terkunci
+reporting/service   → deals/aging           piutang per mitra (fungsi murni)
 ```
 
 Larangan: `offers → allocation/service` (siklus), `infra → modules` (balik arah), `routes` memanggil repo langsung untuk use case, `shared → apa pun` selain zod.
@@ -107,9 +110,13 @@ Larangan: `offers → allocation/service` (siklus), `infra → modules` (balik a
   `offers`, `deals`, `partners` (mutex kapasitas).
 - Kebutuhan harian mitra ada di `partner_demands` (spesies NULL = semua spesies): kg/hari dan
   plafon harga. Mitra tanpa demand aktif memakai perilaku lama (kapasitas harian + harga dasar).
-- Harga penawaran = `batches.ask_price_per_kg` kalau diisi pengepul, kalau tidak harga dasar mitra.
-  Mitra hanya ditawari kalau harga itu masih di bawah plafonnya. Batas nego (`negoFloor`) ikut
-  harga penawaran yang dipakai.
+- Harga penawaran = `batches.ask_price_per_kg` kalau diisi pengepul, kalau tidak disusun dari
+  harga dasar mitra dengan dua pembanding: harga kemarin (pembanding atas — kemarin lebih rendah
+  → harga ikut turun, kemarin lebih tinggi → ditahan di harga dasar) dan harga tengkulak
+  (pembanding bawah — tidak pernah di bawah `tengkulak × 1,05`, batas yang sama dengan `negoFloor`).
+  Mitra hanya ditawari kalau harga itu masih di bawah plafonnya; kalau batas bawah tengkulak
+  melebihi plafon mitra, mitra itu tersaring (`canServe`). Batas nego (`negoFloor`) ikut harga
+  penawaran yang dipakai.
 - Kapasitas mitra per hari (Asia/Jakarta): draft alokasi hari ini, offer `sent`/`negotiating`, dan
   deal `locked`/`settled` hari ini mengikat; offer `rejected`/`expired` dan deal `cancelled`
   membebaskan. `planAllocation`, `approveAllocation`, dan redistribusi mengunci baris `partners`
@@ -131,7 +138,7 @@ Larangan: `offers → allocation/service` (siklus), `infra → modules` (balik a
 
 1. **LLM tidak pernah sentuh database.** LLM (di ai-service) parse input, memahami nego, dan memilih di antara opsi valid. Semua aksi lewat tool yang memanggil endpoint backend.
 2. **Angka lahir dari domain, bukan LLM.** Alokasi kilo, harga, jam kesegaran, dan batas izin dihitung deterministik di `backend/src/modules`. LLM boleh mengusulkan, domain yang memutuskan valid atau tidak.
-3. **State machine di database.** Status batch, alokasi, penawaran, dan deal tersimpan di MySQL, jadi loop adapt (mitra diam, menolak, mutu turun) tetap jalan walau server restart. `backend/src/workers/scheduler.ts` mengulang `expireOffers`, pengingat 15 menit sebelum deadline (sekali lewat `dedupe_key`), dan flush outbox (`SCHEDULER=0` mematikannya).
+3. **State machine di database.** Status batch, alokasi, penawaran, dan deal tersimpan di MySQL, jadi loop adapt (mitra diam, menolak, mutu turun) tetap jalan walau server restart. `backend/src/workers/scheduler.ts` mengulang `expireOffers`, `approveStaleAllocations`, `releaseExpiredDealHolds`, `autoDowngradeStaleBatches`, pengingat 15 menit sebelum deadline (sekali lewat `dedupe_key`), dan flush outbox (`SCHEDULER=0` mematikannya).
 4. **Reservasi stok lewat transaksi MySQL.** Dua mitra bilang "ambil" bersamaan tidak bisa dapat batch yang sama: transaksi InnoDB dengan `SELECT ... FOR UPDATE` pada baris batch.
 5. **Approval gate dan auth di server.** Tidak ada penawaran terkirim dan stok terkunci sebelum pelelang approve. Auth Better Auth (cookie session, role `pelelang`/`mitra`, `partner_id` di user); sign-up publik dimatikan. `requireRole` menjaga endpoint pelelang; `sanitizeOfferRespondInput` memaksa `approved_by_pelelang = false` untuk mitra. Klaim mitra soal izin pelelang tidak pernah dianggap izin.
 6. **Semua tool call tercatat** di `agent_runs`/`agent_trace` (goal, task, thinking, input, output) lewat backend, biar demo dan juri bisa lihat agent bekerja, bukan sulap. Run yang gagal tetap tercatat dengan status `failed`.
@@ -144,6 +151,7 @@ Larangan: `offers → allocation/service` (siklus), `infra → modules` (balik a
 - `allocations`, `allocation_lines` rencana alokasi dan barisnya
 - `offers` penawaran ke mitra, status, deadline, harga/kilo hasil nego (`negotiated_*`)
 - `deals` deal terkunci, piutang, pembayaran
+- `day_closings` penutupan hari operasional: satu baris per tanggal Asia/Jakarta + snapshot laporan beku
 - `events` jejak audit perubahan state
 - `outbox` pesan keluar: `simulated | pending | sent | failed`, `attempts`, `sent_at`, `error`, `dedupe_key` unik
 - `inbound_messages` pesan mitra masuk dari WhatsApp (unik per `wa_message_id`) + hasil prosesnya
@@ -193,12 +201,15 @@ Lihat [GUARDRAILS.md](GUARDRAILS.md).
 ## Aturan adapt (`AGENT.md`) yang dipegang domain
 
 - **Batal ambil & selisih timbang**: `settleDeal(actualKg, paidAmount)` mengoreksi piutang; `cancelDeal` membatalkan deal `locked` (status `cancelled`, `receivable` 0, stok dilepas, mitra dikabari lewat outbox). Deal yang sudah ada pembayaran harus lewat `settleDeal`.
-- **Mutu jatuh**: `downgradeBatch` menurunkan grade A jadi B, meng-expire penawaran aktif batch itu, lalu mengalihkan jatahnya ke kandidat grade B (pengolah) lewat jalur redistribusi yang sama.
+- **Mutu jatuh**: `downgradeBatch` menurunkan grade A jadi B, meng-expire penawaran aktif batch itu, lalu mengalihkan jatahnya ke kandidat grade B (pengolah) lewat jalur redistribusi yang sama. Deteksi mutu jatuh juga otomatis: `autoDowngradeStaleBatches` (dipanggil scheduler setiap putaran, `AUTO_DOWNGRADE_ENABLED` default aktif, maks 5/putaran) menurunkan batch grade A yang jendela kesegarannya sudah habis (`isStale`), mencatat event `batch.auto_downgraded`, dan mengabari pelelang. Batch yang sudah punya deal `locked`/`settled` dilewati karena stoknya sudah terjual di harga grade A.
 - **Aturan cadangan saat pelelang diam**: draft alokasi yang lebih tua dari `ALLOCATION_AUTO_APPROVE_MINUTES` (default **0 = mati**) di-approve otomatis oleh scheduler (`approveStaleAllocations`), maks 5/putaran, dengan event `allocation.auto_approved` + notifikasi ke pelelang.
 - **Batch terikat utang/langganan**: `batches.bound_partner_id` + `bound_reason` mengunci kandidat alokasi ke mitra itu saja; batch tidak pernah dialokasikan bebas.
 - **Urutan kesegaran**: `planAllocation` memproses batch paling cepat turun mutu lebih dulu (`byUrgency`) dan menuliskan urgensi di alasan baris alokasi.
 - **Susun ulang di tengah proses**: kg batch yang sudah terikat (draft, offer aktif, deal locked/settled) dihitung `sumCommittedKgByBatch`; `planAllocation` dan `supply.list` hanya memakai sisa kg yang bebas, dan kg dari deal `cancelled` atau offer `rejected`/`expired` otomatis bebas lagi.
-- **Laporan akhir hari**: `dailyReport` menyertakan `failed_batches` (batch belum terserap penuh) beserta alasannya (`belum ada penawaran terkirim`, `masih menunggu jawaban mitra`, `semua penawaran ditolak atau kedaluwarsa`).
+- **Batas waktu reservasi deal**: `releaseExpiredDealHolds` (scheduler, `DEAL_HOLD_TIMEOUT_MINUTES` default 120, `0` = mati, maks 5/putaran) melepas deal `locked` yang lewat batas waktu tanpa pembayaran (status `cancelled`, piutang 0, stok bebas, event `deal.hold_expired`). Deal yang sudah menerima pembayaran tidak pernah dibatalkan mesin: naik ke pelelang lewat notifikasi "butuh keputusan" (event `deal.hold_needs_decision`).
+- **Piutang & tunggakan**: `deals/aging.ts` (murni) menurunkan `outstanding`, `overdue_days`, dan `payment_status` (`paid` | `outstanding` | `overdue` | `cancelled`) dengan ambang `DEAL_OVERDUE_DAYS` (default 1 hari); `receivablesByPartner` merangkum piutang per mitra (sudah bayar vs menunggak).
+- **Laporan akhir hari**: `dailyReport(now)` melaporkan **satu hari operasional Asia/Jakarta** (`jakartaDateKey`/`jakartaDayRange`), bukan akumulasi tabel: batch, deal, penawaran, dan nilai dibatasi rentang hari itu, termasuk `failed_batches` (batch belum terserap penuh) beserta alasannya (`belum ada penawaran terkirim`, `masih menunggu jawaban mitra`, `semua penawaran ditolak atau kedaluwarsa`). Laporan menyertakan piutang per mitra (`receivables`) dan total piutang terbuka (`total_outstanding_receivable`). `closeDay` membekukan laporan hari itu ke `day_closings` (satu baris per tanggal, `409 DAY_ALREADY_CLOSED` untuk penutupan kedua, event `day.closed`); `GET /api/reports/daily?date=` mengembalikan snapshot beku untuk hari yang sudah ditutup.
+- **Kabar ke pelelang**: `planAllocation` menulis notifikasi `allocation-planned:{id}` (rencana siap di-approve), deal terkunci mengabari pelelang (`deal-locked-pelelang:{dealId}`) selain mitra, `settleDeal`/`cancelDeal` mengabari keduanya, dan penurunan grade otomatis mengabari pelelang (`auto-downgrade:{batchId}`).
 
 ## Kontrak antar peran
 

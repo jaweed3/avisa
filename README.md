@@ -133,7 +133,10 @@ beda (resto, UMKM, pengolah abon) dilayani sesuai porsinya.
 
 - Batch bisa membawa harga minta pengepul (`ask_price_per_kg` di HTTP). Mitra hanya ditawari
   kalau plafonnya masih di atas harga itu, dan harga penawaran (serta batas nego) memakai harga
-  minta itu. Tanpa `ask_price_per_kg`, harga dasar mitra yang dipakai.
+  minta itu. Tanpa `ask_price_per_kg`, harga penawaran disusun dari harga dasar mitra dengan dua
+  pembanding: **harga kemarin** (kemarin lebih rendah → harga ikut turun, kemarin lebih tinggi →
+  ditahan di harga dasar) dan **harga tengkulak** (tidak pernah di bawah `tengkulak × 1,05`).
+  Mitra yang batas bawah tengkulaknya di atas plafonnya tidak ditawari.
 - Lihat papan kebutuhan: `GET /api/demands`; supply hari ini beserta kesegaran: `GET /api/supply`.
   Ubah kebutuhan: `POST /api/demands`.
 - Tool agent yang sama: `supply.list` dan `demand.list`, dipakai sebelum `allocation.plan`.
@@ -154,6 +157,9 @@ yang sama.
 | `AGENT_DAILY_MAX_RUNS` | `200` | Kuota harian run agent per user |
 | `AGENT_TRACE_RETENTION_DAYS` | `30` | Retensi `agent_trace`, dibersihkan scheduler (`0` = tidak dibersihkan) |
 | `ALLOCATION_AUTO_APPROVE_MINUTES` | `0` | Aturan cadangan pelelang diam; default **mati**, isi menit untuk mengaktifkan |
+| `AUTO_DOWNGRADE_ENABLED` | `1` | Deteksi mutu jatuh otomatis: grade A yang kesegarannya habis turun ke B dan dialihkan ke pengolah |
+| `DEAL_HOLD_TIMEOUT_MINUTES` | `120` | Batas waktu reservasi deal terkunci; `0` = tanpa batas waktu |
+| `DEAL_OVERDUE_DAYS` | `1` | Umur piutang (hari) sebelum deal dianggap menunggak di daftar deal & laporan |
 | `NODE_ENV=production` | — | Menolak start bila secret default/demo seed/internal key kosong/CORS localhost |
 
 Di `ai-service`: `AGENT_MAX_TOOL_CALLS` (24), `AGENT_MAX_TOKENS_PER_RUN` (50000), `AI_SERVICE_KEY`

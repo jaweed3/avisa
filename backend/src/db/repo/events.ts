@@ -1,4 +1,4 @@
-import { and, count, gte, eq } from "drizzle-orm";
+import { and, count, gte, eq, lt } from "drizzle-orm";
 import type { AuditContext } from "../../shared/agent";
 import { newId } from "../../shared/id";
 import { events } from "../schema";
@@ -28,5 +28,19 @@ export async function countEventsSince(exec: Executor, type: string, since: Date
     .select({ total: count() })
     .from(events)
     .where(and(eq(events.type, type), gte(events.createdAt, since)));
+  return Number(row?.total ?? 0);
+}
+
+/** Jumlah event satu tipe di dalam satu rentang waktu (mis. satu hari operasional). */
+export async function countEventsBetween(
+  exec: Executor,
+  type: string,
+  start: Date,
+  end: Date,
+): Promise<number> {
+  const [row] = await exec
+    .select({ total: count() })
+    .from(events)
+    .where(and(eq(events.type, type), gte(events.createdAt, start), lt(events.createdAt, end)));
   return Number(row?.total ?? 0);
 }

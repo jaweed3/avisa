@@ -7,6 +7,11 @@ info:
 http:
   method: GET
   url: "{{baseUrl}}/api/reports/daily"
+  params:
+    - name: date
+      value: 2027-01-05
+      type: query
+      disabled: true
 settings:
   encodeUrl: true
   timeout: 0
@@ -14,7 +19,7 @@ settings:
   maxRedirects: 5
 examples:
   - name: 200 OK
-    description: Ringkasan KPI harian berhasil dihitung.
+    description: Ringkasan KPI satu hari operasional berhasil dihitung.
     request:
       url: "{{baseUrl}}/api/reports/daily"
       method: GET
@@ -31,12 +36,16 @@ examples:
             "success": true,
             "message": "Laporan harian berhasil dimuat.",
             "data": {
+              "report_date": "2027-01-05",
+              "closed": false,
+              "closed_at": null,
               "batches": 2,
               "total_kg": 165,
               "dealt_kg": 165,
               "unallocated_kg": 0,
               "total_value": 4140000,
               "outstanding_receivable": 540000,
+              "total_outstanding_receivable": 540000,
               "deals": 3,
               "expired_offers": 1,
               "rejected_offers": 0,
@@ -45,8 +54,49 @@ examples:
               "avg_diff_vs_yesterday": 1200,
               "avg_diff_vs_tengkulak": 4500,
               "unapproved_offers_sent": 0,
-              "auto_approved_allocations": 0
+              "auto_approved_allocations": 0,
+              "failed_batch_count": 0,
+              "failed_batches": [],
+              "receivables": [
+                {
+                  "partner_id": "partner-resto-bahari",
+                  "partner_name": "Resto Bahari",
+                  "open_deals": 1,
+                  "receivable": 1800000,
+                  "paid": 1260000,
+                  "outstanding": 540000,
+                  "overdue_amount": 0,
+                  "overdue_deals": 0,
+                  "overdue_days": 0,
+                  "status": "outstanding"
+                }
+              ]
             }
+          }
+  - name: 400 Validation Error
+    description: Payload/parameter tidak lolos validasi skema.
+    request:
+      url: "{{baseUrl}}/api/reports/daily"
+      method: GET
+    response:
+      status: 400
+      statusText: Bad Request
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Validasi gagal pada input yang dikirim.",
+            "code": "VALIDATION_ERROR",
+            "errors": [
+              {
+                "field": "date",
+                "message": "Tanggal harus format YYYY-MM-DD yang valid."
+              }
+            ]
           }
   - name: 401 Unauthorized
     description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
@@ -102,11 +152,12 @@ docs: |-
   - **Autentikasi / Akses:** Cookie Session (`pelelang`)
   - **Referensi Proposal:** Fitur #5, §F Indikator Dampak, Gambar I.6
   
-  Menggabungkan KPI transaksi aktual dengan usulan 5 field indikator dampak dari Proposal §F (`allocation_speed_minutes`, `absorption_rate_pct`, `avg_diff_vs_yesterday`, `avg_diff_vs_tengkulak`, `unapproved_offers_sent`, `auto_approved_allocations`).
+  Melaporkan **satu hari operasional Asia/Jakarta**: batch, deal, penawaran, dan nilai dihitung dari rentang hari itu, bukan akumulasi seluruh tabel. Menggabungkan KPI transaksi aktual dengan usulan 5 field indikator dampak dari Proposal §F (`allocation_speed_minutes`, `absorption_rate_pct`, `avg_diff_vs_yesterday`, `avg_diff_vs_tengkulak`, `unapproved_offers_sent`, `auto_approved_allocations`). `receivables` berisi piutang berjalan per mitra (`paid` = sudah bayar, `status` = `paid` | `outstanding` | `overdue`, `overdue_*` = menunggak); `total_outstanding_receivable` adalah seluruh piutang terbuka lintas hari. Tanggal yang sudah ditutup mengembalikan snapshot beku (`closed: true`).
   
   ### Daftar Kode Response
   | HTTP | Kode (`code`) | Keterangan |
   |---|---|---|
-  | `200` | — | Ringkasan KPI harian berhasil dihitung. |
+  | `200` | — | Ringkasan KPI satu hari operasional berhasil dihitung. |
+  | `400` | `VALIDATION_ERROR` | Payload/parameter tidak lolos validasi skema. |
   | `401` | `UNAUTHENTICATED` | Cookie session Better Auth tidak ada atau sudah kedaluwarsa. |
   | `403` | `FORBIDDEN_ROLE` | Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1). |

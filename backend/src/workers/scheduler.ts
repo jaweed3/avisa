@@ -4,8 +4,10 @@ import { findBatch } from "../db/repo/batches";
 import { findOffersDueSoon } from "../db/repo/offers";
 import {
   approveStaleAllocations,
+  autoDowngradeStaleBatches,
   AUTO_APPROVE_MINUTES_DEFAULT,
 } from "../modules/allocation/service";
+import { releaseExpiredDealHolds } from "../modules/deals/service";
 import { reminderMessage } from "../modules/offers/messages";
 import { expireOffers } from "../modules/offers/service";
 import { flushOutbox } from "../modules/notifications/service";
@@ -18,6 +20,10 @@ export interface SchedulerOptions {
   reminderMinutes?: number;
   /** Batas diam pelelang sebelum draft di-approve otomatis; 0 = aturan cadangan mati. */
   autoApproveMinutes?: number;
+  /** Deteksi mutu jatuh otomatis (grade A -> B); default ikut env AUTO_DOWNGRADE_ENABLED. */
+  autoDowngradeEnabled?: boolean;
+  /** Batas waktu reservasi deal terkunci (menit); 0 = tanpa batas waktu. */
+  dealHoldTimeoutMinutes?: number;
   /** Retensi jejak agent (hari); 0 = tidak dibersihkan. */
   traceRetentionDays?: number;
   intervalMs?: number;
@@ -30,6 +36,12 @@ export interface SchedulerTickResult {
   redistributed: number;
   reminders: number;
   autoApproved: number;
+  /** Batch yang turun grade otomatis karena kesegarannya habis. */
+  downgraded: number;
+  /** Deal terkunci yang reservasinya dilepas otomatis. */
+  holdReleased: number;
+  /** Reservasi lewat batas waktu tapi sudah ada pembayaran: butuh keputusan pelelang. */
+  holdsNeedingDecision: number;
   tracePurged: number;
   sent: number;
   failed: number;
@@ -66,6 +78,24 @@ export async function runSchedulerTick(
       envNumber("ALLOCATION_AUTO_APPROVE_MINUTES", AUTO_APPROVE_MINUTES_DEFAULT),
   });
 
+  // Reservasi stok deal juga punya batas waktu: kalau mitra diam setelah accept,
+  // stok tidak boleh terkunci selamanya.
+  const holds = await releaseExpiredDealHolds({
+    now,
+    ...(options.dealHoldTimeoutMinutes === undefined
+      ? {}
+      : { timeoutMinutes: options.dealHoldTimeoutMinutes }),
+  });
+
+  // Deteksi mutu jatuh: batch grade A yang kesegarannya habis turun ke B dan
+  // jatahnya dialihkan ke pengolah, tanpa menunggu manusia memencet tombol.
+  const downgrade = await autoDowngradeStaleBatches({
+    now,
+    ...(options.autoDowngradeEnabled === undefined
+      ? {}
+      : { enabled: options.autoDowngradeEnabled }),
+  });
+
   const due = await findOffersDueSoon(db, now, reminderWindowMs(options.reminderMinutes));
   for (const offer of due) {
     const batch = await findBatch(db, offer.batchId);
@@ -98,6 +128,9 @@ export async function runSchedulerTick(
     redistributed: expired.filter((item) => item.redistributed).length,
     reminders: due.length,
     autoApproved: auto.approved.length,
+    downgraded: downgrade.downgraded.length,
+    holdReleased: holds.released.length,
+    holdsNeedingDecision: holds.needsDecision.length,
     tracePurged,
     ...flush,
   };

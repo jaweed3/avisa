@@ -121,6 +121,21 @@ export const offers = mysqlTable(
   ],
 );
 
+/**
+ * Penutupan hari operasional: satu baris per tanggal Asia/Jakarta, berisi
+ * snapshot laporan yang sudah dibekukan. Tanggal yang sudah ditutup tidak bisa
+ * ditutup lagi dan laporannya tidak berubah walau data sesudahnya bertambah.
+ */
+export const dayClosings = mysqlTable("day_closings", {
+  businessDate: varchar("business_date", { length: 10 }).primaryKey(),
+  report: json("report").notNull(),
+  closedBy: varchar("closed_by", { length: 36 }),
+  closedAt: datetime("closed_at").notNull(),
+  createdAt: datetime("created_at")
+    .notNull()
+    .$defaultFn(() => new Date()),
+});
+
 export const deals = mysqlTable(
   "deals",
   {

@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, test } from "bun:test";
 import { sql } from "drizzle-orm";
 import { createApp } from "../src/app";
 import { getDb, pingDb } from "../src/db/client";
+import { seedPartners } from "../src/db/seed";
 import { batches, offers } from "../src/db/schema";
 import { resetRateLimits } from "../src/lib/rate-limit";
 import {
@@ -23,6 +24,7 @@ async function resetOperationalData() {
   await db.execute(sql`DELETE FROM batches`);
   await db.execute(sql`DELETE FROM events`);
   await db.execute(sql`DELETE FROM outbox`);
+  await seedPartners();
   resetRateLimits();
 }
 

@@ -1,4 +1,5 @@
 import { getDb } from "../../db/client";
+import { env } from "../../config/env";
 import { PELELANG_ID } from "../../infra/whatsapp/mode";
 import { enqueueNotification } from "../notifications/service";
 import type { AuditContext } from "../../shared/agent";
@@ -22,6 +23,7 @@ import {
   findBatch,
   findBatchesByIds,
   findBatchesLandedBetween,
+  findGradeABatches,
   insertBatches,
   lockBatchRow,
   updateBatchFields,
@@ -30,6 +32,7 @@ import {
   type NewBatchRow,
 } from "../../db/repo/batches";
 import { findOffers } from "../../db/repo/offers";
+import { findDeals } from "../../db/repo/deals";
 import { logEvent } from "../../db/repo/events";
 import type { AllocationLineRecord, AllocationRecord, BatchRecord } from "../../db/repo/mappers";
 import { findPartners, lockPartnerRows } from "../../db/repo/partners";
@@ -46,7 +49,8 @@ import {
   usedPartnerCapacity,
 } from "../partners/capacity";
 import { allocate, type AllocationLineDraft } from "./allocate";
-import { byUrgency, remainingMinutes, urgency } from "./freshness";
+import { byUrgency, isStale, remainingMinutes, urgency } from "./freshness";
+import { allocationReadyMessage, autoDowngradeMessage, type AllocationReadyLine } from "./messages";
 
 /**
  * Aturan cadangan saat pelelang diam (menit). Default 0 = MATI: auto-approve
@@ -186,7 +190,10 @@ export async function planAllocation(
     );
     const now = new Date();
     const lines: AllocationLineDraft[] = [];
-    // Batch yang paling cepat turun mutu dikerjakan lebih dulu; batch expired dikecualikan.
+    const messageLines: AllocationReadyLine[] = [];
+    // Batch yang paling cepat turun mutu dikerjakan lebih dulu supaya mitra
+    // terbatas jatuh ke batch paling mendesak, bukan urutan input. Batch
+    // expired tidak ikut dialokasikan.
     const eligible = batchRows.filter((batch) => batch.status !== "expired");
     for (const batch of byUrgency(eligible, now)) {
       const remaining = Math.max(0, batch.kg - (committed.get(batch.id) ?? 0));
@@ -204,6 +211,15 @@ export async function planAllocation(
       for (const line of batchLines) {
         used.set(line.partnerId, (used.get(line.partnerId) ?? 0) + line.kg);
       }
+      for (const line of batchLines) {
+        messageLines.push({
+          partnerName: line.partnerName,
+          species: batch.species,
+          grade: batch.grade,
+          kg: line.kg,
+          pricePerKg: line.pricePerKg,
+        });
+      }
       lines.push(...batchLines);
     }
     // Rencana kosong tetap disimpan supaya pelelang lihat tidak ada mitra cocok;
@@ -215,6 +231,17 @@ export async function planAllocation(
       lines.map((line) => toLineRow(allocationId, line)),
     );
     await logEvent(tx, "allocation.planned", allocationId, { lines }, ctx);
+    // Communicate: pelelang hanya dikabari hal yang butuh keputusannya. Rencana
+    // draft butuh approval gate, jadi pelelang harus tahu ada yang menunggu.
+    await enqueueNotification(tx, {
+      partnerId: PELELANG_ID,
+      text: allocationReadyMessage({
+        allocationId,
+        totalKg: lines.reduce((sum, line) => sum + line.kg, 0),
+        lines: messageLines,
+      }),
+      dedupeKey: `allocation-planned:${allocationId}`,
+    });
     return { id: allocationId, status: "draft" as const, items: lines };
   });
 }
@@ -611,4 +638,83 @@ export async function approveStaleAllocations(
     }
   }
   return { approved, skipped };
+}
+
+/** Batas aman turun grade otomatis per putaran scheduler. */
+export const MAX_AUTO_DOWNGRADE_PER_TICK = 5;
+
+export interface AutoDowngradeOptions {
+  now?: Date;
+  maxPerTick?: number;
+  /** Override env AUTO_DOWNGRADE_ENABLED (dipakai test supaya deterministik). */
+  enabled?: boolean;
+}
+
+export interface AutoDowngradeResult {
+  downgraded: string[];
+  skipped: Array<{ batchId: string; reason: string }>;
+}
+
+/**
+ * Deteksi mutu jatuh otomatis (Adapt): batch grade A yang jendela kesegarannya
+ * sudah habis diturunkan ke grade B dan penawaran aktifnya dialihkan ke
+ * pengolah lewat jalur downgradeBatch yang sama dengan keputusan manusia.
+ *
+ * Batch yang sudah punya deal terkunci/settle dilewati: stoknya sudah terjual
+ * di harga grade A, jadi menurunkan grade tidak lagi mengubah apa pun.
+ */
+export async function autoDowngradeStaleBatches(
+  options: AutoDowngradeOptions = {},
+): Promise<AutoDowngradeResult> {
+  const result: AutoDowngradeResult = { downgraded: [], skipped: [] };
+  const enabled = options.enabled ?? env.AUTO_DOWNGRADE_ENABLED;
+  if (!enabled) return result;
+  const now = options.now ?? new Date();
+  const maxPerTick = options.maxPerTick ?? MAX_AUTO_DOWNGRADE_PER_TICK;
+  const db = getDb();
+  const [batchRows, dealRows] = await Promise.all([findGradeABatches(db), findDeals(db)]);
+  const dealtBatchIds = new Set(
+    dealRows
+      .filter((deal) => deal.status === "locked" || deal.status === "settled")
+      .map((deal) => deal.batchId),
+  );
+  let processed = 0;
+  for (const batch of batchRows) {
+    if (!isStale(batch, now)) continue;
+    if (dealtBatchIds.has(batch.id)) {
+      result.skipped.push({ batchId: batch.id, reason: "sudah ada deal terkunci" });
+      continue;
+    }
+    if (processed >= maxPerTick) {
+      result.skipped.push({
+        batchId: batch.id,
+        reason: "batas auto-downgrade per putaran tercapai",
+      });
+      continue;
+    }
+    processed += 1;
+    const left = remainingMinutes(batch, now);
+    try {
+      await downgradeBatch(batch.id, { actorRole: "system", actorId: "scheduler" });
+      await logEvent(db, "batch.auto_downgraded", batch.id, {
+        remaining_minutes: left,
+        from: "A",
+        to: "B",
+      });
+      await enqueueNotification(db, {
+        partnerId: PELELANG_ID,
+        text: autoDowngradeMessage({
+          species: batch.species,
+          kg: batch.kg,
+          remainingMinutes: left,
+        }),
+        dedupeKey: `auto-downgrade:${batch.id}`,
+      });
+      result.downgraded.push(batch.id);
+    } catch (error) {
+      if (!(error instanceof ConflictError) && !(error instanceof ValidationError)) throw error;
+      result.skipped.push({ batchId: batch.id, reason: error.message });
+    }
+  }
+  return result;
 }

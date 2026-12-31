@@ -26,6 +26,9 @@ menjadi penjaga akhir), keputusan uang/stok/approval tetap manusia.
 | Validasi & ukuran | Schema `strict()`, max length field, `maxRequestBodySize` 10 MB, audio ≤ 10 MB + whitelist MIME → `400 AUDIO_INVALID` | `lib/http-schemas.ts`, `app.ts`, `routes/batches.routes.ts`, `ai-service/src/app.ts` |
 | Audit | `agent_trace` menandai tiap baris dengan `kind` (`tool`/`guardrail`/`final`) + `error_code` (goal id = `run_id`); `events` menyimpan `actor_role`, `actor_id`, `run_id` (header `x-agent-run-id` dari tool agent = korelasi, bukan auth); `agent_runs` menyimpan aktor + `token_usage`; trace ≤ 8000 char + redaksi field sensitif; retensi `AGENT_TRACE_RETENTION_DAYS=30` dibersihkan scheduler | `db/schema/agent.ts`, `lib/audit.ts`, `agent/trace.ts`, `workers/scheduler.ts` |
 | Aturan cadangan | `ALLOCATION_AUTO_APPROVE_MINUTES=0` default **mati**; kalau aktif: event `allocation.auto_approved`, notifikasi ke pelelang, maks 5/putaran, dihitung di laporan (`auto_approved_allocations`) | `allocation/service.ts`, `workers/scheduler.ts` |
+| Deteksi mutu jatuh & batas waktu reservasi | `autoDowngradeStaleBatches` (`AUTO_DOWNGRADE_ENABLED` default aktif): grade A yang jendela kesegarannya habis → B, maks 5/putaran, batch dengan deal `locked`/`settled` dilewati (stok sudah terjual di harga grade A); `releaseExpiredDealHolds` (`DEAL_HOLD_TIMEOUT_MINUTES=120`, `0` = mati): deal `locked` tanpa pembayaran dilepas otomatis, deal yang **sudah ada pembayaran tidak pernah dibatalkan mesin** (naik ke keputusan pelelang); event `batch.auto_downgraded`, `deal.hold_expired`, `deal.hold_needs_decision` | `allocation/service.ts`, `deals/service.ts`, `workers/scheduler.ts` |
+| Tutup hari & piutang | `day_closings` satu baris per tanggal Asia/Jakarta + snapshot laporan beku; penutupan kedua `409 DAY_ALREADY_CLOSED`; laporan harian dibatasi rentang hari operasional (`jakartaDayRange`), bukan akumulasi tabel; piutang per mitra memakai ambang `DEAL_OVERDUE_DAYS` (default 1) → `payment_status` `paid`/`outstanding`/`overdue` | `reporting/service.ts`, `db/repo/day-closings.ts`, `deals/aging.ts` |
+| Baca ulang intake | `intake.confirm` menolak `readback_confirmed: false` sebagai error domain (`400 READBACK_NOT_CONFIRMED`) sehingga loop mengembalikannya ke model dan run tidak gugur; `intake.parse` mencetak baca ulang sebelum konfirmasi | `ai-service/src/agent/tools/intake.ts`, `agent/loop.ts` |
 | Fail-closed config | `NODE_ENV=production` → wajib `BETTER_AUTH_SECRET` ≥ 32 non-default, `DEMO_SEED_AUTH=0`, `AI_SERVICE_KEY` ≥ 32, `CORS_ORIGINS` non-localhost, `DB_PASSWORD` non-default (backend); `AI_SERVICE_KEY` ≥ 32 (ai-service, bind `HOST` default `127.0.0.1`); `x-internal-key` dibandingkan `timingSafeEqual` | `backend/src/config/env.ts`, `ai-service/src/config/env.ts`, `app.ts` |
 | WhatsApp | Nomor pengirim harus terdaftar `partners.phone`; tanpa kode offer diabaikan bila >1 offer; dedupe `wa_message_id` & `dedupe_key`; pesan > 2000 char / spam ditolak | `offers/inbound.ts` |
 | RBAC regression | Test matrix membaca `api-spec/backend/openapi.yaml`: semua operasi non-publik 401 tanpa cookie; mitra hanya lolos di 4 endpoint mitra, sisanya 403 | `backend/tests/rbac-matrix.test.ts` |
@@ -50,6 +53,10 @@ menjadi penjaga akhir), keputusan uang/stok/approval tetap manusia.
 | Retensi trace, audio invalid, strict schema, fail-closed config | `backend/tests/guardrails.test.ts` |
 | Semua operasi non-publik 401/403 sesuai role | `backend/tests/rbac-matrix.test.ts` |
 | Klaim izin mitra lewat WA tetap nego | `backend/tests/inbound-scheduler.test.ts` |
+| Deal terkunci/settle/cancel mengabari mitra **dan** pelelang; batas waktu reservasi dilepas; deal berbayar naik ke keputusan pelelang | `backend/tests/deals-lifecycle.test.ts` |
+| Piutang & tunggakan per mitra; laporan per hari Asia/Jakarta; tutup hari membekukan snapshot; `409 DAY_ALREADY_CLOSED` | `backend/tests/daily-report.test.ts`, `backend/tests/deal-aging.test.ts` |
+| Turun grade otomatis (scheduler) + kabar rencana alokasi; harga penawaran dengan pembanding kemarin & tengkulak | `backend/tests/auto-downgrade.test.ts`, `backend/tests/demand.test.ts` |
+| Baca ulang intake ditolak sebagai error domain dan jadi umpan balik model | `ai-service/tests/intake-readback.test.ts` |
 
 ## 4. Konfigurasi terkait
 
@@ -59,6 +66,9 @@ AGENT_ENABLED=1
 AGENT_DAILY_MAX_RUNS=200
 AGENT_TRACE_RETENTION_DAYS=30
 ALLOCATION_AUTO_APPROVE_MINUTES=0   # default mati; isi menit untuk mengaktifkan aturan cadangan
+AUTO_DOWNGRADE_ENABLED=1             # deteksi mutu jatuh otomatis (grade A -> B saat kesegaran habis)
+DEAL_HOLD_TIMEOUT_MINUTES=120        # batas waktu reservasi deal terkunci; 0 = tanpa batas waktu
+DEAL_OVERDUE_DAYS=1                  # umur piutang sebelum dianggap menunggak
 NODE_ENV=production                  # aktifkan pemeriksaan fail-closed
 
 # ai-service
@@ -73,4 +83,6 @@ HOST=127.0.0.1
 - **Idempotency-Key opsional**, bukan wajib: FE yang belum mengirim header tetap jalan; pengiriman ulang aman karena guard status domain + `dedupe_key` outbox.
 - **Rate limiter in-memory** (single instance, cukup untuk deploy demo satu proses). Antarmuka `rateLimit/consumeRateLimit/takeDailyQuota` siap diganti Redis bila multi-instance.
 - **Auto-approve aturan cadangan mati secara default** supaya tidak ada stok berjalan tanpa keputusan manusia kecuali disepakati lewat env.
+- **Auto-downgrade mutu aktif secara default** karena ini aturan mutu deterministik, bukan keputusan uang/stok: batch grade A yang kesegarannya habis sudah tidak layak ditawarkan sebagai grade A. Batch yang stoknya sudah terjual (deal `locked`/`settled`) tidak pernah diturunkan.
+- **Batas waktu reservasi deal tidak pernah membatalkan deal yang sudah menerima pembayaran**: mesin hanya melepas reservasi tanpa pembayaran; sisanya naik ke keputusan pelelang.
 - **Trace retention** dibersihkan scheduler (bukan cron terpisah) agar satu proses cukup.

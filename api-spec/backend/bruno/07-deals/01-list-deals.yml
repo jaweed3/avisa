@@ -39,12 +39,15 @@ examples:
                   "partner_id": "partner-resto-bahari",
                   "kg": 60,
                   "actual_kg": null,
-                  "price_per_kg": 32000,
-                  "receivable": 1920000,
+                  "price_per_kg": 30000,
+                  "receivable": 1800000,
                   "paid_amount": 0,
                   "ticket_code": "AVS-7K2M",
                   "pickup_location": "Dermaga TPI · Loket Penimbangan 1",
                   "pickup_deadline_at": "2026-12-30T09:40:00.000Z",
+                  "outstanding": 1800000,
+                  "payment_status": "outstanding",
+                  "overdue_days": 0,
                   "species": "tongkol",
                   "grade": "A",
                   "photo_url": null,
@@ -89,7 +92,7 @@ docs: |-
   - **Autentikasi / Akses:** Cookie Session (`pelelang | mitra scoped`)
   - **Referensi Proposal:** Fitur #5, Tool `deals.list`
   
-  Memakai `receivable` (bukan `total`) agar seragam dengan skema database dan laporan harian. Untuk role `mitra`, server wajib menyaring hanya transaksi milik `session.user.partner_id` (read-only).
+  Memakai `receivable` (bukan `total`) agar seragam dengan skema database dan laporan harian. `outstanding` = sisa piutang, `payment_status` = `paid` (sudah bayar) | `outstanding` (belum jatuh tempo) | `overdue` (menunggak) | `cancelled`, `overdue_days` = umur tunggakan (batas `DEAL_OVERDUE_DAYS`, default 1 hari). Untuk role `mitra`, server wajib menyaring hanya transaksi milik `session.user.partner_id` (read-only).
   
   ### Daftar Kode Response
   | HTTP | Kode (`code`) | Keterangan |

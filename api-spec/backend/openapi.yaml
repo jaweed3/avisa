@@ -1970,7 +1970,7 @@ paths:
     get:
       operationId: get_api_deals
       summary: "Daftar Transaksi & Piutang [SYNC_REQUIRED]"
-      description: "Memakai `receivable` (bukan `total`) agar seragam dengan skema database dan laporan harian. Untuk role `mitra`, server wajib menyaring hanya transaksi milik `session.user.partner_id` (read-only).\n\n- **Status Kontrak:** `SYNC_REQUIRED`\n- **Autentikasi / Akses:** Cookie Session (`pelelang | mitra scoped`)\n- **Referensi Proposal:** Fitur #5, Tool `deals.list`"
+      description: "Memakai `receivable` (bukan `total`) agar seragam dengan skema database dan laporan harian. `outstanding` = sisa piutang, `payment_status` = `paid` (sudah bayar) | `outstanding` (belum jatuh tempo) | `overdue` (menunggak) | `cancelled`, `overdue_days` = umur tunggakan (batas `DEAL_OVERDUE_DAYS`, default 1 hari). Untuk role `mitra`, server wajib menyaring hanya transaksi milik `session.user.partner_id` (read-only).\n\n- **Status Kontrak:** `SYNC_REQUIRED`\n- **Autentikasi / Akses:** Cookie Session (`pelelang | mitra scoped`)\n- **Referensi Proposal:** Fitur #5, Tool `deals.list`"
       tags:
         - 07-deals
       responses:
@@ -1993,12 +1993,15 @@ paths:
                           partner_id: partner-resto-bahari
                           kg: 60
                           actual_kg: null
-                          price_per_kg: 32000
-                          receivable: 1920000
+                          price_per_kg: 30000
+                          receivable: 1800000
                           paid_amount: 0
                           ticket_code: AVS-7K2M
                           pickup_location: Dermaga TPI · Loket Penimbangan 1
                           pickup_deadline_at: 2026-12-30T09:40:00.000Z
+                          outstanding: 1800000
+                          payment_status: outstanding
+                          overdue_days: 0
                           species: tongkol
                           grade: A
                           photo_url: null
@@ -2834,28 +2837,32 @@ paths:
     get:
       operationId: get_api_reports_daily
       summary: "Laporan Harian & Indikator Dampak [SYNC_REQUIRED]"
-      description: "Menggabungkan KPI transaksi aktual dengan usulan 5 field indikator dampak dari Proposal §F (`allocation_speed_minutes`, `absorption_rate_pct`, `avg_diff_vs_yesterday`, `avg_diff_vs_tengkulak`, `unapproved_offers_sent`, `auto_approved_allocations`).\n\n- **Status Kontrak:** `SYNC_REQUIRED`\n- **Autentikasi / Akses:** Cookie Session (`pelelang`)\n- **Referensi Proposal:** Fitur #5, §F Indikator Dampak, Gambar I.6"
+      description: "Melaporkan **satu hari operasional Asia/Jakarta**: batch, deal, penawaran, dan nilai dihitung dari rentang hari itu, bukan akumulasi seluruh tabel. Menggabungkan KPI transaksi aktual dengan usulan 5 field indikator dampak dari Proposal §F (`allocation_speed_minutes`, `absorption_rate_pct`, `avg_diff_vs_yesterday`, `avg_diff_vs_tengkulak`, `unapproved_offers_sent`, `auto_approved_allocations`). `receivables` berisi piutang berjalan per mitra (`paid` = sudah bayar, `status` = `paid` | `outstanding` | `overdue`, `overdue_*` = menunggak); `total_outstanding_receivable` adalah seluruh piutang terbuka lintas hari. Tanggal yang sudah ditutup mengembalikan snapshot beku (`closed: true`).\n\n- **Status Kontrak:** `SYNC_REQUIRED`\n- **Autentikasi / Akses:** Cookie Session (`pelelang`)\n- **Referensi Proposal:** Fitur #5, §F Indikator Dampak, Gambar I.6"
       tags:
         - 08-reports-agent
       responses:
         "200":
-          description: Ringkasan KPI harian berhasil dihitung.
+          description: Ringkasan KPI satu hari operasional berhasil dihitung.
           content:
             application/json:
               examples:
                 200_ok:
                   summary: 200 OK
-                  description: Ringkasan KPI harian berhasil dihitung.
+                  description: Ringkasan KPI satu hari operasional berhasil dihitung.
                   value:
                     success: true
                     message: Laporan harian berhasil dimuat.
                     data:
+                      report_date: 2027-01-05
+                      closed: false
+                      closed_at: null
                       batches: 2
                       total_kg: 165
                       dealt_kg: 165
                       unallocated_kg: 0
                       total_value: 4140000
                       outstanding_receivable: 540000
+                      total_outstanding_receivable: 540000
                       deals: 3
                       expired_offers: 1
                       rejected_offers: 0
@@ -2865,6 +2872,34 @@ paths:
                       avg_diff_vs_tengkulak: 4500
                       unapproved_offers_sent: 0
                       auto_approved_allocations: 0
+                      failed_batch_count: 0
+                      failed_batches: []
+                      receivables:
+                        - partner_id: partner-resto-bahari
+                          partner_name: Resto Bahari
+                          open_deals: 1
+                          receivable: 1800000
+                          paid: 1260000
+                          outstanding: 540000
+                          overdue_amount: 0
+                          overdue_deals: 0
+                          overdue_days: 0
+                          status: outstanding
+        "400":
+          description: Payload/parameter tidak lolos validasi skema.
+          content:
+            application/json:
+              examples:
+                400_validation_error:
+                  summary: 400 Validation Error
+                  description: Payload/parameter tidak lolos validasi skema.
+                  value:
+                    success: false
+                    message: Validasi gagal pada input yang dikirim.
+                    code: VALIDATION_ERROR
+                    errors:
+                      - field: date
+                        message: Tanggal harus format YYYY-MM-DD yang valid.
         "401":
           description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
           content:
@@ -2887,6 +2922,94 @@ paths:
                     success: false
                     message: "Akses ditolak: endpoint ini khusus pelelang."
                     code: FORBIDDEN_ROLE
+      parameters:
+        - name: date
+          in: query
+          required: false
+          description: "Opsional: tanggal operasional `YYYY-MM-DD` (Asia/Jakarta); kosong = hari ini. Tanggal tidak valid → 400."
+          schema:
+            type: string
+  /api/reports/daily/close:
+    post:
+      operationId: post_api_reports_daily_close
+      summary: "Tutup Hari Operasional [SYNC_REQUIRED]"
+      description: "Menutup hari operasional Asia/Jakarta yang sedang berjalan: laporan dihitung sekali lalu dibekukan di tabel `day_closings` (satu baris per tanggal), event `day.closed` dicatat. Satu tanggal hanya bisa ditutup sekali; percobaan kedua ditolak `409 DAY_ALREADY_CLOSED`. Setelah ditutup, `GET /api/reports/daily?date=` mengembalikan snapshot beku walau data sesudahnya bertambah.\n\n- **Status Kontrak:** `SYNC_REQUIRED`\n- **Autentikasi / Akses:** Cookie Session (`pelelang`)\n- **Referensi Proposal:** Fitur #5, AGENT.md Adapt: menutup hari dengan laporan"
+      tags:
+        - 08-reports-agent
+      responses:
+        "200":
+          description: Hari operasional ditutup dan laporannya tersimpan.
+          content:
+            application/json:
+              examples:
+                200_ok:
+                  summary: 200 OK
+                  description: Hari operasional ditutup dan laporannya tersimpan.
+                  value:
+                    success: true
+                    message: Hari operasional ditutup; laporan tersimpan.
+                    data:
+                      report_date: 2027-01-05
+                      closed: true
+                      closed_at: 2027-01-05T10:00:00.000Z
+                      batches: 2
+                      total_kg: 165
+                      dealt_kg: 165
+                      unallocated_kg: 0
+                      total_value: 4140000
+                      outstanding_receivable: 540000
+                      total_outstanding_receivable: 540000
+                      deals: 3
+                      expired_offers: 1
+                      rejected_offers: 0
+                      allocation_speed_minutes: 14
+                      absorption_rate_pct: 100
+                      avg_diff_vs_yesterday: 1200
+                      avg_diff_vs_tengkulak: 4500
+                      unapproved_offers_sent: 0
+                      auto_approved_allocations: 0
+                      failed_batch_count: 0
+                      failed_batches: []
+                      receivables: []
+        "401":
+          description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+          content:
+            application/json:
+              examples:
+                401_unauthorized:
+                  summary: 401 Unauthorized
+                  description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+                  value:
+                    *value
+        "403":
+          description: "Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1)."
+          content:
+            application/json:
+              examples:
+                403_forbidden_role:
+                  summary: 403 Forbidden (Role)
+                  description: "Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1)."
+                  value:
+                    success: false
+                    message: "Akses ditolak: endpoint ini khusus pelelang."
+                    code: FORBIDDEN_ROLE
+        "409":
+          description: Hari operasional tanggal itu sudah pernah ditutup.
+          content:
+            application/json:
+              examples:
+                409_day_already_closed:
+                  summary: 409 Day Already Closed
+                  description: Hari operasional tanggal itu sudah pernah ditutup.
+                  value:
+                    success: false
+                    message: Hari operasional 2027-01-05 sudah ditutup.
+                    code: DAY_ALREADY_CLOSED
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example: {}
   /api/agent/runs:
     get:
       operationId: get_api_agent_runs

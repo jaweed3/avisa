@@ -61,6 +61,12 @@ const envSchema = z.object({
   AGENT_DAILY_MAX_RUNS: z.coerce.number().int().positive().default(200),
   /** Retensi jejak agent di agent_trace (hari); 0 = tidak dibersihkan. */
   AGENT_TRACE_RETENTION_DAYS: z.coerce.number().int().nonnegative().default(30),
+  /** Batas waktu reservasi stok deal terkunci (menit); 0 = tanpa batas waktu. */
+  DEAL_HOLD_TIMEOUT_MINUTES: z.coerce.number().int().nonnegative().default(120),
+  /** Umur piutang (hari) sebelum deal dianggap menunggak. */
+  DEAL_OVERDUE_DAYS: z.coerce.number().int().positive().default(1),
+  /** Deteksi mutu jatuh otomatis oleh scheduler (grade A -> B saat kesegaran habis). */
+  AUTO_DOWNGRADE_ENABLED: booleanFlag(true),
 });
 
 export type AppEnv = z.output<typeof envSchema>;

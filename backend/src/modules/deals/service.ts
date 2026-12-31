@@ -1,8 +1,10 @@
 import { getDb } from "../../db/client";
+import { env } from "../../config/env";
 import {
   findDealForUpdate,
   findDeals,
   findLockedDealsByBatch,
+  findLockedDealsCreatedBefore,
   insertDeal,
   markDealCancelled,
   markDealSettled,
@@ -12,11 +14,21 @@ import {
 import type { DealRecord, OfferRecord } from "../../db/repo/mappers";
 import { findBatch, lockBatchRow } from "../../db/repo/batches";
 import { logEvent } from "../../db/repo/events";
+import { findPartner } from "../../db/repo/partners";
 import type { Executor } from "../../db/types";
+import { PELELANG_ID } from "../../infra/whatsapp/mode";
 import { enqueueNotification } from "../notifications/service";
+import {
+  dealCancelledPelelangMessage,
+  dealHoldExpiredMessage,
+  dealHoldNeedsDecisionMessage,
+  dealSettledMessage,
+  dealSettledPelelangMessage,
+} from "../offers/messages";
 import { ConflictError, NotFoundError, ValidationError } from "../../shared/errors";
 import type { AuditContext } from "../../shared/agent";
 import { newId } from "../../shared/id";
+import { overdueDaysOf, outstandingOf, paymentStatusOf, type DealPaymentStatus } from "./aging";
 
 /** Toleransi pembulatan kilo floating point sebelum stok dianggap kurang. */
 const STOCK_EPSILON = 1e-9;
@@ -29,6 +41,20 @@ function generateTicketCode(): string {
     code += TICKET_CHARS[Math.floor(Math.random() * TICKET_CHARS.length)] ?? "X";
   }
   return `AVS-${code}`;
+}
+
+/** Batas aman pelepasan reservasi deal per putaran scheduler. */
+export const MAX_DEAL_HOLD_RELEASE_PER_TICK = 5;
+
+/** Kalimat pembatalan transaksi ke mitra, dipakai cancel manual dan pelepasan otomatis. */
+function dealCancelledPartnerMessage(
+  deal: { kg: number; pricePerKg: number },
+  reason?: string,
+): string {
+  return (
+    `Halo, ini Avisa. Transaksi ${deal.kg} kg di Rp${deal.pricePerKg}/kg dibatalkan` +
+    `${reason ? ` (${reason})` : ""}. Stok dilepas ke alokasi berikutnya.`
+  );
 }
 
 export type SettledDeal = Omit<DealRecord, "actualKg" | "status"> & {
@@ -93,8 +119,21 @@ export async function reserveStock(exec: Executor, input: ReserveStockInput): Pr
   return row;
 }
 
-export async function listDeals(partnerId?: string): Promise<DealRecord[]> {
-  return findDeals(getDb(), partnerId);
+/** Deal + status pembayaran turunan: siapa sudah bayar dan siapa menunggak. */
+export type DealView = DealRecord & {
+  outstanding: number;
+  overdueDays: number;
+  paymentStatus: DealPaymentStatus;
+};
+
+export async function listDeals(partnerId?: string, now: Date = new Date()): Promise<DealView[]> {
+  const rows = await findDeals(getDb(), partnerId);
+  return rows.map((deal) => ({
+    ...deal,
+    outstanding: outstandingOf(deal),
+    overdueDays: overdueDaysOf(deal, now, env.DEAL_OVERDUE_DAYS),
+    paymentStatus: paymentStatusOf(deal, now, env.DEAL_OVERDUE_DAYS),
+  }));
 }
 
 export type CancelledDeal = Omit<DealRecord, "status" | "receivable"> & {
@@ -132,10 +171,19 @@ export async function cancelDeal(
     await logEvent(tx, "deal.cancelled", dealId, { reason: reason ?? null }, ctx);
     await enqueueNotification(tx, {
       partnerId: deal.partnerId,
-      text:
-        `Halo, ini Avisa. Transaksi ${deal.kg} kg di Rp${deal.pricePerKg}/kg dibatalkan` +
-        `${reason ? ` (${reason})` : ""}. Stok dilepas ke alokasi berikutnya.`,
+      text: dealCancelledPartnerMessage(deal, reason),
       dedupeKey: `deal-cancel:${dealId}`,
+    });
+    const partner = await findPartner(tx, deal.partnerId);
+    await enqueueNotification(tx, {
+      partnerId: PELELANG_ID,
+      text: dealCancelledPelelangMessage({
+        partnerName: partner?.name ?? deal.partnerId,
+        kg: deal.kg,
+        pricePerKg: deal.pricePerKg,
+        reason,
+      }),
+      dedupeKey: `deal-cancel-pelelang:${dealId}`,
     });
     return { ...deal, status: "cancelled" as const, receivable: 0, outstanding: 0 };
   });
@@ -172,13 +220,39 @@ export async function settleDeal(
       { actualKg, receivable, paidAmount: effectivePaid },
       ctx,
     );
+    // Kelebihan bayar bukan piutang minus: uang yang masih ditagih paling kecil nol.
+    const outstanding = Math.max(0, receivable - effectivePaid);
+    await enqueueNotification(tx, {
+      partnerId: deal.partnerId,
+      text: dealSettledMessage({
+        kg: deal.kg,
+        actualKg,
+        receivable,
+        paidAmount: effectivePaid,
+        outstanding,
+      }),
+      dedupeKey: `deal-settled:${dealId}`,
+    });
+    const partner = await findPartner(tx, deal.partnerId);
+    await enqueueNotification(tx, {
+      partnerId: PELELANG_ID,
+      text: dealSettledPelelangMessage({
+        partnerName: partner?.name ?? deal.partnerId,
+        kg: deal.kg,
+        actualKg,
+        receivable,
+        paidAmount: effectivePaid,
+        outstanding,
+      }),
+      dedupeKey: `deal-settled-pelelang:${dealId}`,
+    });
     return {
       ...deal,
       actualKg,
       receivable,
       paidAmount: effectivePaid,
       status: "settled" as const,
-      outstanding: receivable - effectivePaid,
+      outstanding,
     };
   });
 }
@@ -220,4 +294,122 @@ export async function payDealOutstanding(
       outstanding: Math.max(0, deal.receivable - paidAmount),
     };
   });
+}
+
+export interface DealHoldReleaseOptions {
+  now?: Date;
+  /** Batas waktu reservasi (menit); 0 = tanpa batas waktu, tidak melepas apa pun. */
+  timeoutMinutes?: number;
+  maxPerTick?: number;
+}
+
+export interface DealHoldReleaseResult {
+  /** Deal yang dilepas otomatis karena lewat batas waktu tanpa pembayaran. */
+  released: string[];
+  /** Deal yang lewat batas waktu tetapi sudah menerima pembayaran: butuh keputusan pelelang. */
+  needsDecision: string[];
+  skipped: Array<{ dealId: string; reason: string }>;
+}
+
+/**
+ * Reservasi stok deal punya batas waktu, sama seperti penawaran punya deadline.
+ * Deal terkunci yang lewat batas waktu tanpa pembayaran dilepas otomatis supaya
+ * stok tidak menganggur selamanya kalau mitra diam setelah accept. Deal yang
+ * sudah menerima pembayaran tidak pernah dibatalkan mesin: pelelang yang putuskan.
+ */
+export async function releaseExpiredDealHolds(
+  options: DealHoldReleaseOptions = {},
+): Promise<DealHoldReleaseResult> {
+  const result: DealHoldReleaseResult = { released: [], needsDecision: [], skipped: [] };
+  const timeoutMinutes = options.timeoutMinutes ?? env.DEAL_HOLD_TIMEOUT_MINUTES;
+  if (timeoutMinutes <= 0) return result;
+
+  const now = options.now ?? new Date();
+  const maxPerTick = options.maxPerTick ?? MAX_DEAL_HOLD_RELEASE_PER_TICK;
+  const cutoff = new Date(now.getTime() - timeoutMinutes * 60_000);
+  const candidates = await findLockedDealsCreatedBefore(getDb(), cutoff);
+  let processed = 0;
+
+  for (const candidate of candidates) {
+    if (processed >= maxPerTick) {
+      result.skipped.push({
+        dealId: candidate.id,
+        reason: "batas pelepasan reservasi per putaran tercapai",
+      });
+      continue;
+    }
+    processed += 1;
+    try {
+      const outcome = await getDb().transaction(async (tx) => {
+        // Kunci baris deal lalu baca ulang: dua scheduler tidak bisa melepas
+        // deal yang sama dua kali.
+        const deal = await findDealForUpdate(tx, candidate.id);
+        if (!deal) return { kind: "skipped" as const, reason: "deal tidak ditemukan" };
+        if (deal.status !== "locked") {
+          return { kind: "skipped" as const, reason: `deal berstatus ${deal.status}` };
+        }
+        const partner = await findPartner(tx, deal.partnerId);
+        const partnerName = partner?.name ?? deal.partnerId;
+        if (deal.paidAmount > 0) {
+          await logEvent(
+            tx,
+            "deal.hold_needs_decision",
+            deal.id,
+            { timeoutMinutes },
+            {
+              actorRole: "system",
+              actorId: "scheduler",
+            },
+          );
+          await enqueueNotification(tx, {
+            partnerId: PELELANG_ID,
+            text: dealHoldNeedsDecisionMessage({
+              partnerName,
+              kg: deal.kg,
+              receivable: deal.receivable,
+              paidAmount: deal.paidAmount,
+              timeoutMinutes,
+            }),
+            dedupeKey: `deal-hold-decision:${deal.id}`,
+          });
+          return { kind: "needsDecision" as const };
+        }
+        const reason = "batas waktu reservasi deal habis";
+        await markDealCancelled(tx, deal.id);
+        await logEvent(
+          tx,
+          "deal.hold_expired",
+          deal.id,
+          { timeoutMinutes },
+          {
+            actorRole: "system",
+            actorId: "scheduler",
+          },
+        );
+        await enqueueNotification(tx, {
+          partnerId: deal.partnerId,
+          text: dealCancelledPartnerMessage(deal, reason),
+          dedupeKey: `deal-cancel:${deal.id}`,
+        });
+        await enqueueNotification(tx, {
+          partnerId: PELELANG_ID,
+          text: dealHoldExpiredMessage({
+            partnerName,
+            kg: deal.kg,
+            receivable: deal.receivable,
+            timeoutMinutes,
+          }),
+          dedupeKey: `deal-hold-expired:${deal.id}`,
+        });
+        return { kind: "released" as const };
+      });
+      if (outcome.kind === "released") result.released.push(candidate.id);
+      else if (outcome.kind === "needsDecision") result.needsDecision.push(candidate.id);
+      else result.skipped.push({ dealId: candidate.id, reason: outcome.reason });
+    } catch (error) {
+      if (!(error instanceof ConflictError) && !(error instanceof ValidationError)) throw error;
+      result.skipped.push({ dealId: candidate.id, reason: error.message });
+    }
+  }
+  return result;
 }
