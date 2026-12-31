@@ -8,6 +8,7 @@ import { TOOL_SPECS } from "./agent/tool-specs";
 import { tools as agentTools } from "./agent/tools";
 import { toolsForAgent } from "./agent/registry";
 import { env } from "./config/env";
+import { answerGuideQuestion } from "./guide/knowledge";
 import { parseIntake } from "./intake/service";
 import { fail, ok } from "./lib/response";
 import { FakeLlmClient, hasLlmKey, llmConfig, OpenAiCompatibleClient } from "./llm/client";
@@ -22,6 +23,7 @@ import {
 } from "./shared/errors";
 import {
   agentRunRequestSchema,
+  guideAskRequestSchema,
   intakeRequestSchema,
   replyParseRequestSchema,
 } from "./shared/schemas";
@@ -171,6 +173,26 @@ export function createApp() {
           source: hasLlmKey() ? "llm" : "fallback",
         },
       );
+    })
+    .post("/guide/ask", async ({ request, body }) => {
+      checkInternalKey(request.headers);
+      const input = guideAskRequestSchema.parse(body);
+      const llm = hasLlmKey() ? new OpenAiCompatibleClient() : null;
+      const result = await answerGuideQuestion(
+        {
+          question: input.question,
+          role: input.role,
+          currentPath: input.current_path,
+          history: input.history,
+        },
+        llm,
+      );
+      return ok("Panduan Avisa berhasil dijawab.", {
+        reply: result.reply,
+        pose: result.pose,
+        links: result.links,
+        source: result.source,
+      });
     })
     .get("/agent/tools", ({ request }) => {
       checkInternalKey(request.headers);

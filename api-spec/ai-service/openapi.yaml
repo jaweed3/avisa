@@ -603,3 +603,62 @@ paths:
                   tool: demand.list
                 - label: Susun rencana alokasi
                   tool: allocation.plan
+  /guide/ask:
+    post:
+      operationId: post_guide_ask
+      summary: "Tanya Pemandu Avisa (Read-Only) [SYNC_REQUIRED]"
+      description: "Endpoint read-only tanpa akses database untuk widget maskot pendamping. Menjawab seputar alur kerja TPI, Portal Mitra, Approval Gate, dan batasan scope `AGENT.md` memakai LLM bila tersedia atau fallback basis pengetahuan deterministik.\n\n- **Status Kontrak:** `SYNC_REQUIRED`\n- **Autentikasi / Akses:** Internal (`x-internal-key`)\n- **Referensi Proposal:** Maskot Pendamping Interaktif (Read-Only)"
+      tags:
+        - 05-guide
+      responses:
+        "200":
+          description: Jawaban deterministik beserta pose maskot dan tautan sesuai role.
+          content:
+            application/json:
+              examples:
+                200_ok_mode_fallback:
+                  summary: 200 OK (Mode Fallback)
+                  description: Jawaban deterministik beserta pose maskot dan tautan sesuai role.
+                  value:
+                    success: true
+                    message: Panduan Avisa berhasil dijawab.
+                    data:
+                      reply: Setiap rencana alokasi wajib melewati Approval Gate pelelang sebelum penawaran dikirim ke mitra.
+                      pose: warning
+                      links:
+                        - path: /tpi/allocations
+                          label: Rencana Alokasi
+                      source: fallback
+        "400":
+          description: Payload tidak lolos validasi skema input.
+          content:
+            application/json:
+              examples:
+                400_validation_error:
+                  summary: 400 Validation Error
+                  description: Payload tidak lolos validasi skema input.
+                  value:
+                    success: false
+                    message: Validasi gagal pada input yang dikirim.
+                    code: VALIDATION_ERROR
+                    errors:
+                      - field: question
+                        message: Pertanyaan minimal 2 karakter.
+        "403":
+          description: Header x-internal-key tidak sesuai dengan AI_SERVICE_KEY.
+          content:
+            application/json:
+              examples:
+                403_forbidden_invalid_internal_key:
+                  summary: 403 Forbidden (Invalid Internal Key)
+                  description: Header x-internal-key tidak sesuai dengan AI_SERVICE_KEY.
+                  value:
+                    *value
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example:
+              question: Apa itu Approval Gate?
+              role: pelelang
+              current_path: /tpi/allocations

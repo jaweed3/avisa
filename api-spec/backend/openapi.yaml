@@ -3202,3 +3202,61 @@ paths:
                   tool: demand.list
                 - label: Susun rencana alokasi
                   tool: allocation.plan
+  /api/guide/ask:
+    post:
+      operationId: post_api_guide_ask
+      summary: "Tanya Pemandu Avisa (Read-Only) [SYNC_REQUIRED]"
+      description: "Digunakan oleh widget maskot pendamping di seluruh halaman termasuk landing page. Server menentukan `role` secara otomatis dari session Better Auth (atau `public` bila belum login) lalu membatasi rate limit per aktor/IP. Tidak mengubah data database.\n\n- **Status Kontrak:** `SYNC_REQUIRED`\n- **Autentikasi / Akses:** Publik / Opsional Session\n- **Referensi Proposal:** Maskot Pendamping Interaktif (Read-Only)"
+      tags:
+        - 08-reports-agent
+      responses:
+        "200":
+          description: Jawaban panduan aplikasi disertai ekspresi maskot dan tautan sesuai role.
+          content:
+            application/json:
+              examples:
+                200_ok:
+                  summary: 200 OK
+                  description: Jawaban panduan aplikasi disertai ekspresi maskot dan tautan sesuai role.
+                  value:
+                    success: true
+                    message: Panduan Avisa berhasil dijawab.
+                    data:
+                      reply: "Di luar scope terkunci: marketplace, pembayaran online, logistik, cold chain, aplikasi nelayan, prediksi lokasi ikan, dan kredit."
+                      pose: batasan
+                      links:
+                        - path: /login
+                          label: Masuk ke Akun
+                      source: fallback
+        "400":
+          description: Payload/parameter tidak lolos validasi skema.
+          content:
+            application/json:
+              examples:
+                400_validation_error:
+                  summary: 400 Validation Error
+                  description: Payload/parameter tidak lolos validasi skema.
+                  value:
+                    success: false
+                    message: Validasi gagal pada input yang dikirim.
+                    code: VALIDATION_ERROR
+                    errors:
+                      - field: question
+                        message: Pertanyaan minimal 2 karakter.
+        "503":
+          description: "Layanan ai-service (:3001) sedang mati, timeout, atau tidak terjangkau."
+          content:
+            application/json:
+              examples:
+                503_ai_service_unavailable:
+                  summary: 503 AI Service Unavailable
+                  description: "Layanan ai-service (:3001) sedang mati, timeout, atau tidak terjangkau."
+                  value:
+                    *value1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example:
+              question: Apa saja yang di luar scope Avisa?
+              current_path: /

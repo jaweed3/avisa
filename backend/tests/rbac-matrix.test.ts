@@ -43,7 +43,7 @@ const MITRA_ALLOWED = new Set([
 const MITRA_ONLY = new Set(["GET /api/partners/me", "PATCH /api/partners/me"]);
 
 function isPublic(path: string): boolean {
-  return path === "/api/health" || path.startsWith("/api/auth/");
+  return path === "/api/health" || path === "/api/guide/ask" || path.startsWith("/api/auth/");
 }
 
 describe("matriks RBAC dari api-spec (semua operasi non-publik)", () => {

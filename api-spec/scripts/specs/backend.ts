@@ -2667,5 +2667,47 @@ export const backendSpec: ServiceSpec = {
         AI_DOWN_EX,
       ],
     },
+    {
+      folder: "08-reports-agent",
+      folderTitle: "08 Reports & Agent Trace",
+      folderSeq: 8,
+      file: "05-guide-ask.yml",
+      seq: 5,
+      name: "Tanya Pemandu Avisa (Read-Only)",
+      method: "POST",
+      path: "/api/guide/ask",
+      auth: "Publik / Opsional Session",
+      contractStatus: "SYNC_REQUIRED",
+      proposalRef: "Maskot Pendamping Interaktif (Read-Only)",
+      summary: "Proxy publik read-only ke AI Service /guide/ask dengan role dari session server",
+      description:
+        "Digunakan oleh widget maskot pendamping di seluruh halaman termasuk landing page. Server menentukan `role` secara otomatis dari session Better Auth (atau `public` bila belum login) lalu membatasi rate limit per aktor/IP. Tidak mengubah data database.",
+      tags: ["08-reports-agent"],
+      requestBody: {
+        question: "Apa saja yang di luar scope Avisa?",
+        current_path: "/",
+      },
+      assertions: [
+        { expression: "res.status", operator: "eq", value: 200 },
+        { expression: "res.body.success", operator: "eq", value: true },
+      ],
+      examples: [
+        {
+          name: "200 OK",
+          status: 200,
+          statusText: "OK",
+          description: "Jawaban panduan aplikasi disertai ekspresi maskot dan tautan sesuai role.",
+          body: ok("Panduan Avisa berhasil dijawab.", {
+            reply:
+              "Di luar scope terkunci: marketplace, pembayaran online, logistik, cold chain, aplikasi nelayan, prediksi lokasi ikan, dan kredit.",
+            pose: "batasan",
+            links: [{ path: "/login", label: "Masuk ke Akun" }],
+            source: "fallback",
+          }),
+        },
+        VALIDATION_EX("question", "Pertanyaan minimal 2 karakter."),
+        AI_DOWN_EX,
+      ],
+    },
   ],
 };

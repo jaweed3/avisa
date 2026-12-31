@@ -53,6 +53,20 @@ export interface AgentRunResult {
   trace: AgentRunTraceRecord[];
 }
 
+export interface GuideAskPayload {
+  question: string;
+  role: "public" | "pelelang" | "mitra";
+  current_path: string;
+  history?: Array<{ role: "user" | "assistant"; content: string }>;
+}
+
+export interface GuideAskResult {
+  reply: string;
+  pose: string;
+  links: Array<{ path: string; label: string }>;
+  source: "llm" | "fallback";
+}
+
 function internalHeaders(contentType?: string): Record<string, string> {
   const headers: Record<string, string> = {};
   if (contentType) headers["Content-Type"] = contentType;
@@ -135,6 +149,14 @@ export async function parsePartnerReply(
     ...(data.reply.price_per_kg !== undefined ? { pricePerKg: data.reply.price_per_kg } : {}),
     ...(data.reply.kg !== undefined ? { kg: data.reply.kg } : {}),
   };
+}
+
+export async function askGuide(payload: GuideAskPayload): Promise<GuideAskResult> {
+  return requestAi<GuideAskResult>("/guide/ask", {
+    method: "POST",
+    headers: internalHeaders("application/json"),
+    body: JSON.stringify(payload),
+  });
 }
 
 export async function runAgentTask(
