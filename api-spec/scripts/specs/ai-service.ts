@@ -25,7 +25,7 @@ export const aiServiceSpec: ServiceSpec = {
   title: "Avisa AI Service API",
   version: "1.0.0",
   description:
-    "Kontrak target v1 (envelope + snake_case) untuk layanan AI terpisah Avisa (LLM, Groq Whisper STT, parser fallback deterministik, dan orkestrasi 21 tool agen: 15 tool agent + 6 keputusan manusia). Tanpa akses langsung ke database MySQL.",
+    "Kontrak target v1 (envelope + snake_case) untuk layanan AI terpisah Avisa (LLM, STT lokal TinyASR in-process WASM dengan fallback Groq Whisper opsional, parser fallback deterministik, dan orkestrasi 21 tool agen: 15 tool agent + 6 keputusan manusia). Tanpa akses langsung ke database MySQL.",
   serverUrl: "http://localhost:3001",
   serverDescription: "AI Service lokal (Bun + Elysia)",
   collectionName: "Avisa AI Service API v1",
@@ -88,7 +88,8 @@ export const aiServiceSpec: ServiceSpec = {
               "deepseek-v4.1-flash",
               "mimo-v2.6-flash",
             ],
-            stt_model: "whisper-large-v3-turbo",
+            stt_provider: "tinyasr",
+            stt_model: "tinyasr-id",
           }),
         },
         {
@@ -108,7 +109,8 @@ export const aiServiceSpec: ServiceSpec = {
               "deepseek-v4.1-flash",
               "mimo-v2.6-flash",
             ],
-            stt_model: "whisper-large-v3-turbo",
+            stt_provider: "tinyasr",
+            stt_model: "tinyasr-id",
           }),
         },
         {
@@ -233,11 +235,11 @@ export const aiServiceSpec: ServiceSpec = {
       path: "/intake/audio",
       auth: "Internal (`x-internal-key`)",
       contractStatus: "SYNC_REQUIRED",
-      proposalRef: "Fitur #1, §D.3 (`whisper-large-v3-turbo`), Gambar I.2",
+      proposalRef: "Fitur #1, §D.3 (STT lokal TinyASR / fallback Groq Whisper), Gambar I.2",
       summary:
         "Transkripsi audio suara pelelang lalu ekstrak batch terstruktur",
       description:
-        "Menerima upload `multipart/form-data` field `file` (`audio/webm`, `audio/wav`, `audio/mp3`), mentranskripsi memakai Groq `whisper-large-v3-turbo`, lalu menjalankan ekstraksi batch.",
+        "Menerima upload `multipart/form-data` field `file` (`audio/webm`, `audio/wav`, `audio/mpeg`, `audio/mp4`, `audio/ogg`), mentranskripsi memakai STT lokal TinyASR (in-process WASM; fallback Groq Whisper opsional via `STT_PROVIDER=groq`), lalu menjalankan ekstraksi batch.",
       tags: ["02-intake"],
       headers: [{ name: "x-internal-key", value: "{{internalKey}}" }],
       contentType: "multipart/form-data",
@@ -279,7 +281,7 @@ export const aiServiceSpec: ServiceSpec = {
           status: 502,
           statusText: "Bad Gateway",
           code: "STT_UPSTREAM_ERROR",
-          description: "Layanan transkripsi Groq Whisper gagal merespons.",
+          description: "Layanan transkripsi STT (TinyASR lokal / Groq Whisper) gagal merespons.",
           body: fail(
             "Transkripsi audio gagal diproses oleh provider STT.",
             "STT_UPSTREAM_ERROR",
