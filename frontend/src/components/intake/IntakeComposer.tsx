@@ -1,5 +1,5 @@
-import { ArrowUp, Loader2, Mic } from "lucide-react";
-import { useEffect, useRef, type ChangeEvent, type KeyboardEvent } from "react";
+import { ArrowUp, Loader2, Mic, Paperclip, Square, X } from "lucide-react";
+import { useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent } from "react";
 
 interface IntakeComposerProps {
   value: string;
@@ -8,6 +8,36 @@ interface IntakeComposerProps {
   onChange: (value: string) => void;
   onSend: () => void;
   onAudioUpload: (event: ChangeEvent<HTMLInputElement>) => void;
+  onRecordedAudio: (file: File) => void;
+  onRecordingChange?: (recording: boolean) => void;
+}
+
+const MIME_CANDIDATES = [
+  "audio/webm;codecs=opus",
+  "audio/webm",
+  "audio/ogg;codecs=opus",
+  "audio/ogg",
+  "audio/mp4",
+] as const;
+
+function pickRecorderMime(): string | undefined {
+  if (typeof MediaRecorder === "undefined" || typeof MediaRecorder.isTypeSupported !== "function") {
+    return undefined;
+  }
+  return MIME_CANDIDATES.find((mime) => MediaRecorder.isTypeSupported(mime));
+}
+
+function extForMime(baseMime: string): string {
+  if (baseMime.includes("ogg")) return "ogg";
+  if (baseMime.includes("mp4")) return "m4a";
+  if (baseMime.includes("wav")) return "wav";
+  return "webm";
+}
+
+function formatDuration(seconds: number): string {
+  const m = Math.floor(seconds / 60);
+  const s = seconds % 60;
+  return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
 }
 
 export function IntakeComposer({
@@ -17,8 +47,19 @@ export function IntakeComposer({
   onChange,
   onSend,
   onAudioUpload,
+  onRecordedAudio,
+  onRecordingChange,
 }: IntakeComposerProps) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const chunksRef = useRef<Blob[]>([]);
+  const discardRef = useRef(false);
+  const timerRef = useRef<number | null>(null);
+
+  const [recording, setRecording] = useState(false);
+  const [elapsedSec, setElapsedSec] = useState(0);
+  const [micError, setMicError] = useState<string | null>(null);
 
   useEffect(() => {
     const el = textareaRef.current;
@@ -27,68 +68,230 @@ export function IntakeComposer({
     el.style.height = `${Math.min(el.scrollHeight, 128)}px`;
   }, [value]);
 
+  const cleanupMedia = () => {
+    if (timerRef.current !== null) {
+      window.clearInterval(timerRef.current);
+      timerRef.current = null;
+    }
+    if (streamRef.current) {
+      for (const track of streamRef.current.getTracks()) track.stop();
+      streamRef.current = null;
+    }
+    recorderRef.current = null;
+    chunksRef.current = [];
+    setRecording(false);
+    setElapsedSec(0);
+    onRecordingChange?.(false);
+  };
+
+  useEffect(() => {
+    return () => {
+      discardRef.current = true;
+      if (recorderRef.current && recorderRef.current.state !== "inactive") {
+        recorderRef.current.stop();
+      }
+      if (timerRef.current !== null) window.clearInterval(timerRef.current);
+      if (streamRef.current) {
+        for (const track of streamRef.current.getTracks()) track.stop();
+      }
+    };
+  }, []);
+
+  const startRecording = async () => {
+    if (busy || recording) return;
+    setMicError(null);
+    if (
+      typeof navigator === "undefined" ||
+      !navigator.mediaDevices?.getUserMedia ||
+      typeof MediaRecorder === "undefined"
+    ) {
+      setMicError(
+        "Browser ini tidak mendukung perekaman suara langsung. Gunakan tombol lampirkan file audio di sampingnya.",
+      );
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const preferredMime = pickRecorderMime();
+      const recorder = preferredMime
+        ? new MediaRecorder(stream, { mimeType: preferredMime })
+        : new MediaRecorder(stream);
+
+      streamRef.current = stream;
+      recorderRef.current = recorder;
+      chunksRef.current = [];
+      discardRef.current = false;
+
+      recorder.ondataavailable = (ev) => {
+        if (ev.data.size > 0) chunksRef.current.push(ev.data);
+      };
+
+      recorder.onstop = () => {
+        const shouldDiscard = discardRef.current;
+        const rawMime = recorder.mimeType || preferredMime || "audio/webm";
+        const baseMime = rawMime.split(";")[0]?.trim().toLowerCase() || "audio/webm";
+        const blob = new Blob(chunksRef.current, { type: baseMime });
+        cleanupMedia();
+        if (shouldDiscard || blob.size === 0) return;
+        const fileName = `rekaman-tpi-${new Date().toISOString().slice(11, 19).replace(/:/g, "")}.${extForMime(baseMime)}`;
+        const file = new File([blob], fileName, { type: baseMime });
+        onRecordedAudio(file);
+      };
+
+      recorder.start();
+      setRecording(true);
+      setElapsedSec(0);
+      onRecordingChange?.(true);
+      timerRef.current = window.setInterval(() => {
+        setElapsedSec((prev) => prev + 1);
+      }, 1000);
+    } catch (err) {
+      cleanupMedia();
+      const name = err instanceof Error ? err.name : "";
+      if (name === "NotAllowedError" || name === "PermissionDeniedError") {
+        setMicError(
+          "Izin mikrofon ditolak. Aktifkan izin mikrofon di browser atau unggah file audio lewat ikon lampiran.",
+        );
+      } else if (name === "NotFoundError") {
+        setMicError(
+          "Mikrofon tidak terdeteksi di perangkat ini. Gunakan tombol lampirkan file audio.",
+        );
+      } else {
+        setMicError(
+          "Gagal memulai perekaman suara. Pastikan mikrofon tersedia atau gunakan ikon lampiran audio.",
+        );
+      }
+    }
+  };
+
+  const stopRecording = (discard: boolean) => {
+    discardRef.current = discard;
+    if (recorderRef.current && recorderRef.current.state !== "inactive") {
+      recorderRef.current.stop();
+    } else {
+      cleanupMedia();
+    }
+  };
+
   const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
-      if (!busy && value.trim()) onSend();
+      if (!busy && !recording && value.trim()) onSend();
     }
   };
 
   return (
     <div className="shrink-0 border-t border-slate-200/80 bg-white/95 px-3 py-3 backdrop-blur-sm sm:px-5 sm:py-3.5">
       <div className="mx-auto max-w-3xl">
-        <div className="flex items-end gap-2 rounded-2xl border border-ocean-200/80 bg-slate-50/70 p-2 shadow-xs transition focus-within:border-ocean-600 focus-within:bg-white focus-within:ring-4 focus-within:ring-ocean-100/70">
-          <label
-            title="Unggah rekaman suara (Whisper STT)"
-            aria-label="Unggah rekaman suara"
-            className={`flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-slate-200 bg-white text-ocean-700 transition hover:border-ocean-300 hover:bg-ocean-50 ${
-              busy ? "pointer-events-none opacity-60" : ""
-            }`}
-          >
-            {uploadingAudio ? (
-              <Loader2 className="h-4.5 w-4.5 animate-spin text-lagoon-teal" />
-            ) : (
-              <Mic className="h-4.5 w-4.5" />
-            )}
-            <input
-              type="file"
-              accept="audio/*"
+        {micError && (
+          <div className="mb-2 flex items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+            <span>{micError}</span>
+            <button
+              type="button"
+              onClick={() => setMicError(null)}
+              aria-label="Tutup peringatan mikrofon"
+              className="rounded p-0.5 text-amber-700 hover:bg-amber-100"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
+
+        {recording ? (
+          <div className="flex items-center justify-between gap-2 rounded-2xl border border-rose-300 bg-rose-50/90 px-3 py-2.5 shadow-xs">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <span className="h-2.5 w-2.5 shrink-0 animate-pulse rounded-full bg-rose-600" />
+              <span className="truncate text-sm font-semibold text-rose-900">Merekam suara...</span>
+              <span className="rounded-full bg-white px-2 py-0.5 font-mono text-xs font-semibold tabular-nums text-rose-700 ring-1 ring-rose-200">
+                {formatDuration(elapsedSec)}
+              </span>
+            </div>
+            <div className="flex shrink-0 items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => stopRecording(true)}
+                className="inline-flex items-center gap-1 rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+              >
+                <X className="h-3.5 w-3.5" />
+                Batal
+              </button>
+              <button
+                type="button"
+                onClick={() => stopRecording(false)}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-rose-700"
+              >
+                <Square className="h-3 w-3 fill-current" />
+                Stop &amp; Ekstrak
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="flex items-end gap-2 rounded-2xl border border-ocean-200/80 bg-slate-50/70 p-2 shadow-xs transition focus-within:border-ocean-600 focus-within:bg-white focus-within:ring-4 focus-within:ring-ocean-100/70">
+            <button
+              type="button"
               disabled={busy}
-              onChange={onAudioUpload}
-              className="hidden"
+              onClick={() => void startRecording()}
+              title="Rekam suara langsung (mikrofon)"
+              aria-label="Rekam suara langsung"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-ocean-700 transition hover:border-ocean-300 hover:bg-ocean-50 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {uploadingAudio ? (
+                <Loader2 className="h-4.5 w-4.5 animate-spin text-lagoon-teal" />
+              ) : (
+                <Mic className="h-4.5 w-4.5" />
+              )}
+            </button>
+
+            <label
+              title="Lampirkan file audio (mp3, wav, webm, m4a, ogg)"
+              aria-label="Lampirkan file audio"
+              className={`flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 transition hover:border-ocean-300 hover:bg-ocean-50 hover:text-ocean-700 ${
+                busy ? "pointer-events-none opacity-60" : ""
+              }`}
+            >
+              <Paperclip className="h-4.5 w-4.5" />
+              <input
+                type="file"
+                accept="audio/*,.opus,.oga,.m4a,.mp3,.wav,.webm"
+                disabled={busy}
+                onChange={onAudioUpload}
+                className="hidden"
+              />
+            </label>
+
+            <textarea
+              ref={textareaRef}
+              rows={1}
+              lang="id"
+              spellCheck={false}
+              value={value}
+              disabled={busy}
+              onChange={(e) => onChange(e.target.value)}
+              onKeyDown={handleKeyDown}
+              placeholder="Tulis catatan tangkapan..."
+              className={`max-h-32 min-h-[40px] flex-1 resize-none bg-transparent px-1 py-2 text-sm text-slate-900 placeholder:truncate placeholder:text-slate-400 focus:outline-none disabled:opacity-60 ${
+                value ? "overflow-y-auto" : "overflow-y-hidden"
+              }`}
             />
-          </label>
 
-          <textarea
-            ref={textareaRef}
-            rows={1}
-            value={value}
-            disabled={busy}
-            onChange={(e) => onChange(e.target.value)}
-            onKeyDown={handleKeyDown}
-            placeholder="Tulis catatan tangkapan..."
-            className={`max-h-32 min-h-[40px] flex-1 resize-none bg-transparent px-1 py-2 text-sm text-slate-900 placeholder:truncate placeholder:text-slate-400 focus:outline-none disabled:opacity-60 ${
-              value ? "overflow-y-auto" : "overflow-y-hidden"
-            }`}
-          />
-
-          <button
-            type="button"
-            disabled={busy || !value.trim()}
-            onClick={onSend}
-            aria-label="Kirim catatan tangkapan"
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-ocean-600 to-lagoon-teal text-white shadow-sm transition hover:brightness-105 disabled:from-slate-200 disabled:to-slate-200 disabled:text-slate-400 disabled:shadow-none"
-          >
-            {busy && !uploadingAudio ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <ArrowUp className="h-4.5 w-4.5" />
-            )}
-          </button>
-        </div>
+            <button
+              type="button"
+              disabled={busy || !value.trim()}
+              onClick={onSend}
+              aria-label="Kirim catatan tangkapan"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-ocean-600 to-lagoon-teal text-white shadow-sm transition hover:brightness-105 disabled:from-slate-200 disabled:to-slate-200 disabled:text-slate-400 disabled:shadow-none"
+            >
+              {busy && !uploadingAudio ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <ArrowUp className="h-4.5 w-4.5" />
+              )}
+            </button>
+          </div>
+        )}
 
         <p className="mt-2 text-center text-[11px] text-slate-400">
-          Enter untuk kirim · Shift+Enter baris baru · Angka selalu dikonfirmasi sebelum masuk stok
+          Ikon mikrofon untuk rekam langsung · Ikon lampiran untuk unggah file audio · Enter kirim
         </p>
       </div>
     </div>

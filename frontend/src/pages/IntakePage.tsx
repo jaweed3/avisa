@@ -82,10 +82,8 @@ export function IntakePage() {
     }
   };
 
-  const handleAudioUpload = async (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (!file || busy) return;
-    event.target.value = "";
+  const submitAudioFile = async (file: File) => {
+    if (busy) return;
     setUploadingAudio(true);
     setBusy(true);
     setThinkingLabel(`Mentranskripsi ${file.name} dengan Whisper...`);
@@ -129,6 +127,13 @@ export function IntakePage() {
       setUploadingAudio(false);
       setBusy(false);
     }
+  };
+
+  const handleAudioUpload = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file || busy) return;
+    await submitAudioFile(file);
   };
 
   const handleAddRow = (messageId: string) => {
@@ -312,6 +317,7 @@ export function IntakePage() {
         onChange={setInput}
         onSend={() => void sendText(input)}
         onAudioUpload={(e) => void handleAudioUpload(e)}
+        onRecordedAudio={(file) => void submitAudioFile(file)}
       />
     </div>
   );
