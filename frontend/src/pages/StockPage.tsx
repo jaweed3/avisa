@@ -10,6 +10,7 @@ import { PageHeader } from "../components/ui/PageHeader";
 import { PhotoPreviewModal } from "../components/ui/PhotoPreviewModal";
 import { StatCard } from "../components/ui/StatCard";
 import { extractApiError } from "../lib/api";
+import { USE_MOCK } from "../lib/env";
 import { formatKg, shortCode } from "../lib/format";
 import { useBoardStore } from "../stores/board.store";
 import type { BatchInput, SupplyItem } from "../types/api";
@@ -51,9 +52,11 @@ function matchFilter(item: SupplyItem, filter: StockFilter): boolean {
 export function StockPage() {
   const {
     supply,
+    health,
     loading,
     error,
     loadSupply,
+    loadHealth,
     createBatch,
     updateBatch,
     downgradeBatch,
@@ -77,7 +80,8 @@ export function StockPage() {
 
   useEffect(() => {
     void loadSupply();
-  }, [loadSupply]);
+    void loadHealth();
+  }, [loadSupply, loadHealth]);
 
   const totalKg = supply.reduce((sum, i) => sum + i.batch.kg, 0);
   const readyKg = supply
@@ -344,6 +348,7 @@ export function StockPage() {
           item={formState.item}
           busy={busy}
           error={formError}
+          storageAvailable={USE_MOCK || health?.storage !== false}
           onClose={() => setFormState(null)}
           onSubmit={(payload) => void handleSaveForm(payload)}
         />

@@ -131,6 +131,29 @@ export function TpiSettingsPage() {
                 />
               </dd>
             </div>
+            <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
+              <dt className="text-slate-600">Storage Foto (RustFS S3)</dt>
+              <dd>
+                <StatusBadge
+                  value={
+                    USE_MOCK || health?.storage
+                      ? "approved"
+                      : health?.storage === false
+                        ? "failed"
+                        : "fallback"
+                  }
+                  label={
+                    USE_MOCK
+                      ? "Simulasi Mock"
+                      : health?.storage === undefined
+                        ? "Memuat..."
+                        : health.storage
+                          ? "Aktif (Privat)"
+                          : "Tidak Aktif"
+                  }
+                />
+              </dd>
+            </div>
             <div className="flex items-center justify-between">
               <dt className="text-slate-600">Provider LLM</dt>
               <dd>

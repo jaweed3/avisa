@@ -37,6 +37,7 @@ paths:
                       db: true
                       ai_service: true
                       llm: true
+                      storage: true
                 200_ok_ai_service_offline:
                   summary: 200 OK (AI Service Offline)
                   description: "Backend & MySQL hidup, tetapi ai-service belum dinyalakan."
@@ -47,6 +48,7 @@ paths:
                       db: true
                       ai_service: false
                       llm: false
+                      storage: false
         "503":
           description: MySQL tidak dapat dihubungi.
           content:

@@ -34,6 +34,7 @@ export interface HealthData {
   db: boolean;
   ai_service: boolean;
   llm: boolean;
+  storage?: boolean;
 }
 
 export interface Partner {

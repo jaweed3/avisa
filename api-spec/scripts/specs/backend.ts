@@ -109,6 +109,7 @@ export const backendSpec: ServiceSpec = {
             db: true,
             ai_service: true,
             llm: true,
+            storage: true,
           }),
         },
         {
@@ -120,6 +121,7 @@ export const backendSpec: ServiceSpec = {
             db: true,
             ai_service: false,
             llm: false,
+            storage: false,
           }),
         },
         {

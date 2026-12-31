@@ -1,6 +1,13 @@
 import { Elysia } from "elysia";
 import { parseIntakeAudio, parseIntakeText } from "../infra/ai-client";
-import { downloadObject, isS3Configured, objectExists, uploadObject } from "../infra/s3";
+import {
+  describeS3Error,
+  downloadObject,
+  ensureBucketExists,
+  isS3Configured,
+  objectExists,
+  uploadObject,
+} from "../infra/s3";
 import { auditContext } from "../lib/audit";
 import { requireRole } from "../lib/auth-guard";
 import {
@@ -171,12 +178,10 @@ export const batchesRoutes = new Elysia()
     const filename = `${crypto.randomUUID()}.${detected}`;
     const key = `batches/photos/${date}/${filename}`;
     try {
+      await ensureBucketExists();
       await uploadObject(key, bytes, file.type);
-    } catch {
-      throw new ServiceUnavailableError(
-        "Gagal menyimpan foto ke S3. Pastikan RustFS aktif dan bucket tersedia.",
-        "STORAGE_UNAVAILABLE",
-      );
+    } catch (err) {
+      throw new ServiceUnavailableError(describeS3Error(err), "STORAGE_UNAVAILABLE");
     }
     set.status = 201;
     return ok("Foto batch berhasil diunggah.", {
