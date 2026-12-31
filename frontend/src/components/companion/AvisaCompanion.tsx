@@ -113,10 +113,10 @@ export function AvisaCompanion() {
   const teaserText = getContextTeaser(pathname, role);
   const quickChips = getQuickChips(pathname, role);
 
-  // Di /tpi/intake geser naik agar tidak menutupi tombol kirim composer bawah.
+  // Angkat sedikit & geser agak ke kiri agar tampil lebih lega; di /tpi/intake naik di atas composer.
   const positionClass = pathname.startsWith("/tpi/intake")
-    ? "bottom-24 right-4 sm:right-5"
-    : "bottom-5 right-4 sm:right-5";
+    ? "bottom-28 right-5 sm:bottom-30 sm:right-9"
+    : "bottom-7 right-5 sm:bottom-9 sm:right-10";
 
   const askQuestion = async (rawQuestion: string) => {
     const question = rawQuestion.trim();
@@ -196,18 +196,24 @@ export function AvisaCompanion() {
 
   return (
     <div className={`fixed z-[80] flex flex-col items-end ${positionClass}`}>
-      {open && (
-        <section
-          role="dialog"
-          aria-label="Pemandu interaktif Avisa"
-          className="avisa-companion-open mb-3 flex h-[min(510px,calc(100vh-7.5rem))] w-[calc(100vw-2rem)] max-w-[372px] flex-col overflow-hidden rounded-3xl border border-ocean-200/80 bg-white shadow-2xl shadow-ocean-900/20"
-        >
-          {/* Header ocean blue */}
-          <header className="relative flex shrink-0 items-center justify-between gap-2 bg-gradient-to-r from-ocean-700 to-ocean-600 px-3.5 py-2.5 text-white">
-            <div className="flex min-w-0 items-center gap-2.5">
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-white/25 bg-white/15 backdrop-blur-xs">
-                <MascotPortrait pose={headerPose} size="md" />
-              </div>
+      {open ? (
+        <div className="avisa-companion-open relative pt-6 sm:pt-7">
+          {/* Maskot transparan berpindah ke kiri atas popup bar */}
+          <div className="pointer-events-none absolute -top-2 left-1 z-20 sm:-top-3 sm:left-1">
+            <MascotPortrait
+              pose={headerPose}
+              size="custom"
+              className="h-20 w-20 drop-shadow-[0_10px_18px_rgba(4,26,54,0.34)] sm:h-24 sm:w-24"
+            />
+          </div>
+
+          <section
+            role="dialog"
+            aria-label="Pemandu interaktif Avisa"
+            className="flex h-[min(510px,calc(100vh-8rem))] w-[calc(100vw-2.5rem)] max-w-[376px] flex-col overflow-hidden rounded-3xl border border-ocean-200/80 bg-white shadow-2xl shadow-ocean-900/20"
+          >
+            {/* Header ocean blue */}
+            <header className="relative flex shrink-0 items-center justify-between gap-2 bg-gradient-to-r from-ocean-700 to-ocean-600 py-3 pl-24 pr-3.5 text-white sm:pl-28">
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5">
                   <h2 className="truncate font-display text-sm font-bold leading-tight text-white">
@@ -221,189 +227,193 @@ export function AvisaCompanion() {
                   Pemandu aplikasi · Baca saja
                 </p>
               </div>
+
+              <div className="flex shrink-0 items-center gap-1">
+                <button
+                  type="button"
+                  onClick={handleReset}
+                  title="Mulai ulang obrolan"
+                  aria-label="Mulai ulang obrolan"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-xl text-sky-100 transition-colors hover:bg-white/15 hover:text-white"
+                >
+                  <RotateCcw className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setOpen(false)}
+                  title="Tutup pemandu"
+                  aria-label="Tutup pemandu Avisa"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-xl text-sky-100 transition-colors hover:bg-white/15 hover:text-white"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            </header>
+
+            {/* Read-only notice strip */}
+            <div className="flex shrink-0 items-center gap-1.5 border-b border-ocean-100 bg-ocean-50/75 px-3.5 py-1.5 text-[11px] font-medium text-ocean-800">
+              <Compass className="h-3.5 w-3.5 shrink-0 text-lagoon-teal" />
+              <span className="truncate">Mode baca saja: panduan fitur &amp; pintasan halaman</span>
             </div>
 
-            <div className="flex shrink-0 items-center gap-1">
-              <button
-                type="button"
-                onClick={handleReset}
-                title="Mulai ulang obrolan"
-                aria-label="Mulai ulang obrolan"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-xl text-sky-100 transition-colors hover:bg-white/15 hover:text-white"
-              >
-                <RotateCcw className="h-4 w-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() => setOpen(false)}
-                title="Tutup pemandu"
-                aria-label="Tutup pemandu Avisa"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-xl text-sky-100 transition-colors hover:bg-white/15 hover:text-white"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-          </header>
-
-          {/* Read-only notice strip */}
-          <div className="flex shrink-0 items-center gap-1.5 border-b border-ocean-100 bg-ocean-50/75 px-3.5 py-1.5 text-[11px] font-medium text-ocean-800">
-            <Compass className="h-3.5 w-3.5 shrink-0 text-lagoon-teal" />
-            <span className="truncate">Mode baca saja: panduan fitur &amp; pintasan halaman</span>
-          </div>
-
-          {/* Chat thread */}
-          <div className="flex-1 space-y-3 overflow-y-auto bg-gradient-to-b from-slate-50/70 to-white px-3.5 py-3">
-            {messages.map((msg) =>
-              msg.role === "user" ? (
-                <div key={msg.id} className="flex justify-end">
-                  <div className="max-w-[85%] rounded-2xl rounded-br-sm bg-ocean-700 px-3 py-2 text-xs leading-relaxed text-white shadow-xs">
-                    {msg.text}
+            {/* Chat thread */}
+            <div className="flex-1 space-y-3 overflow-y-auto bg-gradient-to-b from-slate-50/70 to-white px-3.5 py-3">
+              {messages.map((msg) =>
+                msg.role === "user" ? (
+                  <div key={msg.id} className="flex justify-end">
+                    <div className="max-w-[85%] rounded-2xl rounded-br-sm bg-ocean-700 px-3 py-2 text-xs leading-relaxed text-white shadow-xs">
+                      {msg.text}
+                    </div>
                   </div>
-                </div>
-              ) : (
-                <div key={msg.id} className="flex items-start gap-2">
-                  <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-ocean-100 bg-ocean-50">
-                    <MascotPortrait pose={msg.pose ?? "informing"} size="sm" className="h-8 w-8" />
+                ) : (
+                  <div key={msg.id} className="flex items-start gap-2">
+                    <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-ocean-100 bg-ocean-50">
+                      <MascotPortrait
+                        pose={msg.pose ?? "informing"}
+                        size="sm"
+                        className="h-8 w-8"
+                      />
+                    </span>
+                    <div className="min-w-0 max-w-[85%] space-y-2 rounded-2xl rounded-tl-sm border border-slate-200/80 bg-white px-3 py-2 text-xs leading-relaxed text-slate-700 shadow-2xs">
+                      <p>{msg.text}</p>
+                      {msg.links && msg.links.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5 pt-0.5">
+                          {msg.links.map((link) => (
+                            <button
+                              key={link.path}
+                              type="button"
+                              onClick={() => handleNavigate(link.path, link.label)}
+                              className="inline-flex items-center gap-1 rounded-lg border border-ocean-200 bg-ocean-50 px-2 py-1 text-[11px] font-semibold text-ocean-800 transition-colors hover:bg-ocean-100"
+                            >
+                              {link.label}
+                              <ArrowRight className="h-3 w-3" />
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                      {msg.source && (
+                        <p className="text-[10px] font-medium text-slate-400">
+                          {msg.source === "llm" ? "Dijawab AI Service" : "Panduan Deterministik"}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                ),
+              )}
+
+              {busy && (
+                <div className="flex items-center gap-2">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-ocean-100 bg-ocean-50">
+                    <MascotPortrait pose="loading" size="sm" className="h-8 w-8" />
                   </span>
-                  <div className="min-w-0 max-w-[85%] space-y-2 rounded-2xl rounded-tl-sm border border-slate-200/80 bg-white px-3 py-2 text-xs leading-relaxed text-slate-700 shadow-2xs">
-                    <p>{msg.text}</p>
-                    {msg.links && msg.links.length > 0 && (
-                      <div className="flex flex-wrap gap-1.5 pt-0.5">
-                        {msg.links.map((link) => (
-                          <button
-                            key={link.path}
-                            type="button"
-                            onClick={() => handleNavigate(link.path, link.label)}
-                            className="inline-flex items-center gap-1 rounded-lg border border-ocean-200 bg-ocean-50 px-2 py-1 text-[11px] font-semibold text-ocean-800 transition-colors hover:bg-ocean-100"
-                          >
-                            {link.label}
-                            <ArrowRight className="h-3 w-3" />
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                    {msg.source && (
-                      <p className="text-[10px] font-medium text-slate-400">
-                        {msg.source === "llm" ? "Dijawab AI Service" : "Panduan Deterministik"}
-                      </p>
-                    )}
+                  <div className="rounded-2xl rounded-tl-sm border border-slate-200/80 bg-white px-3 py-2 text-xs text-slate-500">
+                    Avisa sedang menyiapkan penjelasan...
                   </div>
                 </div>
-              ),
-            )}
+              )}
 
-            {busy && (
-              <div className="flex items-center gap-2">
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-ocean-100 bg-ocean-50">
-                  <MascotPortrait pose="loading" size="sm" className="h-8 w-8" />
-                </span>
-                <div className="rounded-2xl rounded-tl-sm border border-slate-200/80 bg-white px-3 py-2 text-xs text-slate-500">
-                  Avisa sedang menyiapkan penjelasan...
+              {messages.length <= 2 && !busy && (
+                <div className="flex flex-wrap gap-1.5 pt-1">
+                  {quickChips.map((chip) => (
+                    <button
+                      key={chip}
+                      type="button"
+                      onClick={() => void askQuestion(chip)}
+                      className="rounded-full border border-ocean-200/90 bg-white px-2.5 py-1 text-[11px] font-medium text-ocean-800 transition-colors hover:border-ocean-400 hover:bg-ocean-50"
+                    >
+                      {chip}
+                    </button>
+                  ))}
                 </div>
-              </div>
-            )}
+              )}
+              <div ref={threadEndRef} />
+            </div>
 
-            {messages.length <= 2 && !busy && (
-              <div className="flex flex-wrap gap-1.5 pt-1">
-                {quickChips.map((chip) => (
-                  <button
-                    key={chip}
-                    type="button"
-                    onClick={() => void askQuestion(chip)}
-                    className="rounded-full border border-ocean-200/90 bg-white px-2.5 py-1 text-[11px] font-medium text-ocean-800 transition-colors hover:border-ocean-400 hover:bg-ocean-50"
-                  >
-                    {chip}
-                  </button>
-                ))}
-              </div>
-            )}
-            <div ref={threadEndRef} />
-          </div>
-
-          {/* Read-only Q&A input */}
-          <form
-            onSubmit={handleSubmit}
-            className="flex shrink-0 items-center gap-2 border-t border-slate-200/80 bg-white px-3 py-2.5"
-          >
-            <input
-              ref={inputRef}
-              type="text"
-              lang="id"
-              spellCheck={false}
-              value={input}
-              disabled={busy}
-              onChange={(e) => setInput(e.target.value)}
-              placeholder="Tanya seputar Avisa..."
-              className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:border-ocean-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-ocean-100 disabled:opacity-60"
-            />
-            <button
-              type="submit"
-              disabled={busy || input.trim().length < 2}
-              aria-label="Kirim pertanyaan ke Avisa"
-              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-ocean-600 text-white transition-colors hover:bg-ocean-700 disabled:bg-slate-200 disabled:text-slate-400"
+            {/* Read-only Q&A input */}
+            <form
+              onSubmit={handleSubmit}
+              className="flex shrink-0 items-center gap-2 border-t border-slate-200/80 bg-white px-3 py-2.5"
             >
-              <Send className="h-3.5 w-3.5" />
-            </button>
-          </form>
-        </section>
-      )}
+              <input
+                ref={inputRef}
+                type="text"
+                lang="id"
+                spellCheck={false}
+                value={input}
+                disabled={busy}
+                onChange={(e) => setInput(e.target.value)}
+                placeholder="Tanya seputar Avisa..."
+                className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:border-ocean-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-ocean-100 disabled:opacity-60"
+              />
+              <button
+                type="submit"
+                disabled={busy || input.trim().length < 2}
+                aria-label="Kirim pertanyaan ke Avisa"
+                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-ocean-600 text-white transition-colors hover:bg-ocean-700 disabled:bg-slate-200 disabled:text-slate-400"
+              >
+                <Send className="h-3.5 w-3.5" />
+              </button>
+            </form>
+          </section>
+        </div>
+      ) : (
+        /* Floating transparent bouncing mascot launcher (tanpa bulatan/border) */
+        <div className="flex items-end gap-1.5">
+          {!teaserHidden && !pathname.startsWith("/tpi/intake") && (
+            <div className="avisa-pose-swap mb-9 flex items-center gap-1.5 rounded-2xl rounded-br-xs border border-ocean-200/90 bg-white/95 py-1.5 pl-3 pr-1.5 text-xs font-semibold text-ocean-900 shadow-lg shadow-ocean-900/10 backdrop-blur-md sm:mb-11">
+              <button
+                type="button"
+                onClick={() => setOpen(true)}
+                className="whitespace-nowrap transition-colors hover:text-ocean-600"
+              >
+                {teaserText}
+              </button>
+              <button
+                type="button"
+                onClick={() => setTeaserHidden(true)}
+                aria-label="Sembunyikan balon sapaan"
+                className="inline-flex h-5 w-5 items-center justify-center rounded-full text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
+              >
+                <X className="h-3 w-3" />
+              </button>
+            </div>
+          )}
 
-      {/* Floating bouncing mascot launcher */}
-      <div className="flex items-end gap-2">
-        {!open && !teaserHidden && !pathname.startsWith("/tpi/intake") && (
-          <div className="avisa-pose-swap flex items-center gap-1.5 rounded-2xl rounded-br-xs border border-ocean-200/90 bg-white/95 py-1.5 pl-3 pr-1.5 text-xs font-semibold text-ocean-900 shadow-lg shadow-ocean-900/10 backdrop-blur-md">
+          <div
+            className="relative flex flex-col items-center"
+            onMouseEnter={() => setHovered(true)}
+            onMouseLeave={() => setHovered(false)}
+          >
             <button
               type="button"
               onClick={() => setOpen(true)}
-              className="whitespace-nowrap transition-colors hover:text-ocean-600"
+              onFocus={() => setHovered(true)}
+              onBlur={() => setHovered(false)}
+              aria-expanded={false}
+              aria-label="Buka pemandu interaktif Avisa"
+              className="group relative flex h-24 w-24 cursor-pointer items-center justify-center focus:outline-none sm:h-28 sm:w-28"
             >
-              {teaserText}
+              <span
+                className={`flex h-full w-full items-center justify-center ${
+                  hovered ? "scale-105 transition-transform duration-200" : "avisa-mascot-hop"
+                }`}
+              >
+                <MascotPortrait
+                  pose={launcherPose}
+                  size="custom"
+                  className="h-24 w-24 drop-shadow-[0_12px_20px_rgba(4,26,54,0.34)] sm:h-28 sm:w-28"
+                />
+              </span>
             </button>
-            <button
-              type="button"
-              onClick={() => setTeaserHidden(true)}
-              aria-label="Sembunyikan balon sapaan"
-              className="inline-flex h-5 w-5 items-center justify-center rounded-full text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
-            >
-              <X className="h-3 w-3" />
-            </button>
-          </div>
-        )}
-
-        <div
-          className="relative flex flex-col items-center"
-          onMouseEnter={() => setHovered(true)}
-          onMouseLeave={() => setHovered(false)}
-        >
-          <button
-            type="button"
-            onClick={() => setOpen((prev) => !prev)}
-            onFocus={() => setHovered(true)}
-            onBlur={() => setHovered(false)}
-            aria-expanded={open}
-            aria-label={open ? "Tutup pemandu Avisa" : "Buka pemandu interaktif Avisa"}
-            className="group relative flex h-16 w-16 cursor-pointer items-center justify-center rounded-full focus:outline-none"
-          >
             <span
-              className={`flex h-16 w-16 items-center justify-center overflow-hidden rounded-full border-2 border-ocean-200 bg-gradient-to-br from-sky-50 via-white to-ocean-100 shadow-xl shadow-ocean-900/20 ring-4 ring-white/80 transition-colors group-hover:border-ocean-400 group-focus-visible:ring-ocean-300 ${
-                open || hovered ? "" : "avisa-mascot-hop"
+              aria-hidden="true"
+              className={`-mt-1 h-2 w-14 rounded-full bg-ocean-900/25 blur-[2px] transition-opacity sm:w-16 ${
+                hovered ? "opacity-50" : "avisa-mascot-shadow opacity-100"
               }`}
-            >
-              <MascotPortrait
-                pose={open ? "done" : launcherPose}
-                size="lg"
-                className="h-14 w-14 pt-1"
-              />
-            </span>
-          </button>
-          <span
-            aria-hidden="true"
-            className={`mt-0.5 h-1.5 w-10 rounded-full bg-ocean-900/20 blur-[1px] transition-opacity ${
-              open || hovered ? "opacity-0" : "avisa-mascot-shadow opacity-100"
-            }`}
-          />
+            />
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }

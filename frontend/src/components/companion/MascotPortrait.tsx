@@ -2,7 +2,7 @@ import { POSE_META, type MascotPose } from "./mascotPoses";
 
 interface MascotPortraitProps {
   pose: MascotPose;
-  size?: "sm" | "md" | "lg";
+  size?: "sm" | "md" | "lg" | "xl" | "custom";
   className?: string;
 }
 
@@ -10,6 +10,8 @@ const SIZE_MAP = {
   sm: "h-10 w-10",
   md: "h-12 w-12",
   lg: "h-16 w-16",
+  xl: "h-24 w-24",
+  custom: "",
 } as const;
 
 export function MascotPortrait({ pose, size = "md", className = "" }: MascotPortraitProps) {
