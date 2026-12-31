@@ -1,5 +1,5 @@
-import { beforeEach, describe, expect, test } from "bun:test";
-import { sql } from "drizzle-orm";
+import { afterAll, beforeEach, describe, expect, test } from "bun:test";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { createApp } from "../src/app";
 import { getDb, pingDb } from "../src/db/client";
 import { setPartnerPhone } from "../src/db/repo/partners";
@@ -19,9 +19,32 @@ async function resetPartnerPhonesAndDeals() {
   resetRateLimits();
 }
 
+async function restoreBahariDefaultDemand() {
+  const db = getDb();
+  await db
+    .delete(partnerDemands)
+    .where(
+      and(
+        eq(partnerDemands.partnerId, "partner-resto-bahari"),
+        isNull(partnerDemands.species),
+        eq(partnerDemands.grade, "A"),
+      ),
+    );
+  await db.insert(partnerDemands).values({
+    id: newId(),
+    partnerId: "partner-resto-bahari",
+    species: null,
+    grade: "A",
+    kgPerDay: 60,
+    maxPricePerKg: 32000,
+    active: true,
+  });
+}
+
 describe.skipIf(!dbUp)("Portal mitra scoped endpoints", () => {
   const app = createApp();
   beforeEach(resetPartnerPhonesAndDeals);
+  afterAll(restoreBahariDefaultDemand);
 
   test("GET /api/partners/me dan PATCH /api/partners/me hanya mengubah nomor WA sendiri", async () => {
     const bahariCookie = await loginCookie(app, "bahari@avisa.demo");
