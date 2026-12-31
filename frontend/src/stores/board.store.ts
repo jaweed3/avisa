@@ -5,6 +5,7 @@ import type {
   AgentRunRecord,
   AllocationDetail,
   ApiEnvelope,
+  BatchInput,
   DailyReport,
   DealRecord,
   DemandBoardRow,
@@ -33,6 +34,14 @@ interface BoardState {
   loading: boolean;
   error: string | null;
   loadHealth: () => Promise<void>;
+  loadSupply: () => Promise<void>;
+  createBatch: (input: BatchInput) => Promise<void>;
+  updateBatch: (
+    id: string,
+    patch: Omit<Partial<BatchInput>, "ask_price_per_kg"> & { ask_price_per_kg?: number | null },
+  ) => Promise<void>;
+  downgradeBatch: (id: string) => Promise<string>;
+  deleteBatch: (id: string) => Promise<void>;
   loadPelelangOverview: () => Promise<void>;
   loadAllocations: () => Promise<void>;
   loadOffers: (status?: OfferStatus | "") => Promise<void>;
@@ -72,6 +81,47 @@ export const useBoardStore = create<BoardState>((set) => ({
     } catch {
       set({ health: null });
     }
+  },
+
+  loadSupply: async () => {
+    set({ loading: true, error: null });
+    try {
+      const supplyRes = await api.get<ApiEnvelope<{ items: SupplyItem[] }>>("/api/supply");
+      set({ supply: unwrap(supplyRes).items, loading: false });
+    } catch (error) {
+      set({ error: extractApiError(error), loading: false });
+    }
+  },
+
+  createBatch: async (input) => {
+    await api.post("/api/batches", { batches: [input] });
+    const supplyRes = await api.get<ApiEnvelope<{ items: SupplyItem[] }>>("/api/supply");
+    set({ supply: unwrap(supplyRes).items });
+  },
+
+  updateBatch: async (id, patch) => {
+    await api.patch(`/api/batches/${id}`, patch);
+    const supplyRes = await api.get<ApiEnvelope<{ items: SupplyItem[] }>>("/api/supply");
+    set({ supply: unwrap(supplyRes).items });
+  },
+
+  downgradeBatch: async (id) => {
+    const res = await api.post<ApiEnvelope<{ expired_offers: number }>>(
+      `/api/batches/${id}/downgrade`,
+      {},
+    );
+    const [supplyRes, offersRes] = await Promise.all([
+      api.get<ApiEnvelope<{ items: SupplyItem[] }>>("/api/supply"),
+      api.get<ApiEnvelope<{ items: OfferRecord[] }>>("/api/offers"),
+    ]);
+    set({ supply: unwrap(supplyRes).items, offers: unwrap(offersRes).items });
+    return res.data.message;
+  },
+
+  deleteBatch: async (id) => {
+    await api.delete(`/api/batches/${id}`);
+    const supplyRes = await api.get<ApiEnvelope<{ items: SupplyItem[] }>>("/api/supply");
+    set({ supply: unwrap(supplyRes).items });
   },
 
   loadPelelangOverview: async () => {

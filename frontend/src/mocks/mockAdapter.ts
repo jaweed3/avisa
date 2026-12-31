@@ -472,10 +472,11 @@ export const mockAdapter: AxiosAdapter = async (config) => {
   }
 
   if (method === "GET" && path === "/api/demands") {
-    const items =
+    const items = (
       user.role === "mitra"
         ? state.demands.filter((d) => d.demand.partner_id === user.partnerId)
-        : state.demands;
+        : state.demands
+    ).map((row) => ({ ...row, demand: { ...row.demand } }));
     return makeResponse(config, 200, okBody("Papan kebutuhan mitra berhasil dimuat.", { items }));
   }
 
@@ -537,11 +538,11 @@ export const mockAdapter: AxiosAdapter = async (config) => {
 
   // --- Intake & Supply ---
   if (method === "GET" && path === "/api/supply") {
-    return makeResponse(
-      config,
-      200,
-      okBody("Daftar stok berhasil dimuat.", { items: state.supply }),
-    );
+    const items = state.supply.map((s) => ({
+      ...s,
+      batch: { ...s.batch, photos: s.batch.photos ? [...s.batch.photos] : undefined },
+    }));
+    return makeResponse(config, 200, okBody("Daftar stok berhasil dimuat.", { items }));
   }
 
   if (
@@ -604,13 +605,144 @@ export const mockAdapter: AxiosAdapter = async (config) => {
     );
   }
 
-  // --- Allocations ---
-  if (method === "GET" && path === "/api/allocations") {
+  const patchBatchMatch = path.match(/^\/api\/batches\/([^/]+)$/);
+  if (method === "PATCH" && patchBatchMatch) {
+    if (user.role !== "pelelang") {
+      throwMockError(config, 403, "FORBIDDEN_ROLE", "Endpoint ini khusus role pelelang.");
+    }
+    const item = state.supply.find((s) => s.batch.id === patchBatchMatch[1]);
+    if (!item) throwMockError(config, 404, "BATCH_NOT_FOUND", "Batch tidak ditemukan.");
+    if (typeof body.kg === "number") {
+      if (body.kg <= 0) {
+        throwMockError(config, 400, "VALIDATION_ERROR", "Berat batch harus lebih dari 0 kg.");
+      }
+      if (body.kg < item.allocated_kg) {
+        throwMockError(
+          config,
+          409,
+          "CAPACITY_EXCEEDED",
+          `Berat tidak boleh kurang dari jumlah yang sudah dialokasikan (${item.allocated_kg} kg).`,
+        );
+      }
+      item.batch.kg = body.kg;
+      item.remaining_kg = Math.max(0, Number((item.batch.kg - item.allocated_kg).toFixed(2)));
+    }
+    if (typeof body.species === "string" && body.species.trim()) {
+      item.batch.species = body.species.trim().toLowerCase();
+    }
+    if (body.ice === "aman" || body.ice === "menipis" || body.ice === "habis") {
+      item.batch.ice = body.ice;
+      if (item.batch.status !== "expired") {
+        item.freshness_minutes_left = body.ice === "habis" ? 20 : body.ice === "menipis" ? 65 : 210;
+        item.urgency = body.ice === "habis" ? "kritis" : body.ice === "menipis" ? "segera" : "aman";
+      }
+    }
+    if ("ask_price_per_kg" in body) {
+      item.batch.ask_price_per_kg =
+        body.ask_price_per_kg === null || body.ask_price_per_kg === ""
+          ? null
+          : Number(body.ask_price_per_kg);
+    }
+    if ("origin_label" in body) {
+      item.batch.origin_label =
+        typeof body.origin_label === "string" && body.origin_label.trim()
+          ? body.origin_label.trim()
+          : null;
+    }
+    if ("condition_note" in body) {
+      item.batch.condition_note =
+        typeof body.condition_note === "string" && body.condition_note.trim()
+          ? body.condition_note.trim()
+          : null;
+    }
+    if (Array.isArray(body.photos)) {
+      item.batch.photos = body.photos.filter((p): p is string => typeof p === "string");
+    }
+    if (item.batch.status !== "expired") {
+      item.batch.status = item.remaining_kg === 0 ? "allocated" : "confirmed";
+    }
     return makeResponse(
       config,
       200,
-      okBody("Rencana alokasi berhasil dimuat.", { items: state.allocations }),
+      okBody("Detail batch berhasil diperbarui (mock).", { batch: item.batch }),
     );
+  }
+
+  const downgradeMatch = path.match(/^\/api\/batches\/([^/]+)\/downgrade$/);
+  if (method === "POST" && downgradeMatch) {
+    if (user.role !== "pelelang") {
+      throwMockError(config, 403, "FORBIDDEN_ROLE", "Endpoint ini khusus role pelelang.");
+    }
+    const item = state.supply.find((s) => s.batch.id === downgradeMatch[1]);
+    if (!item) throwMockError(config, 404, "BATCH_NOT_FOUND", "Batch tidak ditemukan.");
+    if (item.batch.grade === "B") {
+      throwMockError(config, 409, "INVALID_STATE_TRANSITION", "Batch sudah berada di Grade B.");
+    }
+    item.batch.grade = "B";
+    let expiredCount = 0;
+    for (const offer of state.offers) {
+      if (
+        offer.batch_id === item.batch.id &&
+        (offer.status === "sent" || offer.status === "negotiating")
+      ) {
+        offer.status = "expired";
+        expiredCount += 1;
+      }
+    }
+    const lockedDealKg = state.deals
+      .filter((d) => d.batch_id === item.batch.id && d.status !== "cancelled")
+      .reduce((sum, d) => sum + d.kg, 0);
+    item.allocated_kg = Math.min(item.batch.kg, lockedDealKg);
+    item.remaining_kg = Math.max(0, Number((item.batch.kg - item.allocated_kg).toFixed(2)));
+    if (item.batch.status !== "expired") {
+      item.batch.status = item.remaining_kg === 0 ? "allocated" : "confirmed";
+    }
+    return makeResponse(
+      config,
+      200,
+      okBody(
+        expiredCount > 0
+          ? `Grade batch diturunkan ke B; ${expiredCount} penawaran aktif dikedaluwarsakan & stok siap dialihkan ke pengolah (mock).`
+          : "Grade batch diturunkan ke B dan siap dialihkan ke pengolah (mock).",
+        { batch: item.batch, expired_offers: expiredCount, redistributed: [] },
+      ),
+    );
+  }
+
+  const deleteBatchMatch = path.match(/^\/api\/batches\/([^/]+)$/);
+  if (method === "DELETE" && deleteBatchMatch) {
+    if (user.role !== "pelelang") {
+      throwMockError(config, 403, "FORBIDDEN_ROLE", "Endpoint ini khusus role pelelang.");
+    }
+    const idx = state.supply.findIndex((s) => s.batch.id === deleteBatchMatch[1]);
+    if (idx === -1) throwMockError(config, 404, "BATCH_NOT_FOUND", "Batch tidak ditemukan.");
+    const item = state.supply[idx]!;
+    const hasActiveOffer = state.offers.some(
+      (o) => o.batch_id === item.batch.id && (o.status === "sent" || o.status === "negotiating"),
+    );
+    if (item.allocated_kg > 0 || hasActiveOffer) {
+      throwMockError(
+        config,
+        409,
+        "INVALID_STATE_TRANSITION",
+        `Batch tidak bisa dihapus karena sudah dialokasikan (${item.allocated_kg} kg) atau memiliki penawaran aktif.`,
+      );
+    }
+    state.supply.splice(idx, 1);
+    return makeResponse(
+      config,
+      200,
+      okBody("Batch berhasil dihapus (mock).", { id: item.batch.id }),
+    );
+  }
+
+  // --- Allocations ---
+  if (method === "GET" && path === "/api/allocations") {
+    const items = state.allocations.map((a) => ({
+      ...a,
+      items: a.items.map((line) => ({ ...line })),
+    }));
+    return makeResponse(config, 200, okBody("Rencana alokasi berhasil dimuat.", { items }));
   }
 
   if (method === "POST" && path === "/api/allocations/plan") {
@@ -711,7 +843,9 @@ export const mockAdapter: AxiosAdapter = async (config) => {
     return makeResponse(
       config,
       200,
-      okBody("Daftar penawaran berhasil dimuat.", { items: items.map(enrichOffer) }),
+      okBody("Daftar penawaran berhasil dimuat.", {
+        items: items.map((o) => ({ ...enrichOffer(o) })),
+      }),
     );
   }
 
@@ -905,7 +1039,9 @@ export const mockAdapter: AxiosAdapter = async (config) => {
     return makeResponse(
       config,
       200,
-      okBody("Daftar transaksi berhasil dimuat.", { items: items.map(enrichDeal) }),
+      okBody("Daftar transaksi berhasil dimuat.", {
+        items: items.map((d) => ({ ...enrichDeal(d) })),
+      }),
     );
   }
 

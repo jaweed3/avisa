@@ -16,13 +16,18 @@ export function SupplyFreshnessTable({ supply }: SupplyFreshnessTableProps) {
 
   return (
     <section className="mt-8">
-      <div className="mb-3 flex items-center justify-between">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-base font-semibold text-slate-900">
           Stok Masuk &amp; Prioritas Kesegaran
         </h2>
-        <Link to="/tpi/allocations" className="text-sm font-medium text-ocean-700 hover:underline">
-          Kelola rencana alokasi →
-        </Link>
+        <div className="flex items-center gap-4 text-sm font-medium text-ocean-700">
+          <Link to="/tpi/stock" className="hover:underline">
+            Kelola stok →
+          </Link>
+          <Link to="/tpi/allocations" className="hover:underline">
+            Rencana alokasi →
+          </Link>
+        </div>
       </div>
 
       {supply.length === 0 ? (

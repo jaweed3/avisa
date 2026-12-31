@@ -1,4 +1,5 @@
 import {
+  Boxes,
   ClipboardList,
   GitBranch,
   Handshake,
@@ -34,6 +35,7 @@ export const PELELANG_NAV_GROUPS: NavGroup[] = [
     items: [
       { to: "/tpi/dashboard", label: "Papan Operasi", icon: LayoutDashboard, end: true },
       { to: "/tpi/intake", label: "Catat Tangkapan", icon: Mic },
+      { to: "/tpi/stock", label: "Kelola Stok", icon: Boxes },
       { to: "/tpi/allocations", label: "Rencana Alokasi", icon: GitBranch },
     ],
   },

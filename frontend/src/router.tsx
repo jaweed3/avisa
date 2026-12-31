@@ -15,6 +15,7 @@ import { PartnerDemandsPage } from "./pages/PartnerDemandsPage";
 import { PartnerOffersPage } from "./pages/PartnerOffersPage";
 import { PartnerSettingsPage } from "./pages/PartnerSettingsPage";
 import { ReportsTracePage } from "./pages/ReportsTracePage";
+import { StockPage } from "./pages/StockPage";
 import { TpiSettingsPage } from "./pages/TpiSettingsPage";
 
 export const router = createBrowserRouter([
@@ -32,6 +33,7 @@ export const router = createBrowserRouter([
               { path: "/tpi", element: <Navigate to="/tpi/dashboard" replace /> },
               { path: "/tpi/dashboard", element: <DashboardPage /> },
               { path: "/tpi/intake", element: <IntakePage /> },
+              { path: "/tpi/stock", element: <StockPage /> },
               { path: "/tpi/allocations", element: <AllocationsPage /> },
               { path: "/tpi/offers", element: <OffersPage /> },
               { path: "/tpi/deals", element: <DealsPage /> },
