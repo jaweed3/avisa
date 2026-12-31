@@ -1,7 +1,8 @@
 import { ArrowRight, Compass, RotateCcw, Send, X } from "lucide-react";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { api, extractApiError, unwrap } from "../../lib/api";
+import { gsap } from "../../lib/gsap";
 import { useAuthStore } from "../../stores/auth.store";
 import type { ApiEnvelope } from "../../types/api";
 import { MascotPortrait } from "./MascotPortrait";
@@ -59,6 +60,7 @@ export function AvisaCompanion() {
   const role: GuideUserRole = user?.role ?? "public";
 
   const [open, setOpen] = useState(false);
+  const [closing, setClosing] = useState(false);
   const [hovered, setHovered] = useState(false);
   const [teaserHidden, setTeaserHidden] = useState(false);
   const [idleIndex, setIdleIndex] = useState(0);
@@ -69,7 +71,157 @@ export function AvisaCompanion() {
 
   const threadEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const launcherRef = useRef<HTMLButtonElement>(null);
+  const perchedRef = useRef<HTMLDivElement>(null);
+  const cardRef = useRef<HTMLElement>(null);
+  const flipOriginRef = useRef<DOMRect | null>(null);
+  const timelineRef = useRef<gsap.core.Timeline | null>(null);
   const prevRoleRef = useRef<GuideUserRole>(role);
+
+  const prefersReducedMotion = () =>
+    typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  const handleOpen = useCallback(() => {
+    if (open || closing) return;
+    flipOriginRef.current = launcherRef.current?.getBoundingClientRect() ?? null;
+    setHovered(false);
+    setOpen(true);
+  }, [open, closing]);
+
+  const handleClose = useCallback(() => {
+    if (!open || closing) return;
+    timelineRef.current?.kill();
+
+    const perched = perchedRef.current;
+    const card = cardRef.current;
+    const container = containerRef.current;
+
+    if (prefersReducedMotion() || !perched || !card || !container) {
+      setOpen(false);
+      setClosing(false);
+      return;
+    }
+
+    setClosing(true);
+    const perchedRect = perched.getBoundingClientRect();
+    const containerRect = container.getBoundingClientRect();
+    const targetSize = window.innerWidth >= 640 ? 112 : 96;
+    const targetLeft = containerRect.right - targetSize;
+    const targetTop = containerRect.bottom - targetSize - 4;
+    const dx = targetLeft - perchedRect.left;
+    const dy = targetTop - perchedRect.top;
+    const targetScale = targetSize / Math.max(1, perchedRect.width);
+
+    const tl = gsap.timeline({
+      onComplete: () => {
+        timelineRef.current = null;
+        setOpen(false);
+        setClosing(false);
+      },
+    });
+    timelineRef.current = tl;
+
+    tl.to(
+      card,
+      {
+        opacity: 0,
+        scale: 0.88,
+        y: 22,
+        duration: 0.24,
+        ease: "power2.in",
+      },
+      0,
+    ).to(
+      perched,
+      {
+        x: dx,
+        y: dy,
+        scale: targetScale,
+        rotation: 6,
+        duration: 0.34,
+        ease: "power3.inOut",
+      },
+      0.04,
+    );
+  }, [open, closing]);
+
+  useLayoutEffect(() => {
+    if (!open || closing) return;
+    const perched = perchedRef.current;
+    const card = cardRef.current;
+    const from = flipOriginRef.current;
+    flipOriginRef.current = null;
+
+    if (prefersReducedMotion() || !perched || !card) return;
+
+    timelineRef.current?.kill();
+    const tl = gsap.timeline({
+      onComplete: () => {
+        timelineRef.current = null;
+      },
+    });
+    timelineRef.current = tl;
+
+    if (from) {
+      const to = perched.getBoundingClientRect();
+      const dx = from.left - to.left;
+      const dy = from.top - to.top;
+      const startScale = from.width / Math.max(1, to.width);
+      tl.fromTo(
+        perched,
+        { x: dx, y: dy, scale: startScale, rotation: -8 },
+        {
+          x: 0,
+          y: 0,
+          scale: 1,
+          rotation: 0,
+          duration: 0.52,
+          ease: "back.out(1.4)",
+          clearProps: "transform",
+        },
+        0,
+      );
+    } else {
+      tl.fromTo(
+        perched,
+        { opacity: 0, scale: 0.72, y: 18 },
+        {
+          opacity: 1,
+          scale: 1,
+          y: 0,
+          duration: 0.36,
+          ease: "back.out(1.4)",
+          clearProps: "transform,opacity",
+        },
+        0,
+      );
+    }
+
+    tl.fromTo(
+      card,
+      { opacity: 0, scale: 0.86, y: 26 },
+      {
+        opacity: 1,
+        scale: 1,
+        y: 0,
+        duration: 0.4,
+        ease: "power3.out",
+        clearProps: "transform,opacity",
+      },
+      0.08,
+    );
+
+    return () => {
+      tl.kill();
+    };
+  }, [open, closing]);
+
+  useEffect(() => {
+    return () => {
+      timelineRef.current?.kill();
+    };
+  }, []);
 
   useEffect(() => {
     if (prevRoleRef.current !== role) {
@@ -89,17 +241,17 @@ export function AvisaCompanion() {
   }, [open, hovered]);
 
   useEffect(() => {
-    if (!open) return;
-    const timer = window.setTimeout(() => inputRef.current?.focus(), 140);
+    if (!open || closing) return;
+    const timer = window.setTimeout(() => inputRef.current?.focus(), 220);
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
+      if (e.key === "Escape") handleClose();
     };
     window.addEventListener("keydown", onKey);
     return () => {
       window.clearTimeout(timer);
       window.removeEventListener("keydown", onKey);
     };
-  }, [open]);
+  }, [open, closing, handleClose]);
 
   useEffect(() => {
     if (open) {
@@ -195,22 +347,26 @@ export function AvisaCompanion() {
   };
 
   return (
-    <div className={`fixed z-[80] flex flex-col items-end ${positionClass}`}>
+    <div ref={containerRef} className={`fixed z-[80] flex flex-col items-end ${positionClass}`}>
       {open ? (
-        <div className="avisa-companion-open relative pt-6 sm:pt-7">
-          {/* Maskot transparan berpindah ke kiri atas popup bar */}
-          <div className="pointer-events-none absolute -top-2 left-1 z-20 sm:-top-3 sm:left-1">
+        <div className="relative pt-6 sm:pt-7">
+          {/* Maskot transparan terbang mulus dari kanan bawah ke kiri atas popup bar */}
+          <div
+            ref={perchedRef}
+            className="pointer-events-none absolute -top-2 left-1 z-20 origin-top-left will-change-transform sm:-top-3 sm:left-1"
+          >
             <MascotPortrait
-              pose={headerPose}
+              pose={closing ? "greeting" : headerPose}
               size="custom"
               className="h-20 w-20 drop-shadow-[0_10px_18px_rgba(4,26,54,0.34)] sm:h-24 sm:w-24"
             />
           </div>
 
           <section
+            ref={cardRef}
             role="dialog"
             aria-label="Pemandu interaktif Avisa"
-            className="flex h-[min(510px,calc(100vh-8rem))] w-[calc(100vw-2.5rem)] max-w-[376px] flex-col overflow-hidden rounded-3xl border border-ocean-200/80 bg-white shadow-2xl shadow-ocean-900/20"
+            className="flex h-[min(510px,calc(100vh-8rem))] w-[calc(100vw-2.5rem)] max-w-[376px] origin-bottom-right flex-col overflow-hidden rounded-3xl border border-ocean-200/80 bg-white shadow-2xl shadow-ocean-900/20 will-change-transform"
           >
             {/* Header ocean blue */}
             <header className="relative flex shrink-0 items-center justify-between gap-2 bg-gradient-to-r from-ocean-700 to-ocean-600 py-3 pl-24 pr-3.5 text-white sm:pl-28">
@@ -240,7 +396,7 @@ export function AvisaCompanion() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setOpen(false)}
+                  onClick={handleClose}
                   title="Tutup pemandu"
                   aria-label="Tutup pemandu Avisa"
                   className="inline-flex h-8 w-8 items-center justify-center rounded-xl text-sky-100 transition-colors hover:bg-white/15 hover:text-white"
@@ -363,7 +519,7 @@ export function AvisaCompanion() {
             <div className="avisa-pose-swap mb-9 flex items-center gap-1.5 rounded-2xl rounded-br-xs border border-ocean-200/90 bg-white/95 py-1.5 pl-3 pr-1.5 text-xs font-semibold text-ocean-900 shadow-lg shadow-ocean-900/10 backdrop-blur-md sm:mb-11">
               <button
                 type="button"
-                onClick={() => setOpen(true)}
+                onClick={handleOpen}
                 className="whitespace-nowrap transition-colors hover:text-ocean-600"
               >
                 {teaserText}
@@ -385,8 +541,9 @@ export function AvisaCompanion() {
             onMouseLeave={() => setHovered(false)}
           >
             <button
+              ref={launcherRef}
               type="button"
-              onClick={() => setOpen(true)}
+              onClick={handleOpen}
               onFocus={() => setHovered(true)}
               onBlur={() => setHovered(false)}
               aria-expanded={false}
