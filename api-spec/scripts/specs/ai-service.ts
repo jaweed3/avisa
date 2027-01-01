@@ -25,7 +25,7 @@ export const aiServiceSpec: ServiceSpec = {
   title: "Avisa AI Service API",
   version: "1.0.0",
   description:
-    "Kontrak target v1 (envelope + snake_case) untuk layanan AI terpisah Avisa (LLM, STT lokal TinyASR in-process WASM dengan fallback Groq Whisper opsional, parser fallback deterministik, dan orkestrasi 21 tool agen: 15 tool agent + 6 keputusan manusia). Tanpa akses langsung ke database MySQL.",
+    "Kontrak target v1 (envelope + snake_case) untuk layanan AI terpisah Avisa (LLM, STT lokal TinyASR in-process WASM dengan fallback Groq Whisper opsional, parser fallback deterministik, dan orkestrasi 26 tool agen: 20 tool agent + 6 keputusan manusia). Tanpa akses langsung ke database MySQL.",
   serverUrl: "http://localhost:3001",
   serverDescription: "AI Service lokal (Bun + Elysia)",
   collectionName: "Avisa AI Service API v1",
@@ -367,16 +367,16 @@ export const aiServiceSpec: ServiceSpec = {
       folderSeq: 4,
       file: "01-list-tools.yml",
       seq: 1,
-      name: "Daftar 21 Tool Specs",
+      name: "Daftar 26 Tool Specs",
       method: "GET",
       path: "/agent/tools",
       auth: "Internal (`x-internal-key`)",
       contractStatus: "SYNC_REQUIRED",
       proposalRef: "§D.3 Tabel Tool (11 proposal + 3 repo)",
       summary:
-        "Katalog 20 spesifikasi tool, permission, dan endpoint backend padanan",
+        "Katalog 26 spesifikasi tool, permission, dan endpoint backend padanan",
       description:
-        "Mengembalikan katalog resmi 21 tool (15 tool agent + 6 tool keputusan manusia seperti `allocation.approve`, `deals.pay`, `report.closeDay`) beserta aturan `permission` (`shared` = kedua peran, backend membatasi data mitra) dan endpoint HTTP backend yang akan dipanggil. Aksi manusia disiapkan lewat `action.request` lalu dikonfirmasi manusia dengan balasan YA.",
+        "Mengembalikan katalog resmi 26 tool (20 tool agent + 6 tool keputusan manusia seperti `allocation.approve`, `deals.pay`, `report.closeDay`) beserta aturan `permission` (`shared` = kedua peran, backend membatasi data mitra) dan endpoint HTTP backend yang akan dipanggil. Aksi manusia disiapkan lewat `action.request` lalu dikonfirmasi manusia dengan balasan YA.",
       tags: ["04-agent"],
       headers: [{ name: "x-internal-key", value: "{{internalKey}}" }],
       assertions: [
@@ -457,7 +457,7 @@ export const aiServiceSpec: ServiceSpec = {
                 name: "batch.rescue",
                 permission: "pelelang",
                 authority: "agent",
-                side_effect: "write",
+                side_effect: "external",
                 description:
                   "Pindai sisa batch kritis dan susun pilihan penyelamatan untuk keputusan pelelang; stok belum ditahan.",
                 backend_endpoint: "POST /api/initiative/critical-batch/scan",
@@ -553,7 +553,7 @@ export const aiServiceSpec: ServiceSpec = {
                 name: "offers.redistribute",
                 permission: "pelelang_approved",
                 authority: "agent",
-                side_effect: "write",
+                side_effect: "external",
                 description: "Alihkan stok ke mitra alternatif.",
                 backend_endpoint: "POST /api/offers/{id}/redistribute",
               },
@@ -590,6 +590,14 @@ export const aiServiceSpec: ServiceSpec = {
                 description:
                   "Catat pelunasan lanjutan atas deal settled yang masih bersisa piutang.",
                 backend_endpoint: "POST /api/deals/{id}/pay",
+              },
+              {
+                name: "mitra.invite",
+                permission: "pelelang",
+                authority: "agent",
+                side_effect: "external",
+                description: "Tambah mitra baru dan kirim link undangan sekali pakai.",
+                backend_endpoint: "POST /api/partners/invites",
               },
               {
                 name: "report.daily",

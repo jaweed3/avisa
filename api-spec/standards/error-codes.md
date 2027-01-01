@@ -34,6 +34,7 @@ Semua error pada endpoint bisnis (kecuali `/api/auth/*` native Better Auth) waji
 | `409` | `PARTNER_WA_UNVERIFIED` | BE | Mode `baileys`: nomor mitra terdaftar tetapi baris `wa_accounts` untuk nomor itu belum berstatus `verified`. Tidak ada offer yang diterbitkan. |
 | `404` | `INVITE_NOT_FOUND` | BE | Token undangan mitra tidak dikenal (`GET /api/invites/{token}`, `POST /api/invites/{token}/accept`). |
 | `409` | `INVITE_ALREADY_USED` | BE | Link undangan sekali pakai sudah pernah dipakai. |
+| `409` | `OFFER_EXPIRED` | BE | Balasan atau keputusan nego datang sesudah `deadline_at` penawaran. |
 | `409` | `INVITE_EXPIRED` | BE | Link undangan sudah lewat `expires_at` (berlaku 7 hari). |
 | `403` | `INVITE_EMAIL_MISMATCH` | BE | Email akun login berbeda dengan email yang diikat pada undangan. |
 | `409` | `USER_ALREADY_BOUND` | BE | Akun sudah tertaut ke data mitra lain; undangan tidak bisa ditautkan ulang. |

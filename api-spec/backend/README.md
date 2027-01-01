@@ -1,6 +1,6 @@
 # Backend API Specification (`http://localhost:3000`)
 
-Kontrak **42 endpoint** untuk layanan inti **Avisa Backend** (`backend/`, Elysia + Drizzle ORM 1.0 RC + MySQL 9.7 + Better Auth).
+Kontrak **54 operasi unik** untuk layanan inti **Avisa Backend** (`backend/`, Elysia + Drizzle ORM 1.0 RC + MySQL 9.7 + Better Auth).
 
 - **OpenAPI 3.1.0:** [`openapi.yaml`](./openapi.yaml)
 - **Bruno OpenCollection:** [`bruno/`](./bruno/) (environment `local` → `http://localhost:3000`)

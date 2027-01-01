@@ -5,7 +5,7 @@ Keputusan terkunci: **tiga komponen, satu bahasa (TypeScript), satu repo, satu d
 | Komponen      | Port | Tugas                                                                                                                 | Tidak boleh                                                                             |
 | ------------- | ---- | --------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
 | `backend/`    | 3000 | domain deterministik, state machine, transaksi InnoDB, auth Better Auth, worker WhatsApp, scheduler                   | memanggil LLM langsung; menyimpan prompt                                                |
-| `ai-service/` | 3001 | LLM, STT, parser intake & balasan mitra, orkestrasi agent (loop + 15 tool agent; 6 tool human-only hanya dokumentasi) | menyentuh MySQL/Drizzle; punya aturan harga/stok sendiri; menjalankan keputusan manusia |
+| `ai-service/` | 3001 | LLM, STT, parser intake & balasan mitra, orkestrasi agent (loop + 20 tool agent; 6 tool human-only hanya dokumentasi) | menyentuh MySQL/Drizzle; punya aturan harga/stok sendiri; menjalankan keputusan manusia |
 | `frontend/`   | 5173 | React SPA: login, dashboard, board pelelang, halaman mitra                                                            | memanggil `ai-service` langsung                                                         |
 
 `api-spec/` adalah SSOT kontrak HTTP v1 (envelope `{success, message, data}` / `{success:false, message, code}`, `snake_case`) untuk ketiga komponen.
@@ -24,7 +24,7 @@ Keputusan terkunci: **tiga komponen, satu bahasa (TypeScript), satu repo, satu d
 backend/
   src/
     app.ts, index.ts        createApp, AUTO_MIGRATE/seed, listen, scheduler/worker
-    routes/                 satu file per domain: batches, allocations, offers, deals, partners, reports, agent, health
+    routes/                 satu file per domain: batches, allocations, offers, deals, partners, requests, initiative, decisions, reports, agent, health
     lib/                    response envelope, http-schemas (snake_case <-> domain), serializers, auth, auth-guard
     modules/                use case + aturan domain, pemilik transaksi
       allocation/           allocate.ts & freshness.ts (murni), service.ts
@@ -34,6 +34,9 @@ backend/
       partners/             service.ts, capacity.ts (kapasitas harian lintas alokasi)
       reporting/            service.ts
       notifications/        service.ts (outbox transaksional, flush + retry)
+      requests/             quote, tahanan, keputusan, antrean tunggu mitra
+      initiative/           trigger batch kritis deterministik
+      wa/                   inbound, onboarding, pending keputusan manusia
       agent-log/            service.ts (baca/simpan run dan trace agent)
     db/                     client, migrate, seed, schema (core, auth, agent, messaging), repo/ satu file per agregat, mappers
     infra/                  ai-client.ts (HTTP ke ai-service), whatsapp/ (mode, phone, transport, baileys/)
@@ -61,8 +64,8 @@ frontend/
   src/                      pages (login + 6 layar operasional), stores (Zustand), api client (Axios), types
 api-spec/
   standards/                envelope, error codes, auth & guardrails, service boundary, traceability proposal
-  backend/                  openapi.yaml + bruno/ (32 endpoint operasional)
-  ai-service/               openapi.yaml + bruno/ (6 endpoint)
+  backend/                  openapi.yaml + bruno/ (54 operasi unik)
+  ai-service/               openapi.yaml + bruno/ (7 endpoint)
   scripts/                  generate.ts + validate.ts + specs/
 ```
 
@@ -194,12 +197,12 @@ Status inti (`backend/src/shared/status.ts`):
 - Penawaran: `sent` -> `accepted` / `rejected` / `negotiating` / `expired`
 - Deal: `locked` -> `settled` / `cancelled`
 
-## Katalog 16 tool (12 agent + 4 human-only)
+## Katalog 26 tool (20 agent + 6 human-only)
 
 Tool `human` tidak pernah dikirim ke LLM dan ditolak loop; dipicu manusia lewat route masing-masing.
 Lihat [GUARDRAILS.md](GUARDRAILS.md).
 
-### 12 tool agent (`ai-service/src/agent/tools/`)
+### 20 tool agent (`ai-service/src/agent/tools/`)
 
 | Tool                  | Endpoint backend                         |
 | --------------------- | ---------------------------------------- |
@@ -207,17 +210,24 @@ Lihat [GUARDRAILS.md](GUARDRAILS.md).
 | `intake.confirm`      | `POST /api/batches`                      |
 | `supply.list`         | `GET /api/supply`                        |
 | `demand.list`         | `GET /api/demands`                       |
+| `demand.upsert`       | `POST /api/demands`                      |
 | `allocation.plan`     | `POST /api/allocations/plan`             |
-| `allocation.approve`  | `POST /api/allocations/{id}/approve`     |
+| `allocation.list`     | `GET /api/allocations`                   |
+| `batch.rescue`        | `POST /api/initiative/critical-batch/scan` |
 | `offers.list`         | `GET /api/offers`                        |
 | `offers.send`         | `POST /api/allocations/{id}/offers/send` |
 | `offers.respond`      | `POST /api/offers/{id}/respond`          |
 | `offers.expire`       | `POST /api/offers/expire`                |
 | `offers.redistribute` | `POST /api/offers/{id}/redistribute`     |
+| `request.quote`       | `POST /api/partner-requests/quote`       |
+| `request.waitlist`    | `POST /api/partner-requests/waitlist`    |
+| `decisions.list`      | `GET /api/decisions/pending`             |
+| `action.request`      | `POST /api/agent/confirmations`          |
 | `deals.list`          | `GET /api/deals`                         |
+| `mitra.invite`        | `POST /api/partners/invites`             |
 | `report.daily`        | `GET /api/reports/daily`                 |
 
-### 4 tool human-only (tidak dikirim ke LLM)
+### 6 tool human-only (tidak dikirim ke LLM)
 
 | Tool                 | Endpoint                                                               |
 | -------------------- | ---------------------------------------------------------------------- |
@@ -225,6 +235,8 @@ Lihat [GUARDRAILS.md](GUARDRAILS.md).
 | `batch.downgrade`    | `POST /api/batches/{id}/downgrade`                                     |
 | `deals.settle`       | `POST /api/deals/{id}/settle`                                          |
 | `deals.cancel`       | `POST /api/deals/{id}/cancel`                                          |
+| `deals.pay`          | `POST /api/deals/{id}/pay`                                             |
+| `report.closeDay`    | `POST /api/reports/daily/close`                                        |
 | (nego eskalasi)      | `POST /api/offers/{id}/approve-negotiation` `{decision, confirm:true}` |
 
 ## Aturan adapt (`AGENT.md`) yang dipegang domain
@@ -246,7 +258,7 @@ Peran A pegang `ai-service/` (agent + AI) dan `backend/src/modules` (domain). Pe
 
 ## Guardrail runtime (ringkas — detail di `GUARDRAILS.md`)
 
-- **Keputusan manusia** (`authority: "human"`): `allocation.approve`, `batch.downgrade`, `deals.settle`, `deals.cancel`; agent hanya punya 12 tool operasional. Nego eskalasi diputuskan lewat `POST /api/offers/{id}/approve-negotiation` (`confirm: true`).
+- **Keputusan manusia** (`authority: "human"`): `allocation.approve`, `batch.downgrade`, `deals.settle`, `deals.cancel`; agent punya 20 tool operasional. Nego eskalasi diputuskan lewat `POST /api/offers/{id}/approve-negotiation` (`confirm: true`).
 - **Batas run agent**: 16 langkah, 4 tool call/langkah, `AGENT_MAX_TOOL_CALLS` (24), `AGENT_MAX_TOKENS_PER_RUN` (50000), cache bacaan, idempotensi per run, output dibungkus `<tool_output>` & dipotong 4000 char, trace dipotong 8000 char + redaksi field sensitif.
 - **Rate limit & idempotensi HTTP**: `lib/rate-limit.ts` + `lib/rate-limit-policy.ts` (login 5/15m, agent 10/5m + 3 bersamaan + kuota harian, intake/expire 30/m, WA 20/m/nomor); `Idempotency-Key` di middleware `routes/index.ts` (tabel `idempotency_keys`, `409 IDEMPOTENCY_CONFLICT` untuk key beda route).
 - **Log reasoning & tooling** (`agent-log`): satu `run_id` (= goal id) mengikat `agent_runs` + `agent_trace` + `events.run_id`. Tiap baris `agent_trace` punya `kind` (`tool` | `guardrail` | `final`) + `error_code`; reasoning tetap di kolom `thinking`. Track lewat `GET /api/agent/runs` lalu `GET /api/agent/trace?run_id=<goal_id>`.

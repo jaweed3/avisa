@@ -77,7 +77,7 @@ Empat aksi adalah wewenang manusia, tidak pernah dikirim ke LLM dan ditolak loop
 | `deals.settle` | `POST /api/deals/{id}/settle` | Uang, timbang aktual, pelunasan |
 | `deals.cancel` | `POST /api/deals/{id}/cancel` | Pembatalan stok & piutang |
 
-Nego di luar batas izin diputuskan lewat `POST /api/offers/{id}/approve-negotiation` dengan body `{decision, confirm: true}` (khusus pelelang). Agent hanya punya 12 tool operasional (`intake.parse`, `intake.confirm`, `supply.list`, `demand.list`, `allocation.plan`, `offers.list`, `offers.send`, `offers.respond`, `offers.expire`, `offers.redistribute`, `deals.list`, `report.daily`).
+Nego di luar batas izin diputuskan lewat `POST /api/offers/{id}/approve-negotiation` dengan body `{decision, confirm: true}` (khusus pelelang). Agent punya 20 tool operasional; katalog lengkapnya ada di `ai-service/src/agent/tool-specs.ts` dan `GET /agent/tools`.
 
 ### Batas run agent
 

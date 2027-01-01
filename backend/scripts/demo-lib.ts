@@ -45,7 +45,7 @@ export async function resetDemoData(): Promise<void> {
     allocationLines,
     allocations,
     batches,
-  criticalBatchAlerts,
+    criticalBatchAlerts,
     partnerRequestLines,
     partnerRequests,
     partnerWaitlist,
@@ -90,7 +90,7 @@ export async function parseIntakeBatches(text: string): Promise<BatchInput[]> {
 const short = (text: string, max = 320) =>
   text.replace(/\s+/g, " ").trim().slice(0, max) + (text.length > max ? "…" : "");
 
-/** Daftar tool yang dipanggang ai-service (katalog 16 tool), buat baris [list-tools]. */
+/** Daftar tool yang dipanggang ai-service (katalog 26 tool), buat baris [list-tools]. */
 export async function fetchAiToolNames(): Promise<string[]> {
   const headers: Record<string, string> = {};
   if (env.AI_SERVICE_KEY) headers["x-internal-key"] = env.AI_SERVICE_KEY;

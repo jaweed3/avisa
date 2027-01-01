@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   title: Avisa AI Service API
   version: 1.0.0
-  description: "Kontrak target v1 (envelope + snake_case) untuk layanan AI terpisah Avisa (LLM, STT lokal TinyASR in-process WASM dengan fallback Groq Whisper opsional, parser fallback deterministik, dan orkestrasi 21 tool agen: 15 tool agent + 6 keputusan manusia). Tanpa akses langsung ke database MySQL."
+  description: "Kontrak target v1 (envelope + snake_case) untuk layanan AI terpisah Avisa (LLM, STT lokal TinyASR in-process WASM dengan fallback Groq Whisper opsional, parser fallback deterministik, dan orkestrasi 26 tool agen: 20 tool agent + 6 keputusan manusia). Tanpa akses langsung ke database MySQL."
 servers:
   - url: http://localhost:3001
     description: AI Service lokal (Bun + Elysia)
@@ -361,8 +361,8 @@ paths:
   /agent/tools:
     get:
       operationId: get_agent_tools
-      summary: "Daftar 21 Tool Specs [SYNC_REQUIRED]"
-      description: "Mengembalikan katalog resmi 21 tool (15 tool agent + 6 tool keputusan manusia seperti `allocation.approve`, `deals.pay`, `report.closeDay`) beserta aturan `permission` (`shared` = kedua peran, backend membatasi data mitra) dan endpoint HTTP backend yang akan dipanggil. Aksi manusia disiapkan lewat `action.request` lalu dikonfirmasi manusia dengan balasan YA.\n\n- **Status Kontrak:** `SYNC_REQUIRED`\n- **Autentikasi / Akses:** Internal (`x-internal-key`)\n- **Referensi Proposal:** §D.3 Tabel Tool (11 proposal + 3 repo)"
+      summary: "Daftar 26 Tool Specs [SYNC_REQUIRED]"
+      description: "Mengembalikan katalog resmi 26 tool (20 tool agent + 6 tool keputusan manusia seperti `allocation.approve`, `deals.pay`, `report.closeDay`) beserta aturan `permission` (`shared` = kedua peran, backend membatasi data mitra) dan endpoint HTTP backend yang akan dipanggil. Aksi manusia disiapkan lewat `action.request` lalu dikonfirmasi manusia dengan balasan YA.\n\n- **Status Kontrak:** `SYNC_REQUIRED`\n- **Autentikasi / Akses:** Internal (`x-internal-key`)\n- **Referensi Proposal:** §D.3 Tabel Tool (11 proposal + 3 repo)"
       tags:
         - 04-agent
       responses:
@@ -424,7 +424,7 @@ paths:
                         - name: batch.rescue
                           permission: pelelang
                           authority: agent
-                          side_effect: write
+                          side_effect: external
                           description: Pindai sisa batch kritis dan susun pilihan penyelamatan untuk keputusan pelelang; stok belum ditahan.
                           backend_endpoint: POST /api/initiative/critical-batch/scan
                         - name: decisions.list
@@ -490,7 +490,7 @@ paths:
                         - name: offers.redistribute
                           permission: pelelang_approved
                           authority: agent
-                          side_effect: write
+                          side_effect: external
                           description: Alihkan stok ke mitra alternatif.
                           backend_endpoint: "POST /api/offers/{id}/redistribute"
                         - name: deals.list
@@ -517,6 +517,12 @@ paths:
                           side_effect: write
                           description: Catat pelunasan lanjutan atas deal settled yang masih bersisa piutang.
                           backend_endpoint: "POST /api/deals/{id}/pay"
+                        - name: mitra.invite
+                          permission: pelelang
+                          authority: agent
+                          side_effect: external
+                          description: Tambah mitra baru dan kirim link undangan sekali pakai.
+                          backend_endpoint: POST /api/partners/invites
                         - name: report.daily
                           permission: pelelang
                           authority: agent

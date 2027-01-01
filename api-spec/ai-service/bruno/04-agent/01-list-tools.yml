@@ -1,5 +1,5 @@
 info:
-  name: Daftar 21 Tool Specs
+  name: Daftar 26 Tool Specs
   type: http
   seq: 1
   tags:
@@ -95,7 +95,7 @@ examples:
                   "name": "batch.rescue",
                   "permission": "pelelang",
                   "authority": "agent",
-                  "side_effect": "write",
+                  "side_effect": "external",
                   "description": "Pindai sisa batch kritis dan susun pilihan penyelamatan untuk keputusan pelelang; stok belum ditahan.",
                   "backend_endpoint": "POST /api/initiative/critical-batch/scan"
                 },
@@ -183,7 +183,7 @@ examples:
                   "name": "offers.redistribute",
                   "permission": "pelelang_approved",
                   "authority": "agent",
-                  "side_effect": "write",
+                  "side_effect": "external",
                   "description": "Alihkan stok ke mitra alternatif.",
                   "backend_endpoint": "POST /api/offers/{id}/redistribute"
                 },
@@ -218,6 +218,14 @@ examples:
                   "side_effect": "write",
                   "description": "Catat pelunasan lanjutan atas deal settled yang masih bersisa piutang.",
                   "backend_endpoint": "POST /api/deals/{id}/pay"
+                },
+                {
+                  "name": "mitra.invite",
+                  "permission": "pelelang",
+                  "authority": "agent",
+                  "side_effect": "external",
+                  "description": "Tambah mitra baru dan kirim link undangan sekali pakai.",
+                  "backend_endpoint": "POST /api/partners/invites"
                 },
                 {
                   "name": "report.daily",
@@ -266,14 +274,14 @@ runtime:
       operator: eq
       value: true
 docs: |-
-  ## Daftar 21 Tool Specs
+  ## Daftar 26 Tool Specs
   
   - **Endpoint:** `GET /agent/tools`
   - **Status Kontrak:** `SYNC_REQUIRED`
   - **Autentikasi / Akses:** Internal (`x-internal-key`)
   - **Referensi Proposal:** §D.3 Tabel Tool (11 proposal + 3 repo)
   
-  Mengembalikan katalog resmi 21 tool (15 tool agent + 6 tool keputusan manusia seperti `allocation.approve`, `deals.pay`, `report.closeDay`) beserta aturan `permission` (`shared` = kedua peran, backend membatasi data mitra) dan endpoint HTTP backend yang akan dipanggil. Aksi manusia disiapkan lewat `action.request` lalu dikonfirmasi manusia dengan balasan YA.
+  Mengembalikan katalog resmi 26 tool (20 tool agent + 6 tool keputusan manusia seperti `allocation.approve`, `deals.pay`, `report.closeDay`) beserta aturan `permission` (`shared` = kedua peran, backend membatasi data mitra) dan endpoint HTTP backend yang akan dipanggil. Aksi manusia disiapkan lewat `action.request` lalu dikonfirmasi manusia dengan balasan YA.
   
   ### Daftar Kode Response
   | HTTP | Kode (`code`) | Keterangan |
