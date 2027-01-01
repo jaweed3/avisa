@@ -90,6 +90,16 @@ beforeAll(() => {
         actorToken: request.headers.get("x-actor-token"),
         body,
       });
+      if (url.pathname === "/api/decisions/pending" && request.method === "GET") {
+        const mitra = request.headers.get("x-actor-token")?.includes("mitra") ?? false;
+        return envelope("Daftar keputusan berhasil dimuat.", {
+          role: mitra ? "mitra" : "pelelang",
+          items: [],
+          message: mitra
+            ? "Usulan nego tongkol grade A 20 kg di Rp26.000/kg masih menunggu keputusan pelelang ya, Pak/Bu."
+            : "Ada 1 keputusan yang menunggu Bapak/Ibu pelelang: usulan nego Resto Bahari tongkol grade A 20 kg di Rp26.000/kg. Balas YA untuk menyetujui atau TIDAK untuk menolak ya.",
+        });
+      }
       if (url.pathname === "/api/supply") {
         return envelope("Daftar supply hari ini berhasil dimuat.", {
           items: [
@@ -527,7 +537,8 @@ describe("tool agent lewat backend HTTP", () => {
     expect(names).toContain("request.quote");
     expect(names).toContain("request.waitlist");
     expect(names).toContain("batch.rescue");
-    expect(names).toHaveLength(19);
+    expect(names).toContain("decisions.list");
+    expect(names).toHaveLength(20);
     const catalog = new Map(TOOL_SPECS.map((spec) => [spec.name, spec]));
     expect(catalog.get("deals.pay")?.authority).toBe("human");
     expect(catalog.get("action.request")?.authority).toBe("agent");
@@ -548,12 +559,16 @@ describe("tool agent lewat backend HTTP", () => {
     expect(catalog.get("batch.rescue")?.backend_endpoint).toBe(
       "POST /api/initiative/critical-batch/scan",
     );
+    expect(catalog.get("decisions.list")?.authority).toBe("agent");
+    expect(catalog.get("decisions.list")?.permission).toBe("shared");
+    expect(catalog.get("decisions.list")?.side_effect).toBe("read");
+    expect(catalog.get("decisions.list")?.backend_endpoint).toBe("GET /api/decisions/pending");
     // Katalog dan tool agent yang terdaftar harus sinkron dua arah.
     for (const name of names) {
       expect(catalog.get(name)?.authority).toBe("agent");
     }
     expect(catalog.get("report.closeDay")?.authority).toBe("human");
-    expect(catalog.size).toBe(25);
+    expect(catalog.size).toBe(26);
   });
 
   test("mitra.invite mengirim data mitra ke POST /api/partners/invites dan mengembalikan link undangan", async () => {
@@ -993,6 +1008,43 @@ describe("tool agent lewat backend HTTP", () => {
       ),
     ).rejects.toThrow(/hanya untuk pelelang/);
     expect(calls).toHaveLength(0);
+  });
+
+  test("decisions.list membaca status per peran tanpa memutuskan apa pun", async () => {
+    const tool = tools.find((candidate) => candidate.name === "decisions.list");
+    expect(tool).toBeDefined();
+    expect(tool!.permission).toBe("shared");
+    expect(tool!.authority).toBe("agent");
+    expect(tool!.sideEffect).toBe("read");
+
+    const pelelang = await tool!.handler(
+      {},
+      {
+        actorId: "user-pelelang",
+        role: "pelelang",
+        runId: crypto.randomUUID(),
+        actorToken: "token-aktor-pelelang",
+      },
+    );
+    expect(pelelang).toContain("1 keputusan yang menunggu Bapak/Ibu pelelang");
+    expect(pelelang).toContain("Resto Bahari");
+
+    const mitra = await tool!.handler(
+      {},
+      {
+        actorId: "user-mitra",
+        role: "mitra",
+        runId: crypto.randomUUID(),
+        actorToken: "token-aktor-mitra",
+      },
+    );
+    expect(mitra).toContain("masih menunggu keputusan pelelang");
+    expect(mitra).not.toContain("Resto Bahari");
+    expect(mitra.toLowerCase()).not.toContain("floor");
+    expect(calls.map((call) => `${call.method} ${call.path}`)).toEqual([
+      "GET /api/decisions/pending",
+      "GET /api/decisions/pending",
+    ]);
   });
 
   test("action.request menyiapkan konfirmasi manusia dan tidak mengeksekusi aksi", async () => {

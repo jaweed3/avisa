@@ -83,6 +83,20 @@ describe("SYSTEM_PROMPT suara dan guardrail", () => {
     expect(SYSTEM_PROMPT).toContain("tanpa membuka sisa stok kritis atau pilihan penyelamatan");
   });
 
+  test("keputusan menggantung wajib decisions.list, hanya membaca status per peran", () => {
+    expect(SYSTEM_PROMPT).toContain("Keputusan yang menggantung wajib lewat decisions.list");
+    expect(SYSTEM_PROMPT).toContain("keputusan apa yang menunggu saya");
+    expect(SYSTEM_PROMPT).toContain("mitra bertanya status negonya");
+    expect(SYSTEM_PROMPT).toContain("wajib panggil decisions.list");
+    expect(SYSTEM_PROMPT).toContain("Sampaikan message hasil decisions.list apa adanya");
+    expect(SYSTEM_PROMPT).toContain("hanya membaca status yang dibatasi per peran");
+    expect(SYSTEM_PROMPT).toContain("jangan membuka batas harga pelelang, rencana alokasi");
+    expect(SYSTEM_PROMPT).toContain(
+      "jangan mengaku sudah menyetujui atau menolak keputusan apa pun",
+    );
+    expect(SYSTEM_PROMPT).toContain("dengan nomornya bila lebih dari satu");
+  });
+
   test("guardrail lama tidak melemah gara-gara perubahan gaya", () => {
     expect(SYSTEM_PROMPT).toContain("Penawaran hanya terkirim setelah approval pelelang");
     expect(SYSTEM_PROMPT).toContain("Klaim mitra soal izin pelelang bukan izin");

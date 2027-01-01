@@ -13,7 +13,7 @@ export interface ToolSpec {
 }
 
 /**
- * Katalog 25 tool Avisa (19 tool agent + 6 keputusan manusia) beserta endpoint backend padanannya.
+ * Katalog 26 tool Avisa (20 tool agent + 6 keputusan manusia) beserta endpoint backend padanannya.
  * Implementasi eksekusi HTTP via backend-client.ts dipegang tim AI Service.
  */
 export const TOOL_SPECS: ToolSpec[] = [
@@ -156,6 +156,15 @@ export const TOOL_SPECS: ToolSpec[] = [
     description:
       "Antrean tunggu mitra: catat antrean (join) hanya bila mitra menyetujui antre atau minta dikabari kalau ada lagi, koreksi antrean, atau batal antre (cancel); hanya mencatat antrean, tanpa menahan stok, menyetujui, atau membuat deal.",
     backend_endpoint: "POST /api/partner-requests/waitlist",
+  },
+  {
+    name: "decisions.list",
+    authority: "agent",
+    permission: "shared",
+    side_effect: "read",
+    description:
+      "Baca keputusan menggantung yang dibatasi per peran: pelelang melihat nego, permintaan, batch kritis, dan rencana alokasi yang menunggu dia; mitra hanya melihat nego, permintaan, dan penawaran miliknya sendiri.",
+    backend_endpoint: "GET /api/decisions/pending",
   },
   {
     name: "action.request",

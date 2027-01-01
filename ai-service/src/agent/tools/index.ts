@@ -3,6 +3,7 @@ import { allocationTools } from "./allocation";
 import { batchTools } from "./batch";
 import { confirmTools } from "./confirm";
 import { dealsTools } from "./deals";
+import { decisionsTools } from "./decisions";
 import { intakeTools } from "./intake";
 import { offersTools } from "./offers";
 import { partnersTools } from "./partners";
@@ -18,6 +19,7 @@ export const tools: AnyTool[] = [
   ...allocationTools,
   ...offersTools,
   ...requestTools,
+  ...decisionsTools,
   ...dealsTools,
   ...partnersTools,
   ...confirmTools,
