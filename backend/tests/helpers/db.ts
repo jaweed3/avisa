@@ -24,6 +24,7 @@ export const DOMAIN_TABLES = [
   "day_closings",
   "wa_accounts",
   "wa_pending_actions",
+  "partner_invites",
 ] as const;
 
 export interface ResetDbOptions {

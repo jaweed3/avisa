@@ -21,3 +21,20 @@ export async function signInWithEmail(email: string, password: string): Promise<
 export async function signOutSession(): Promise<void> {
   await api.post("/api/auth/sign-out", {});
 }
+
+/**
+ * Mulai login Google lewat Better Auth (`POST /api/auth/sign-in/social`).
+ * Respons native berisi `{ url }`; browser diarahkan ke halaman consent Google
+ * lalu kembali ke `callbackPath` setelah login.
+ */
+export async function startGoogleSignIn(callbackPath: string): Promise<void> {
+  const res = await api.post<{ url?: string; redirect?: boolean }>("/api/auth/sign-in/social", {
+    provider: "google",
+    callbackURL: callbackPath,
+  });
+  const url = res.data?.url;
+  if (!url) {
+    throw new Error("Login Google tidak mengembalikan URL pengalihan.");
+  }
+  window.location.assign(url);
+}

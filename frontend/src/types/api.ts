@@ -34,6 +34,62 @@ export interface HealthData {
   db: boolean;
   ai_service: boolean;
   llm: boolean;
+  google_oauth?: boolean;
+}
+
+export type PartnerGrade = "A" | "B" | "AB";
+export type InviteStatus = "valid" | "used" | "expired";
+
+/** Undangan mitra yang baru dibuat (respons POST /api/partners/invites). */
+export interface PartnerInvite {
+  id: string;
+  token: string;
+  url: string;
+  expires_at: string | null;
+  status: InviteStatus;
+}
+
+/** Baris daftar undangan untuk halaman LPI (GET /api/partners/invites). */
+export interface PartnerInviteRow {
+  id: string;
+  partner_id: string;
+  partner_name: string;
+  url: string;
+  status: InviteStatus;
+  expires_at: string | null;
+  used_at: string | null;
+}
+
+/** Data undangan publik (GET /api/invites/:token). */
+export interface PartnerInviteSummary {
+  status: InviteStatus;
+  partner_name: string;
+  expires_at: string | null;
+  email_hint: string | null;
+}
+
+/** Payload tambah mitra dari halaman LPI (snake_case sesuai backend). */
+export interface CreatePartnerInviteInput {
+  name: string;
+  phone: string;
+  email?: string;
+  kind: PartnerKind;
+  capacity_kg: number;
+  grades: PartnerGrade;
+  base_price: number;
+  yesterday_price?: number;
+  tengkulak_price?: number;
+}
+
+export interface AcceptInviteResult {
+  user: {
+    id: string;
+    email: string;
+    name: string;
+    role: UserRole;
+    partner_id: string;
+  };
+  partner: Partner;
 }
 
 export interface Partner {

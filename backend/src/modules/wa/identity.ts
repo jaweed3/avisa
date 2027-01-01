@@ -7,7 +7,7 @@ import {
   upsertWaAccount,
 } from "../../db/repo/wa";
 import type { AuthActor, UserRole } from "../../lib/auth-guard";
-import { PELELANG_ID, pelelangPhone } from "../../infra/whatsapp/mode";
+import { PELELANG_ID, isPelelangPhone } from "../../infra/whatsapp/mode";
 import { normalizePhone } from "../../infra/whatsapp/phone";
 import {
   directoryPhoneVerifier,
@@ -85,7 +85,7 @@ export async function resolveWaActor(
       partnerId,
       displayName: partner?.name ?? partnerId,
     };
-  } else if (pelelangPhone() && normalizePhone(pelelangPhone() as string) === phone) {
+  } else if (isPelelangPhone(phone)) {
     const userId = (await findPelelangUserId(db)) ?? "wa-pelelang";
     candidate = {
       phone,
@@ -139,6 +139,5 @@ export async function isKnownWaNumber(phoneRaw: string): Promise<boolean> {
   const account = await findWaAccount(db, phone);
   if (account?.status === "verified") return true;
   if (await findPartnerIdByPhone(db, phone)) return true;
-  const pelelang = pelelangPhone();
-  return Boolean(pelelang && normalizePhone(pelelang) === phone);
+  return isPelelangPhone(phone);
 }

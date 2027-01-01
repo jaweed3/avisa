@@ -40,6 +40,8 @@ export interface VoiceStageInput {
   inboundId: string;
   partnerScopeId: string;
   partnerId: string | null;
+  /** Nomor pengirim; balasan dikirim ke nomor ini saja. */
+  phone?: string;
   transcribe?: WaTranscriber;
 }
 
@@ -52,12 +54,13 @@ export type VoiceStageResult =
  */
 export async function handleVoiceNote(input: VoiceStageInput): Promise<VoiceStageResult> {
   const db: Executor = getDb();
-  const { inboundId, partnerScopeId, partnerId } = input;
+  const { inboundId, partnerScopeId, partnerId, phone } = input;
   const base = { inboundId, ...(partnerId ? { partnerId } : {}) };
+  const reply = (text: string) => replyToPartner(db, partnerScopeId, inboundId, text, phone);
   try {
     const transcript = (await (input.transcribe ?? defaultTranscriber)(input.audio)).trim();
     if (!transcript) {
-      await replyToPartner(db, partnerScopeId, inboundId, VOICE_EMPTY_REPLY);
+      await reply(VOICE_EMPTY_REPLY);
       await markInboundIgnored(db, inboundId, "Voice note kosong setelah transkripsi.", "voice");
       return {
         kind: "handled",
@@ -67,7 +70,7 @@ export async function handleVoiceNote(input: VoiceStageInput): Promise<VoiceStag
     if (transcript.length > MAX_INBOUND_TEXT_CHARS) {
       const reason = `Transkrip pesan suara terlalu panjang (maksimal ${MAX_INBOUND_TEXT_CHARS} karakter).`;
       await markInboundIgnored(db, inboundId, reason, "voice");
-      await replyToPartner(db, partnerScopeId, inboundId, VOICE_TOO_LONG_REPLY);
+      await reply(VOICE_TOO_LONG_REPLY);
       return { kind: "handled", result: { status: "ignored", ...base, reason } };
     }
     await updateInboundText(db, inboundId, transcript);
@@ -75,12 +78,7 @@ export async function handleVoiceNote(input: VoiceStageInput): Promise<VoiceStag
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
     await markInboundFailed(db, inboundId, reason, "voice");
-    await replyToPartner(
-      db,
-      partnerScopeId,
-      inboundId,
-      `${VOICE_FAILED_PREFIX}${reason}${VOICE_FAILED_SUFFIX}`,
-    );
+    await reply(`${VOICE_FAILED_PREFIX}${reason}${VOICE_FAILED_SUFFIX}`);
     return { kind: "handled", result: { status: "failed", ...base, reason } };
   }
 }

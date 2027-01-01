@@ -36,6 +36,13 @@ const envSchema = z.object({
   AUTO_MIGRATE: booleanFlag(true),
   /** Akun demo sintetis (password demo1234). Wajib 0 di produksi. */
   DEMO_SEED_AUTH: booleanFlag(true),
+  /** Google OAuth (Better Auth socialProviders). Kosong = login Google nonaktif. */
+  GOOGLE_CLIENT_ID: z.string().default(""),
+  GOOGLE_CLIENT_SECRET: z.string().default(""),
+  /** Email Google (daftar dipisah koma) yang otomatis mendapat role pelelang. */
+  LPI_GOOGLE_EMAILS: z.string().default(""),
+  /** Basis URL publik frontend untuk link undangan mitra. */
+  PUBLIC_APP_URL: z.string().url().default("http://localhost:5173"),
   PORT: z.coerce.number().int().positive().default(3000),
   /** Endpoint service AI terpisah (ai-service/). */
   AI_SERVICE_URL: z.string().url().default("http://localhost:3001"),
@@ -50,6 +57,7 @@ const envSchema = z.object({
   S3_PUBLIC_URL: z.string().default(""),
   WA_MODE: z.enum(["simulated", "baileys"]).default("simulated"),
   WA_AUTH_DIR: z.string().min(1).default(".wa-auth"),
+  /** Nomor WhatsApp pelelang; boleh beberapa nomor dipisah koma. */
   WA_PELELANG_PHONE: z.string().default(""),
   WA_SEND_INTERVAL_MS: z.coerce.number().int().positive().default(1500),
   WA_REMINDER_MINUTES: z.coerce.number().int().positive().default(15),

@@ -10,6 +10,7 @@ import {
   Send,
   Settings,
   SlidersHorizontal,
+  Users,
   type LucideIcon,
 } from "lucide-react";
 import type { UserRole } from "../../types/api";
@@ -54,7 +55,10 @@ export const PELELANG_NAV_GROUPS: NavGroup[] = [
   },
   {
     label: "Sistem",
-    items: [{ to: "/tpi/settings", label: "Pengaturan", icon: Settings }],
+    items: [
+      { to: "/tpi/mitra", label: "Mitra & Undangan", icon: Users },
+      { to: "/tpi/settings", label: "Pengaturan", icon: Settings },
+    ],
   },
 ];
 

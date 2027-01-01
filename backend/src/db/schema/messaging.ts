@@ -19,6 +19,11 @@ export const outbox = mysqlTable(
   {
     id: id(),
     partnerId: varchar("partner_id", { length: 36 }).notNull(),
+    /**
+     * Nomor tujuan spesifik (mis. balasan ke nomor pelelang yang mengirim pesan).
+     * NULL = kirim ke alamat default partnerId (mitra: partners.phone, pelelang: semua WA_PELELANG_PHONE).
+     */
+    targetPhone: varchar("target_phone", { length: 20 }),
     channel: varchar("channel", { length: 20 }).notNull().default("whatsapp"),
     text: text("text").notNull(),
     dedupeKey: varchar("dedupe_key", { length: 160 }).notNull().unique(),

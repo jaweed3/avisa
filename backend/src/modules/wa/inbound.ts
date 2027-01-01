@@ -59,6 +59,7 @@ export async function handleWhatsAppMessage(
       inboundId,
       partnerScopeId,
       partnerId,
+      phone,
       ...(deps.transcribe ? { transcribe: deps.transcribe } : {}),
     });
     if (voice.kind === "handled") return voice.result;
@@ -67,7 +68,7 @@ export async function handleWhatsAppMessage(
 
   // 1) Command cepat tanpa LLM.
   if (HELP_COMMANDS.has(text.toLowerCase())) {
-    await replyToPartner(db, partnerScopeId, inboundId, HELP_REPLY);
+    await replyToPartner(db, partnerScopeId, inboundId, HELP_REPLY, phone);
     await markInboundHandled(db, inboundId, { partnerId, action: "help", kind: "command" });
     return { status: "handled", ...base, action: "help" };
   }
@@ -81,7 +82,7 @@ export async function handleWhatsAppMessage(
         : pendingReply.action === "cancel"
           ? "cancelled"
           : "confirm_ask";
-    await replyToPartner(db, partnerScopeId, inboundId, pendingReply.reply);
+    await replyToPartner(db, partnerScopeId, inboundId, pendingReply.reply, phone);
     await markInboundHandled(db, inboundId, { partnerId, action, kind: "confirm" });
     return { status: "handled", ...base, action };
   }

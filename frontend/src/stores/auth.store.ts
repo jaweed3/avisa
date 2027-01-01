@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { extractApiError } from "../lib/api";
-import { fetchSession, signInWithEmail, signOutSession } from "../lib/auth";
+import { fetchSession, signInWithEmail, signOutSession, startGoogleSignIn } from "../lib/auth";
 import type { AuthUser } from "../types/api";
 import { useBoardStore } from "./board.store";
 
@@ -10,6 +10,8 @@ interface AuthState {
   error: string | null;
   bootstrap: () => Promise<void>;
   signIn: (email: string, password: string) => Promise<AuthUser>;
+  signInWithGoogle: (callbackPath: string) => Promise<void>;
+  setUser: (user: AuthUser) => void;
   signOut: () => Promise<void>;
   clearError: () => void;
 }
@@ -41,6 +43,19 @@ export const useAuthStore = create<AuthState>((set) => ({
       throw new Error(message);
     }
   },
+
+  signInWithGoogle: async (callbackPath) => {
+    set({ error: null });
+    try {
+      await startGoogleSignIn(callbackPath);
+    } catch (error) {
+      const message = extractApiError(error);
+      set({ error: message });
+      throw new Error(message);
+    }
+  },
+
+  setUser: (user) => set({ user, status: "authenticated" }),
 
   signOut: async () => {
     try {

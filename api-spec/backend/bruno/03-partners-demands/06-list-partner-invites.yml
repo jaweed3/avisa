@@ -1,0 +1,108 @@
+info:
+  name: Daftar Undangan Mitra
+  type: http
+  seq: 6
+  tags:
+    - 03-partners-demands
+http:
+  method: GET
+  url: "{{baseUrl}}/api/partners/invites"
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+examples:
+  - name: 200 OK
+    description: Daftar undangan mitra berhasil dimuat.
+    request:
+      url: "{{baseUrl}}/api/partners/invites"
+      method: GET
+    response:
+      status: 200
+      statusText: OK
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": true,
+            "message": "Daftar undangan mitra berhasil dimuat.",
+            "data": {
+              "items": [
+                {
+                  "id": "5a5c7a9e-6a2b-4b6e-9c9e-2f8d4b1c7a01",
+                  "partner_id": "3c1f0d2a-7a4e-4c1b-8f3e-9b2a6c5d7e10",
+                  "partner_name": "Resto Bahari",
+                  "url": "https://avisa.wedjaw.my.id/invite/6Kq2m0v7yq9V4x3b1n8z5c2d7f0g4h6j8k1l3m5n7p9q",
+                  "status": "valid",
+                  "expires_at": "2027-01-08T01:00:00.000Z",
+                  "used_at": null
+                }
+              ]
+            }
+          }
+  - name: 401 Unauthorized
+    description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+    request:
+      url: "{{baseUrl}}/api/partners/invites"
+      method: GET
+    response:
+      status: 401
+      statusText: Unauthorized
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Silakan login terlebih dahulu.",
+            "code": "UNAUTHENTICATED"
+          }
+  - name: 403 Forbidden (Role)
+    description: "Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1)."
+    request:
+      url: "{{baseUrl}}/api/partners/invites"
+      method: GET
+    response:
+      status: 403
+      statusText: Forbidden
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Akses ditolak: endpoint ini khusus pelelang.",
+            "code": "FORBIDDEN_ROLE"
+          }
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: 200
+    - expression: res.body.success
+      operator: eq
+      value: true
+docs: |-
+  ## Daftar Undangan Mitra
+  
+  - **Endpoint:** `GET /api/partners/invites`
+  - **Status Kontrak:** `SYNC_REQUIRED`
+  - **Autentikasi / Akses:** Cookie Session (`pelelang`)
+  - **Referensi Proposal:** Onboarding mitra: undangan sekali pakai
+  
+  Untuk role `pelelang`. `status` bernilai `valid`, `used`, atau `expired`; `url` adalah link undangan yang dikirim ke WhatsApp mitra.
+  
+  ### Daftar Kode Response
+  | HTTP | Kode (`code`) | Keterangan |
+  |---|---|---|
+  | `200` | — | Daftar undangan mitra berhasil dimuat. |
+  | `401` | `UNAUTHENTICATED` | Cookie session Better Auth tidak ada atau sudah kedaluwarsa. |
+  | `403` | `FORBIDDEN_ROLE` | Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1). |

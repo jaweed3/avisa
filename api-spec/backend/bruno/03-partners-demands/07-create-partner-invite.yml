@@ -1,0 +1,217 @@
+info:
+  name: "Tambah Mitra & Kirim Link Undangan"
+  type: http
+  seq: 7
+  tags:
+    - 03-partners-demands
+http:
+  method: POST
+  url: "{{baseUrl}}/api/partners/invites"
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "name": "Resto Bahari",
+        "phone": "6281234567890",
+        "email": "bahari@example.com",
+        "kind": "resto",
+        "capacity_kg": 60,
+        "grades": "A",
+        "base_price": 32000
+      }
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+examples:
+  - name: 200 OK
+    description: Mitra ditambahkan dan link undangan dikirim ke WhatsApp mitra.
+    request:
+      url: "{{baseUrl}}/api/partners/invites"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "name": "Resto Bahari",
+            "phone": "6281234567890",
+            "email": "bahari@example.com",
+            "kind": "resto",
+            "capacity_kg": 60,
+            "grades": "A",
+            "base_price": 32000
+          }
+    response:
+      status: 200
+      statusText: OK
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": true,
+            "message": "Mitra ditambahkan dan link undangan dikirim ke WhatsApp mitra.",
+            "data": {
+              "partner": {
+                "id": "3c1f0d2a-7a4e-4c1b-8f3e-9b2a6c5d7e10",
+                "name": "Resto Bahari",
+                "kind": "resto",
+                "capacity_kg": 60,
+                "grades": [
+                  "A"
+                ],
+                "base_price": 32000,
+                "yesterday_price": 32000,
+                "tengkulak_price": 32000
+              },
+              "invite": {
+                "id": "5a5c7a9e-6a2b-4b6e-9c9e-2f8d4b1c7a01",
+                "token": "6Kq2m0v7yq9V4x3b1n8z5c2d7f0g4h6j8k1l3m5n7p9q",
+                "url": "https://avisa.wedjaw.my.id/invite/6Kq2m0v7yq9V4x3b1n8z5c2d7f0g4h6j8k1l3m5n7p9q",
+                "expires_at": "2027-01-08T01:00:00.000Z",
+                "status": "valid"
+              }
+            }
+          }
+  - name: 400 Validation Error
+    description: Payload/parameter tidak lolos validasi skema.
+    request:
+      url: "{{baseUrl}}/api/partners/invites"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "name": "Resto Bahari",
+            "phone": "6281234567890",
+            "email": "bahari@example.com",
+            "kind": "resto",
+            "capacity_kg": 60,
+            "grades": "A",
+            "base_price": 32000
+          }
+    response:
+      status: 400
+      statusText: Bad Request
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Validasi gagal pada input yang dikirim.",
+            "code": "VALIDATION_ERROR",
+            "errors": [
+              {
+                "field": "phone",
+                "message": "Nomor WhatsApp tidak valid."
+              }
+            ]
+          }
+  - name: 401 Unauthorized
+    description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+    request:
+      url: "{{baseUrl}}/api/partners/invites"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "name": "Resto Bahari",
+            "phone": "6281234567890",
+            "email": "bahari@example.com",
+            "kind": "resto",
+            "capacity_kg": 60,
+            "grades": "A",
+            "base_price": 32000
+          }
+    response:
+      status: 401
+      statusText: Unauthorized
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Silakan login terlebih dahulu.",
+            "code": "UNAUTHENTICATED"
+          }
+  - name: 403 Forbidden (Role)
+    description: "Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1)."
+    request:
+      url: "{{baseUrl}}/api/partners/invites"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "name": "Resto Bahari",
+            "phone": "6281234567890",
+            "email": "bahari@example.com",
+            "kind": "resto",
+            "capacity_kg": 60,
+            "grades": "A",
+            "base_price": 32000
+          }
+    response:
+      status: 403
+      statusText: Forbidden
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Akses ditolak: endpoint ini khusus pelelang.",
+            "code": "FORBIDDEN_ROLE"
+          }
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: 200
+    - expression: res.body.success
+      operator: eq
+      value: true
+docs: |-
+  ## Tambah Mitra & Kirim Link Undangan
+  
+  - **Endpoint:** `POST /api/partners/invites`
+  - **Status Kontrak:** `SYNC_REQUIRED`
+  - **Autentikasi / Akses:** Cookie Session (`pelelang`)
+  - **Referensi Proposal:** Onboarding mitra: LPI tambah mitra -> agent kirim link (tool `mitra.invite`)
+  
+  Untuk role `pelelang`. Bila `phone` sudah dipakai mitra lain, mitra lama dipakai ulang (datanya tidak ditimpa). Token undangan berlaku 7 hari dan hanya bisa dipakai sekali. Link dikirim lewat antrean WhatsApp (outbox).
+  
+  ### Daftar Kode Response
+  | HTTP | Kode (`code`) | Keterangan |
+  |---|---|---|
+  | `200` | — | Mitra ditambahkan dan link undangan dikirim ke WhatsApp mitra. |
+  | `400` | `VALIDATION_ERROR` | Payload/parameter tidak lolos validasi skema. |
+  | `401` | `UNAUTHENTICATED` | Cookie session Better Auth tidak ada atau sudah kedaluwarsa. |
+  | `403` | `FORBIDDEN_ROLE` | Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1). |

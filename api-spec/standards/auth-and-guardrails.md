@@ -6,6 +6,7 @@
 - Metode: Email + password, session cookie `HttpOnly` (`withCredentials: true` pada Axios).
 - `role` (`"pelelang" | "mitra"`) dan `partner_id` adalah `additionalFields` dengan `input: false` — user tidak dapat memodifikasi role sendiri lewat request HTTP.
 - `POST /api/auth/sign-up/email` sengaja **dimatikan (`404`)** agar akun operasional hanya berasal dari seed/admin.
+- Login Google (`POST /api/auth/sign-in/social` provider `google`) aktif bila `GOOGLE_CLIENT_ID` & `GOOGLE_CLIENT_SECRET` diisi; `GET /api/health` melaporkan `google_oauth: boolean`. Email di `LPI_GOOGLE_EMAILS` (daftar dipisah koma) otomatis ber-role `pelelang` saat akun dibuat; akun Google lain default `mitra` tanpa `partner_id` sampai menerima undangan (`POST /api/invites/{token}/accept`).
 - Header demo lama (`x-role`, `x-actor-id`) **sudah dihapus sepenuhnya**.
 
 ### Akun Demo Sintetis (kata sandi: `demo1234`)
@@ -42,6 +43,9 @@ Keamanan **tidak** bergantung pada prompt LLM; seluruh pengaman ditegakkan deter
 |---|:---:|:---:|:---:|:---:|
 | `GET /api/health` | ✓ | ✓ | ✓ | — |
 | `/api/auth/*` (kecuali `sign-up`) | ✓ | ✓ | ✓ | — |
+| `GET /api/invites/{token}` | ✓ | ✓ | ✓ | — |
+| `POST /api/invites/{token}/accept` | — | ✓ | ✓ | — |
+| `GET /api/partners/invites`, `POST /api/partners/invites` | — | — | ✓ | — |
 | `GET /api/partners` | — | ✓ | ✓ | — |
 | `GET/PATCH /api/partners/me` | — | ✓ (self) | — | — |
 | `GET /api/demands` | — | ✓ (scoped) | ✓ (semua) | — |

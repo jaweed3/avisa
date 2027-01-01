@@ -3,11 +3,14 @@ import { AppShell } from "./components/layout/AppShell";
 import { ProtectedRoute } from "./components/layout/ProtectedRoute";
 import { RootLayout } from "./components/layout/RootLayout";
 import { AllocationsPage } from "./pages/AllocationsPage";
+import { AuthContinuePage } from "./pages/AuthContinuePage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { DealsPage } from "./pages/DealsPage";
 import { IntakePage } from "./pages/IntakePage";
+import { InvitePage } from "./pages/InvitePage";
 import { LandingPage } from "./pages/LandingPage";
 import { LoginPage } from "./pages/LoginPage";
+import { OnboardingPage } from "./pages/OnboardingPage";
 import { OffersPage } from "./pages/OffersPage";
 import { PartnerDashboardPage } from "./pages/PartnerDashboardPage";
 import { PartnerDealsPage } from "./pages/PartnerDealsPage";
@@ -16,6 +19,7 @@ import { PartnerOffersPage } from "./pages/PartnerOffersPage";
 import { PartnerSettingsPage } from "./pages/PartnerSettingsPage";
 import { ReportsTracePage } from "./pages/ReportsTracePage";
 import { StockPage } from "./pages/StockPage";
+import { TpiPartnersPage } from "./pages/TpiPartnersPage";
 import { TpiSettingsPage } from "./pages/TpiSettingsPage";
 
 export const router = createBrowserRouter([
@@ -24,6 +28,9 @@ export const router = createBrowserRouter([
     children: [
       { path: "/", element: <LandingPage /> },
       { path: "/login", element: <LoginPage /> },
+      { path: "/continue", element: <AuthContinuePage /> },
+      { path: "/onboarding", element: <OnboardingPage /> },
+      { path: "/invite/:token", element: <InvitePage /> },
       {
         element: <ProtectedRoute allowedRoles={["pelelang"]} />,
         children: [
@@ -38,6 +45,7 @@ export const router = createBrowserRouter([
               { path: "/tpi/offers", element: <OffersPage /> },
               { path: "/tpi/deals", element: <DealsPage /> },
               { path: "/tpi/reports", element: <ReportsTracePage /> },
+              { path: "/tpi/mitra", element: <TpiPartnersPage /> },
               { path: "/tpi/settings", element: <TpiSettingsPage /> },
             ],
           },

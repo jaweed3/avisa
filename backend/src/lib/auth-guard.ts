@@ -40,7 +40,11 @@ function actorFromToken(headers: Headers): AuthActor | null {
   };
 }
 
-export async function requireSession(headers: Headers): Promise<AuthActor> {
+/**
+ * Akun yang sudah login (session Better Auth / token aktor), tanpa syarat mitra
+ * sudah tertaut ke data mitra. Dipakai alur undangan (`POST /api/invites/:token/accept`).
+ */
+export async function requireAuthAccount(headers: Headers): Promise<AuthActor> {
   const fromToken = actorFromToken(headers);
   if (fromToken) return fromToken;
   const session = await getAuth().api.getSession({ headers });
@@ -52,18 +56,21 @@ export async function requireSession(headers: Headers): Promise<AuthActor> {
     role?: string | null;
     partnerId?: string | null;
   };
-  const role = normalizeRole(user.role);
-  const partnerId = user.partnerId ?? null;
-  if (role === "mitra" && !partnerId) {
-    throw new ForbiddenError("Akun mitra belum terhubung ke data mitra.", "PARTNER_NOT_LINKED");
-  }
   return {
     userId: user.id,
     email: user.email,
     name: user.name,
-    role,
-    partnerId,
+    role: normalizeRole(user.role),
+    partnerId: user.partnerId ?? null,
   };
+}
+
+export async function requireSession(headers: Headers): Promise<AuthActor> {
+  const actor = await requireAuthAccount(headers);
+  if (actor.role === "mitra" && !actor.partnerId) {
+    throw new ForbiddenError("Akun mitra belum terhubung ke data mitra.", "PARTNER_NOT_LINKED");
+  }
+  return actor;
 }
 
 export async function requireRole(

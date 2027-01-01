@@ -1,0 +1,116 @@
+info:
+  name: Terima Undangan Mitra
+  type: http
+  seq: 9
+  tags:
+    - 03-partners-demands
+http:
+  method: POST
+  url: "{{baseUrl}}/api/invites/{{token}}/accept"
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+examples:
+  - name: 200 OK
+    description: Akun berhasil ditautkan ke mitra.
+    request:
+      url: "{{baseUrl}}/api/invites/{{token}}/accept"
+      method: POST
+    response:
+      status: 200
+      statusText: OK
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": true,
+            "message": "Akun berhasil ditautkan ke mitra.",
+            "data": {
+              "user": {
+                "id": "8a1f0d2a-7a4e-4c1b-8f3e-9b2a6c5d7e10",
+                "email": "bahari@example.com",
+                "name": "Resto Bahari",
+                "role": "mitra",
+                "partner_id": "3c1f0d2a-7a4e-4c1b-8f3e-9b2a6c5d7e10"
+              },
+              "partner": {
+                "id": "3c1f0d2a-7a4e-4c1b-8f3e-9b2a6c5d7e10",
+                "name": "Resto Bahari",
+                "kind": "resto",
+                "capacity_kg": 60,
+                "grades": [
+                  "A"
+                ],
+                "base_price": 32000,
+                "yesterday_price": 32000,
+                "tengkulak_price": 32000
+              }
+            }
+          }
+  - name: 409 Undangan Sudah Dipakai
+    description: Token undangan sekali pakai sudah pernah dipakai.
+    request:
+      url: "{{baseUrl}}/api/invites/{{token}}/accept"
+      method: POST
+    response:
+      status: 409
+      statusText: Conflict
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Undangan ini sudah dipakai.",
+            "code": "INVITE_ALREADY_USED"
+          }
+  - name: 401 Unauthorized
+    description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+    request:
+      url: "{{baseUrl}}/api/invites/{{token}}/accept"
+      method: POST
+    response:
+      status: 401
+      statusText: Unauthorized
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Silakan login terlebih dahulu.",
+            "code": "UNAUTHENTICATED"
+          }
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: 200
+    - expression: res.body.success
+      operator: eq
+      value: true
+docs: |-
+  ## Terima Undangan Mitra
+  
+  - **Endpoint:** `POST /api/invites/{token}/accept`
+  - **Status Kontrak:** `SYNC_REQUIRED`
+  - **Autentikasi / Akses:** Cookie Session (semua user login)
+  - **Referensi Proposal:** Onboarding mitra: Google login -> akun tertaut ke data mitra
+  
+  Wajib login (Google/email). Token sekali pakai: sudah dipakai -> `409 INVITE_ALREADY_USED`, kedaluwarsa -> `409 INVITE_EXPIRED`, email tidak cocok -> `403 INVITE_EMAIL_MISMATCH`, akun sudah tertaut ke mitra lain -> `409 USER_ALREADY_BOUND`. Sukses: `user.role = mitra` dan `user.partner_id = partner_id` undangan.
+  
+  ### Daftar Kode Response
+  | HTTP | Kode (`code`) | Keterangan |
+  |---|---|---|
+  | `200` | — | Akun berhasil ditautkan ke mitra. |
+  | `409` | `INVITE_ALREADY_USED` | Token undangan sekali pakai sudah pernah dipakai. |
+  | `401` | `UNAUTHENTICATED` | Cookie session Better Auth tidak ada atau sudah kedaluwarsa. |

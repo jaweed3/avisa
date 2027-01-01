@@ -3,6 +3,7 @@ import { MAX_KG, MAX_MONEY } from "../shared/limits";
 import {
   gradeSchema,
   iceSchema,
+  partnerKindSchema,
   type BatchInput,
   type DemandInput,
   type RespondInput,
@@ -10,6 +11,32 @@ import {
 
 const nullToUndefined = (v: unknown) => (v === null ? undefined : v);
 const MAX_ID = 64;
+
+export const httpPartnerInviteSchema = z
+  .object({
+    name: z
+      .string()
+      .min(1, "Nama mitra wajib diisi.")
+      .max(120, "Nama mitra maksimal 120 karakter."),
+    phone: z.string().min(8, "Nomor WhatsApp tidak valid.").max(20, "Nomor WhatsApp tidak valid."),
+    email: z.preprocess(
+      nullToUndefined,
+      z.string().email("Email tidak valid.").max(255).optional(),
+    ),
+    kind: partnerKindSchema,
+    capacity_kg: z.number().positive("Kapasitas harus lebih dari 0.").max(MAX_KG),
+    grades: z.enum(["A", "B", "AB"]),
+    base_price: z.number().int().nonnegative().max(MAX_MONEY),
+    yesterday_price: z.preprocess(
+      nullToUndefined,
+      z.number().int().nonnegative().max(MAX_MONEY).optional(),
+    ),
+    tengkulak_price: z.preprocess(
+      nullToUndefined,
+      z.number().int().nonnegative().max(MAX_MONEY).optional(),
+    ),
+  })
+  .strict();
 
 export const httpIntakeSchema = z
   .object({

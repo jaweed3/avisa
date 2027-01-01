@@ -1,6 +1,7 @@
 import { Elysia } from "elysia";
 import { pingDb } from "../db/client";
 import { checkAiHealth } from "../infra/ai-client";
+import { googleOAuthEnabled } from "../lib/auth";
 import { ok } from "../lib/response";
 import { ServiceUnavailableError } from "../shared/errors";
 
@@ -20,6 +21,7 @@ export const healthRoutes = new Elysia().get("/health", async () => {
       db,
       ai_service: ai.ok,
       llm: ai.llm,
+      google_oauth: googleOAuthEnabled(),
     },
   );
 });

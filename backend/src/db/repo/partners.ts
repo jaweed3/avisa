@@ -32,6 +32,24 @@ export async function findPartnerPhone(exec: Executor, partnerId: string): Promi
   return row?.phone ?? null;
 }
 
+export interface CreatePartnerInput {
+  id: string;
+  name: string;
+  kind: string;
+  capacityKg: number;
+  /** String DB: "A" | "B" | "AB". */
+  grades: string;
+  basePrice: number;
+  yesterdayPrice: number;
+  tengkulakPrice: number;
+  phone: string;
+}
+
+/** Tambah mitra baru (dipakai alur undangan LPI). */
+export async function insertPartner(exec: Executor, input: CreatePartnerInput): Promise<void> {
+  await exec.insert(partners).values(input);
+}
+
 export async function setPartnerPhone(
   exec: Executor,
   partnerId: string,

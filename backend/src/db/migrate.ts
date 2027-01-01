@@ -9,30 +9,30 @@ const DDL = [
     yesterday_price INT NOT NULL, tengkulak_price INT NOT NULL, phone VARCHAR(20) NULL,
     created_at DATETIME NOT NULL,
     UNIQUE KEY idx_partner_phone (phone)
-  ) ENGINE=InnoDB`,
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
   `CREATE TABLE IF NOT EXISTS batches (
     id VARCHAR(36) PRIMARY KEY, species VARCHAR(60) NOT NULL, kg DOUBLE NOT NULL,
     grade VARCHAR(1) NOT NULL, ice VARCHAR(10) NOT NULL, status VARCHAR(20) NOT NULL DEFAULT 'confirmed',
     ask_price_per_kg INT NULL, bound_partner_id VARCHAR(36) NULL, bound_reason VARCHAR(20) NULL,
     origin_label VARCHAR(160) NULL, condition_note TEXT NULL, photos JSON NULL,
     landed_at DATETIME NOT NULL, created_at DATETIME NOT NULL
-  ) ENGINE=InnoDB`,
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
   `CREATE TABLE IF NOT EXISTS partner_demands (
     id VARCHAR(36) PRIMARY KEY, partner_id VARCHAR(36) NOT NULL, species VARCHAR(60) NULL,
     grade VARCHAR(1) NOT NULL, kg_per_day DOUBLE NOT NULL, max_price_per_kg INT NOT NULL,
     active TINYINT(1) NOT NULL DEFAULT 1, created_at DATETIME NOT NULL,
     UNIQUE KEY idx_demand_partner (partner_id, species, grade)
-  ) ENGINE=InnoDB`,
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
   `CREATE TABLE IF NOT EXISTS allocations (
     id VARCHAR(36) PRIMARY KEY, status VARCHAR(20) NOT NULL DEFAULT 'draft',
     created_at DATETIME NOT NULL, approved_at DATETIME NULL
-  ) ENGINE=InnoDB`,
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
   `CREATE TABLE IF NOT EXISTS allocation_lines (
     id VARCHAR(36) PRIMARY KEY, allocation_id VARCHAR(36) NOT NULL, batch_id VARCHAR(36) NOT NULL,
     partner_id VARCHAR(36) NOT NULL, kg DOUBLE NOT NULL, price_per_kg INT NOT NULL,
     yesterday_price INT NOT NULL, tengkulak_price INT NOT NULL, reason TEXT NOT NULL,
     INDEX idx_line_alloc (allocation_id)
-  ) ENGINE=InnoDB`,
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
   `CREATE TABLE IF NOT EXISTS offers (
     id VARCHAR(36) PRIMARY KEY, allocation_id VARCHAR(36) NOT NULL, batch_id VARCHAR(36) NOT NULL,
     partner_id VARCHAR(36) NOT NULL, kg DOUBLE NOT NULL, price_per_kg INT NOT NULL,
@@ -40,7 +40,7 @@ const DDL = [
     redistributed_offer_id VARCHAR(36) NULL,
     status VARCHAR(20) NOT NULL DEFAULT 'sent', deadline_at DATETIME NOT NULL, created_at DATETIME NOT NULL,
     INDEX idx_offer_partner (partner_id), INDEX idx_offer_status (status), INDEX idx_offer_deadline (deadline_at)
-  ) ENGINE=InnoDB`,
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
   `CREATE TABLE IF NOT EXISTS deals (
     id VARCHAR(36) PRIMARY KEY, offer_id VARCHAR(36) NOT NULL, batch_id VARCHAR(36) NOT NULL,
     partner_id VARCHAR(36) NOT NULL, kg DOUBLE NOT NULL, actual_kg DOUBLE NULL,
@@ -49,61 +49,67 @@ const DDL = [
     status VARCHAR(20) NOT NULL DEFAULT 'locked', created_at DATETIME NOT NULL,
     INDEX idx_deal_batch (batch_id),
     UNIQUE KEY idx_deal_ticket_code (ticket_code)
-  ) ENGINE=InnoDB`,
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
   `CREATE TABLE IF NOT EXISTS day_closings (
     business_date VARCHAR(10) PRIMARY KEY, report JSON NOT NULL,
     closed_by VARCHAR(36) NULL, closed_at DATETIME NOT NULL, created_at DATETIME NOT NULL
-  ) ENGINE=InnoDB`,
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
   `CREATE TABLE IF NOT EXISTS events (
     id VARCHAR(36) PRIMARY KEY, type VARCHAR(60) NOT NULL, entity_id VARCHAR(36) NOT NULL,
     payload JSON NULL, actor_role VARCHAR(20) NULL, actor_id VARCHAR(36) NULL,
     run_id VARCHAR(36) NULL, created_at DATETIME NOT NULL
-  ) ENGINE=InnoDB`,
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
   `CREATE TABLE IF NOT EXISTS agent_runs (
     id VARCHAR(36) PRIMARY KEY, goal TEXT NOT NULL, tasks JSON NULL,
     status VARCHAR(20) NOT NULL DEFAULT 'running',
     actor_role VARCHAR(20) NULL, actor_id VARCHAR(36) NULL, token_usage JSON NULL,
     created_at DATETIME NOT NULL, finished_at DATETIME NULL
-  ) ENGINE=InnoDB`,
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
   `CREATE TABLE IF NOT EXISTS idempotency_keys (
     idem_key VARCHAR(120) PRIMARY KEY, route VARCHAR(160) NOT NULL, method VARCHAR(10) NOT NULL,
     status INT NOT NULL, response JSON NULL, created_at DATETIME NOT NULL
-  ) ENGINE=InnoDB`,
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
   `CREATE TABLE IF NOT EXISTS agent_trace (
     id VARCHAR(36) PRIMARY KEY, run_id VARCHAR(36) NOT NULL, allocation_id VARCHAR(36) NULL,
     step INT NOT NULL DEFAULT 0, tool VARCHAR(60) NOT NULL, thinking TEXT NULL,
     input JSON NULL, output TEXT NOT NULL, kind VARCHAR(20) NOT NULL DEFAULT 'tool',
     error_code VARCHAR(60) NULL, created_at DATETIME NOT NULL,
     INDEX idx_trace_run (run_id), INDEX idx_trace_alloc (allocation_id)
-  ) ENGINE=InnoDB`,
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
   `CREATE TABLE IF NOT EXISTS outbox (
-    id VARCHAR(36) PRIMARY KEY, partner_id VARCHAR(36) NOT NULL, channel VARCHAR(20) NOT NULL DEFAULT 'whatsapp',
+    id VARCHAR(36) PRIMARY KEY, partner_id VARCHAR(36) NOT NULL, target_phone VARCHAR(20) NULL, channel VARCHAR(20) NOT NULL DEFAULT 'whatsapp',
     text TEXT NOT NULL, dedupe_key VARCHAR(160) NOT NULL UNIQUE,
     status VARCHAR(20) NOT NULL DEFAULT 'simulated', attempts INT NOT NULL DEFAULT 0,
     sent_at DATETIME NULL, error TEXT NULL, created_at DATETIME NOT NULL,
     INDEX idx_outbox_status_created (status, created_at)
-  ) ENGINE=InnoDB`,
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
   `CREATE TABLE IF NOT EXISTS inbound_messages (
     id VARCHAR(36) PRIMARY KEY, wa_message_id VARCHAR(120) NOT NULL, from_phone VARCHAR(20) NOT NULL,
     text TEXT NOT NULL, partner_id VARCHAR(36) NULL, offer_id VARCHAR(36) NULL, action VARCHAR(20) NULL,
     status VARCHAR(20) NOT NULL DEFAULT 'received', error TEXT NULL,
     received_at DATETIME NOT NULL, created_at DATETIME NOT NULL,
     UNIQUE KEY idx_inbound_wa_message (wa_message_id), INDEX idx_inbound_from_phone (from_phone)
-  ) ENGINE=InnoDB`,
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
   `CREATE TABLE IF NOT EXISTS wa_pending_actions (
     id VARCHAR(36) PRIMARY KEY, actor_id VARCHAR(36) NOT NULL, role VARCHAR(20) NOT NULL,
     kind VARCHAR(40) NOT NULL, summary VARCHAR(500) NOT NULL, payload JSON NOT NULL,
     status VARCHAR(20) NOT NULL DEFAULT 'pending', result TEXT NULL,
     expires_at DATETIME NOT NULL, consumed_at DATETIME NULL, created_at DATETIME NOT NULL,
     INDEX idx_wa_pending_actor (actor_id, status), INDEX idx_wa_pending_expires (expires_at)
-  ) ENGINE=InnoDB`,
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
   `CREATE TABLE IF NOT EXISTS wa_accounts (
     phone VARCHAR(20) PRIMARY KEY, role VARCHAR(20) NOT NULL, user_id VARCHAR(36) NOT NULL,
     partner_id VARCHAR(36) NULL, status VARCHAR(20) NOT NULL DEFAULT 'verified',
     verification_method VARCHAR(20) NOT NULL DEFAULT 'directory',
     verified_at DATETIME NULL, created_at DATETIME NOT NULL,
     INDEX idx_wa_account_user (user_id), INDEX idx_wa_account_partner (partner_id)
-  ) ENGINE=InnoDB`,
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+  `CREATE TABLE IF NOT EXISTS partner_invites (
+    id VARCHAR(36) PRIMARY KEY, token VARCHAR(64) NOT NULL, partner_id VARCHAR(36) NOT NULL,
+    email VARCHAR(255) NULL, created_by VARCHAR(36) NULL, expires_at DATETIME NOT NULL,
+    used_at DATETIME NULL, used_by_user_id VARCHAR(36) NULL, created_at DATETIME NOT NULL,
+    UNIQUE KEY idx_invite_token (token), INDEX idx_invite_partner (partner_id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
   // Better Auth (4 tabel)
   `CREATE TABLE IF NOT EXISTS \`user\` (
     id VARCHAR(36) PRIMARY KEY,
@@ -116,7 +122,7 @@ const DDL = [
     role VARCHAR(20) NOT NULL DEFAULT 'mitra',
     partner_id VARCHAR(36) NULL,
     UNIQUE KEY user_email_unique (email)
-  ) ENGINE=InnoDB`,
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
   `CREATE TABLE IF NOT EXISTS session (
     id VARCHAR(36) PRIMARY KEY,
     expires_at DATETIME NOT NULL,
@@ -129,7 +135,7 @@ const DDL = [
     UNIQUE KEY session_token_unique (token),
     INDEX session_user_id_idx (user_id),
     CONSTRAINT fk_session_user FOREIGN KEY (user_id) REFERENCES \`user\`(id) ON DELETE CASCADE
-  ) ENGINE=InnoDB`,
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
   `CREATE TABLE IF NOT EXISTS account (
     id VARCHAR(36) PRIMARY KEY,
     account_id VARCHAR(191) NOT NULL,
@@ -146,7 +152,7 @@ const DDL = [
     updated_at DATETIME NOT NULL,
     INDEX account_user_id_idx (user_id),
     CONSTRAINT fk_account_user FOREIGN KEY (user_id) REFERENCES \`user\`(id) ON DELETE CASCADE
-  ) ENGINE=InnoDB`,
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
   `CREATE TABLE IF NOT EXISTS verification (
     id VARCHAR(36) PRIMARY KEY,
     identifier VARCHAR(191) NOT NULL,
@@ -155,7 +161,7 @@ const DDL = [
     created_at DATETIME NOT NULL,
     updated_at DATETIME NOT NULL,
     INDEX verification_identifier_idx (identifier)
-  ) ENGINE=InnoDB`,
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
 ];
 
 const ALTERS = [
@@ -171,6 +177,7 @@ const ALTERS = [
   "ALTER TABLE partners ADD COLUMN phone VARCHAR(20) NULL",
   "ALTER TABLE partners ADD UNIQUE KEY idx_partner_phone (phone)",
   "ALTER TABLE outbox ADD COLUMN attempts INT NOT NULL DEFAULT 0",
+  "ALTER TABLE outbox ADD COLUMN target_phone VARCHAR(20) NULL",
   "ALTER TABLE outbox ADD COLUMN sent_at DATETIME NULL",
   "ALTER TABLE outbox ADD COLUMN error TEXT NULL",
   "ALTER TABLE outbox ADD INDEX idx_outbox_status_created (status, created_at)",

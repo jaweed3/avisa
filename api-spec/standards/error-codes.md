@@ -30,6 +30,11 @@ Semua error pada endpoint bisnis (kecuali `/api/auth/*` native Better Auth) waji
 | `409` | `INSUFFICIENT_STOCK` | BE | Sisa stok batch tidak mencukupi saat `SELECT ... FOR UPDATE` penguncian deal (balapan dua mitra). |
 | `409` | `CAPACITY_EXCEEDED` | BE | Rencana/revisi/approval melebihi sisa kapasitas harian mitra (Asia/Jakarta). |
 | `409` | `PHONE_ALREADY_USED` | BE | Nomor WhatsApp pada `PATCH /api/partners/me` sudah terdaftar untuk mitra lain. |
+| `404` | `INVITE_NOT_FOUND` | BE | Token undangan mitra tidak dikenal (`GET /api/invites/{token}`, `POST /api/invites/{token}/accept`). |
+| `409` | `INVITE_ALREADY_USED` | BE | Link undangan sekali pakai sudah pernah dipakai. |
+| `409` | `INVITE_EXPIRED` | BE | Link undangan sudah lewat `expires_at` (berlaku 7 hari). |
+| `403` | `INVITE_EMAIL_MISMATCH` | BE | Email akun login berbeda dengan email yang diikat pada undangan. |
+| `409` | `USER_ALREADY_BOUND` | BE | Akun sudah tertaut ke data mitra lain; undangan tidak bisa ditautkan ulang. |
 | `409` | `DEAL_ALREADY_SETTLED` | BE | Deal bukan berstatus `locked` sehingga tidak bisa di-`settle` ulang. |
 | `409` | `ESCALATED_NEGOTIATION_LOCKED` | BE | Offer sedang `negotiating` di luar batas izin dan belum ada approval eksplisit dari `pelelang`. |
 | `409` | `IDEMPOTENCY_CONFLICT` | BE | `Idempotency-Key` yang sama dikirim ulang untuk method/route berbeda. |

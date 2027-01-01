@@ -44,7 +44,7 @@ export async function replyWithAgent(input: AgentChannelInput): Promise<InboundM
   const base = { inboundId, ...(partnerId ? { partnerId } : {}) };
 
   if (!env.AGENT_ENABLED) {
-    await replyToPartner(db, partnerScopeId, inboundId, AGENT_DISABLED_REPLY);
+    await replyToPartner(db, partnerScopeId, inboundId, AGENT_DISABLED_REPLY, phone);
     await markInboundIgnored(db, inboundId, "Agent dimatikan (AGENT_ENABLED=0).", "agent");
     return { status: "ignored", ...base, reason: "AGENT_DISABLED" };
   }
@@ -61,6 +61,7 @@ export async function replyWithAgent(input: AgentChannelInput): Promise<InboundM
     const reply = truncateReply(result.text.trim() || EMPTY_AGENT_REPLY);
     await enqueueNotification(db, {
       partnerId: partnerScopeId,
+      targetPhone: phone,
       text: reply,
       dedupeKey: `wa-agent:${inboundId}`,
     });
@@ -88,6 +89,7 @@ export async function replyWithAgent(input: AgentChannelInput): Promise<InboundM
       error instanceof AppError
         ? `Maaf, agen belum bisa memproses pesan ini: ${reason}`
         : "Maaf, agen sedang gangguan sehingga pesan ini belum bisa diproses. Silakan coba lagi sebentar.",
+      phone,
     );
     return { status: "failed", ...base, reason };
   }

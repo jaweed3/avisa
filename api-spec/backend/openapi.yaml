@@ -3310,3 +3310,243 @@ paths:
               kind: allocation.approve
               payload:
                 allocation_id: ea6ef30a-dd26-41ef-934d-5f5c6769f296
+  /api/partners/invites:
+    get:
+      operationId: get_api_partners_invites
+      summary: "Daftar Undangan Mitra [SYNC_REQUIRED]"
+      description: "Untuk role `pelelang`. `status` bernilai `valid`, `used`, atau `expired`; `url` adalah link undangan yang dikirim ke WhatsApp mitra.\n\n- **Status Kontrak:** `SYNC_REQUIRED`\n- **Autentikasi / Akses:** Cookie Session (`pelelang`)\n- **Referensi Proposal:** Onboarding mitra: undangan sekali pakai"
+      tags:
+        - 03-partners-demands
+      responses:
+        "200":
+          description: Daftar undangan mitra berhasil dimuat.
+          content:
+            application/json:
+              examples:
+                200_ok:
+                  summary: 200 OK
+                  description: Daftar undangan mitra berhasil dimuat.
+                  value:
+                    success: true
+                    message: Daftar undangan mitra berhasil dimuat.
+                    data:
+                      items:
+                        - id: 5a5c7a9e-6a2b-4b6e-9c9e-2f8d4b1c7a01
+                          partner_id: 3c1f0d2a-7a4e-4c1b-8f3e-9b2a6c5d7e10
+                          partner_name: Resto Bahari
+                          url: https://avisa.wedjaw.my.id/invite/6Kq2m0v7yq9V4x3b1n8z5c2d7f0g4h6j8k1l3m5n7p9q
+                          status: valid
+                          expires_at: 2027-01-08T01:00:00.000Z
+                          used_at: null
+        "401":
+          description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+          content:
+            application/json:
+              examples:
+                401_unauthorized:
+                  summary: 401 Unauthorized
+                  description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+                  value:
+                    *value
+        "403":
+          description: "Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1)."
+          content:
+            application/json:
+              examples:
+                403_forbidden_role:
+                  summary: 403 Forbidden (Role)
+                  description: "Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1)."
+                  value:
+                    success: false
+                    message: "Akses ditolak: endpoint ini khusus pelelang."
+                    code: FORBIDDEN_ROLE
+    post:
+      operationId: post_api_partners_invites
+      summary: "Tambah Mitra & Kirim Link Undangan [SYNC_REQUIRED]"
+      description: "Untuk role `pelelang`. Bila `phone` sudah dipakai mitra lain, mitra lama dipakai ulang (datanya tidak ditimpa). Token undangan berlaku 7 hari dan hanya bisa dipakai sekali. Link dikirim lewat antrean WhatsApp (outbox).\n\n- **Status Kontrak:** `SYNC_REQUIRED`\n- **Autentikasi / Akses:** Cookie Session (`pelelang`)\n- **Referensi Proposal:** Onboarding mitra: LPI tambah mitra -> agent kirim link (tool `mitra.invite`)"
+      tags:
+        - 03-partners-demands
+      responses:
+        "200":
+          description: Mitra ditambahkan dan link undangan dikirim ke WhatsApp mitra.
+          content:
+            application/json:
+              examples:
+                200_ok:
+                  summary: 200 OK
+                  description: Mitra ditambahkan dan link undangan dikirim ke WhatsApp mitra.
+                  value:
+                    success: true
+                    message: Mitra ditambahkan dan link undangan dikirim ke WhatsApp mitra.
+                    data:
+                      partner:
+                        id: 3c1f0d2a-7a4e-4c1b-8f3e-9b2a6c5d7e10
+                        name: Resto Bahari
+                        kind: resto
+                        capacity_kg: 60
+                        grades:
+                          - A
+                        base_price: 32000
+                        yesterday_price: 32000
+                        tengkulak_price: 32000
+                      invite:
+                        id: 5a5c7a9e-6a2b-4b6e-9c9e-2f8d4b1c7a01
+                        token: 6Kq2m0v7yq9V4x3b1n8z5c2d7f0g4h6j8k1l3m5n7p9q
+                        url: https://avisa.wedjaw.my.id/invite/6Kq2m0v7yq9V4x3b1n8z5c2d7f0g4h6j8k1l3m5n7p9q
+                        expires_at: 2027-01-08T01:00:00.000Z
+                        status: valid
+        "400":
+          description: Payload/parameter tidak lolos validasi skema.
+          content:
+            application/json:
+              examples:
+                400_validation_error:
+                  summary: 400 Validation Error
+                  description: Payload/parameter tidak lolos validasi skema.
+                  value:
+                    success: false
+                    message: Validasi gagal pada input yang dikirim.
+                    code: VALIDATION_ERROR
+                    errors:
+                      - field: phone
+                        message: Nomor WhatsApp tidak valid.
+        "401":
+          description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+          content:
+            application/json:
+              examples:
+                401_unauthorized:
+                  summary: 401 Unauthorized
+                  description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+                  value:
+                    *value
+        "403":
+          description: "Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1)."
+          content:
+            application/json:
+              examples:
+                403_forbidden_role:
+                  summary: 403 Forbidden (Role)
+                  description: "Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1)."
+                  value:
+                    success: false
+                    message: "Akses ditolak: endpoint ini khusus pelelang."
+                    code: FORBIDDEN_ROLE
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example:
+              name: Resto Bahari
+              phone: "6281234567890"
+              email: bahari@example.com
+              kind: resto
+              capacity_kg: 60
+              grades: A
+              base_price: 32000
+  "/api/invites/{token}":
+    get:
+      operationId: get_api_invites_token
+      summary: "Detail Undangan (Publik) [SYNC_REQUIRED]"
+      description: "Tanpa autentikasi. Token tidak dikenal -> `404 INVITE_NOT_FOUND`. Email undangan (bila ada) disamarkan di `email_hint`.\n\n- **Status Kontrak:** `SYNC_REQUIRED`\n- **Autentikasi / Akses:** Publik (tanpa sesi)\n- **Referensi Proposal:** Onboarding mitra: halaman `/invite/:token`"
+      tags:
+        - 03-partners-demands
+      responses:
+        "200":
+          description: Undangan mitra berhasil dimuat.
+          content:
+            application/json:
+              examples:
+                200_ok:
+                  summary: 200 OK
+                  description: Undangan mitra berhasil dimuat.
+                  value:
+                    success: true
+                    message: Undangan mitra berhasil dimuat.
+                    data:
+                      status: valid
+                      partner_name: Resto Bahari
+                      expires_at: 2027-01-08T01:00:00.000Z
+                      email_hint: r***@gmail.com
+        "404":
+          description: Token undangan tidak dikenal.
+          content:
+            application/json:
+              examples:
+                404_invite_not_found:
+                  summary: 404 Invite Not Found
+                  description: Token undangan tidak dikenal.
+                  value:
+                    success: false
+                    message: Undangan tidak ditemukan.
+                    code: INVITE_NOT_FOUND
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema:
+            type: string
+  "/api/invites/{token}/accept":
+    post:
+      operationId: post_api_invites_token_accept
+      summary: "Terima Undangan Mitra [SYNC_REQUIRED]"
+      description: "Wajib login (Google/email). Token sekali pakai: sudah dipakai -> `409 INVITE_ALREADY_USED`, kedaluwarsa -> `409 INVITE_EXPIRED`, email tidak cocok -> `403 INVITE_EMAIL_MISMATCH`, akun sudah tertaut ke mitra lain -> `409 USER_ALREADY_BOUND`. Sukses: `user.role = mitra` dan `user.partner_id = partner_id` undangan.\n\n- **Status Kontrak:** `SYNC_REQUIRED`\n- **Autentikasi / Akses:** Cookie Session (semua user login)\n- **Referensi Proposal:** Onboarding mitra: Google login -> akun tertaut ke data mitra"
+      tags:
+        - 03-partners-demands
+      responses:
+        "200":
+          description: Akun berhasil ditautkan ke mitra.
+          content:
+            application/json:
+              examples:
+                200_ok:
+                  summary: 200 OK
+                  description: Akun berhasil ditautkan ke mitra.
+                  value:
+                    success: true
+                    message: Akun berhasil ditautkan ke mitra.
+                    data:
+                      user:
+                        id: 8a1f0d2a-7a4e-4c1b-8f3e-9b2a6c5d7e10
+                        email: bahari@example.com
+                        name: Resto Bahari
+                        role: mitra
+                        partner_id: 3c1f0d2a-7a4e-4c1b-8f3e-9b2a6c5d7e10
+                      partner:
+                        id: 3c1f0d2a-7a4e-4c1b-8f3e-9b2a6c5d7e10
+                        name: Resto Bahari
+                        kind: resto
+                        capacity_kg: 60
+                        grades:
+                          - A
+                        base_price: 32000
+                        yesterday_price: 32000
+                        tengkulak_price: 32000
+        "401":
+          description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+          content:
+            application/json:
+              examples:
+                401_unauthorized:
+                  summary: 401 Unauthorized
+                  description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+                  value:
+                    *value
+        "409":
+          description: Token undangan sekali pakai sudah pernah dipakai.
+          content:
+            application/json:
+              examples:
+                409_undangan_sudah_dipakai:
+                  summary: 409 Undangan Sudah Dipakai
+                  description: Token undangan sekali pakai sudah pernah dipakai.
+                  value:
+                    success: false
+                    message: Undangan ini sudah dipakai.
+                    code: INVITE_ALREADY_USED
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema:
+            type: string

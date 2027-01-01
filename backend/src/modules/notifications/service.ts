@@ -9,7 +9,7 @@ import {
 } from "../../db/repo/outbox";
 import { findPartnerPhone } from "../../db/repo/partners";
 import type { Executor } from "../../db/types";
-import { PELELANG_ID, pelelangPhone, waMode } from "../../infra/whatsapp/mode";
+import { PELELANG_ID, pelelangPhones, waMode } from "../../infra/whatsapp/mode";
 import { normalizePhone } from "../../infra/whatsapp/phone";
 import type { TextSender } from "../../infra/whatsapp/transport";
 
@@ -19,6 +19,8 @@ export interface Notification {
   partnerId: string;
   text: string;
   dedupeKey: string;
+  /** Nomor tujuan spesifik; kosong = alamat default partnerId. */
+  targetPhone?: string | null;
 }
 
 /**
@@ -31,6 +33,7 @@ export async function enqueueNotification(
 ): Promise<void> {
   await insertOutboxMessage(exec, {
     partnerId: notification.partnerId,
+    targetPhone: notification.targetPhone ?? null,
     channel: "whatsapp",
     text: notification.text,
     dedupeKey: notification.dedupeKey,
@@ -44,9 +47,22 @@ export interface FlushResult {
   pending: number;
 }
 
-async function resolvePhone(partnerId: string): Promise<string | null> {
-  if (partnerId === PELELANG_ID) return pelelangPhone();
-  return findPartnerPhone(getDb(), partnerId);
+/**
+ * Daftar nomor tujuan untuk satu baris outbox:
+ * - targetPhone terisi -> nomor itu saja (balasan ke pengirim pesan masuk),
+ * - pelelang -> semua nomor WA_PELELANG_PHONE (notifikasi broadcast),
+ * - mitra -> partners.phone milik mitra tersebut.
+ */
+async function resolvePhones(partnerId: string, targetPhone: string | null): Promise<string[]> {
+  if (targetPhone) {
+    const normalized = normalizePhone(targetPhone);
+    return normalized ? [normalized] : [];
+  }
+  if (partnerId === PELELANG_ID) return pelelangPhones();
+  const phone = await findPartnerPhone(getDb(), partnerId);
+  if (!phone) return [];
+  const normalized = normalizePhone(phone);
+  return normalized ? [normalized] : [];
 }
 
 /**
@@ -63,25 +79,34 @@ export async function flushOutbox(
   const result: FlushResult = { sent: 0, failed: 0, pending: 0 };
 
   for (const row of claimed) {
-    const phone = await resolvePhone(row.partnerId);
-    if (!phone) {
+    const phones = await resolvePhones(row.partnerId, row.targetPhone ?? null);
+    if (phones.length === 0) {
       await markOutboxFailed(db, row.id, NO_PHONE_ERROR);
       result.failed += 1;
       continue;
     }
-    try {
-      await sender.sendText(normalizePhone(phone), row.text);
+    let sentAny = false;
+    const failureMessages: string[] = [];
+    for (const phone of phones) {
+      try {
+        await sender.sendText(phone, row.text);
+        sentAny = true;
+      } catch (error) {
+        failureMessages.push(error instanceof Error ? error.message : String(error));
+      }
+    }
+    if (sentAny) {
       await markOutboxSent(db, row.id, now);
       result.sent += 1;
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      if (row.attempts >= OUTBOX_MAX_ATTEMPTS) {
-        await markOutboxFailed(db, row.id, message);
-        result.failed += 1;
-      } else {
-        await requeueOutbox(db, row.id, message);
-        result.pending += 1;
-      }
+      continue;
+    }
+    const message = failureMessages[0] ?? "Gagal mengirim pesan.";
+    if (row.attempts >= OUTBOX_MAX_ATTEMPTS) {
+      await markOutboxFailed(db, row.id, message);
+      result.failed += 1;
+    } else {
+      await requeueOutbox(db, row.id, message);
+      result.pending += 1;
     }
   }
   return result;

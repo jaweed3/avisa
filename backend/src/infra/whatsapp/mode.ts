@@ -1,4 +1,5 @@
 import { env, liveEnv } from "../../config/env";
+import { normalizePhone } from "./phone";
 
 export type WaMode = "simulated" | "baileys";
 
@@ -15,9 +16,31 @@ export function waAuthDir(): string {
   return liveEnv("WA_AUTH_DIR") ?? env.WA_AUTH_DIR;
 }
 
-/** Nomor WhatsApp pelelang untuk notifikasi yang butuh keputusan. */
+/**
+ * Semua nomor WhatsApp pelelang (WA_PELELANG_PHONE boleh berisi daftar dipisah koma).
+ * Sudah dinormalisasi (62...) dan unik; notifikasi pelelang dikirim ke semua nomor ini.
+ */
+export function pelelangPhones(): string[] {
+  const raw = liveEnv("WA_PELELANG_PHONE") ?? "";
+  const normalized = raw
+    .split(",")
+    .map((part) => part.trim())
+    .filter((part) => part.length > 0)
+    .map((part) => normalizePhone(part))
+    .filter((part) => part.length > 0);
+  return [...new Set(normalized)];
+}
+
+/** Nomor WhatsApp pelelang utama (nomor pertama) untuk notifikasi yang butuh keputusan. */
 export function pelelangPhone(): string | null {
-  return liveEnv("WA_PELELANG_PHONE") ?? null;
+  return pelelangPhones()[0] ?? null;
+}
+
+/** Apakah nomor (dalam format apa pun) termasuk nomor pelelang terdaftar. */
+export function isPelelangPhone(phoneRaw: string): boolean {
+  const phone = normalizePhone(phoneRaw);
+  if (!phone) return false;
+  return pelelangPhones().includes(phone);
 }
 
 /**

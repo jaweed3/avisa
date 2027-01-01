@@ -1,7 +1,8 @@
 import { Elysia } from "elysia";
-import { requireRole } from "../lib/auth-guard";
+import { requireAuthAccount, requireRole } from "../lib/auth-guard";
 import {
   httpDemandInputSchema,
+  httpPartnerInviteSchema,
   httpUpdatePartnerPhoneSchema,
   toDemandInput,
 } from "../lib/http-schemas";
@@ -9,10 +10,19 @@ import { ok } from "../lib/response";
 import {
   serializeDemand,
   serializeDemandBoardRow,
+  serializeInvite,
   serializePartner,
+  serializePartnerInviteRow,
   serializePartnerSelf,
+  serializePublicInvite,
 } from "../lib/serializers";
 import { listDemandBoard, savePartnerDemand } from "../modules/demand/service";
+import {
+  acceptPartnerInvite,
+  createPartnerInvite,
+  getPublicInvite,
+  listPartnerInvites,
+} from "../modules/partners/invites";
 import { getPartnerProfile, listPartners, updatePartnerPhone } from "../modules/partners/service";
 import { ForbiddenError, ValidationError } from "../shared/errors";
 
@@ -73,4 +83,48 @@ export const partnersRoutes = new Elysia()
     }
     const saved = await savePartnerDemand(toDemandInput(parsed, targetPartnerId));
     return ok("Kebutuhan mitra berhasil disimpan.", { demand: serializeDemand(saved) });
+  })
+  .post("/partners/invites", async ({ request, body }) => {
+    const actor = await requireRole(request.headers, ["pelelang"]);
+    const parsed = httpPartnerInviteSchema.parse(body);
+    const result = await createPartnerInvite(actor, {
+      name: parsed.name,
+      phone: parsed.phone,
+      kind: parsed.kind,
+      capacityKg: parsed.capacity_kg,
+      grades: parsed.grades,
+      basePrice: parsed.base_price,
+      ...(parsed.email ? { email: parsed.email } : {}),
+      ...(parsed.yesterday_price !== undefined ? { yesterdayPrice: parsed.yesterday_price } : {}),
+      ...(parsed.tengkulak_price !== undefined ? { tengkulakPrice: parsed.tengkulak_price } : {}),
+    });
+    return ok("Mitra ditambahkan dan link undangan dikirim ke WhatsApp mitra.", {
+      partner: serializePartner(result.partner),
+      invite: serializeInvite(result.invite),
+    });
+  })
+  .get("/partners/invites", async ({ request }) => {
+    await requireRole(request.headers, ["pelelang"]);
+    const items = await listPartnerInvites();
+    return ok("Daftar undangan mitra berhasil dimuat.", {
+      items: items.map(serializePartnerInviteRow),
+    });
+  })
+  .get("/invites/:token", async ({ params }) => {
+    const invite = await getPublicInvite(params.token);
+    return ok("Undangan mitra berhasil dimuat.", serializePublicInvite(invite));
+  })
+  .post("/invites/:token/accept", async ({ request, params }) => {
+    const account = await requireAuthAccount(request.headers);
+    const result = await acceptPartnerInvite(params.token, account);
+    return ok("Akun berhasil ditautkan ke mitra.", {
+      user: {
+        id: result.user.id,
+        email: result.user.email,
+        name: result.user.name,
+        role: result.user.role,
+        partner_id: result.user.partnerId,
+      },
+      partner: serializePartner(result.partner),
+    });
   });

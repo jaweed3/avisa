@@ -46,8 +46,14 @@ export async function replyToPartner(
   partnerId: string,
   inboundId: string,
   text: string,
+  targetPhone?: string | null,
 ): Promise<void> {
-  await enqueueNotification(exec, { partnerId, text, dedupeKey: `reply:${inboundId}` });
+  await enqueueNotification(exec, {
+    partnerId,
+    text,
+    dedupeKey: `reply:${inboundId}`,
+    ...(targetPhone ? { targetPhone } : {}),
+  });
 }
 
 export function pickOffer(active: OfferRecord[], text: string): OfferRecord | null {

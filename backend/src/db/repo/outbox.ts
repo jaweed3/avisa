@@ -10,6 +10,8 @@ export const OUTBOX_MAX_ATTEMPTS = 3;
 
 export interface OutboxMessageInput {
   partnerId: string;
+  /** Nomor tujuan spesifik; null/undefined = alamat default partnerId. */
+  targetPhone?: string | null;
   channel: string;
   text: string;
   dedupeKey: string;
@@ -26,7 +28,7 @@ export async function insertOutboxMessage(
 ): Promise<void> {
   await exec
     .insert(outbox)
-    .values({ id: newId(), ...message })
+    .values({ id: newId(), ...message, targetPhone: message.targetPhone ?? null })
     .onDuplicateKeyUpdate({ set: { id: sql`id` } });
 }
 
