@@ -1,5 +1,7 @@
 import { findPartnerContacts, type PartnerContact } from "../../db/repo/partners";
+import { findActiveTelegramPartnerIds } from "../../db/repo/telegram";
 import { findNonVerifiedWaPhones } from "../../db/repo/wa";
+import { telegramEnabled } from "../../infra/telegram/config";
 import type { Executor } from "../../db/types";
 import { waMode } from "../../infra/whatsapp/mode";
 import { normalizePhone } from "../../infra/whatsapp/phone";
@@ -42,7 +44,9 @@ function blocked(
 
 /**
  * Nilai kesiapan satu kontak:
- * - `partners.phone` harus ada dan bisa dinormalisasi (selain itu `PARTNER_WA_MISSING`);
+ * - `partners.phone` harus ada dan bisa dinormalisasi (selain itu `PARTNER_WA_MISSING`),
+ *   kecuali mitra terdaftar Telegram aktif saat kanal Telegram hidup: penawaran
+ *   diarahkan ke Telegram, jadi mitra tanpa WhatsApp tetap siap;
  * - nomor yang ada di `wa_accounts` berstatus selain `verified` dianggap belum siap
  *   (`PARTNER_WA_UNVERIFIED`). Nomor tanpa baris `wa_accounts` tetap dianggap siap karena
  *   verifikasi direktori terjadi saat pesan masuk pertama.
@@ -50,9 +54,19 @@ function blocked(
 function assessContact(
   contact: PartnerContact,
   nonVerifiedPhones: Set<string>,
+  telegramPhones: Map<string, string>,
 ): PartnerWaReadiness {
   const phone = contact.phone ? normalizePhone(contact.phone) : "";
   if (!phone) {
+    const telegramPhone = telegramPhones.get(contact.id);
+    if (telegramPhone) {
+      return {
+        partnerId: contact.id,
+        partnerName: contact.name,
+        ready: true,
+        phone: telegramPhone,
+      };
+    }
     return blocked(contact.id, contact.name, null, "PARTNER_WA_MISSING");
   }
   if (nonVerifiedPhones.has(phone)) {
@@ -66,11 +80,14 @@ async function loadWaReadiness(
   exec: Executor,
   partnerIds?: string[],
 ): Promise<PartnerWaReadiness[]> {
-  const [contacts, nonVerifiedPhones] = await Promise.all([
+  const [contacts, nonVerifiedPhones, telegramPhones] = await Promise.all([
     findPartnerContacts(exec, partnerIds),
     findNonVerifiedWaPhones(exec),
+    telegramEnabled()
+      ? findActiveTelegramPartnerIds(exec)
+      : Promise.resolve(new Map<string, string>()),
   ]);
-  return contacts.map((contact) => assessContact(contact, nonVerifiedPhones));
+  return contacts.map((contact) => assessContact(contact, nonVerifiedPhones, telegramPhones));
 }
 
 /** Semua mitra yang nomornya belum siap dikirimi penawaran (kosong di mode simulated). */
@@ -108,8 +125,9 @@ export async function assertPartnersWaReady(exec: Executor, partnerIds: string[]
     : "PARTNER_WA_UNVERIFIED";
   throw new ConflictError(
     `Penawaran tidak diterbitkan karena nomor WhatsApp mitra belum siap: ${detail}. ` +
-      "Lengkapi nomor WhatsApp mitra lewat PATCH /api/partners/:id (pelelang) atau minta mitra " +
-      "menyimpannya lewat Pengaturan Portal Mitra (PATCH /api/partners/me), lalu ulangi.",
+      "Lengkapi nomor WhatsApp mitra lewat PATCH /api/partners/:id (pelelang), minta mitra " +
+      "menyimpannya lewat Pengaturan Portal Mitra (PATCH /api/partners/me), atau daftarkan " +
+      "Telegram mitra lewat scripts/telegram-code.ts, lalu ulangi.",
     code,
   );
 }
