@@ -1,7 +1,12 @@
 import type { NewDealRow } from "../../db/repo/deals";
 import type { NewOfferRow } from "../../db/repo/offers";
 import type { AppError } from "../../shared/errors";
-import { dealMessage, formatRupiah } from "./messages";
+import {
+  dealMessage,
+  formatRupiah,
+  negoAcceptedDealMessage,
+  negoApprovedDealMessage,
+} from "./messages";
 
 export type RedistributedOffer = NewOfferRow & { partnerName: string };
 
@@ -28,15 +33,8 @@ export type OfferOutcome =
 export function offerOutcomeMessage(outcome: OfferOutcome): string {
   switch (outcome.status) {
     case "accepted":
-      if (outcome.via === "negotiate") {
-        return (
-          `Usulan *${formatRupiah(outcome.deal.pricePerKg)}/kg* ya Pak/Bu, bisa kami terima. ` +
-          dealMessage(outcome.deal)
-        );
-      }
-      if (outcome.via === "pelelang") {
-        return `Kabar baik Pak/Bu, usulan harganya disetujui pelelang. ${dealMessage(outcome.deal)}`;
-      }
+      if (outcome.via === "negotiate") return negoAcceptedDealMessage(outcome.deal);
+      if (outcome.via === "pelelang") return negoApprovedDealMessage(outcome.deal);
       return dealMessage(outcome.deal);
     case "negotiating":
       // Batas harga pelelang tidak dibocorkan ke mitra, cukup disebut wajar.

@@ -85,6 +85,34 @@ export function dealMessage(input: { kg: number; pricePerKg: number; receivable:
   );
 }
 
+/** Kabar ke mitra: nego yang menunggu keputusan akhirnya disetujui pelelang. */
+export function negoApprovedDealMessage(input: {
+  kg: number;
+  pricePerKg: number;
+  receivable: number;
+}): string {
+  return (
+    "Alhamdulillah Pak/Bu, pelelangnya setuju sama harga negonya. " +
+    `Jadi ${formatKg(input.kg)} x *${formatRupiah(input.pricePerKg)}/kg*, ` +
+    `subtotalnya *${formatRupiah(input.receivable)}*. Sudah saya catat ya, ` +
+    "nanti pelelang akan mengabari soal pengambilan dan pembayarannya."
+  );
+}
+
+/** Kabar ke mitra: usulan nego masih dalam kisaran yang bisa diterima langsung. */
+export function negoAcceptedDealMessage(input: {
+  kg: number;
+  pricePerKg: number;
+  receivable: number;
+}): string {
+  return (
+    `Alhamdulillah Pak/Bu, usulan *${formatRupiah(input.pricePerKg)}/kg* bisa kami terima. ` +
+    `Jadi ${formatKg(input.kg)} x *${formatRupiah(input.pricePerKg)}/kg*, ` +
+    `subtotalnya *${formatRupiah(input.receivable)}*. Sudah saya catat ya, ` +
+    "nanti pelelang akan mengabari soal pengambilan dan pembayarannya."
+  );
+}
+
 export function escalationMessage(input: {
   partnerName: string;
   offerId: string;

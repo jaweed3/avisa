@@ -25,6 +25,8 @@ import {
   dealLockedMessage,
   dealMessage,
   escalationMessage,
+  negoAcceptedDealMessage,
+  negoApprovedDealMessage,
   formatKg,
   formatRupiah,
 } from "./messages";
@@ -49,7 +51,12 @@ async function acceptOffer(
     await logEvent(tx, "deal.locked", created.id, created, ctx);
     await enqueueNotification(tx, {
       partnerId: offer.partnerId,
-      text: dealMessage(created),
+      text:
+        via === "pelelang"
+          ? negoApprovedDealMessage(created)
+          : via === "negotiate"
+            ? negoAcceptedDealMessage(created)
+            : dealMessage(created),
       dedupeKey: `deal:${created.id}`,
     });
     // Deal terkunci juga dikabari ke pelelang: dia yang mengurus pengambilan

@@ -133,10 +133,14 @@ describe.skipIf(!dbUp)("keputusan nego pelelang lewat WhatsApp", () => {
 
     const rows = await outboxRows();
     const mitraConfirm = rows.filter(
-      (r) => r.partnerId === PARTNER && r.text.includes("sudah kami catat"),
+      (r) => r.partnerId === PARTNER && r.text.includes("Sudah saya catat"),
     );
     expect(mitraConfirm).toHaveLength(1);
-    expect(mitraConfirm[0]?.text).toContain("Rp520.000");
+    expect(mitraConfirm[0]?.text).toContain(
+      "Alhamdulillah Pak/Bu, pelelangnya setuju sama harga negonya.",
+    );
+    expect(mitraConfirm[0]?.text).toContain("20 kg x *Rp26.000/kg*");
+    expect(mitraConfirm[0]?.text).toContain("subtotalnya *Rp520.000*");
     const lpiConfirm = rows.filter(
       (r) => r.partnerId === "pelelang" && r.text.includes("sudah terkunci"),
     );

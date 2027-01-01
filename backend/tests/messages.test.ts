@@ -78,6 +78,27 @@ describe("bahasa pesan WhatsApp", () => {
     expect(text).not.toContain("approval");
   });
 
+  test("nego disetujui pelelang dikabari sebagai kabar baik plus subtotal", () => {
+    const deal = { kg: 20, pricePerKg: 26000, receivable: 520000 } as never;
+    const approved = offerOutcomeMessage({
+      status: "accepted",
+      offerId: "abcdef123456",
+      deal,
+      via: "pelelang",
+    });
+    expect(approved).toContain("Alhamdulillah Pak/Bu, pelelangnya setuju sama harga negonya.");
+    expect(approved).toContain("Jadi 20 kg x *Rp26.000/kg*, subtotalnya *Rp520.000*.");
+    expect(approved).not.toContain("Siap, terima kasih.");
+    const inBounds = offerOutcomeMessage({
+      status: "accepted",
+      offerId: "abcdef123456",
+      deal,
+      via: "negotiate",
+    });
+    expect(inBounds).toContain("usulan *Rp26.000/kg* bisa kami terima");
+    expect(inBounds).toContain("subtotalnya *Rp520.000*");
+  });
+
   test("permintaan keputusan ke pelelang jelas perannya dan tanpa bahasa internal", () => {
     const text = escalationMessage({
       partnerName: "Resto Bahari",

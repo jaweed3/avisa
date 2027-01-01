@@ -276,7 +276,10 @@ describe.skipIf(!dbUp)("harga nego yang dieskalasi", () => {
     expect(approved.deal.pricePerKg).toBe(20000);
     expect(approved.deal.kg).toBe(6);
     expect(approved.deal.receivable).toBe(Math.round(6 * 20000));
-    expect(offerOutcomeMessage(approved)).toContain("disetujui pelelang");
+    expect(offerOutcomeMessage(approved)).toContain(
+      "Alhamdulillah Pak/Bu, pelelangnya setuju sama harga negonya.",
+    );
+    expect(offerOutcomeMessage(approved)).toContain("subtotalnya");
   });
 
   test("nego ulang saat negotiating memperbarui harga yang dipakai approval", async () => {
