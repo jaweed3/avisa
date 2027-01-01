@@ -13,6 +13,7 @@ Loop agent: distribute, communicate, lock deal, adapt. Di dalam batas izin pelel
 - Menyusun harga penawaran per mitra dengan pembanding harga kemarin dan harga tengkulak
 - Menghormati batch yang terikat utang atau langganan, tidak dialokasikan bebas
 - Memperbarui kebutuhan harian mitra (spesies, grade, kg per hari, plafon harga) atas permintaan mitra itu sendiri
+- Mitra meminta ikan lewat chat: agent mengecek ketersediaan khusus mitra itu, memberi quote, menahan jatah 15 menit sesudah mitra membalas AMBIL, lalu meminta keputusan pelelang sebelum deal terkunci
 
 ## Communicate
 
