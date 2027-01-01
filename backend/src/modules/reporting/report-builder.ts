@@ -85,11 +85,14 @@ export async function listFailedBatches(db: Executor, range?: ReportRange): Prom
     const hasFailed = batchOffers.some(
       (offer) => offer.status === "rejected" || offer.status === "expired",
     );
+    const hasAccepted = batchOffers.some((offer) => offer.status === "accepted");
     const reason = hasActive
       ? "masih menunggu jawaban mitra"
-      : hasFailed
-        ? "semua penawaran ditolak atau kedaluwarsa"
-        : "belum ada penawaran terkirim";
+      : hasAccepted || dealt > 0
+        ? "sisa sesudah deal terkunci, belum dialokasikan lagi"
+        : hasFailed
+          ? "semua penawaran ditolak atau kedaluwarsa"
+          : "belum ada penawaran terkirim";
     failed.push({
       batchId: batch.id,
       species: batch.species,

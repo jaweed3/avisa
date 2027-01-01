@@ -1,4 +1,4 @@
-import { and, eq, gte, lt, ne, sql } from "drizzle-orm";
+import { and, eq, gte, isNull, lt, sql } from "drizzle-orm";
 import { allocationLines, allocations, batches, deals, offers } from "../schema";
 import type { Executor } from "../types";
 
@@ -83,7 +83,9 @@ export async function reportSnapshot(exec: Executor, range: ReportRange): Promis
         })
         .from(offers)
         .innerJoin(allocations, eq(offers.allocationId, allocations.id))
-        .where(and(offerInRange, ne(allocations.status, "approved"))),
+        // Approval dibuktikan approved_at, bukan status sekarang: alokasi sah
+        // berubah approved -> done sesudah deal, dan itu bukan pelanggaran.
+        .where(and(offerInRange, isNull(allocations.approvedAt))),
     ]);
 
   return {

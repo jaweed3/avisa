@@ -44,6 +44,35 @@ describe.skipIf(!dbUp)("laporan hari operasional dan tutup hari", () => {
     expect(report.failedBatches[0]?.reason).toBe("belum ada penawaran terkirim");
   });
 
+  test("offer sah tidak dihitung tanpa approval walau alokasi sudah done, offer draft dihitung", async () => {
+    const [batch] = await confirmBatches([{ species: "tongkol", kg: 50, grade: "A", ice: "aman" }]);
+    if (!batch) throw new Error("batch kosong");
+    const plan = await planAllocation([batch.id]);
+    await approveAllocation(plan.id);
+    const [offer] = await listOffers();
+    if (!offer) throw new Error("penawaran kosong");
+    const outcome = await respondOffer(offer.id, { action: "accept" });
+    if (outcome.status !== "accepted") throw new Error("deal tidak terbentuk");
+    // Koreksi timbang: sisa batch alasan harus menyebut deal, bukan belum ada penawaran.
+    await settleDeal(outcome.deal.id, 47, 500_000);
+    await getDb().execute(sql`UPDATE allocations SET status = 'done' WHERE id = ${plan.id}`);
+
+    const sah = await dailyReport();
+    expect(sah.unapprovedOffersSent).toBe(0);
+    expect(sah.failedBatches[0]?.reason).toBe(
+      "sisa sesudah deal terkunci, belum dialokasikan lagi",
+    );
+
+    // Offer yang menempel alokasi draft tanpa approved_at adalah pelanggaran nyata.
+    const draft = await planAllocation([batch.id]);
+    await getDb().execute(
+      sql`INSERT INTO offers (id, allocation_id, batch_id, partner_id, kg, price_per_kg, status, deadline_at, created_at)
+          VALUES ('offer-tanpa-approval', ${draft.id}, ${batch.id}, ${offer.partnerId}, 3, 30000, 'sent', ${new Date(Date.now() + HOUR_MS)}, NOW())`,
+    );
+    const melanggar = await dailyReport();
+    expect(melanggar.unapprovedOffersSent).toBe(1);
+  });
+
   test("piutang per mitra memisahkan yang sudah bayar dan yang menunggak", async () => {
     const now = new Date();
     // Satu batch 120 kg terbagi ke beberapa mitra, jadi piutang tiap mitra bisa dibedakan.
