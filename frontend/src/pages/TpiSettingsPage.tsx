@@ -3,7 +3,7 @@ import { useEffect } from "react";
 import { Link, useNavigate } from "react-router";
 import { PageHeader } from "../components/ui/PageHeader";
 import { StatusBadge } from "../components/ui/StatusBadge";
-import { IS_DEV, USE_MOCK } from "../lib/env";
+import { APP_ENV_LABEL, USE_MOCK } from "../lib/env";
 import { useAuthStore } from "../stores/auth.store";
 import { useBoardStore } from "../stores/board.store";
 
@@ -108,8 +108,8 @@ export function TpiSettingsPage() {
               <dt className="text-slate-600">Mode Lingkungan</dt>
               <dd>
                 <StatusBadge
-                  value={IS_DEV ? "running" : "locked"}
-                  label={IS_DEV ? "DEV" : "PROD"}
+                  value={APP_ENV_LABEL === "PROD" ? "locked" : "running"}
+                  label={APP_ENV_LABEL}
                 />
               </dd>
             </div>

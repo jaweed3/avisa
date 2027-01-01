@@ -8,7 +8,7 @@ Repo ini tiga komponen + satu spec:
 
 ```text
 backend/     (:3000)  Elysia + Drizzle + MySQL + Better Auth, domain & state machine, worker WhatsApp
-ai-service/  (:3001)  LLM, STT lokal (TinyASR WASM), parser intake/balasan, orkestrasi agent (20 tool agent + 6 human-only) — tanpa akses DB
+ai-service/  (:3001)  LLM, STT lokal (TinyASR WASM), parser intake/balasan, orkestrasi agent (22 tool agent + 6 human-only) — tanpa akses DB
 frontend/    (:5173)  React 19 + Vite + Tailwind, board pelelang & halaman mitra
 api-spec/             SSOT kontrak API v1 (envelope + snake_case), generator & validator
 ```
@@ -83,7 +83,7 @@ API spec lengkap di [api-spec/](api-spec/): `bun run api-spec/scripts/generate.t
 ## Agent dan approval gate
 
 - Scope kapabilitas agent terkunci di [AGENT.md](AGENT.md): distribute, communicate, lock deal, adapt.
-- Semua aksi agent lewat 20 tool agent di `ai-service/src/agent/tools/` yang memanggil endpoint
+- Semua aksi agent lewat 22 tool agent di `ai-service/src/agent/tools/` yang memanggil endpoint
   backend. Angka (kilo, harga, batas nego, kapasitas, kesegaran) lahir dari domain di backend,
   bukan dari LLM.
 - Approval gate di kode server: `POST /api/allocations/:id/approve` (pelelang) dan
@@ -92,7 +92,7 @@ API spec lengkap di [api-spec/](api-spec/): `bun run api-spec/scripts/generate.t
   dihapus dari `/api/offers/:id/respond` (ditolak `400`), dan tool `offers.respond` tidak punya input itu.
 - Nego di luar batas izin menyimpan harga/kilo nego dan naik ke pelelang; keputusan manusia
   lewat `POST /api/offers/:id/approve-negotiation` (`{decision, confirm:true}`) yang mengunci deal
-  di harga nego. Agent punya 20 tool operasional; 6 keputusan manusia
+  di harga nego. Agent punya 22 tool operasional; 6 keputusan manusia
   (`allocation.approve`, `batch.downgrade`, `deals.settle`, `deals.cancel`, `deals.pay`,
   `report.closeDay`) tidak pernah dikirim ke LLM.
 - Batas agent: 16 langkah, 4 tool call/langkah, `AGENT_MAX_TOOL_CALLS` (24/run),

@@ -222,7 +222,7 @@ export const SCOPE_IN = [
   "Alokasi berbasis kesegaran, grade, kapasitas & pembanding tengkulak",
   "Approval gate server & anti-manipulasi klaim mitra",
   "Reservasi & kunci stok transaksional + catatan piutang",
-  "Redistribusi kedaluwarsa, trace 20 tool agent & laporan harian",
+  "Redistribusi kedaluwarsa, trace 28 tool agent & laporan harian",
 ] as const;
 
 export const SCOPE_OUT = [

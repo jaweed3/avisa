@@ -83,7 +83,7 @@ export function ScopeFooterSection({
             <p className="mt-1.5 max-w-xl text-sm text-ocean-100/90">
               Masuk sebagai <strong>Pelelang TPI</strong> atau salah satu akun{" "}
               <strong>Mitra demo sintetis</strong> untuk mencoba input batch, Approval Gate,
-              penguncian deal, dan trace 14 tool agent.
+              penguncian deal, dan trace 28 tool agent.
             </p>
           </div>
           <div className="flex shrink-0 flex-wrap gap-3">
