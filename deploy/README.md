@@ -77,6 +77,51 @@ Setelah mengubah env: `~/avisa/bin/avisa.sh restart`.
    hanya dikirim ke nomor yang sedang menulis. `LPI_GOOGLE_EMAILS` juga daftar dipisah koma;
    email di dalamnya otomatis dapat role `pelelang` saat pertama login Google.
 
+## Telegram (opsional, untuk yang tidak punya WhatsApp)
+
+Kanal Telegram adalah adapter tipis di atas pipeline pesan yang sama dengan
+WhatsApp (detail dan keputusan routing di `docs/telegram.md`). Long polling,
+jadi tidak perlu webhook atau domain baru. Kanal mati bersih selama token
+kosong.
+
+1. Buat bot di BotFather dari akun Telegram Fatih:
+   - Buka chat `@BotFather`, kirim `/newbot`.
+   - Nama tampilan yang diusulkan: `Avisa TPI`.
+   - Username harus berakhiran `bot` dan unik, coba `avisa_tpi_bot`, kalau
+     sudah dipakai coba `avisatpi_bot` atau `avisa_tpi_id_bot`.
+   - BotFather membalas token bot. Token itu rahasia, jangan ditempel di
+     chat, repo, atau screenshot.
+2. Masukkan token ke env server lewat jalur aman yang sama seperti secret
+   lain, di `/home/wedjaw/avisa/env/backend.env` (chmod 600, di luar repo):
+
+   ```bash
+   TELEGRAM_BOT_TOKEN=<token dari BotFather>
+   TELEGRAM_ENABLED=1
+   ```
+
+3. Restart layanan: `~/avisa/bin/avisa.sh restart`, lalu cek log backend
+   ada baris `Worker Telegram jalan`. Token salah membuat worker berhenti
+   dengan log 401, layanan lain tetap jalan.
+4. Buat kode pendaftaran per orang di server (sekali pakai, default 24 jam):
+
+   ```bash
+   cd ~/avisa/app/backend
+   bun --env-file=/home/wedjaw/avisa/env/backend.env scripts/telegram-code.ts --role pelelang
+   bun --env-file=/home/wedjaw/avisa/env/backend.env scripts/telegram-code.ts --role mitra --partner <partnerId>
+   bun --env-file=/home/wedjaw/avisa/env/backend.env scripts/telegram-code.ts --list
+   ```
+
+5. Orang yang didaftarkan membuka bot, kirim `/start`, lalu `/daftar KODE`
+   di chat pribadi. Bagikan kode lewat jalur pribadi, bukan grup.
+6. Matikan kanal tanpa menghapus token: set `TELEGRAM_ENABLED=0` lalu
+   restart. Cabut akses satu orang: `scripts/telegram-code.ts --revoke
+   <accountId|telegramUserId>`.
+
+Catatan routing: balasan atas pesan dari Telegram kembali ke Telegram.
+Notifikasi proaktif ke aktor yang terdaftar Telegram dan tidak punya alamat
+WhatsApp aktif diarahkan ke Telegram. Satu pesan tidak pernah dikirim dobel
+ke dua kanal. Hanya satu instance backend yang boleh polling satu bot.
+
 ## Operasional
 
 ```bash
