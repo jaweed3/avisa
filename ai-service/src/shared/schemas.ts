@@ -58,7 +58,9 @@ export const guideAskRequestSchema = z
 
 export const agentRunRequestSchema = z
   .object({
-    goal: z.string().min(3, "Field goal minimal 3 karakter.").max(2000),
+    // Sapaan pendek ("hi", "p", "ya") adalah pesan chat yang sah dan harus
+    // sampai ke LLM; yang ditolak hanya goal kosong.
+    goal: z.string().trim().min(1, "Field goal wajib diisi.").max(2000),
     role: z.enum(["pelelang", "mitra", "agent"]).default("pelelang"),
     actor_id: z.string().min(1).max(64).default("pelelang"),
     run_id: z.string().min(1).max(64).optional(),

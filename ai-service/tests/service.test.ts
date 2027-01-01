@@ -2,6 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { createApp, normalizeAudioMime } from "../src/app";
 import { env } from "../src/config/env";
 import { parseIntakeFallback } from "../src/intake/parse";
+import { agentRunRequestSchema } from "../src/shared/schemas";
 
 const originalKey = env.AI_SERVICE_KEY;
 afterEach(() => {
@@ -17,6 +18,16 @@ describe("intake fallback parser", () => {
       { species: "tongkol", kg: 120, grade: "A", ice: "menipis" },
       { species: "cakalang", kg: 45, grade: "B", ice: "menipis" },
     ]);
+  });
+});
+
+describe("agent run schema", () => {
+  test("sapaan pendek sampai ke LLM, goal kosong ditolak", () => {
+    for (const goal of ["hi", "p", "ya", "ok"]) {
+      expect(agentRunRequestSchema.safeParse({ goal }).success).toBe(true);
+    }
+    expect(agentRunRequestSchema.safeParse({ goal: "   " }).success).toBe(false);
+    expect(agentRunRequestSchema.safeParse({ goal: "" }).success).toBe(false);
   });
 });
 
