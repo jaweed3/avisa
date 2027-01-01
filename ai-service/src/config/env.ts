@@ -6,6 +6,8 @@ const envSchema = z.object({
   HOST: z.string().default("127.0.0.1"),
   PORT: z.coerce.number().int().positive().default(3001),
   BACKEND_URL: z.string().url().default("http://localhost:3000"),
+  /** Batas waktu satu panggilan tool ke backend (ms). */
+  BACKEND_TIMEOUT_MS: z.coerce.number().int().positive().max(120_000).default(15_000),
   CORS_ORIGINS: z
     .string()
     .default("http://localhost:3000")

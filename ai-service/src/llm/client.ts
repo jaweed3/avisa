@@ -218,9 +218,11 @@ export class OpenAiCompatibleClient implements LlmClient {
 
 /** Fake LLM deterministik buat test dan demo tanpa key. Handler menentukan tool call berikutnya. */
 export class FakeLlmClient implements LlmClient {
-  constructor(private handler: (messages: LlmMessage[], step: number) => LlmReply) {}
+  constructor(
+    private handler: (messages: LlmMessage[], step: number, tools: LlmToolSchema[]) => LlmReply,
+  ) {}
   private step = 0;
-  async chat(messages: LlmMessage[]): Promise<LlmReply> {
-    return this.handler(messages, this.step++);
+  async chat(messages: LlmMessage[], tools: LlmToolSchema[] = []): Promise<LlmReply> {
+    return this.handler(messages, this.step++, tools);
   }
 }

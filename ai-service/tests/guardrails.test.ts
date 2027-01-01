@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { z } from "zod";
 import { runAgent } from "../src/agent/loop";
-import { defineTool, toolsForAgent, type AnyTool } from "../src/agent/registry";
+import { defineTool, toolsForAgent, type RegisteredTool } from "../src/agent/registry";
 import { trace } from "../src/agent/trace";
 import { createApp } from "../src/app";
 import { AppError } from "../src/shared/errors";
@@ -11,7 +11,7 @@ import { assertSafeRuntimeConfig } from "../src/config/env";
 const objParams = { type: "object", properties: {}, additionalProperties: false };
 const ctx = () => ({ actorId: "user-1", role: "pelelang" as const, runId: crypto.randomUUID() });
 
-function readTool(counter: { n: number }): AnyTool {
+function readTool(counter: { n: number }): RegisteredTool {
   return defineTool({
     name: "test.read",
     description: "baca",
@@ -30,7 +30,7 @@ function readTool(counter: { n: number }): AnyTool {
 describe("batas keras run agent", () => {
   test("tool keputusan manusia ditolak walau dipanggil langsung", async () => {
     let called = 0;
-    const humanTool: AnyTool = defineTool({
+    const humanTool: RegisteredTool = defineTool({
       name: "test.approve",
       description: "approval",
       input: z.object({}).strict(),
@@ -196,7 +196,7 @@ describe("batas keras run agent", () => {
   });
 
   test("toolsForAgent membuang tool authority human", () => {
-    const agentTool: AnyTool = defineTool({
+    const agentTool: RegisteredTool = defineTool({
       name: "a.read",
       description: "baca",
       input: z.object({}).strict(),
@@ -206,7 +206,7 @@ describe("batas keras run agent", () => {
       sideEffect: "read",
       handler: async () => "ok",
     });
-    const humanTool: AnyTool = defineTool({
+    const humanTool: RegisteredTool = defineTool({
       name: "h.approve",
       description: "approve",
       input: z.object({}).strict(),

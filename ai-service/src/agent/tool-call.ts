@@ -5,12 +5,12 @@ import type { AgentFeedback } from "./feedback";
 import { TOOL_OUTPUT_MAX_CHARS } from "./limits";
 import { assertAllowed } from "./policy";
 import { clampText } from "./prompt";
-import type { AnyTool, ToolContext } from "./registry";
+import type { RegisteredTool, ToolContext, ToolInput } from "./registry";
 import type { AgentTask } from "./trace";
 import type { AgentEvent } from "./types";
 
 export interface ToolCallRuntime {
-  tools: AnyTool[];
+  tools: readonly RegisteredTool[];
   ctx: ToolContext;
   tasks: AgentTask[];
   messages: LlmMessage[];
@@ -85,9 +85,9 @@ export async function handleToolCall(
     return;
   }
 
-  let input: Record<string, unknown>;
+  let input: ToolInput;
   try {
-    input = tool.input.parse(call.arguments) as Record<string, unknown>;
+    input = tool.input.parse(call.arguments);
   } catch (error) {
     if (!(error instanceof ZodError)) throw error;
     const output = `Tool ${tool.name} gagal: input tidak valid (${error.issues.map((i) => i.message).join("; ")}). Perbaiki input lalu coba lagi.`;
@@ -107,7 +107,7 @@ export async function handleToolCall(
   rt.emit({ type: "thinking", step, text: thinking, tool: tool.name });
 
   // Keputusan manusia tidak pernah dijalankan agent.
-  if ((tool.authority ?? "agent") === "human") {
+  if (tool.authority === "human") {
     await rt.feedback(
       step,
       tool.name,

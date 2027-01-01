@@ -2,7 +2,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test
 import { z } from "zod";
 import { runAgent } from "../src/agent/loop";
 import { assertAllowed } from "../src/agent/policy";
-import { defineTool, type AnyTool } from "../src/agent/registry";
+import { defineTool } from "../src/agent/registry";
 import { trace } from "../src/agent/trace";
 import { env } from "../src/config/env";
 import { FakeLlmClient, hasLlmKey, OpenAiCompatibleClient } from "../src/llm/client";
@@ -56,7 +56,7 @@ describe("disiplin rencana dan idempotensi loop agent", () => {
     });
     const result = await runAgent(
       "baca dulu",
-      [read, write] as AnyTool[],
+      [read, write],
       llm,
       { ...ctx(), runId },
       { tasks: [{ label: "Baca data", tool: "test.read" }] },
@@ -104,7 +104,7 @@ describe("disiplin rencana dan idempotensi loop agent", () => {
         return { text: "", toolCalls: [{ id: "1", name: "test.read", arguments: {} }] };
       return { text: "", toolCalls: [{ id: "2", name: "test.write", arguments: {} }] };
     });
-    const result = await runAgent("tulis", [read, write] as AnyTool[], llm, ctx(), {
+    const result = await runAgent("tulis", [read, write], llm, ctx(), {
       tasks: [{ label: "Tulis data", tool: "test.write" }],
     });
     expect(readCalls).toBe(1);
@@ -472,7 +472,7 @@ describe("pre-check approval gate di policy", () => {
     permission: "pelelang_approved",
     sideEffect: "external",
     handler: async () => "ok",
-  }) as AnyTool;
+  });
 
   test("alokasi draft ditolak lebih awal dengan APPROVAL_GATE_LOCKED", async () => {
     await expect(assertAllowed(approvedTool, { allocationId: "draft-1" }, ctx())).rejects.toThrow(

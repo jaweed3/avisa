@@ -1,5 +1,5 @@
 import type { LlmClient, LlmMessage } from "../llm/types";
-import { toLlmSchema, type AnyTool } from "./registry";
+import { toLlmSchema, type RegisteredTool } from "./registry";
 import { trace, type AgentTask } from "./trace";
 import type { AgentEvent, AgentUsage } from "./types";
 
@@ -13,7 +13,7 @@ const NO_ANSWER_FALLBACK =
 export async function retryFinalAnswer(
   messages: LlmMessage[],
   llm: LlmClient,
-  tools: AnyTool[],
+  tools: readonly RegisteredTool[],
   usage: AgentUsage,
   maxTokens: number,
 ): Promise<string> {

@@ -26,6 +26,7 @@ Adapter chat memakai API OpenAI-compatible. Provider dipilih lewat `LLM_PROVIDER
 
 - `LLM_MODEL` menimpa model default preset; `LLM_FALLBACK_MODELS` (pisah koma) dicoba otomatis saat model utama kena rate limit / error / timeout. Default opencode-go: `glm-5.3-flash,deepseek-v4.1-flash,mimo-v2.6-flash` (model murah). Nama tool di wire disanitasi `[a-zA-Z0-9_-]` (mis. `intake.parse` → `intake_parse`) lalu dipetakan balik, karena sebagian upstream menolak titik.
 - `LLM_TIMEOUT_MS` (default 60000) membatasi satu panggilan chat.
+- `BACKEND_TIMEOUT_MS` (default 15000) membatasi satu panggilan tool ke backend; respons backend divalidasi skema per tool.
 - Provider `opencode-go` mengirim header `x-opencode-session` (UUID per client) karena gateway-nya mewajibkan itu.
 - STT default memakai TinyASR lokal (lihat bagian di bawah); Groq Whisper cloud hanya fallback opsional lewat `STT_PROVIDER=groq`.
 - Tanpa kunci, semua endpoint AI tetap hidup lewat fallback deterministik.
@@ -57,7 +58,7 @@ lewat `STT_PROVIDER`: `tinyasr` (default) atau `groq` (cloud Whisper; butuh `STT
 | `POST /intake/parse` | Ekstraksi teks tangkapan pelelang → batch terstruktur (LLM / fallback deterministik) |
 | `POST /intake/audio` | Transkripsi audio STT lokal TinyASR (fallback Groq Whisper) + ekstraksi batch |
 | `POST /reply/parse` | Ekstraksi balasan mitra WhatsApp → `{ reply, source }` |
-| `GET /agent/tools` | Katalog 26 spesifikasi tool (20 `authority: agent` + 6 `authority: human`) & kebijakan akses |
+| `GET /agent/tools` | Katalog 28 spesifikasi tool (22 `authority: agent` + 6 `authority: human`), diturunkan dari definisi tool di `src/agent/tools/` |
 | `POST /agent/run` | Entrypoint orkestrasi agen AI (terhubung ke backend lewat HTTP adapter) |
 
 Jika `AI_SERVICE_KEY` diisi, seluruh endpoint selain `/health` wajib membawa header `x-internal-key`
@@ -66,6 +67,7 @@ Jika `AI_SERVICE_KEY` diisi, seluruh endpoint selain `/health` wajib membawa hea
 ## Guardrail agent
 
 - Tool `authority: "human"` (approval, batal, settle, turun grade) tidak pernah dikirim ke LLM.
+- Model hanya menerima tool yang relevan untuk peran pemanggil dan konteks tugas (pelelang 20, mitra 10 dari 22 tool agent) beserta bagian system prompt yang sepadan; panggilan terlarang tetap ditolak policy.
 - Batas run: 16 langkah, 4 tool call/langkah, `AGENT_MAX_TOOL_CALLS` (24/run), `AGENT_MAX_TOKENS_PER_RUN` (50000); cache bacaan; idempotensi per run; disiplin rencana.
 - Output tool dipotong 4000 karakter dan dibungkus `<tool_output>`; system prompt menegaskan isinya data, bukan instruksi.
 - Body maksimal 10 MB; audio ≤ 10 MB dengan whitelist MIME; schema `strict()` + batas panjang field.

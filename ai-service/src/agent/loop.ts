@@ -10,7 +10,7 @@ import {
   MAX_TOOL_CALLS_PER_STEP,
 } from "./limits";
 import { buildInitialMessages, toolOutputForModel } from "./prompt";
-import { toLlmSchema, type AnyTool, type ToolContext } from "./registry";
+import { selectToolsForRun, toLlmSchema, type RegisteredTool, type ToolContext } from "./registry";
 import { handleToolCall } from "./tool-call";
 import { trace, type AgentTask } from "./trace";
 import type { AgentEvent, AgentRunResult, AgentUsage, RunOptions } from "./types";
@@ -27,7 +27,7 @@ export type { AgentEvent, AgentRunResult, AgentUsage, RunOptions } from "./types
 async function callModel(
   llm: LlmClient,
   messages: LlmMessage[],
-  tools: AnyTool[],
+  tools: readonly RegisteredTool[],
   pending: boolean,
 ): Promise<LlmReply> {
   try {
@@ -64,7 +64,7 @@ function chargeUsage(usage: AgentUsage, reply: LlmReply, maxTokens: number): voi
  */
 export async function runAgent(
   goal: string,
-  tools: AnyTool[],
+  tools: readonly RegisteredTool[],
   llm: LlmClient,
   ctx: ToolContext,
   options: RunOptions = {},
@@ -75,7 +75,17 @@ export async function runAgent(
   emit({ type: "tasks", step: 0, text: "Rencana tugas", tasks: structuredClone(tasks) });
   await trace.startRun(ctx.runId, goal, tasks);
 
-  const messages: LlmMessage[] = buildInitialMessages(goal, tasks, options.history);
+  // Hanya tool yang relevan untuk peran + konteks tugas yang dikirim ke
+  // model (skema dan bagian prompt-nya). Registry penuh tetap dipakai
+  // handleToolCall untuk menolak panggilan terlarang dengan pesan jelas.
+  const visibleTools = selectToolsForRun(tools, {
+    role: ctx.role,
+    taskTools: tasks.map((task) => task.tool),
+  });
+  const messages: LlmMessage[] = buildInitialMessages(goal, tasks, options.history, {
+    role: ctx.role,
+    toolNames: visibleTools.map((tool) => tool.name),
+  });
 
   // Tool read tidak di-cache: state bisa berubah di belakang agent
   // (scheduler, inbound WA), bacaan berikutnya wajib segar.
@@ -86,7 +96,9 @@ export async function runAgent(
     liveEnvNumber("AGENT_MAX_TOKENS_PER_RUN", MAX_TOKENS_PER_RUN_DEFAULT),
   );
   if (tasks.length > 0) {
-    const allowed = new Set(tools.map((tool) => tool.name));
+    // Fail-closed: tugas yang menyebut tool manusia, tool peran lain, atau
+    // tool tidak dikenal ditolak di muka, bukan dibiarkan menggantung.
+    const allowed = new Set(visibleTools.map((tool) => tool.name));
     const unknown = tasks.find((task) => !allowed.has(task.tool));
     if (unknown) {
       throw new AppError(
@@ -108,7 +120,7 @@ export async function runAgent(
   try {
     for (let step = 1; step <= MAX_AGENT_STEPS; step++) {
       const pending = tasks.some((t) => t.status === "pending");
-      const reply = await callModel(llm, messages, tools, pending);
+      const reply = await callModel(llm, messages, visibleTools, pending);
       chargeUsage(usage, reply, maxTokens);
 
       if (reply.toolCalls.length === 0) {
@@ -116,7 +128,7 @@ export async function runAgent(
         let finalText = reply.text.trim();
         if (!finalText) {
           // Model berhenti tanpa jawaban (mis. seluruh kuota token habis di reasoning).
-          finalText = await retryFinalAnswer(messages, llm, tools, usage, maxTokens);
+          finalText = await retryFinalAnswer(messages, llm, visibleTools, usage, maxTokens);
         }
         await finishAgentRun(
           { runId: ctx.runId, tasks, emit, markPendingDone: true },
