@@ -18,6 +18,7 @@ export const DOMAIN_TABLES = [
   "events",
   "partner_request_lines",
   "partner_waitlist",
+  "partner_demands",
   "partner_requests",
   "critical_batch_alerts",
   "deals",
@@ -48,10 +49,12 @@ export async function wipeDomainTables(tables: readonly string[] = DOMAIN_TABLES
 /** Reset standar antar test: migrate, seed mitra, kosongkan tabel domain. */
 export async function resetTestDb(options: ResetDbOptions = {}): Promise<void> {
   await migrate();
-  await seedPartners();
   if (options.resetRate) resetRateLimits();
   await wipeDomainTables();
-  if (options.reseedPartners) {
+  await seedPartners();
+  // Selalu kembalikan mitra seed: test lain boleh mengubah kapasitas/harga,
+  // dan perubahan itu tidak boleh bocor ke file test berikutnya.
+  if (options.reseedPartners !== false) {
     const db = getDb();
     for (const partner of SEED_PARTNERS) {
       await db
