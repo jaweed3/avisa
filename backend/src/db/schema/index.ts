@@ -4,3 +4,4 @@ export * from "./invites";
 export * from "./agent";
 export * from "./messaging";
 export * from "./wa";
+export * from "./telegram";

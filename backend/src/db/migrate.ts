@@ -125,7 +125,7 @@ const DDL = [
     INDEX idx_trace_run (run_id), INDEX idx_trace_alloc (allocation_id)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
   `CREATE TABLE IF NOT EXISTS outbox (
-    id VARCHAR(36) PRIMARY KEY, partner_id VARCHAR(36) NOT NULL, target_phone VARCHAR(20) NULL, channel VARCHAR(20) NOT NULL DEFAULT 'whatsapp',
+    id VARCHAR(36) PRIMARY KEY, partner_id VARCHAR(36) NOT NULL, target_phone VARCHAR(20) NULL, target_chat_id VARCHAR(32) NULL, channel VARCHAR(20) NOT NULL DEFAULT 'whatsapp',
     text TEXT NOT NULL, dedupe_key VARCHAR(160) NOT NULL UNIQUE,
     status VARCHAR(20) NOT NULL DEFAULT 'simulated', attempts INT NOT NULL DEFAULT 0,
     sent_at DATETIME NULL, error TEXT NULL, created_at DATETIME NOT NULL,
@@ -162,6 +162,23 @@ const DDL = [
     email VARCHAR(255) NULL, created_by VARCHAR(36) NULL, expires_at DATETIME NOT NULL,
     used_at DATETIME NULL, used_by_user_id VARCHAR(36) NULL, created_at DATETIME NOT NULL,
     UNIQUE KEY idx_invite_token (token), INDEX idx_invite_partner (partner_id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+  `CREATE TABLE IF NOT EXISTS telegram_accounts (
+    id VARCHAR(36) PRIMARY KEY, telegram_user_id VARCHAR(32) NULL,
+    telegram_chat_id VARCHAR(32) NULL, role VARCHAR(20) NOT NULL,
+    partner_id VARCHAR(36) NULL, phone VARCHAR(20) NOT NULL,
+    status VARCHAR(20) NOT NULL DEFAULT 'pending_code',
+    registration_code_hash VARCHAR(64) NULL, code_expires_at DATETIME NULL,
+    code_used_at DATETIME NULL, display_name VARCHAR(120) NULL,
+    registered_at DATETIME NULL, created_at DATETIME NOT NULL,
+    UNIQUE KEY idx_telegram_user (telegram_user_id),
+    UNIQUE KEY idx_telegram_code_hash (registration_code_hash),
+    INDEX idx_telegram_partner (partner_id, status),
+    INDEX idx_telegram_role_status (role, status)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+  `CREATE TABLE IF NOT EXISTS telegram_state (
+    state_key VARCHAR(64) PRIMARY KEY, state_value VARCHAR(255) NOT NULL,
+    updated_at DATETIME NOT NULL
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
   // Better Auth (4 tabel)
   `CREATE TABLE IF NOT EXISTS \`user\` (
@@ -231,6 +248,7 @@ const ALTERS = [
   "ALTER TABLE partners ADD UNIQUE KEY idx_partner_phone (phone)",
   "ALTER TABLE outbox ADD COLUMN attempts INT NOT NULL DEFAULT 0",
   "ALTER TABLE outbox ADD COLUMN target_phone VARCHAR(20) NULL",
+  "ALTER TABLE outbox ADD COLUMN target_chat_id VARCHAR(32) NULL",
   "ALTER TABLE outbox ADD COLUMN sent_at DATETIME NULL",
   "ALTER TABLE outbox ADD COLUMN error TEXT NULL",
   "ALTER TABLE outbox ADD INDEX idx_outbox_status_created (status, created_at)",

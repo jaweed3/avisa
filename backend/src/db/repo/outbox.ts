@@ -12,6 +12,8 @@ export interface OutboxMessageInput {
   partnerId: string;
   /** Nomor tujuan spesifik; null/undefined = alamat default partnerId. */
   targetPhone?: string | null;
+  /** Chat Telegram tujuan spesifik; null/undefined = alamat default partnerId. */
+  targetChatId?: string | null;
   channel: string;
   text: string;
   dedupeKey: string;
@@ -28,7 +30,12 @@ export async function insertOutboxMessage(
 ): Promise<void> {
   await exec
     .insert(outbox)
-    .values({ id: newId(), ...message, targetPhone: message.targetPhone ?? null })
+    .values({
+      id: newId(),
+      ...message,
+      targetPhone: message.targetPhone ?? null,
+      targetChatId: message.targetChatId ?? null,
+    })
     .onDuplicateKeyUpdate({ set: { id: sql`id` } });
 }
 
@@ -57,11 +64,21 @@ export async function findOutboxByDedupeKey(
  * Klaim baris pending untuk dikirim: kunci baris dengan SKIP LOCKED supaya dua
  * worker tidak mengirim pesan yang sama, lalu naikkan attempts. Panggil di dalam transaksi.
  */
-export async function claimPendingOutbox(exec: Executor, limit = 10): Promise<OutboxRecord[]> {
+export async function claimPendingOutbox(
+  exec: Executor,
+  limit = 10,
+  channel = "whatsapp",
+): Promise<OutboxRecord[]> {
   const rows = await exec
     .select()
     .from(outbox)
-    .where(and(eq(outbox.status, "pending"), lt(outbox.attempts, OUTBOX_MAX_ATTEMPTS)))
+    .where(
+      and(
+        eq(outbox.status, "pending"),
+        eq(outbox.channel, channel),
+        lt(outbox.attempts, OUTBOX_MAX_ATTEMPTS),
+      ),
+    )
     .orderBy(
       asc(outbox.createdAt),
       // Intro perkenalan tiba sebelum pesan lain di detik yang sama.

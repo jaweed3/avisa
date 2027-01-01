@@ -60,6 +60,10 @@ const envSchema = z.object({
   /** Nomor WhatsApp pelelang; boleh beberapa nomor dipisah koma. */
   WA_PELELANG_PHONE: z.string().default(""),
   WA_SEND_INTERVAL_MS: z.coerce.number().int().positive().default(1500),
+  /** Token bot Telegram dari BotFather. Kosong = kanal Telegram mati bersih. */
+  TELEGRAM_BOT_TOKEN: z.string().default(""),
+  /** Kill switch Telegram; kanal hanya hidup bila token terisi dan ini tidak 0. */
+  TELEGRAM_ENABLED: booleanFlag(true),
   WA_REMINDER_MINUTES: z.coerce.number().int().positive().default(15),
   SCHEDULER: booleanFlag(true),
   SCHEDULER_INTERVAL_MS: z.coerce.number().int().positive().default(15000),
