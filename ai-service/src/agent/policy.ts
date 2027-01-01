@@ -24,6 +24,11 @@ export async function assertAllowed(
   ) {
     throw new ForbiddenError(`Tool ${tool.name} hanya untuk pelelang.`);
   }
+  // Tool khusus mitra (request.quote) fail-closed: hanya role mitra yang
+  // lolos, backend tetap penjaga akhir dengan role mitra di endpoint-nya.
+  if (tool.permission === "mitra" && ctx.role !== "mitra") {
+    throw new ForbiddenError(`Tool ${tool.name} hanya untuk mitra.`);
+  }
   // Pre-check approval gate: kalau input menyebut allocationId, cek status alokasi
   // dulu. Backend tetap penjaga akhir (409 APPROVAL_GATE_LOCKED).
   if (

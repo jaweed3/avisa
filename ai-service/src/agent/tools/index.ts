@@ -6,6 +6,7 @@ import { intakeTools } from "./intake";
 import { offersTools } from "./offers";
 import { partnersTools } from "./partners";
 import { reportTools } from "./report";
+import { requestTools } from "./request";
 import { supplyTools } from "./supply";
 
 /** Urutan di sini = urutan yang dilihat LLM, satu domain satu file. */
@@ -14,6 +15,7 @@ export const tools: AnyTool[] = [
   ...supplyTools,
   ...allocationTools,
   ...offersTools,
+  ...requestTools,
   ...dealsTools,
   ...partnersTools,
   ...confirmTools,

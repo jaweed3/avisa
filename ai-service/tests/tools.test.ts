@@ -98,6 +98,39 @@ beforeAll(() => {
           ],
         });
       }
+      if (url.pathname === "/api/partner-requests/quote" && request.method === "POST") {
+        const payload = body as Record<string, unknown>;
+        const belowFloor =
+          typeof payload.proposed_price_per_kg === "number" &&
+          payload.proposed_price_per_kg < 28000;
+        return envelope("Penawaran permintaan ikan berhasil disiapkan.", {
+          request: {
+            id: "req-1",
+            status: "quoted",
+            species: payload.species as string,
+            grade: (payload.grade as string | undefined) ?? "A",
+            requested_kg: payload.kg as number,
+            fulfilled_kg: 15,
+            price_per_kg: 28000,
+            subtotal: 420000,
+            quote_expires_at: "2027-01-01T05:00:00.000Z",
+            hold_minutes: 30,
+            below_floor: belowFloor,
+            alternatives: [
+              {
+                species: "kembung",
+                grade: "B",
+                kg: 10,
+                price_per_kg: 18000,
+                subtotal: 180000,
+              },
+            ],
+            message:
+              "Tongkol grade A bisa 15 kg di Rp28.000/kg, total Rp420.000. " +
+              "Balas AMBIL untuk menahan 30 menit ya, Pak/Bu.",
+          },
+        });
+      }
       if (url.pathname === "/api/demands" && request.method === "POST") {
         const payload = body as Record<string, unknown>;
         return envelope("Kebutuhan mitra berhasil disimpan.", {
@@ -415,14 +448,22 @@ describe("tool agent lewat backend HTTP", () => {
     expect(names).toContain("action.request");
     expect(names).toContain("offers.respond");
     expect(names).toContain("mitra.invite");
-    expect(names).toHaveLength(16);
+    expect(names).toContain("request.quote");
+    expect(names).toHaveLength(17);
     const catalog = new Map(TOOL_SPECS.map((spec) => [spec.name, spec]));
     expect(catalog.get("deals.pay")?.authority).toBe("human");
     expect(catalog.get("action.request")?.authority).toBe("agent");
     expect(catalog.get("mitra.invite")?.authority).toBe("agent");
     expect(catalog.get("mitra.invite")?.backend_endpoint).toBe("POST /api/partners/invites");
+    expect(catalog.get("request.quote")?.authority).toBe("agent");
+    expect(catalog.get("request.quote")?.permission).toBe("mitra");
+    expect(catalog.get("request.quote")?.backend_endpoint).toBe("POST /api/partner-requests/quote");
+    // Katalog dan tool agent yang terdaftar harus sinkron dua arah.
+    for (const name of names) {
+      expect(catalog.get(name)?.authority).toBe("agent");
+    }
     expect(catalog.get("report.closeDay")?.authority).toBe("human");
-    expect(catalog.size).toBe(22);
+    expect(catalog.size).toBe(23);
   });
 
   test("mitra.invite mengirim data mitra ke POST /api/partners/invites dan mengembalikan link undangan", async () => {
@@ -598,6 +639,81 @@ describe("tool agent lewat backend HTTP", () => {
       max_price_per_kg: 30000,
       active: true,
     });
+  });
+
+  test("request.quote meneruskan permintaan mitra apa adanya dan mengembalikan message domain", async () => {
+    const quote = tools.find((tool) => tool.name === "request.quote");
+    expect(quote).toBeDefined();
+    expect(quote!.permission).toBe("mitra");
+    const output = await quote!.handler(
+      { species: "tongkol", kg: 20, grade: "A", proposed_price_per_kg: 25000 },
+      {
+        actorId: "user-mitra",
+        role: "mitra",
+        runId: crypto.randomUUID(),
+        actorToken: "token-aktor-mitra",
+      },
+    );
+    expect(calls.map((call) => `${call.method} ${call.path}`)).toEqual([
+      "POST /api/partner-requests/quote",
+    ]);
+    // Harga usulan diteruskan apa adanya, tidak diterima/ditolak agent.
+    expect(calls[0]?.body).toEqual({
+      species: "tongkol",
+      kg: 20,
+      grade: "A",
+      proposed_price_per_kg: 25000,
+    });
+    expect(calls[0]?.actorToken).toBe("token-aktor-mitra");
+    expect(output).toContain("requestId=req-1");
+    expect(output).toContain("diminta=20kg bisaDipenuhi=15kg");
+    expect(output).toContain("harga=Rp28000/kg subtotal=Rp420000");
+    expect(output).toContain("diBawahBatas=ya");
+    expect(output).toContain("kembung grade=B 10kg Rp18000/kg");
+    expect(output).toContain("Stok belum ditahan");
+    expect(output).toContain(
+      "Tongkol grade A bisa 15 kg di Rp28.000/kg, total Rp420.000. " +
+        "Balas AMBIL untuk menahan 30 menit ya, Pak/Bu.",
+    );
+  });
+
+  test("request.quote tanpa grade dan harga usulan tidak mengirim field opsional", async () => {
+    const quote = tools.find((tool) => tool.name === "request.quote");
+    expect(quote).toBeDefined();
+    const output = await quote!.handler(
+      { species: "tongkol", kg: 20 },
+      { actorId: "user-mitra", role: "mitra", runId: crypto.randomUUID() },
+    );
+    expect(calls[0]?.body).toEqual({ species: "tongkol", kg: 20 });
+    expect(output).toContain("diBawahBatas=tidak");
+  });
+
+  test("policy request.quote: mitra lolos, pelelang dan agent ditolak sebelum backend", async () => {
+    const quote = tools.find((tool) => tool.name === "request.quote");
+    expect(quote).toBeDefined();
+    const input = { species: "tongkol", kg: 20 };
+    await expect(
+      assertAllowed(quote!, input, {
+        actorId: "user-mitra",
+        role: "mitra",
+        runId: crypto.randomUUID(),
+      }),
+    ).resolves.toBeUndefined();
+    await expect(
+      assertAllowed(quote!, input, {
+        actorId: "user-pelelang",
+        role: "pelelang",
+        runId: crypto.randomUUID(),
+      }),
+    ).rejects.toThrow(/hanya untuk mitra/);
+    await expect(
+      assertAllowed(quote!, input, {
+        actorId: "agent-1",
+        role: "agent",
+        runId: crypto.randomUUID(),
+      }),
+    ).rejects.toThrow(/hanya untuk mitra/);
+    expect(calls).toHaveLength(0);
   });
 
   test("action.request menyiapkan konfirmasi manusia dan tidak mengeksekusi aksi", async () => {
