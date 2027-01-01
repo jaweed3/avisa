@@ -40,11 +40,8 @@ export function ProblemComparisonSection() {
   return (
     <section id="masalah" className="relative z-10 py-14 lg:py-16">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div data-anim="section-heading" className="mb-6 text-center">
-          <span className="inline-block rounded-full border border-ocean-200/30 bg-ocean-900/75 px-4 py-1 text-xs font-extrabold uppercase tracking-wider text-teal-bright">
-            Kenapa Avisa Ada
-          </span>
-          <h2 className="mt-3 text-2xl font-extrabold tracking-[-0.02em] text-white sm:text-4xl">
+        <div data-anim="section-heading" className="mb-7 text-center">
+          <h2 className="text-2xl font-extrabold tracking-[-0.02em] text-white sm:text-4xl">
             Ikan Segar Tidak Menunggu Koordinasi yang Lambat
           </h2>
           <p className="mx-auto mt-2 max-w-2xl text-sm leading-relaxed text-ocean-100/90">

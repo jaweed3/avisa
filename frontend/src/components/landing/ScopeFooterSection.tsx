@@ -3,7 +3,6 @@ import {
   Check,
   CheckCircle2,
   Clock,
-  FlaskConical,
   Globe,
   PackageCheck,
   Scale,
@@ -38,11 +37,7 @@ export function ScopeFooterSection({
         {/* Impact Benchmarks (§F Proposal) */}
         <div>
           <div data-anim="section-heading" className="mb-8 text-center">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/35 bg-ocean-900/80 px-4 py-1 text-xs font-extrabold uppercase tracking-wider text-amber-300">
-              <FlaskConical className="h-3.5 w-3.5" />
-              Tolok Ukur Evaluasi · Data Sintetis
-            </span>
-            <h2 className="mt-3 text-2xl font-extrabold tracking-[-0.02em] text-white sm:text-4xl">
+            <h2 className="text-2xl font-extrabold tracking-[-0.02em] text-white sm:text-4xl">
               Indikator Dampak &amp; Keberlanjutan
             </h2>
             <p className="mx-auto mt-2.5 max-w-2xl text-sm leading-relaxed text-ocean-100/90">
