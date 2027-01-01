@@ -31,6 +31,8 @@ export const DOMAIN_TABLES = [
   "wa_onboardings",
   "wa_pending_actions",
   "partner_invites",
+  "telegram_accounts",
+  "telegram_state",
 ] as const;
 
 export interface ResetDbOptions {
