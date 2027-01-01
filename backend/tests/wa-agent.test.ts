@@ -246,7 +246,7 @@ describe.skipIf(!dbUp)("router pesan WhatsApp masuk", () => {
     expect(result.status).toBe("handled");
     expect(result.action).toBe("help");
     expect(calls).toHaveLength(0);
-    const reply = (await outboxRows()).find((row) => row.text.includes("asisten WhatsApp Avisa"));
+    const reply = (await outboxRows()).find((row) => row.text.includes("Halo, ini Avisa"));
     expect(reply).toBeDefined();
   });
 
@@ -295,9 +295,9 @@ describe.skipIf(!dbUp)("router pesan WhatsApp masuk", () => {
     expect(result.status).toBe("ignored");
     expect(result.reason).toBe("AGENT_DISABLED");
     expect(calls).toHaveLength(0);
-    expect((await outboxRows()).some((row) => row.text.includes("Agen sedang dimatikan"))).toBe(
-      true,
-    );
+    expect(
+      (await outboxRows()).some((row) => row.text.includes("sedang dimatikan sementara")),
+    ).toBe(true);
   });
 
   test("error domain dari agent dibalas ke pengirim dan pesan ditandai gagal", async () => {

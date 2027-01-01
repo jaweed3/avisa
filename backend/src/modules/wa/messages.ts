@@ -5,19 +5,19 @@ import { WA_HISTORY_LIMIT, WA_REPLY_MAX_CHARS } from "../../shared/limits";
 export const HELP_COMMANDS = new Set(["bantuan", "help", "menu", "start", "/help", "info"]);
 
 export const HELP_REPLY =
-  "Halo! Ini asisten WhatsApp Avisa. Bapak/Ibu bisa menulis pertanyaan atau perintah biasa, misalnya:\n" +
-  '• "laporan hari ini" atau "cek stok" (pelelang)\n' +
-  '• "penawaran saya", "ya saya ambil", "nego 28000" (mitra)\n' +
-  '• "batalkan", "bantuan"\n' +
-  "Agen akan menjawab dan menjalankan aksi yang memang boleh dijalankan mesin. " +
-  "Keputusan approval, uang, pembatalan, dan turun grade tetap lewat pelelang.";
+  "Halo, ini Avisa. Bapak/Ibu bisa menulis seperti biasa saja, misalnya:\n\n" +
+  '• "laporan hari ini" atau "cek stok" untuk pelelang\n' +
+  '• "penawaran saya", "ya saya ambil", atau "nego 28000" untuk mitra\n' +
+  '• "batalkan" atau "bantuan"\n\n' +
+  "Saya bantu catat dan jalankan yang bisa saya jalankan. " +
+  "Keputusan persetujuan, pembayaran, pembatalan, dan turun grade tetap menunggu pelelang ya.";
 
 export const AGENT_DISABLED_REPLY =
-  "Agen sedang dimatikan sementara oleh pengelola. Untuk saat ini balasan penawaran (YA/TOLAK/NEGO) tetap diproses.";
+  "Maaf, saya sedang dimatikan sementara oleh pengelola. Balasan penawaran YA, TOLAK, atau NEGO tetap saya proses kok.";
 
 /** Balasan agent tanpa teks (model berhenti tanpa jawaban) → pesan deterministik. */
 export const EMPTY_AGENT_REPLY =
-  "Agen selesai tanpa jawaban teks. Coba ulangi dengan kalimat yang lebih spesifik.";
+  "Maaf, saya belum bisa menjawab pesan itu. Coba ulangi dengan kalimat yang lebih jelas ya.";
 
 export const VOICE_EMPTY_REPLY =
   "Maaf, pesan suara Bapak/Ibu belum terdengar jelas. Coba kirim ulang atau ketik pesannya ya.";

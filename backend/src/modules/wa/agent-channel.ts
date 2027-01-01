@@ -86,9 +86,11 @@ export async function replyWithAgent(input: AgentChannelInput): Promise<InboundM
       db,
       partnerScopeId,
       inboundId,
-      error instanceof AppError
-        ? `Maaf, agen belum bisa memproses pesan ini: ${reason}`
-        : "Maaf, agen sedang gangguan sehingga pesan ini belum bisa diproses. Silakan coba lagi sebentar.",
+      // Detail teknis (nama model, ECONNREFUSED, dsb) tidak untuk dibaca manusia;
+      // alasannya tetap tercatat di inbound_messages untuk audit.
+      error instanceof AppError && !/LLM|ECONN|fetch|timeout|socket|internal|token per run/i.test(reason)
+        ? `Maaf, pesan ini belum bisa saya proses: ${reason}`
+        : "Maaf, saya sedang gangguan sehingga pesan ini belum bisa diproses. Coba lagi sebentar ya.",
       phone,
     );
     return { status: "failed", ...base, reason };
