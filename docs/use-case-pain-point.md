@@ -1,9 +1,10 @@
 # Avisa dari Pain Point Pengguna
 
 Status: disetujui Fatih 1 Januari 2027. Prioritas 1, permintaan ikan mitra
-sampai deal terkunci, prioritas 2, antrean tunggu mitra yang dicarikan, dan
+sampai deal terkunci, prioritas 2, antrean tunggu mitra yang dicarikan,
 prioritas 3, selamatkan sisa ikan sebelum nilainya jatuh lewat trigger batch
-kritis, diimplementasikan. Prioritas 4 sampai 5 belum dibangun.
+kritis, dan prioritas 4, kejar jawaban dan keputusan yang menggantung,
+diimplementasikan. Prioritas 5 belum dibangun.
 
 Prinsipnya sederhana: Avisa bukan chatbot yang bisa menjawab pertanyaan.
 Avisa berguna kalau satu chat pendek berubah menjadi pekerjaan yang beres,
@@ -228,6 +229,27 @@ menggantung, dan waktu stok menganggur.
 
 Prioritas: keempat. Sebagian pengingat dan redistribusi sudah ada, yang
 ditambah adalah ringkasan keputusan menggantung untuk LPI.
+
+Status implementasi 1 Januari 2027: pengingat mitra tetap deterministik,
+satu kali sebelum deadline dengan pilihan YA, TOLAK, atau NEGO harga, lalu
+expire lanjut redistribusi atau antrean berikutnya. Ringkasan LPI dikirim
+scheduler sebagai satu pesan hanya bila ada keputusan melewati ambang
+tunggunya: nego 15 menit, permintaan mitra 10 menit, batch kritis 10 menit,
+rencana alokasi 5 menit, dengan cooldown ringkasan 30 menit. Ambang berbeda
+karena umur pending-nya berbeda, ambang seragam 15 menit akan datang sesudah
+permintaan, batch kritis, dan rencana alokasi mati. Isi ringkasan seluruh
+keputusan valid yang menunggu LPI, diurutkan sisa kesegaran paling pendek
+dan stok tertahan atau berisiko paling besar, supaya nomor balasan tidak
+bergeser. Satu keputusan dijawab YA atau TIDAK, beberapa keputusan wajib
+YA atau TIDAK diikuti nomornya, balasan ambigu tidak mengeksekusi apa pun.
+Kill switch `AGENT_INITIATIVE=0` mematikan ringkasan inisiatif dan trigger
+batch kritis, pengingat offer deterministik tetap jalan. Auto-approve tetap
+mati secara default dan hanya jalan dari konfigurasi eksplisit yang sudah
+ditetapkan LPI. Diam tidak pernah jadi izin: nego, permintaan, dan batch
+kritis yang kedaluwarsa ditutup jujur dan pihak terkait dikabari sekali.
+LPI bisa bertanya keputusan apa yang menunggu saya dan mitra bisa bertanya
+status negonya lewat tool baca `decisions.list`, dibatasi per peran di
+backend.
 
 ### 5. Tutup loop timbang, batal, dan utang tanpa sungkan
 

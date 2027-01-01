@@ -3189,6 +3189,63 @@ export const backendSpec: ServiceSpec = {
       ],
     },
     {
+      folder: "08-reports-agent",
+      folderTitle: "08 Reports & Agent",
+      folderSeq: 8,
+      file: "14-pending-decisions.yml",
+      seq: 14,
+      name: "Keputusan Menggantung",
+      method: "GET",
+      path: "/api/decisions/pending",
+      auth: "Cookie Session / Actor Token (`pelelang` / `mitra`)",
+      contractStatus: "SYNC_REQUIRED",
+      proposalRef: "Extend pain point #4 & Tool `decisions.list`",
+      summary: "Baca keputusan menggantung yang dibatasi per peran",
+      description:
+        "Pelelang melihat nego, permintaan mitra, batch kritis, dan rencana alokasi yang menunggu keputusannya, diurutkan risiko kesegaran dan stok tertahan. Mitra hanya melihat nego, permintaan, dan penawaran miliknya sendiri tanpa batas harga pelelang, rencana alokasi, atau mitra lain. Endpoint ini hanya membaca, tidak memutuskan apa pun.",
+      tags: ["08-reports-agent"],
+      assertions: [
+        { expression: "res.status", operator: "eq", value: 200 },
+        { expression: "res.body.success", operator: "eq", value: true },
+      ],
+      examples: [
+        {
+          name: "200 OK Pelelang",
+          status: 200,
+          statusText: "OK",
+          description: "Dua keputusan menunggu pelelang, nomor sama dengan balasan YA atau TIDAK.",
+          body: ok("Daftar keputusan yang menunggu pelelang berhasil dimuat.", {
+            role: "pelelang",
+            items: [
+              {
+                number: 1,
+                kind: "offer.decide",
+                label: "Nego",
+                partner_name: "Resto Bahari",
+                species: "tongkol",
+                grade: "A",
+                kg: 20,
+                price_per_kg: 26000,
+                subtotal: 520000,
+                waiting_minutes: 16,
+                threshold_minutes: 15,
+                overdue: true,
+                held_kg: 20,
+                at_risk_kg: 20,
+                freshness_minutes: 120,
+                expires_at: "2027-01-01T08:30:00.000Z",
+                message:
+                  "Nego Resto Bahari: tongkol grade A 20 kg di Rp26.000/kg, subtotal Rp520.000, menunggu 16 menit, stok tertahan 20 kg, sisa segar sekitar 120 menit.",
+              },
+            ],
+            message:
+              "Pak/Bu, ada 1 keputusan yang menunggu Bapak/Ibu: Nego Resto Bahari tongkol grade A 20 kg. Balas YA kalau setujui, atau TIDAK kalau belum bisa ya.",
+          }),
+        },
+        UNAUTH_EX,
+      ],
+    },
+    {
       folder: "03-partners-demands",
       folderTitle: "03 Partners & Demands",
       folderSeq: 3,

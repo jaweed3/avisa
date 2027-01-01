@@ -463,6 +463,15 @@ export const aiServiceSpec: ServiceSpec = {
                 backend_endpoint: "POST /api/initiative/critical-batch/scan",
               },
               {
+                name: "decisions.list",
+                permission: "shared",
+                authority: "agent",
+                side_effect: "read",
+                description:
+                  "Baca keputusan menggantung yang dibatasi per peran; mitra hanya melihat miliknya sendiri.",
+                backend_endpoint: "GET /api/decisions/pending",
+              },
+              {
                 name: "allocation.plan",
                 permission: "pelelang",
                 authority: "agent",

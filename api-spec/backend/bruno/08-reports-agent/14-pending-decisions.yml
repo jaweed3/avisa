@@ -1,0 +1,100 @@
+info:
+  name: Keputusan Menggantung
+  type: http
+  seq: 14
+  tags:
+    - 08-reports-agent
+http:
+  method: GET
+  url: "{{baseUrl}}/api/decisions/pending"
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+examples:
+  - name: 200 OK Pelelang
+    description: "Dua keputusan menunggu pelelang, nomor sama dengan balasan YA atau TIDAK."
+    request:
+      url: "{{baseUrl}}/api/decisions/pending"
+      method: GET
+    response:
+      status: 200
+      statusText: OK
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": true,
+            "message": "Daftar keputusan yang menunggu pelelang berhasil dimuat.",
+            "data": {
+              "role": "pelelang",
+              "items": [
+                {
+                  "number": 1,
+                  "kind": "offer.decide",
+                  "label": "Nego",
+                  "partner_name": "Resto Bahari",
+                  "species": "tongkol",
+                  "grade": "A",
+                  "kg": 20,
+                  "price_per_kg": 26000,
+                  "subtotal": 520000,
+                  "waiting_minutes": 16,
+                  "threshold_minutes": 15,
+                  "overdue": true,
+                  "held_kg": 20,
+                  "at_risk_kg": 20,
+                  "freshness_minutes": 120,
+                  "expires_at": "2027-01-01T08:30:00.000Z",
+                  "message": "Nego Resto Bahari: tongkol grade A 20 kg di Rp26.000/kg, subtotal Rp520.000, menunggu 16 menit, stok tertahan 20 kg, sisa segar sekitar 120 menit."
+                }
+              ],
+              "message": "Pak/Bu, ada 1 keputusan yang menunggu Bapak/Ibu: Nego Resto Bahari tongkol grade A 20 kg. Balas YA kalau setujui, atau TIDAK kalau belum bisa ya."
+            }
+          }
+  - name: 401 Unauthorized
+    description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+    request:
+      url: "{{baseUrl}}/api/decisions/pending"
+      method: GET
+    response:
+      status: 401
+      statusText: Unauthorized
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Silakan login terlebih dahulu.",
+            "code": "UNAUTHENTICATED"
+          }
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: 200
+    - expression: res.body.success
+      operator: eq
+      value: true
+docs: |-
+  ## Keputusan Menggantung
+  
+  - **Endpoint:** `GET /api/decisions/pending`
+  - **Status Kontrak:** `SYNC_REQUIRED`
+  - **Autentikasi / Akses:** Cookie Session / Actor Token (`pelelang` / `mitra`)
+  - **Referensi Proposal:** Extend pain point #4 & Tool `decisions.list`
+  
+  Pelelang melihat nego, permintaan mitra, batch kritis, dan rencana alokasi yang menunggu keputusannya, diurutkan risiko kesegaran dan stok tertahan. Mitra hanya melihat nego, permintaan, dan penawaran miliknya sendiri tanpa batas harga pelelang, rencana alokasi, atau mitra lain. Endpoint ini hanya membaca, tidak memutuskan apa pun.
+  
+  ### Daftar Kode Response
+  | HTTP | Kode (`code`) | Keterangan |
+  |---|---|---|
+  | `200` | — | Dua keputusan menunggu pelelang, nomor sama dengan balasan YA atau TIDAK. |
+  | `401` | `UNAUTHENTICATED` | Cookie session Better Auth tidak ada atau sudah kedaluwarsa. |
