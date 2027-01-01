@@ -100,6 +100,86 @@ beforeAll(() => {
             : "Ada 1 keputusan yang menunggu Bapak/Ibu pelelang: usulan nego Resto Bahari tongkol grade A 20 kg di Rp26.000/kg. Balas YA untuk menyetujui atau TIDAK untuk menolak ya.",
         });
       }
+      if (url.pathname === "/api/deals/receivables" && request.method === "GET") {
+        const partnerName = url.searchParams.get("partner_name");
+        if (partnerName === "Tanpa Pesan") {
+          return envelope("Daftar piutang berhasil dimuat.", {
+            total_outstanding: 500000,
+            items: [
+              {
+                id: "deal-9",
+                partner_name: "Resto Bahari",
+                species: "tongkol",
+                grade: "A",
+                kg: 40,
+                actual_kg: 38,
+                price_per_kg: 25000,
+                receivable: 950000,
+                paid_amount: 450000,
+                outstanding: 500000,
+                overdue_days: 2,
+                created_at: "2026-12-29T02:00:00.000Z",
+                status: "overdue",
+                floor_price_per_kg: 20000,
+              },
+            ],
+            partners: [
+              {
+                partner_name: "Resto Bahari",
+                total_outstanding: 500000,
+                overdue_amount: 500000,
+                overdue_days: 2,
+                open_deals: 1,
+              },
+            ],
+          });
+        }
+        if (partnerName) {
+          return envelope("Daftar piutang berhasil dimuat.", {
+            message: `Piutang ${partnerName} yang belum lunas Rp500.000, menunggak 2 hari ya, Pak/Bu.`,
+            total_outstanding: 500000,
+            items: [],
+            partners: [],
+            reliability: {
+              partner_name: partnerName,
+              cancelled_deals: 1,
+              weigh_corrections: 2,
+              overdue_deals: 1,
+              overdue_amount: 500000,
+              message: `${partnerName} pernah batal 1 kali, koreksi timbang 2 kali, dan sedang menunggak Rp500.000.`,
+            },
+          });
+        }
+        const mitra = request.headers.get("x-actor-token")?.includes("mitra") ?? false;
+        return envelope("Daftar piutang berhasil dimuat.", {
+          message: mitra
+            ? "Utang Bapak/Ibu yang belum lunas Rp500.000 ya, Pak/Bu."
+            : "Yang belum bayar: Resto Bahari Rp500.000, menunggak 2 hari.",
+          total_outstanding: 500000,
+          items: [],
+          partners: [],
+        });
+      }
+      if (url.pathname === "/api/deals/adjustments" && request.method === "POST") {
+        const payload = body as { action?: string; species?: string } | undefined;
+        if (payload?.action === "cancel" && payload.species === "kembung") {
+          return envelope("Penawaran berhasil dibatalkan.", {
+            status: "cancelled",
+            message: "Baik, penawaran kembungnya sudah saya batalkan ya, Pak/Bu.",
+          });
+        }
+        const messages: Record<string, string> = {
+          weigh:
+            "Koreksi timbang tongkol jadi 18,5 kg saya ajukan ke pelelang dulu ya, Pak/Bu. Balas YA untuk menjalankan.",
+          cancel:
+            "Pembatalan deal tongkol saya ajukan ke pelelang dulu ya, Pak/Bu. Balas YA untuk menjalankan.",
+          pay: "Pembayaran Rp500.000 saya ajukan untuk dikonfirmasi dulu ya, Pak/Bu. Balas YA untuk mencatat.",
+        };
+        return envelope("Penyesuaian deal menunggu konfirmasi manusia.", {
+          status: "pending",
+          message: messages[payload?.action ?? ""] ?? "Menunggu konfirmasi manusia.",
+        });
+      }
       if (url.pathname === "/api/supply") {
         return envelope("Daftar supply hari ini berhasil dimuat.", {
           items: [
@@ -538,7 +618,9 @@ describe("tool agent lewat backend HTTP", () => {
     expect(names).toContain("request.waitlist");
     expect(names).toContain("batch.rescue");
     expect(names).toContain("decisions.list");
-    expect(names).toHaveLength(20);
+    expect(names).toContain("deals.receivables");
+    expect(names).toContain("deal.adjust");
+    expect(names).toHaveLength(22);
     const catalog = new Map(TOOL_SPECS.map((spec) => [spec.name, spec]));
     expect(catalog.get("deals.pay")?.authority).toBe("human");
     expect(catalog.get("action.request")?.authority).toBe("agent");
@@ -563,6 +645,14 @@ describe("tool agent lewat backend HTTP", () => {
     expect(catalog.get("decisions.list")?.permission).toBe("shared");
     expect(catalog.get("decisions.list")?.side_effect).toBe("read");
     expect(catalog.get("decisions.list")?.backend_endpoint).toBe("GET /api/decisions/pending");
+    expect(catalog.get("deals.receivables")?.authority).toBe("agent");
+    expect(catalog.get("deals.receivables")?.permission).toBe("shared");
+    expect(catalog.get("deals.receivables")?.side_effect).toBe("read");
+    expect(catalog.get("deals.receivables")?.backend_endpoint).toBe("GET /api/deals/receivables");
+    expect(catalog.get("deal.adjust")?.authority).toBe("agent");
+    expect(catalog.get("deal.adjust")?.permission).toBe("shared");
+    expect(catalog.get("deal.adjust")?.side_effect).toBe("write");
+    expect(catalog.get("deal.adjust")?.backend_endpoint).toBe("POST /api/deals/adjustments");
     // Katalog dan tool agent yang terdaftar harus sinkron dua arah.
     for (const tool of tools) {
       const spec = catalog.get(tool.name);
@@ -571,7 +661,7 @@ describe("tool agent lewat backend HTTP", () => {
       expect(spec?.side_effect).toBe(tool.sideEffect);
     }
     expect(catalog.get("report.closeDay")?.authority).toBe("human");
-    expect(catalog.size).toBe(26);
+    expect(catalog.size).toBe(28);
   });
 
   test("mitra.invite mengirim data mitra ke POST /api/partners/invites dan mengembalikan link undangan", async () => {
@@ -1063,6 +1153,192 @@ describe("tool agent lewat backend HTTP", () => {
       "GET /api/decisions/pending",
       "GET /api/decisions/pending",
     ]);
+  });
+
+  test("deals.receivables meneruskan partner_name dan message backend apa adanya", async () => {
+    const tool = tools.find((candidate) => candidate.name === "deals.receivables");
+    expect(tool).toBeDefined();
+    expect(tool!.permission).toBe("shared");
+    expect(tool!.authority).toBe("agent");
+    expect(tool!.sideEffect).toBe("read");
+
+    const pelelang = await tool!.handler(
+      { partner_name: "Resto Bahari" },
+      {
+        actorId: "user-pelelang",
+        role: "pelelang",
+        runId: crypto.randomUUID(),
+        actorToken: "token-aktor-pelelang",
+      },
+    );
+    expect(pelelang).toContain(
+      "Piutang Resto Bahari yang belum lunas Rp500.000, menunggak 2 hari ya, Pak/Bu.",
+    );
+    // Keandalan mitra ikut diteruskan apa adanya untuk pertanyaan pelelang.
+    expect(pelelang).toContain("pernah batal 1 kali, koreksi timbang 2 kali");
+    expect(pelelang.toLowerCase()).not.toContain("floor");
+
+    const mitra = await tool!.handler(
+      {},
+      {
+        actorId: "user-mitra",
+        role: "mitra",
+        runId: crypto.randomUUID(),
+        actorToken: "token-aktor-mitra",
+      },
+    );
+    expect(mitra).toBe("Utang Bapak/Ibu yang belum lunas Rp500.000 ya, Pak/Bu.");
+    expect(mitra).not.toContain("Resto Bahari");
+    expect(calls.map((call) => `${call.method} ${call.path}`)).toEqual([
+      "GET /api/deals/receivables?partner_name=Resto%20Bahari",
+      "GET /api/deals/receivables",
+    ]);
+    expect(calls[0]?.actorToken).toBe("token-aktor-pelelang");
+  });
+
+  test("deals.receivables tanpa message merangkum items dengan aman", async () => {
+    const tool = tools.find((candidate) => candidate.name === "deals.receivables");
+    expect(tool).toBeDefined();
+    const output = await tool!.handler(
+      { partner_name: "Tanpa Pesan" },
+      { actorId: "user-pelelang", role: "pelelang", runId: crypto.randomUUID() },
+    );
+    expect(output).toContain("Total piutang belum lunas Rp500.000.");
+    expect(output).toContain("Resto Bahari, tongkol grade A, 40 kg, timbang aktual 38 kg");
+    expect(output).toContain("Rp25.000/kg, piutang Rp950.000, sudah dibayar Rp450.000");
+    expect(output).toContain("sisa Rp500.000, menunggak 2 hari");
+    expect(output).not.toContain("deal-9");
+    expect(output).not.toContain("overdue");
+    expect(output.toLowerCase()).not.toContain("floor");
+  });
+
+  test("deal.adjust weigh, pay, dan cancel pending menegaskan belum dieksekusi", async () => {
+    const tool = tools.find((candidate) => candidate.name === "deal.adjust");
+    expect(tool).toBeDefined();
+    expect(tool!.permission).toBe("shared");
+    expect(tool!.authority).toBe("agent");
+    expect(tool!.sideEffect).toBe("write");
+
+    // Angka string dari model diterima dan diteruskan sebagai angka.
+    const weighInput = tool!.input.parse({
+      action: "weigh",
+      species: "tongkol",
+      actual_kg: "18.5",
+    });
+    const weigh = await tool!.handler(weighInput, {
+      actorId: "user-mitra",
+      role: "mitra",
+      runId: crypto.randomUUID(),
+      actorToken: "token-aktor-mitra",
+    });
+    expect(weigh).toContain("Koreksi timbang tongkol jadi 18,5 kg saya ajukan");
+    expect(weigh).toContain("Belum dieksekusi: masih menunggu balasan YA");
+
+    const payInput = tool!.input.parse({
+      action: "pay",
+      partner_name: "Resto Bahari",
+      amount: "500000",
+    });
+    const pay = await tool!.handler(payInput, {
+      actorId: "user-pelelang",
+      role: "pelelang",
+      runId: crypto.randomUUID(),
+    });
+    expect(pay).toContain("Pembayaran Rp500.000 saya ajukan");
+    expect(pay).toContain("Belum dieksekusi: masih menunggu balasan YA");
+
+    const cancel = await tool!.handler(
+      { action: "cancel", species: "tongkol", reason: "tidak jadi ambil" },
+      { actorId: "user-mitra", role: "mitra", runId: crypto.randomUUID() },
+    );
+    expect(cancel).toContain("Pembatalan deal tongkol saya ajukan");
+    expect(cancel).toContain("Belum dieksekusi: masih menunggu balasan YA");
+
+    expect(calls.map((call) => `${call.method} ${call.path}`)).toEqual([
+      "POST /api/deals/adjustments",
+      "POST /api/deals/adjustments",
+      "POST /api/deals/adjustments",
+    ]);
+    expect(calls[0]?.body).toEqual({ action: "weigh", species: "tongkol", actual_kg: 18.5 });
+    expect(calls[0]?.actorToken).toBe("token-aktor-mitra");
+    expect(calls[1]?.body).toEqual({
+      action: "pay",
+      amount: 500000,
+      partner_name: "Resto Bahari",
+    });
+    expect(calls[2]?.body).toEqual({
+      action: "cancel",
+      species: "tongkol",
+      reason: "tidak jadi ambil",
+    });
+  });
+
+  test("deal.adjust cancel penawaran belum deal bisa langsung batal tanpa penegasan pending", async () => {
+    const tool = tools.find((candidate) => candidate.name === "deal.adjust");
+    expect(tool).toBeDefined();
+    const output = await tool!.handler(
+      { action: "cancel", species: "kembung" },
+      { actorId: "user-mitra", role: "mitra", runId: crypto.randomUUID() },
+    );
+    expect(output).toBe("Baik, penawaran kembungnya sudah saya batalkan ya, Pak/Bu.");
+    expect(output).not.toContain("Belum dieksekusi");
+  });
+
+  test("validasi deal.adjust dan deals.receivables fail-closed, policy shared per peran", async () => {
+    const adjust = tools.find((candidate) => candidate.name === "deal.adjust");
+    const receivables = tools.find((candidate) => candidate.name === "deals.receivables");
+    expect(adjust).toBeDefined();
+    expect(receivables).toBeDefined();
+
+    // Boolean tidak boleh jadi angka; field tak relevan per action ditolak.
+    expect(
+      adjust!.input.safeParse({ action: "weigh", species: "tongkol", actual_kg: true }).success,
+    ).toBe(false);
+    expect(
+      adjust!.input.safeParse({ action: "pay", species: "tongkol", amount: true }).success,
+    ).toBe(false);
+    expect(adjust!.input.safeParse({ action: "weigh", species: "tongkol" }).success).toBe(false);
+    expect(
+      adjust!.input.safeParse({
+        action: "weigh",
+        species: "tongkol",
+        actual_kg: 18,
+        amount: 500000,
+      }).success,
+    ).toBe(false);
+    expect(adjust!.input.safeParse({ action: "cancel" }).success).toBe(false);
+    expect(
+      adjust!.input.safeParse({ action: "cancel", species: "tongkol", actual_kg: 18 }).success,
+    ).toBe(false);
+    expect(adjust!.input.safeParse({ action: "pay", amount: 500000 }).success).toBe(false);
+    expect(adjust!.input.safeParse({ action: "pay", species: "tongkol" }).success).toBe(false);
+    expect(
+      adjust!.input.safeParse({ action: "pay", species: "tongkol", amount: "lima ratus" }).success,
+    ).toBe(false);
+    expect(receivables!.input.safeParse({ partner_name: "  " }).success).toBe(false);
+    expect(receivables!.input.safeParse({ partner_id: "partner-1" }).success).toBe(false);
+
+    // Idempotency stabil untuk input sama walau kapitalisasi spesies beda.
+    const input = adjust!.input.parse({ action: "pay", species: "Tongkol", amount: 500000 });
+    const same = adjust!.input.parse({ action: "pay", species: "tongkol", amount: "500000" });
+    expect(adjust!.idempotencyKey!(input)).toBe(adjust!.idempotencyKey!(same));
+
+    for (const role of ["pelelang", "mitra"] as const) {
+      await expect(
+        assertAllowed(adjust!, input, { actorId: "user-1", role, runId: crypto.randomUUID() }),
+      ).resolves.toBeUndefined();
+      await expect(
+        assertAllowed(receivables!, {}, { actorId: "user-1", role, runId: crypto.randomUUID() }),
+      ).resolves.toBeUndefined();
+    }
+    await expect(
+      assertAllowed(adjust!, input, {
+        actorId: "agent-1",
+        role: "agent",
+        runId: crypto.randomUUID(),
+      }),
+    ).rejects.toThrow(/tidak tersedia untuk peran agent/);
+    expect(calls).toHaveLength(0);
   });
 
   test("action.request menyiapkan konfirmasi manusia dan tidak mengeksekusi aksi", async () => {

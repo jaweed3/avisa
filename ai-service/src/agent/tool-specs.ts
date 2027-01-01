@@ -15,7 +15,7 @@ export interface ToolSpec {
 }
 
 /**
- * Katalog 26 tool Avisa (20 tool agent + 6 keputusan manusia) beserta endpoint backend padanannya.
+ * Katalog 28 tool Avisa (22 tool agent + 6 keputusan manusia) beserta endpoint backend padanannya.
  * Implementasi eksekusi HTTP via backend-client.ts dipegang tim AI Service.
  */
 export const TOOL_SPECS: ToolSpec[] = [
@@ -184,6 +184,24 @@ export const TOOL_SPECS: ToolSpec[] = [
     side_effect: "read",
     description: "Daftar transaksi terkunci dan piutang.",
     backend_endpoint: "GET /api/deals",
+  },
+  {
+    name: "deals.receivables",
+    authority: "agent",
+    permission: "shared",
+    side_effect: "read",
+    description:
+      "Piutang dan utang mitra belum lunas yang dibatasi per peran, termasuk keandalan mitra bila pelelang bertanya; mitra hanya melihat utangnya sendiri.",
+    backend_endpoint: "GET /api/deals/receivables",
+  },
+  {
+    name: "deal.adjust",
+    authority: "agent",
+    permission: "shared",
+    side_effect: "write",
+    description:
+      "Ajukan koreksi timbang aktual, pembatalan, atau pencatatan pembayaran lewat backend; eksekusi uang, batal deal, dan koreksi timbang menunggu balasan YA manusia.",
+    backend_endpoint: "POST /api/deals/adjustments",
   },
   {
     name: "deals.settle",
