@@ -21,6 +21,7 @@ export interface LoopPillar {
 }
 
 export interface ProblemStat {
+  id: "volume" | "temp" | "loss";
   label: string;
   value: string;
   unit?: string;
@@ -29,17 +30,16 @@ export interface ProblemStat {
   accentClass: string;
 }
 
-export interface ProvinceContribution {
-  name: string;
-  ton: string;
-  percentOfTop: number;
+export interface ProblemReality {
+  id: "chat" | "price" | "cancel";
+  title: string;
+  desc: string;
 }
 
-export interface CompetitorRow {
-  solution: string;
-  source?: string;
-  focus: string;
-  avisaPosition: string;
+export interface TargetChip {
+  id: "tpi" | "mitra" | "scope";
+  label: string;
+  hint: string;
 }
 
 export interface AiHumanPair {
@@ -63,94 +63,57 @@ export const SECTION_LINKS = [
 
 export const PROBLEM_STATS: readonly ProblemStat[] = [
   {
+    id: "volume",
     label: "Produksi Tangkap RI 2025",
-    value: "8.067.296",
+    value: "8,07 juta",
     unit: "ton",
-    detail: "Naik 3,27% dibanding tahun 2024 sebesar 7.811.615 ton.",
-    source: "KKP RI [1]",
+    detail: "Naik 3,27% dibanding 2024; distribusi harian makin padat.",
+    source: "KKP RI 2025",
     accentClass: "text-teal-bright",
   },
   {
-    label: "Suhu Pembongkaran Ideal",
+    id: "temp",
+    label: "Suhu Bongkar Ideal",
     value: "4,3 ± 0,28",
     unit: "°C",
-    detail: "Acuan penanganan baik pada studi ikan tongkol KM. Sri Asih, Lampung.",
-    source: "JPPIK 2025 [3]",
+    detail: "Acuan penanganan cepat ikan tongkol di dermaga.",
+    source: "JPPIK 2025",
     accentClass: "text-sky-300",
   },
   {
+    id: "loss",
     label: "Susut Bila Tertangani Baik",
     value: "0,24%",
     unit: "fisik",
-    detail: "Susut mutu 0,37% dan susut finansial 0,14% saat rantai pasca-mendarat terjaga.",
-    source: "JPPIK 2025 [3]",
+    detail: "Susut mutu 0,37% dan finansial 0,14% saat alur rapi.",
+    source: "JPPIK 2025",
     accentClass: "text-emerald-300",
   },
 ];
 
-export const TOP_PROVINCES: readonly ProvinceContribution[] = [
-  { name: "Jawa Tengah", ton: "657.113 ton", percentOfTop: 100 },
-  { name: "Jawa Timur", ton: "548.487 ton", percentOfTop: 83 },
-  { name: "Sulawesi Selatan", ton: "545.340 ton", percentOfTop: 83 },
-];
-
-export const PROBLEM_REALITIES = [
-  "Pembagian jatah, tawar-menawar, dan pengalihan stok saat pembeli batal masih mengandalkan telepon atau pesan terpisah.",
-  "Ikan segar cepat rusak sehingga koordinasi lambat langsung menekan mutu dan harga jual di dermaga [2].",
-  "Informasi harga dan jaringan pembeli terbatas membuat ketergantungan pada tengkulak tinggi serta margin nelayan tertekan [4], [5].",
-] as const;
-
-export const TARGET_USERS = [
+export const PROBLEM_REALITIES: readonly ProblemReality[] = [
   {
-    role: "Pengguna Utama",
-    desc: "Pelelang dan pengurus koperasi nelayan di TPI kecil hingga menengah di luar jaringan agregator besar.",
+    id: "chat",
+    title: "Chat & telepon tercecer",
+    desc: "Jatah, revisi, dan pembeli batal mudah terlewat saat ramai bongkar.",
   },
   {
-    role: "Mitra Penerima Alokasi",
-    desc: "UMKM pengolah ikan (pindang, abon, sambal), rumah makan, dan pedagang pasar lokal.",
+    id: "price",
+    title: "Harga kurang transparan",
+    desc: "Pelelang butuh acuan harga kemarin dan tengkulak lokal saat menawar.",
   },
   {
-    role: "Batasan Fokus",
-    desc: "Hanya menangani koordinasi alokasi pasca-mendarat, bukan marketplace daring, modal melaut, atau logistik.",
-  },
-] as const;
-
-export const COMPETITOR_ROWS: readonly CompetitorRow[] = [
-  {
-    solution: "Aruna",
-    source: "[6]",
-    focus: "Perdagangan dan ekspor perikanan terpadu dengan hub fisik",
-    avisaPosition: "Menyasar TPI kecil tanpa hub fisik",
-  },
-  {
-    solution: "Laut Nusantara",
-    source: "[7]",
-    focus: "Pemetaan daerah tangkapan ikan di laut",
-    avisaPosition: "Bekerja di hilir, setelah ikan mendarat",
-  },
-  {
-    solution: "e-PIT KKP",
-    source: "[8]",
-    focus: "Perizinan, kuota, dan pelaporan penangkapan",
-    avisaPosition: "Menangani pembagian stok dan penawaran harian",
-  },
-  {
-    solution: "Tengkulak",
-    focus: "Pembelian langsung sekaligus pemberi modal melaut",
-    avisaPosition: "Memberi pembanding harga yang transparan",
+    id: "cancel",
+    title: "Batal bikin stok telat dialihkan",
+    desc: "Ikan cepat turun mutu bila jatah batal tidak segera ditawarkan ulang.",
   },
 ];
 
-export const DATA_SOURCES = [
-  "[1] KKP RI (2025)",
-  "[2] BRIN (Susut Ikan)",
-  "[3] JPPIK 2025",
-  "[4] Iqtishaduna 2026",
-  "[5] JPISI 2025",
-  "[6] Aruna (2023)",
-  "[7] KKP Laut Nusantara",
-  "[8] KKP e-PIT",
-] as const;
+export const TARGET_USERS: readonly TargetChip[] = [
+  { id: "tpi", label: "Pelelang & Koperasi TPI", hint: "TPI kecil dan menengah" },
+  { id: "mitra", label: "Resto, Pasar & UMKM", hint: "Mitra pembeli harian" },
+  { id: "scope", label: "Fokus Pasca-Mendarat", hint: "Bukan marketplace terbuka" },
+];
 
 export const LOOP_PILLARS: readonly LoopPillar[] = [
   {

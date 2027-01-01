@@ -118,18 +118,6 @@ export function LandingPage() {
             },
           );
         });
-        gsap.fromTo(
-          '[data-anim="compare-box"]',
-          { y: 24, opacity: 0 },
-          {
-            y: 0,
-            opacity: 1,
-            duration: 0.65,
-            ease: "power3.out",
-            clearProps: "transform,opacity",
-            scrollTrigger: { trigger: '[data-anim="compare-box"]', start: "top 88%", once: true },
-          },
-        );
 
         // 4 Pillars staggered reveal
         gsap.fromTo(
