@@ -70,7 +70,8 @@ const scenarioCase: ScenarioCase = {
       .find(
         (row) =>
           (row.targetPhone === PHONE || row.partnerId === "pelelang") &&
-          row.text.includes("keputusan yang menunggu"),
+          row.text.includes("Nego Resto Bahari") &&
+          row.text.includes("Permintaan Resto Bahari"),
       );
     const traceRows = await db.select().from(agentTrace);
     const offerAfter = (await listOffers()).find((row) => row.id === offer.id);
