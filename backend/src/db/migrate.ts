@@ -104,6 +104,11 @@ const DDL = [
     verified_at DATETIME NULL, created_at DATETIME NOT NULL,
     INDEX idx_wa_account_user (user_id), INDEX idx_wa_account_partner (partner_id)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+  `CREATE TABLE IF NOT EXISTS wa_onboardings (
+    phone VARCHAR(20) NOT NULL, role VARCHAR(20) NOT NULL,
+    partner_id VARCHAR(36) NULL, created_at DATETIME NOT NULL,
+    PRIMARY KEY (phone, role)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
   `CREATE TABLE IF NOT EXISTS partner_invites (
     id VARCHAR(36) PRIMARY KEY, token VARCHAR(64) NOT NULL, partner_id VARCHAR(36) NOT NULL,
     email VARCHAR(255) NULL, created_by VARCHAR(36) NULL, expires_at DATETIME NOT NULL,

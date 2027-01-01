@@ -49,7 +49,11 @@ export async function claimPendingOutbox(exec: Executor, limit = 10): Promise<Ou
     .select()
     .from(outbox)
     .where(and(eq(outbox.status, "pending"), lt(outbox.attempts, OUTBOX_MAX_ATTEMPTS)))
-    .orderBy(asc(outbox.createdAt))
+    .orderBy(
+      asc(outbox.createdAt),
+      // Intro perkenalan tiba sebelum pesan lain di detik yang sama.
+      sql`CASE WHEN ${outbox.dedupeKey} LIKE 'onboarding:%' THEN 0 ELSE 1 END`,
+    )
     .limit(limit)
     .for("update", { skipLocked: true });
   if (rows.length === 0) return [];

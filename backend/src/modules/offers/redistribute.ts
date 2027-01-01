@@ -24,6 +24,7 @@ import { allocate } from "../allocation/allocate";
 import { buildCandidates, supplyBatchOf, type DemandCandidate } from "../demand/service";
 import { usedPartnerCapacity } from "../partners/capacity";
 import { offerMessage, redistributeBlockedByWaMessage } from "./messages";
+import { ensurePartnerOnboarding } from "../wa/onboarding";
 import type { RedistributedOffer } from "./outcome";
 import { assertTransition, OFFER_DEADLINE_MINUTES } from "./state";
 
@@ -103,6 +104,7 @@ export async function redistributeInTx(
   };
   await insertOffers(exec, [row]);
   await setOfferRedistributed(exec, offer.id, row.id);
+  await ensurePartnerOnboarding(exec, row.partnerId);
   await enqueueNotification(exec, {
     partnerId: row.partnerId,
     text: offerMessage({
@@ -229,6 +231,7 @@ export async function redistributeOffer(
     };
     await insertOffers(tx, [row]);
     await setOfferRedistributed(tx, offer.id, row.id);
+    await ensurePartnerOnboarding(tx, row.partnerId);
     await enqueueNotification(tx, {
       partnerId: row.partnerId,
       text: offerMessage({

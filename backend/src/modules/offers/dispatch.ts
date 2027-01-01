@@ -14,6 +14,7 @@ import { assertPartnersWaReady } from "../partners/wa-readiness";
 import { newId } from "../../shared/id";
 
 import { offerMessage } from "./messages";
+import { ensurePartnerOnboarding } from "../wa/onboarding";
 
 import { OFFER_DEADLINE_MINUTES } from "./state";
 
@@ -49,6 +50,7 @@ export async function dispatchOffers(
   );
   const batchById = new Map(batches.map((batch) => [batch.id, batch]));
   for (const row of rows) {
+    await ensurePartnerOnboarding(exec, row.partnerId);
     const batch = batchById.get(row.batchId);
     await enqueueNotification(exec, {
       partnerId: row.partnerId,

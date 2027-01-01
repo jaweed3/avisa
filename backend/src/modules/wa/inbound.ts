@@ -6,6 +6,7 @@ import type { InboundMessageInput } from "../offers/inbound";
 import { replyWithAgent, type WaAgentRunner } from "./agent-channel";
 import { resolveWaActor } from "./identity";
 import { HELP_COMMANDS, HELP_REPLY } from "./messages";
+import { ensureWaOnboarding } from "./onboarding";
 import { handlePendingReply } from "./pending";
 import type { PhoneVerificationPort } from "./verification";
 import { handleVoiceNote, type WaTranscriber } from "./voice";
@@ -49,6 +50,13 @@ export async function handleWhatsAppMessage(
   }
   const { actor, partnerScopeId } = resolved;
   const partnerId = actor.partnerId;
+  // Kontak pertama nomor terdaftar: perkenalan sekali per nomor+peran,
+  // diantrekan sebelum balasan apa pun supaya intro tiba lebih dulu.
+  await ensureWaOnboarding(db, {
+    phone,
+    role: actor.role === "pelelang" ? "pelelang" : "mitra",
+    partnerScopeId,
+  });
   const base = { inboundId, ...(partnerId ? { partnerId } : {}) };
   let text = input.text.trim();
 

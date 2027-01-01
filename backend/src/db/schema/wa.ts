@@ -1,4 +1,12 @@
-import { datetime, index, json, mysqlTable, text, varchar } from "drizzle-orm/mysql-core";
+import {
+  datetime,
+  index,
+  json,
+  mysqlTable,
+  primaryKey,
+  text,
+  varchar,
+} from "drizzle-orm/mysql-core";
 
 const createdAt = () =>
   datetime("created_at")
@@ -54,4 +62,20 @@ export const waPendingActions = mysqlTable(
     index("idx_wa_pending_actor").on(table.actorId, table.status),
     index("idx_wa_pending_expires").on(table.expiresAt),
   ],
+);
+
+/**
+ * Perkenalan pertama Avisa per nomor+peran. Satu nomor bisa merangkap
+ * pelelang dan mitra, jadi kuncinya pasangan (phone, role), bukan phone saja.
+ * Baris ini + dedupe_key outbox membuat intro tidak terkirim dua kali.
+ */
+export const waOnboardings = mysqlTable(
+  "wa_onboardings",
+  {
+    phone: varchar("phone", { length: 20 }).notNull(),
+    role: varchar("role", { length: 20 }).notNull(),
+    partnerId: varchar("partner_id", { length: 36 }),
+    createdAt: createdAt(),
+  },
+  (table) => [primaryKey({ columns: [table.phone, table.role] })],
 );

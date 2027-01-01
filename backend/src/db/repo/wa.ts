@@ -1,6 +1,6 @@
-import { and, desc, eq, gte, ne } from "drizzle-orm";
+import { and, desc, eq, gte, ne, sql } from "drizzle-orm";
 import { WA_HISTORY_LIMIT, WA_HISTORY_WINDOW_MINUTES } from "../../shared/limits";
-import { inboundMessages, outbox, user, waAccounts } from "../schema";
+import { inboundMessages, outbox, user, waAccounts, waOnboardings } from "../schema";
 import type { Executor } from "../types";
 
 export interface WaAccountRecord {
@@ -165,4 +165,25 @@ export async function findWaHistory(
       return a.direction === "out" ? -1 : 1;
     })
     .slice(-limit);
+}
+
+/**
+ * Klaim perkenalan pertama untuk nomor+peran ini. True hanya untuk pemanggil
+ * pertama; pesan bersamaan berikutnya False. Pengaman terakhir tetap
+ * dedupe_key outbox, jadi intro tidak dobel walau dua klaim balapan.
+ */
+export async function claimWaOnboarding(
+  exec: Executor,
+  input: { phone: string; role: string; partnerId: string | null },
+): Promise<boolean> {
+  const [existing] = await exec
+    .select({ phone: waOnboardings.phone })
+    .from(waOnboardings)
+    .where(and(eq(waOnboardings.phone, input.phone), eq(waOnboardings.role, input.role)));
+  if (existing) return false;
+  await exec
+    .insert(waOnboardings)
+    .values({ phone: input.phone, role: input.role, partnerId: input.partnerId })
+    .onDuplicateKeyUpdate({ set: { phone: sql`phone` } });
+  return true;
 }

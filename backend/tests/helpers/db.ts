@@ -23,6 +23,7 @@ export const DOMAIN_TABLES = [
   "batches",
   "day_closings",
   "wa_accounts",
+  "wa_onboardings",
   "wa_pending_actions",
   "partner_invites",
 ] as const;
