@@ -9,7 +9,7 @@ import {
 import { findBatch } from "../../db/repo/batches";
 import { findOffers } from "../../db/repo/offers";
 import { findPartnerPhone } from "../../db/repo/partners";
-import { isPelelangPhone } from "../../infra/whatsapp/mode";
+import { isPelelangPhoneDb } from "../wa/pelelang-phones";
 import type { Executor } from "../../db/types";
 import { parsePartnerReply, type ParsedPartnerReply } from "../../infra/ai-client";
 import { enqueueNotification } from "../notifications/service";
@@ -194,7 +194,9 @@ export async function tryOfferReply(
       // sudah memuat usulan harga dan status belum disetujui.
       const partnerPhone = await findPartnerPhone(db, partnerId);
       const sameAsPelelang =
-        outcome.status === "negotiating" && partnerPhone !== null && isPelelangPhone(partnerPhone);
+        outcome.status === "negotiating" &&
+        partnerPhone !== null &&
+        (await isPelelangPhoneDb(db, partnerPhone));
       if (!sameAsPelelang) {
         await replyToPartner(db, partnerId, inboundId, offerOutcomeMessage(outcome));
       }

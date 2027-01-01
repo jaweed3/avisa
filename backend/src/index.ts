@@ -3,6 +3,8 @@ import { assertSafeRuntimeConfig, env } from "./config/env";
 import { migrate } from "./db/migrate";
 import { seedAuthUsers, seedPartners } from "./db/seed";
 import { waMode } from "./infra/whatsapp/mode";
+import { ensurePelelangPhonesSeeded } from "./modules/wa/pelelang-phones";
+import { getDb } from "./db/client";
 import { startScheduler } from "./workers/scheduler";
 import { startTelegramWorker } from "./workers/telegram";
 import { startWhatsAppWorker } from "./workers/whatsapp";
@@ -13,6 +15,9 @@ if (env.AUTO_MIGRATE) {
   await migrate();
   await seedPartners();
   await seedAuthUsers();
+  // Benih bootstrap nomor LPI dari env ke database; sesudah ini database
+  // yang jadi sumber kebenaran (tambah/hapus tanpa edit env/restart).
+  await ensurePelelangPhonesSeeded(getDb());
 }
 
 const app = createApp().listen(env.PORT);

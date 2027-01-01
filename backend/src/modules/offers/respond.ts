@@ -18,7 +18,8 @@ import {
   upsertOfferDecidePending,
 } from "../../db/repo/wa";
 import { enqueueNotification } from "../notifications/service";
-import { isPelelangPhone, PELELANG_ID } from "../../infra/whatsapp/mode";
+import { PELELANG_ID } from "../../infra/whatsapp/mode";
+import { isPelelangPhoneDb } from "../wa/pelelang-phones";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../../shared/errors";
 import type { RespondInput } from "../../shared/schemas";
 import { negoFloor } from "../allocation/allocate";
@@ -77,7 +78,7 @@ async function acceptOffer(
     // Nomor mitra sama dengan nomor pelelang: konfirmasi deal cukup satu,
     // jangan kirim salinan pelelang ke HP yang sama.
     const partnerPhone = await findPartnerPhone(tx, offer.partnerId);
-    if (partnerPhone && isPelelangPhone(partnerPhone)) return created;
+    if (partnerPhone && (await isPelelangPhoneDb(tx, partnerPhone))) return created;
     // Keputusan nego lewat WhatsApp: balasan pending ke pelelang adalah
     // konfirmasinya, jadi salinan deal terkunci tidak dikirim lagi.
     if (opts.notifyPelelang === false) return created;

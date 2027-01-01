@@ -16,7 +16,7 @@ import {
   findWaAccount,
   upsertWaAccount,
 } from "../../db/repo/wa";
-import { isPelelangPhone } from "../../infra/whatsapp/mode";
+import { isPelelangPhoneDb } from "../wa/pelelang-phones";
 import { normalizePhone } from "../../infra/whatsapp/phone";
 import { ConflictError, NotFoundError, ValidationError } from "../../shared/errors";
 import { newId } from "../../shared/id";
@@ -119,7 +119,7 @@ export async function createRegistrationCode(
         "PHONE_ALREADY_USED",
       );
     }
-    if (input.role === "mitra" && isPelelangPhone(phone)) {
+    if (input.role === "mitra" && (await isPelelangPhoneDb(db, phone))) {
       throw new ConflictError(
         "Nomor itu nomor pelelang; kode mitra tidak boleh memakainya.",
         "PHONE_ALREADY_USED",

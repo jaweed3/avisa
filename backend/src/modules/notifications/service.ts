@@ -11,7 +11,8 @@ import { findPartnerPhone } from "../../db/repo/partners";
 import { findActiveTelegramByPartnerId, findActiveTelegramPelelang } from "../../db/repo/telegram";
 import type { Executor } from "../../db/types";
 import { telegramEnabled } from "../../infra/telegram/config";
-import { PELELANG_ID, pelelangPhones, waMode } from "../../infra/whatsapp/mode";
+import { PELELANG_ID, waMode } from "../../infra/whatsapp/mode";
+import { listPelelangPhones } from "../wa/pelelang-phones";
 import { normalizePhone } from "../../infra/whatsapp/phone";
 import { formatTelegramText } from "../../shared/telegram-format";
 import { formatWhatsAppText } from "../../shared/wa-format";
@@ -47,8 +48,8 @@ interface RoutedNotification {
  * 2. Balasan untuk aktor yang sedang menulis dari Telegram kembali ke
  *    Telegram (konteks balasan adapter), walau aktor itu juga punya WhatsApp.
  * 3. Notifikasi proaktif: aktor terdaftar Telegram dan tidak punya alamat
- *    WhatsApp aktif (mitra tanpa partners.phone, pelelang tanpa
- *    WA_PELELANG_PHONE) diarahkan ke Telegram.
+ *    WhatsApp aktif (mitra tanpa partners.phone, pelelang tanpa nomor
+ *    WhatsApp aktif di database) diarahkan ke Telegram.
  * 4. Selain itu WhatsApp seperti sebelumnya.
  * Kanal Telegram mati (token kosong) berarti aturan 2-3 tidak pernah
  * memilih Telegram, jadi perilaku lama utuh.
@@ -78,10 +79,10 @@ async function routeNotification(
   }
 
   if (notification.partnerId === PELELANG_ID) {
-    if (pelelangPhones().length > 0) return whatsapp;
+    if ((await listPelelangPhones(exec)).length > 0) return whatsapp;
     const accounts = await findActiveTelegramPelelang(exec);
     // targetChatId kosong = broadcast ke semua chat pelelang saat flush,
-    // sama seperti broadcast ke semua nomor WA_PELELANG_PHONE.
+    // sama seperti broadcast ke semua nomor LPI di database.
     return accounts.length > 0
       ? { channel: "telegram", targetPhone: null, targetChatId: null }
       : whatsapp;
@@ -132,7 +133,7 @@ export interface FlushResult {
 /**
  * Daftar nomor tujuan untuk satu baris outbox WhatsApp:
  * - targetPhone terisi -> nomor itu saja (balasan ke pengirim pesan masuk),
- * - pelelang -> semua nomor WA_PELELANG_PHONE (notifikasi broadcast),
+ * - pelelang -> semua nomor LPI aktif di database (notifikasi broadcast),
  * - mitra -> partners.phone milik mitra tersebut.
  */
 async function resolvePhones(partnerId: string, targetPhone: string | null): Promise<string[]> {
@@ -140,7 +141,7 @@ async function resolvePhones(partnerId: string, targetPhone: string | null): Pro
     const normalized = normalizePhone(targetPhone);
     return normalized ? [normalized] : [];
   }
-  if (partnerId === PELELANG_ID) return pelelangPhones();
+  if (partnerId === PELELANG_ID) return listPelelangPhones(getDb());
   const phone = await findPartnerPhone(getDb(), partnerId);
   if (!phone) return [];
   const normalized = normalizePhone(phone);

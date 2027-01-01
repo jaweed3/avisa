@@ -17,10 +17,11 @@ export function waAuthDir(): string {
 }
 
 /**
- * Semua nomor WhatsApp pelelang (WA_PELELANG_PHONE boleh berisi daftar dipisah koma).
- * Sudah dinormalisasi (62...) dan unik; notifikasi pelelang dikirim ke semua nomor ini.
+ * Benih bootstrap nomor WhatsApp pelelang dari env (daftar dipisah koma).
+ * Sumber kebenaran sesudahnya database (wa_accounts); lihat
+ * modules/wa/pelelang-phones.ts. Sudah dinormalisasi (62...) dan unik.
  */
-export function pelelangPhones(): string[] {
+export function envPelelangPhones(): string[] {
   const raw = liveEnv("WA_PELELANG_PHONE") ?? "";
   const normalized = raw
     .split(",")
@@ -29,18 +30,6 @@ export function pelelangPhones(): string[] {
     .map((part) => normalizePhone(part))
     .filter((part) => part.length > 0);
   return [...new Set(normalized)];
-}
-
-/** Nomor WhatsApp pelelang utama (nomor pertama) untuk notifikasi yang butuh keputusan. */
-export function pelelangPhone(): string | null {
-  return pelelangPhones()[0] ?? null;
-}
-
-/** Apakah nomor (dalam format apa pun) termasuk nomor pelelang terdaftar. */
-export function isPelelangPhone(phoneRaw: string): boolean {
-  const phone = normalizePhone(phoneRaw);
-  if (!phone) return false;
-  return pelelangPhones().includes(phone);
 }
 
 /**

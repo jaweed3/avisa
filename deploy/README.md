@@ -57,8 +57,9 @@ Frontend dibangun dengan `VITE_APP_ENV=prod VITE_USE_MOCK=false VITE_API_BASE_UR
 - `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` — OAuth client Google Cloud (tipe Web).
   Redirect URI yang didaftarkan: `https://avisa.wedjaw.my.id/api/auth/callback/google`.
 - `LPI_GOOGLE_EMAILS` — email Google yang otomatis jadi role `pelelang` (LPI), pisah koma.
-- `WA_PELELANG_PHONE` — nomor WhatsApp pribadi LPI/pelelang (format `628xxx`) supaya pesan
-  WhatsApp dari nomor itu dikenali sebagai pelelang.
+- `WA_PELELANG_PHONE` — benih bootstrap nomor WhatsApp LPI/pelelang (format `628xxx`,
+  boleh beberapa dipisah koma). Saat backend start nomor ini disalin ke database
+  (`wa_accounts`); sesudah itu database sumber kebenarannya.
 
 Setelah mengubah env: `~/avisa/bin/avisa.sh restart`.
 
@@ -72,9 +73,13 @@ Setelah mengubah env: `~/avisa/bin/avisa.sh restart`.
    - `wa-pair-safe.sh` dipakai supaya sesi Baileys tidak dibuka dua proses sekaligus.
 2. Sesi tersimpan di `/home/wedjaw/avisa/data/wa-auth` (SQLite). Restart tidak perlu QR lagi.
 3. Cek status: `~/avisa/bin/avisa.sh status`, log: `~/avisa/bin/avisa.sh logs backend`.
-4. Nomor pelelang: `WA_PELELANG_PHONE` boleh berisi beberapa nomor dipisah koma. Semua nomor
-   itu dikenali sebagai pelelang, notifikasi pelelang dikirim ke semuanya, dan balasan chat
-   hanya dikirim ke nomor yang sedang menulis. `LPI_GOOGLE_EMAILS` juga daftar dipisah koma;
+4. Nomor pelelang hidup di database (`wa_accounts`, role pelelang), bukan env.
+   `WA_PELELANG_PHONE` hanya benih bootstrap instalasi lama. Tambah/hapus nomor LPI
+   tanpa edit env dan tanpa restart: API `GET/POST/DELETE /api/wa/pelelang-phones`
+   (role pelelang) atau `bun scripts/pelelang-phones.ts --list|--add 628xxx|--remove 628xxx`
+   di server. Semua nomor aktif dikenali sebagai pelelang, notifikasi pelelang dikirim
+   ke semuanya, dan balasan chat hanya dikirim ke nomor yang sedang menulis.
+   Nomor terakhir tidak bisa dihapus sebelum ada pengganti. `LPI_GOOGLE_EMAILS` juga daftar dipisah koma;
    email di dalamnya otomatis dapat role `pelelang` saat pertama login Google.
 
 ## Telegram (opsional, untuk yang tidak punya WhatsApp)
