@@ -56,9 +56,7 @@ export function ScopeFooterSection({
                   className="avisa-glass-card flex flex-col justify-between rounded-2xl p-5"
                 >
                   <div>
-                    <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-ocean-bright/30 text-teal-bright">
-                      <Icon className="h-4 w-4" />
-                    </span>
+                    <Icon className="h-7 w-7 text-teal-bright" strokeWidth={1.75} />
                     <h3 className="mt-3 text-base font-extrabold tracking-[-0.015em] text-white">
                       {item.title}
                     </h3>

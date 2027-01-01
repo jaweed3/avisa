@@ -66,10 +66,8 @@ export function ProblemComparisonSection() {
               {PROBLEM_REALITIES.map((item) => {
                 const Icon = REALITY_ICONS[item.id];
                 return (
-                  <li key={item.id} className="flex items-start gap-3">
-                    <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-amber-300/25 bg-amber-400/10 text-amber-300">
-                      <Icon className="h-4 w-4" />
-                    </span>
+                  <li key={item.id} className="flex items-start gap-3.5">
+                    <Icon className="mt-0.5 h-6 w-6 shrink-0 text-amber-300" strokeWidth={1.85} />
                     <div>
                       <p className="text-sm font-extrabold text-white">{item.title}</p>
                       <p className="mt-0.5 text-xs leading-relaxed text-ocean-100/90">
@@ -97,11 +95,9 @@ export function ProblemComparisonSection() {
                   <li
                     key={stat.id}
                     data-anim="problem-stat"
-                    className="flex items-start gap-3 py-3 first:pt-2 last:pb-0"
+                    className="flex items-start gap-3.5 py-3 first:pt-2 last:pb-0"
                   >
-                    <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-ocean-900/70 text-teal-bright">
-                      <Icon className="h-4 w-4" />
-                    </span>
+                    <Icon className="mt-0.5 h-6 w-6 shrink-0 text-teal-bright" strokeWidth={1.85} />
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-baseline justify-between gap-x-2">
                         <span
