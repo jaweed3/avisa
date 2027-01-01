@@ -1,4 +1,5 @@
 import { ArrowDownRight, Camera, Lock, Pencil, Trash2 } from "lucide-react";
+import { resolveMediaUrl } from "../../lib/api";
 import { formatKg, formatRupiah, shortCode } from "../../lib/format";
 import type { SupplyItem } from "../../types/api";
 import { StatusBadge } from "../ui/StatusBadge";
@@ -56,7 +57,7 @@ export function StockTable({
                         className="group relative h-10 w-10 shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-slate-100"
                       >
                         <img
-                          src={firstPhoto}
+                          src={resolveMediaUrl(firstPhoto)}
                           alt={`Foto ${item.batch.species}`}
                           className="h-full w-full object-cover transition group-hover:scale-105"
                         />

@@ -1,5 +1,11 @@
 import { api, extractApiError, unwrap } from "../../lib/api";
-import type { AgentLogData, AgentRunRecord, ApiEnvelope, DailyReport } from "../../types/api";
+import type {
+  AgentLogData,
+  AgentRunRecord,
+  AgentRunResult,
+  ApiEnvelope,
+  DailyReport,
+} from "../../types/api";
 import type { BoardGet, BoardSet, BoardState } from "./types";
 
 export function createReportSlice(
@@ -50,10 +56,11 @@ export function createReportSlice(
     runAgent: async (goal) => {
       set({ loading: true, error: null });
       try {
-        const res = await api.post<ApiEnvelope<{ run_id: string }>>("/api/agent/run", { goal });
-        const runId = unwrap(res).run_id;
-        await get().loadReportsAndTrace(runId);
-        return runId;
+        const res = await api.post<ApiEnvelope<AgentRunResult>>("/api/agent/run", { goal });
+        const result = unwrap(res);
+        set({ agentAnswer: result.text });
+        await get().loadReportsAndTrace(result.run_id);
+        return result.run_id;
       } catch (error) {
         set({ error: extractApiError(error), loading: false });
         throw error;

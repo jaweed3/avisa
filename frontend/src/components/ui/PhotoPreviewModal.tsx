@@ -1,5 +1,6 @@
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { useEffect, useState } from "react";
+import { resolveMediaUrl } from "../../lib/api";
 
 interface PhotoPreviewModalProps {
   photos: string[];
@@ -70,7 +71,7 @@ export function PhotoPreviewModal({
 
         <div className="relative bg-ocean-900">
           <img
-            src={current}
+            src={resolveMediaUrl(current)}
             alt={`${title} (${index + 1})`}
             className="max-h-[60vh] w-full object-contain"
           />

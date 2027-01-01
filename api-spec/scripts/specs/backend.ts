@@ -412,6 +412,51 @@ export const backendSpec: ServiceSpec = {
         },
       ],
     },
+    {
+      folder: "02-auth",
+      folderTitle: "02 Auth (Better Auth Native)",
+      folderSeq: 2,
+      file: "06-sign-in-social.yml",
+      seq: 6,
+      name: "Login Google (Social Sign-In)",
+      method: "POST",
+      path: "/api/auth/sign-in/social",
+      auth: "Publik (wajib header `Origin`)",
+      contractStatus: "NATIVE_PROTOCOL",
+      nativeProtocol: true,
+      proposalRef: "§D.1 Autentikasi Better Auth",
+      summary: "Mulai login Google dan terima URL pengalihan OAuth",
+      description:
+        "Format native Better Auth. Mengembalikan `url` authorize Google plus `redirect: true`, lalu FE mengalihkan browser ke URL itu. Hanya aktif bila `GOOGLE_CLIENT_ID` & `GOOGLE_CLIENT_SECRET` terisi (`GET /api/health` melaporkan `google_oauth: true`); kalau belum, Better Auth membalas `404` `PROVIDER_NOT_FOUND`. Email di `LPI_GOOGLE_EMAILS` otomatis ber-role `pelelang`; email Google lain default `mitra` tanpa `partner_id` sampai menerima undangan.",
+      tags: ["02-auth"],
+      headers: [{ name: "Origin", value: "{{origin}}" }],
+      requestBody: { provider: "google", callbackURL: "/" },
+      assertions: [
+        { expression: "res.status", operator: "eq", value: 200 },
+        { expression: "res.body.redirect", operator: "eq", value: true },
+      ],
+      examples: [
+        {
+          name: "200 OK (URL Pengalihan Google)",
+          status: 200,
+          statusText: "OK",
+          description: "Provider Google aktif; FE mengalihkan browser ke `url`.",
+          body: {
+            url: "https://accounts.google.com/o/oauth2/v2/auth?client_id=REDACTED&redirect_uri=http%3A%2F%2Flocalhost%3A3000%2Fapi%2Fauth%2Fcallback%2Fgoogle&response_type=code&scope=openid+email+profile&state=REDACTED",
+            redirect: true,
+          },
+        },
+        {
+          name: "404 Provider Belum Dikonfigurasi",
+          status: 404,
+          statusText: "Not Found",
+          code: "PROVIDER_NOT_FOUND",
+          description:
+            "`GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` kosong; isi keduanya lalu restart backend.",
+          body: { message: "Provider not found", code: "PROVIDER_NOT_FOUND" },
+        },
+      ],
+    },
 
     // 03 Partners & Demands
     {

@@ -24,6 +24,7 @@ export function ReportsTracePage() {
     report,
     agentRuns,
     agentLog,
+    agentAnswer,
     loading,
     error,
     loadReportsAndTrace,
@@ -231,6 +232,7 @@ export function ReportsTracePage() {
       <AgentTracePanel
         agentRuns={agentRuns}
         agentLog={agentLog}
+        agentAnswer={agentAnswer}
         selectedRunId={selectedRunId}
         onSelectRun={setSelectedRunId}
       />

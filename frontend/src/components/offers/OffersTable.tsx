@@ -1,4 +1,5 @@
 import { Camera, RotateCcw } from "lucide-react";
+import { resolveMediaUrl } from "../../lib/api";
 import { formatCountdown, formatKg, formatRupiah, shortCode } from "../../lib/format";
 import { OFFER_STATUS_LABELS } from "../../lib/status-labels";
 import type { OfferRecord } from "../../types/api";
@@ -62,7 +63,7 @@ export function OffersTable({
                         className="group relative h-9 w-9 shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-slate-100"
                       >
                         <img
-                          src={firstPhoto}
+                          src={resolveMediaUrl(firstPhoto)}
                           alt={`Foto ${offer.species ?? "ikan"}`}
                           className="h-full w-full object-cover transition group-hover:scale-105"
                         />

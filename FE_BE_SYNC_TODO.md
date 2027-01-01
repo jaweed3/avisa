@@ -52,6 +52,20 @@ Daftar item yang saat ini sudah berjalan di **Frontend (`VITE_USE_MOCK=true`)** 
 - [x] Tambah endpoint `POST /api/deals/:id/pay` untuk mencatat pembayaran lanjutan pada deal `settled` yang masih bersisa piutang.
 - [x] Pastikan `POST /api/deals/:id/settle` memvalidasi `status === "locked"`, `actual_kg >= 0`, `paid_amount >= 0`, dan `paid_amount <= receivable`.
 
+## 9. Audit Silang FE ↔ BE ↔ AI Agent (1 Jan 2027)
+
+Audit ulang lewat graph codebase (3859 node, 13672 edge) + pembandingan path/field otomatis. Hasil: kontrak FE↔BE↔ai-service sudah sinkron (195 test backend, 74 test ai-service, semua op `api-spec` cocok dengan route nyata). Diperbaiki pada audit ini:
+
+- [x] Semua `<img>` foto batch memakai `resolveMediaUrl()` (sebelumnya 6 komponen merender path mentah → gambar rusak bila `VITE_API_BASE_URL` beda domain): `PartnerOfferCard`, `OffersTable`, `PickupTicketModal`, `SupplyFreshnessTable`, `StockTable`, `PhotoPreviewModal`.
+- [x] FE tidak lagi membuang jawaban akhir agen: `POST /api/agent/run` mengembalikan `text` (memuat instruksi approval gate "balas YA"), kini disimpan sebagai `agentAnswer` + kartu **Jawaban Agen** di panel jejak (fallback ke langkah trace `kind: "final"` untuk run lama).
+- [x] Trace agen menampilkan `kind` (tool/guardrail/final) dan `error_code` per langkah; sebelumnya langkah gagal tampak seperti sukses.
+- [x] `POST /api/auth/sign-in/social` (login Google) masuk `api-spec` (spec + Bruno `02-auth/06-sign-in-social.yml`); unique op backend 48 → 49.
+
+Sisa yang butuh keputusan manusia:
+
+- [ ] **(Ditunda sesuai permintaan)** Alur `/register` / `POST /api/auth/sign-up/email` (sengaja `404`).
+- [ ] **Mode mock FE (`VITE_USE_MOCK=true`) sudah drift**: `frontend/src/mocks/mockAdapter.ts` (1948 baris) hanya melayani ~22 dari ~50 endpoint nyata, jadi mode mock gagal untuk intake, undangan, foto, aksi offer/deal, approve, downgrade. Pilih: hapus mode mock sepenuhnya (docs tidak merujuknya) atau lengkapi adapter-nya.
+
 ---
 
-> **Catatan:** Seluruh item teknis sinkronisasi FE-BE, S3 proxy privat, `api-spec`, dan uji live Playwright sudah terpenuhi & terverifikasi. File ini hanya menyisakan item `/register` (ditunda) dan pengisian API key LLM lokal oleh user; bisa dihapus kapan saja setelah `/register` diputuskan.
+> **Catatan:** Seluruh item teknis sinkronisasi FE-BE, S3 proxy privat, `api-spec`, dan uji live Playwright sudah terpenuhi & terverifikasi. File ini hanya menyisakan item `/register` (ditunda) dan keputusan mode mock di atas; bisa dihapus kapan saja setelah keduanya diputuskan.

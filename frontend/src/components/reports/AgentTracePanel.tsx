@@ -8,17 +8,32 @@ import { StatusBadge } from "../ui/StatusBadge";
 interface AgentTracePanelProps {
   agentRuns: AgentRunRecord[];
   agentLog: AgentLogData | null;
+  agentAnswer: string | null;
   selectedRunId: string;
   onSelectRun: (runId: string) => void;
 }
 
+/** Label jenis langkah jejak agen supaya terbedakan dari langkah tool biasa. */
+const STEP_KIND_LABELS: Record<string, string> = {
+  tool: "tool",
+  guardrail: "guardrail",
+  final: "final",
+};
+
 export function AgentTracePanel({
   agentRuns,
   agentLog,
+  agentAnswer,
   selectedRunId,
   onSelectRun,
 }: AgentTracePanelProps) {
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
+
+  // Jawaban akhir tersimpan sebagai langkah trace ber-kind "final"; pakai itu dulu supaya
+  // run lama tetap menampilkan jawabannya, lalu jatuh ke jawaban run terakhir di store.
+  const traceFinal =
+    [...(agentLog?.trace ?? [])].reverse().find((entry) => entry.kind === "final")?.output ?? null;
+  const finalAnswer = traceFinal ?? agentAnswer;
 
   const toggleInput = (id: string) => {
     setExpandedIds((prev) => ({ ...prev, [id]: !prev[id] }));
@@ -51,6 +66,14 @@ export function AgentTracePanel({
         />
       ) : (
         <div className="space-y-4">
+          {finalAnswer && (
+            <div className="rounded-2xl border border-ocean-200 bg-ocean-50/60 p-5">
+              <h3 className="font-display text-base font-bold text-ocean-900">Jawaban Agen</h3>
+              <pre className="mt-2 whitespace-pre-wrap break-words font-sans text-sm text-ocean-900">
+                {finalAnswer}
+              </pre>
+            </div>
+          )}
           <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-[0_1px_2px_rgba(4,26,54,0.04)]">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-sm font-semibold text-ocean-900">{agentLog.run.goal}</p>
@@ -99,6 +122,19 @@ export function AgentTracePanel({
                       <span className="font-mono text-sm font-semibold text-ocean-800">
                         {entry.tool}
                       </span>
+                      {entry.kind && (
+                        <span className="rounded-md border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-slate-600">
+                          {STEP_KIND_LABELS[entry.kind] ?? entry.kind}
+                        </span>
+                      )}
+                      {entry.error_code && (
+                        <span
+                          title={`Langkah gagal: ${entry.error_code}`}
+                          className="rounded-md border border-rose-200 bg-rose-50 px-1.5 py-0.5 font-mono text-[10px] font-bold text-rose-700"
+                        >
+                          {entry.error_code}
+                        </span>
+                      )}
                     </div>
                     <div className="flex items-center gap-2">
                       {hasInput && (

@@ -38,6 +38,8 @@ export interface BoardState {
   report: DailyReport | null;
   agentRuns: AgentRunRecord[];
   agentLog: AgentLogData | null;
+  /** Jawaban akhir agen dari run terakhir (instruksi approval gate ada di sini). */
+  agentAnswer: string | null;
   loading: boolean;
   error: string | null;
   loadHealth: () => Promise<void>;
@@ -95,6 +97,7 @@ export const INITIAL_BOARD_STATE = {
   report: null,
   agentRuns: [],
   agentLog: null,
+  agentAnswer: null,
   loading: false,
   error: null,
 };

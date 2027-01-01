@@ -1,6 +1,7 @@
 import { Anchor, ArrowRight, Camera, CheckCircle2, X, XCircle } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
+import { resolveMediaUrl } from "../../lib/api";
 import { formatCountdown, formatKg, formatRupiah, shortCode } from "../../lib/format";
 import type { OfferRecord } from "../../types/api";
 import { PhotoPreviewModal } from "../ui/PhotoPreviewModal";
@@ -98,7 +99,7 @@ export function PartnerOfferCard({ offer, nowMs, busy, onRespond }: PartnerOffer
               title="Perbesar foto kondisi ikan"
             >
               <img
-                src={firstPhoto}
+                src={resolveMediaUrl(firstPhoto)}
                 alt={offer.species ? `Foto ${offer.species}` : "Foto tangkapan"}
                 className="h-full w-full object-cover transition group-hover:scale-105"
               />

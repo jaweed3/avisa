@@ -1,0 +1,106 @@
+info:
+  name: Login Google (Social Sign-In)
+  type: http
+  seq: 6
+  tags:
+    - 02-auth
+http:
+  method: POST
+  url: "{{baseUrl}}/api/auth/sign-in/social"
+  headers:
+    - name: Origin
+      value: "{{origin}}"
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "provider": "google",
+        "callbackURL": "/"
+      }
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+examples:
+  - name: 200 OK (URL Pengalihan Google)
+    description: "Provider Google aktif; FE mengalihkan browser ke `url`."
+    request:
+      url: "{{baseUrl}}/api/auth/sign-in/social"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "provider": "google",
+            "callbackURL": "/"
+          }
+    response:
+      status: 200
+      statusText: OK
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "url": "https://accounts.google.com/o/oauth2/v2/auth?client_id=REDACTED&redirect_uri=http%3A%2F%2Flocalhost%3A3000%2Fapi%2Fauth%2Fcallback%2Fgoogle&response_type=code&scope=openid+email+profile&state=REDACTED",
+            "redirect": true
+          }
+  - name: 404 Provider Belum Dikonfigurasi
+    description: "`GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` kosong; isi keduanya lalu restart backend."
+    request:
+      url: "{{baseUrl}}/api/auth/sign-in/social"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "provider": "google",
+            "callbackURL": "/"
+          }
+    response:
+      status: 404
+      statusText: Not Found
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "message": "Provider not found",
+            "code": "PROVIDER_NOT_FOUND"
+          }
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: 200
+    - expression: res.body.redirect
+      operator: eq
+      value: true
+docs: |-
+  ## Login Google (Social Sign-In)
+  
+  - **Endpoint:** `POST /api/auth/sign-in/social`
+  - **Status Kontrak:** `NATIVE_PROTOCOL`
+  - **Autentikasi / Akses:** Publik (wajib header `Origin`)
+  - **Referensi Proposal:** §D.1 Autentikasi Better Auth
+  
+  Format native Better Auth. Mengembalikan `url` authorize Google plus `redirect: true`, lalu FE mengalihkan browser ke URL itu. Hanya aktif bila `GOOGLE_CLIENT_ID` & `GOOGLE_CLIENT_SECRET` terisi (`GET /api/health` melaporkan `google_oauth: true`); kalau belum, Better Auth membalas `404` `PROVIDER_NOT_FOUND`. Email di `LPI_GOOGLE_EMAILS` otomatis ber-role `pelelang`; email Google lain default `mitra` tanpa `partner_id` sampai menerima undangan.
+  
+  ### Daftar Kode Response
+  | HTTP | Kode (`code`) | Keterangan |
+  |---|---|---|
+  | `200` | — | Provider Google aktif; FE mengalihkan browser ke `url`. |
+  | `404` | `PROVIDER_NOT_FOUND` | `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` kosong; isi keduanya lalu restart backend. |

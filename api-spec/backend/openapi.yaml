@@ -247,6 +247,43 @@ paths:
               name: User Asing
               email: asing@avisa.demo
               password: password123
+  /api/auth/sign-in/social:
+    post:
+      operationId: post_api_auth_sign_in_social
+      summary: "Login Google (Social Sign-In) [NATIVE_PROTOCOL]"
+      description: "Format native Better Auth. Mengembalikan `url` authorize Google plus `redirect: true`, lalu FE mengalihkan browser ke URL itu. Hanya aktif bila `GOOGLE_CLIENT_ID` & `GOOGLE_CLIENT_SECRET` terisi (`GET /api/health` melaporkan `google_oauth: true`); kalau belum, Better Auth membalas `404` `PROVIDER_NOT_FOUND`. Email di `LPI_GOOGLE_EMAILS` otomatis ber-role `pelelang`; email Google lain default `mitra` tanpa `partner_id` sampai menerima undangan.\n\n- **Status Kontrak:** `NATIVE_PROTOCOL`\n- **Autentikasi / Akses:** Publik (wajib header `Origin`)\n- **Referensi Proposal:** §D.1 Autentikasi Better Auth"
+      tags:
+        - 02-auth
+      responses:
+        "200":
+          description: "Provider Google aktif; FE mengalihkan browser ke `url`."
+          content:
+            application/json:
+              examples:
+                200_ok_url_pengalihan_google:
+                  summary: 200 OK (URL Pengalihan Google)
+                  description: "Provider Google aktif; FE mengalihkan browser ke `url`."
+                  value:
+                    url: https://accounts.google.com/o/oauth2/v2/auth?client_id=REDACTED&redirect_uri=http%3A%2F%2Flocalhost%3A3000%2Fapi%2Fauth%2Fcallback%2Fgoogle&response_type=code&scope=openid+email+profile&state=REDACTED
+                    redirect: true
+        "404":
+          description: "`GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` kosong; isi keduanya lalu restart backend."
+          content:
+            application/json:
+              examples:
+                404_provider_belum_dikonfigurasi:
+                  summary: 404 Provider Belum Dikonfigurasi
+                  description: "`GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` kosong; isi keduanya lalu restart backend."
+                  value:
+                    message: Provider not found
+                    code: PROVIDER_NOT_FOUND
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example:
+              provider: google
+              callbackURL: /
   /api/partners:
     get:
       operationId: get_api_partners

@@ -340,6 +340,10 @@ export interface AgentTraceRecord {
   allocation_id: string | null;
   step: number;
   tool: string;
+  /** Jenis langkah: "tool" | "guardrail" | "final" (dikirim backend). */
+  kind?: string | null;
+  /** Kode error langkah bila pemanggilan tool gagal ditolak guardrail/backend. */
+  error_code?: string | null;
   thinking: string | null;
   input: unknown;
   output: string;
@@ -349,4 +353,15 @@ export interface AgentTraceRecord {
 export interface AgentLogData {
   run: AgentRunRecord | null;
   trace: AgentTraceRecord[];
+}
+
+/** Respons POST /api/agent/run (backend/src/modules/agent/run.ts AgentRunOutcome). */
+export interface AgentRunResult {
+  run_id: string;
+  steps: number;
+  /** Jawaban akhir agen; memuat instruksi approval gate (mis. "balas YA"). */
+  text: string;
+  source: "llm" | "fallback";
+  tasks: AgentTask[];
+  usage?: { input_tokens: number; output_tokens: number };
 }

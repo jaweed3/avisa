@@ -11,6 +11,7 @@ import { DEAL_STATUS_LABELS } from "../../lib/status-labels";
 import type { DealRecord } from "../../types/api";
 import { BrandLogo } from "../ui/BrandLogo";
 import { StatusBadge } from "../ui/StatusBadge";
+import { resolveMediaUrl } from "../../lib/api";
 import { dealOutstanding } from "../../lib/deals";
 
 interface PickupTicketModalProps {
@@ -102,7 +103,7 @@ export function PickupTicketModal({ deal, partnerName, onClose }: PickupTicketMo
           <div className="flex items-center gap-3">
             {deal.photo_url && (
               <img
-                src={deal.photo_url}
+                src={resolveMediaUrl(deal.photo_url)}
                 alt={deal.species ? `Foto ${deal.species}` : "Foto tangkapan"}
                 className="h-14 w-16 shrink-0 rounded-xl border border-slate-200 object-cover"
               />
