@@ -2,6 +2,7 @@ import { getDb } from "../../db/client";
 import { findBatch } from "../../db/repo/batches";
 import { findDeal } from "../../db/repo/deals";
 import { getAllocation } from "../allocation/service";
+import { formatKg, formatRupiah } from "../offers/messages";
 import type { PendingKind } from "./pending-kinds";
 
 /** Batas kolom summary (VARCHAR(500)). */
@@ -27,6 +28,12 @@ export async function summarizePendingAction(
     const lines = shown.join(", ") + (rest > 0 ? `, +${rest} baris lain` : "");
     const totalKg = allocation.items.reduce((sum, line) => sum + line.kg, 0);
     return `Setujui rencana alokasi ${allocation.id} (${totalKg} kg: ${lines || "tanpa baris"}) lalu terbitkan penawarannya`;
+  }
+  if (kind === "offer.decide") {
+    return (
+      `Usulan nego ${payload.partner_name} ${formatKg(Number(payload.kg))} ` +
+      `di ${formatRupiah(Number(payload.price_per_kg))}/kg`
+    );
   }
   if (kind === "deal.settle") {
     return `Settle deal ${payload.deal_id}: timbang aktual ${payload.actual_kg} kg, dibayar Rp${payload.paid_amount}`;

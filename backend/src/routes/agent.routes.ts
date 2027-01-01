@@ -87,6 +87,14 @@ export const agentRoutes = new Elysia()
         })),
       );
     }
+    // Keputusan nego disiapkan domain saat usulan mitra naik ke pelelang,
+    // bukan oleh agent: agent tidak boleh mengarang permintaan keputusannya.
+    if (parsed.data.kind === "offer.decide") {
+      throw new ValidationError(
+        "Keputusan nego disiapkan otomatis saat usulan mitra masuk.",
+        "VALIDATION_ERROR",
+      );
+    }
     const pending = await createPendingAction(actor, {
       kind: parsed.data.kind,
       payload: parsed.data.payload,

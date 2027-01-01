@@ -1,6 +1,14 @@
 import { and, desc, eq, gte, ne, sql } from "drizzle-orm";
+import { newId } from "../../shared/id";
 import { WA_HISTORY_LIMIT, WA_HISTORY_WINDOW_MINUTES } from "../../shared/limits";
-import { inboundMessages, outbox, user, waAccounts, waOnboardings } from "../schema";
+import {
+  inboundMessages,
+  outbox,
+  user,
+  waAccounts,
+  waOnboardings,
+  waPendingActions,
+} from "../schema";
 import type { Executor } from "../types";
 
 export interface WaAccountRecord {
@@ -99,6 +107,110 @@ export async function findPelelangUserId(exec: Executor): Promise<string | null>
     .where(eq(user.role, "pelelang"))
     .limit(1);
   return row?.id ?? null;
+}
+
+export interface OfferDecidePendingInput {
+  actorId: string;
+  offerId: string;
+  partnerId: string;
+  partnerName: string;
+  kg: number;
+  pricePerKg: number;
+  summary: string;
+  expiresAt: Date;
+  now?: Date;
+}
+
+function pendingOfferId(payload: unknown): string | null {
+  if (!payload || typeof payload !== "object") return null;
+  const value = (payload as Record<string, unknown>).offer_id;
+  return typeof value === "string" ? value : null;
+}
+
+/**
+ * Catat permintaan keputusan nego untuk pelelang di transaksi yang sama dengan
+ * eskalasi nego. Usulan baru dari mitra yang sama menggantikan permintaan lama
+ * untuk penawaran yang sama, supaya balasan YA pelelang tidak pernah
+ * mengeksekusi harga yang sudah ditinggalkan mitra.
+ */
+export async function upsertOfferDecidePending(
+  exec: Executor,
+  input: OfferDecidePendingInput,
+): Promise<void> {
+  const now = input.now ?? new Date();
+  const payload = {
+    offer_id: input.offerId,
+    partner_id: input.partnerId,
+    partner_name: input.partnerName,
+    kg: input.kg,
+    price_per_kg: input.pricePerKg,
+  };
+  const rows = await exec
+    .select()
+    .from(waPendingActions)
+    .where(
+      and(
+        eq(waPendingActions.actorId, input.actorId),
+        eq(waPendingActions.kind, "offer.decide"),
+        eq(waPendingActions.status, "pending"),
+      ),
+    );
+  const sameOffer = rows.filter((row) => pendingOfferId(row.payload) === input.offerId);
+  const identical = sameOffer.find(
+    (row) =>
+      JSON.stringify(row.payload) === JSON.stringify(payload) ||
+      (pendingOfferId(row.payload) === input.offerId &&
+        Number((row.payload as Record<string, unknown>).price_per_kg) === input.pricePerKg &&
+        Number((row.payload as Record<string, unknown>).kg) === input.kg),
+  );
+  for (const row of sameOffer) {
+    if (identical && row.id === identical.id) continue;
+    await exec
+      .update(waPendingActions)
+      .set({ status: "cancelled", result: "digantikan usulan nego terbaru", consumedAt: now })
+      .where(eq(waPendingActions.id, row.id));
+  }
+  if (identical) {
+    await exec
+      .update(waPendingActions)
+      .set({ summary: input.summary, payload, expiresAt: input.expiresAt })
+      .where(eq(waPendingActions.id, identical.id));
+    return;
+  }
+  await exec.insert(waPendingActions).values({
+    id: newId(),
+    actorId: input.actorId,
+    role: "pelelang",
+    kind: "offer.decide",
+    summary: input.summary,
+    payload,
+    status: "pending",
+    expiresAt: input.expiresAt,
+    createdAt: now,
+  });
+}
+
+/**
+ * Tutup permintaan keputusan nego yang masih menunggu untuk satu penawaran,
+ * misalnya sesudah pelelang memutuskannya lewat halaman web. Baris yang sedang
+ * diklaim jalur WhatsApp berstatus consumed, jadi tidak ikut tertutup di sini.
+ */
+export async function cancelOfferDecidePendings(
+  exec: Executor,
+  offerId: string,
+  now: Date = new Date(),
+): Promise<void> {
+  const rows = await exec
+    .select()
+    .from(waPendingActions)
+    .where(and(eq(waPendingActions.kind, "offer.decide"), eq(waPendingActions.status, "pending")));
+  for (const row of rows) {
+    if (pendingOfferId(row.payload) !== offerId) continue;
+    await exec
+      .update(waPendingActions)
+      .set({ status: "cancelled", result: "sudah diputuskan lewat jalur lain", consumedAt: now })
+      .where(eq(waPendingActions.id, row.id));
+  }
 }
 
 export interface WaTurn {

@@ -97,7 +97,25 @@ export function escalationMessage(input: {
     `*${formatRupiah(input.pricePerKg)}/kg* untuk ${formatKg(input.kg)}. ` +
     `Harga ini di bawah kisaran yang biasa saya setujui sendiri ` +
     `(paling rendah ${formatRupiah(input.floor)}/kg), jadi belum saya jawab setuju. ` +
-    "Bapak/Ibu berkenan menyetujui usulan ini, atau saya sampaikan belum bisa?"
+    "Balas YA kalau Bapak/Ibu setujui, atau TIDAK kalau belum bisa ya."
+  );
+}
+
+/**
+ * Kabar ke mitra bahwa usulan negonya belum bisa diterima pelelang.
+ * Harga batas pelelang tidak disebut, dan kalimat pengalihan mengikuti hasil
+ * sebenarnya supaya tidak menjanjikan jatah sudah pindah kalau belum.
+ */
+export function negoDecisionRejectedMessage(input: {
+  pricePerKg: number;
+  redistributed: boolean;
+}): string {
+  const closing = input.redistributed
+    ? "Jatahnya saya tawarkan ke mitra lain dulu ya, semoga penawaran berikutnya lebih cocok."
+    : "Semoga penawaran berikutnya lebih cocok ya.";
+  return (
+    `Maaf Pak/Bu, usulan *${formatRupiah(input.pricePerKg)}/kg* tadi belum bisa kami terima. ` +
+    `Terima kasih sudah mengabari. ${closing}`
   );
 }
 

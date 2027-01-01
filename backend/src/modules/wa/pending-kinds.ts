@@ -5,6 +5,7 @@ import { ValidationError } from "../../shared/errors";
 /** Aksi manusia yang boleh disiapkan agent; eksekusinya menunggu balasan YA. */
 export const PENDING_KINDS = [
   "allocation.approve",
+  "offer.decide",
   "deal.settle",
   "deal.pay",
   "deal.cancel",
@@ -22,6 +23,18 @@ const kgSchema = z.number().nonnegative().max(MAX_KG);
 /** Bentuk payload per jenis aksi; satuan uang (rupiah) dan berat (kg) dipisah. */
 export const pendingPayloadSchemas = {
   "allocation.approve": z.object({ allocation_id: idSchema }).strict(),
+  // Keputusan nego mitra di bawah kisaran yang boleh dijawab agent sendiri.
+  // Dibuat deterministik oleh domain saat nego naik ke pelelang, bukan oleh
+  // agent: balasan YA/TIDAK pelelang yang mengeksekusinya.
+  "offer.decide": z
+    .object({
+      offer_id: idSchema,
+      partner_id: idSchema,
+      partner_name: z.string().min(1).max(120),
+      kg: kgSchema,
+      price_per_kg: moneySchema,
+    })
+    .strict(),
   "deal.settle": z
     .object({ deal_id: idSchema, actual_kg: kgSchema, paid_amount: paidAmountSchema })
     .strict(),

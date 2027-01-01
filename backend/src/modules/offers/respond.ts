@@ -10,13 +10,24 @@ import {
   setOfferStatus,
 } from "../../db/repo/offers";
 import { findPartner, findPartnerPhone } from "../../db/repo/partners";
+import {
+  cancelOfferDecidePendings,
+  findPelelangUserId,
+  upsertOfferDecidePending,
+} from "../../db/repo/wa";
 import { enqueueNotification } from "../notifications/service";
 import { isPelelangPhone, PELELANG_ID } from "../../infra/whatsapp/mode";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../../shared/errors";
 import type { RespondInput } from "../../shared/schemas";
 import { negoFloor } from "../allocation/allocate";
 import { reserveStock } from "../deals/service";
-import { dealLockedMessage, dealMessage, escalationMessage } from "./messages";
+import {
+  dealLockedMessage,
+  dealMessage,
+  escalationMessage,
+  formatKg,
+  formatRupiah,
+} from "./messages";
 import type { OfferOutcome } from "./outcome";
 import { redistributeInTx } from "./redistribute";
 import { assertTransition } from "./state";
@@ -27,6 +38,7 @@ async function acceptOffer(
   pricePerKg: number,
   via: "accept" | "negotiate" | "pelelang",
   ctx?: AuditContext,
+  opts: { notifyPelelang?: boolean } = {},
 ): Promise<OfferOutcome> {
   const deal = await getDb().transaction(async (tx) => {
     const fresh = await findOfferForUpdate(tx, offer.id);
@@ -47,6 +59,9 @@ async function acceptOffer(
     // jangan kirim salinan pelelang ke HP yang sama.
     const partnerPhone = await findPartnerPhone(tx, offer.partnerId);
     if (partnerPhone && isPelelangPhone(partnerPhone)) return created;
+    // Keputusan nego lewat WhatsApp: balasan pending ke pelelang adalah
+    // konfirmasinya, jadi salinan deal terkunci tidak dikirim lagi.
+    if (opts.notifyPelelang === false) return created;
     await enqueueNotification(tx, {
       partnerId: PELELANG_ID,
       text: dealLockedMessage({
@@ -106,6 +121,22 @@ async function negotiateOffer(
     assertTransition(fresh.status, "negotiating");
     await markOfferNegotiating(tx, offer.id, { pricePerKg: price, kg });
     await logEvent(tx, "offer.negotiate_escalated", offer.id, { price, floor }, ctx);
+    // Keputusan pelelang disiapkan sebagai pending deterministik di transaksi
+    // yang sama: balasan YA/TIDAK dari nomor pelelang mengeksekusinya tanpa
+    // tebakan model. Masa berlakunya mengikuti batas jawab penawaran.
+    const partnerName = partner?.name ?? offer.partnerId;
+    const now = new Date();
+    await upsertOfferDecidePending(tx, {
+      actorId: (await findPelelangUserId(tx)) ?? "wa-pelelang",
+      offerId: offer.id,
+      partnerId: offer.partnerId,
+      partnerName,
+      kg,
+      pricePerKg: price,
+      summary: `Usulan nego ${partnerName} ${formatKg(kg)} di ${formatRupiah(price)}/kg`,
+      expiresAt: new Date(Math.min(fresh.deadlineAt.getTime(), now.getTime() + 30 * 60_000)),
+      now,
+    });
     await enqueueNotification(tx, {
       partnerId: PELELANG_ID,
       text: escalationMessage({
@@ -173,6 +204,7 @@ export async function decideEscalatedOffer(
   offerId: string,
   decision: "accept" | "reject",
   ctx?: AuditContext,
+  opts: { notifyPelelang?: boolean } = {},
 ): Promise<OfferOutcome> {
   const offer = await findOffer(getDb(), offerId);
   if (!offer) throw new NotFoundError("Penawaran tidak ditemukan.", "OFFER_NOT_FOUND");
@@ -183,8 +215,20 @@ export async function decideEscalatedOffer(
     );
   }
   await logEvent(getDb(), "offer.negotiation_decided", offerId, { decision }, ctx);
-  if (decision === "reject") return rejectOffer(offer, { action: "reject" }, ctx);
-  const kg = offer.negotiatedKg ?? offer.kg;
-  const pricePerKg = offer.negotiatedPricePerKg ?? offer.pricePerKg;
-  return acceptOffer(offer, kg, pricePerKg, "pelelang", ctx);
+  const outcome =
+    decision === "reject"
+      ? await rejectOffer(offer, { action: "reject" }, ctx)
+      : await acceptOffer(
+          offer,
+          offer.negotiatedKg ?? offer.kg,
+          offer.negotiatedPricePerKg ?? offer.pricePerKg,
+          "pelelang",
+          ctx,
+          opts,
+        );
+  // Permintaan keputusan WhatsApp yang masih menunggu untuk penawaran ini
+  // ditutup: keputusan sudah diambil, balasan YA berikutnya tidak boleh
+  // mengeksekusi apa pun lagi.
+  await cancelOfferDecidePendings(getDb(), offerId);
+  return outcome;
 }

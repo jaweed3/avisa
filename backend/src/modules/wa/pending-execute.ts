@@ -1,6 +1,10 @@
+import { getDb } from "../../db/client";
 import type { AuthActor } from "../../lib/auth-guard";
 import { approveAllocation, downgradeBatch } from "../allocation/service";
 import { cancelDeal, payDealOutstanding, settleDeal } from "../deals/service";
+import { enqueueNotification } from "../notifications/service";
+import { formatKg, formatRupiah, negoDecisionRejectedMessage } from "../offers/messages";
+import { decideEscalatedOffer } from "../offers/service";
 import { closeDay } from "../reporting/service";
 import { finishPending, type PendingActionRecord } from "./pending-store";
 
@@ -15,6 +19,7 @@ export async function executePendingAction(
   pending: PendingActionRecord,
   actor: AuthActor,
   now: Date = new Date(),
+  opts: { decision?: "accept" | "reject" } = {},
 ): Promise<PendingExecutionResult> {
   const ctx = { actorRole: actor.role, actorId: actor.userId };
   const p = pending.payload;
@@ -24,6 +29,42 @@ export async function executePendingAction(
       case "allocation.approve": {
         const approval = await approveAllocation(String(p.allocation_id), ctx);
         message = `Alokasi ${approval.id} disetujui dan penawaran diterbitkan (${approval.offers.length} penawaran).`;
+        break;
+      }
+      case "offer.decide": {
+        // Hanya pelelang yang punya pending ini; mitra tidak pernah melihatnya.
+        if (actor.role !== "pelelang") {
+          throw new Error("Keputusan nego hanya bisa diambil pelelang.");
+        }
+        const decision = opts.decision ?? "accept";
+        const outcome = await decideEscalatedOffer(String(p.offer_id), decision, ctx, {
+          // Balasan pending ini adalah konfirmasi pelelangnya.
+          notifyPelelang: false,
+        });
+        if (outcome.status === "accepted") {
+          message =
+            `Siap Pak/Bu, usulan ${p.partner_name} saya setujui. ` +
+            `${formatKg(outcome.deal.kg)} di ${formatRupiah(outcome.deal.pricePerKg)}/kg ` +
+            `sudah terkunci, piutang ${formatRupiah(outcome.deal.receivable)} tercatat. ` +
+            "Mitranya sudah saya kabari juga.";
+        } else if (outcome.status === "rejected") {
+          await enqueueNotification(getDb(), {
+            partnerId: String(p.partner_id),
+            text: negoDecisionRejectedMessage({
+              pricePerKg: Number(p.price_per_kg),
+              redistributed: outcome.redistributed !== null,
+            }),
+            dedupeKey: `nego-decision-reject:${p.offer_id}`,
+          });
+          message =
+            `Baik Pak/Bu, usulan ${p.partner_name} di ` +
+            `${formatRupiah(Number(p.price_per_kg))}/kg tidak jadi diterima. ` +
+            (outcome.redistributed
+              ? "Jatahnya saya tawarkan ke mitra lain, dan mitranya sudah saya kabari dengan sopan."
+              : "Mitranya sudah saya kabari dengan sopan.");
+        } else {
+          throw new Error("Keputusan nego tidak menghasilkan deal atau penolakan.");
+        }
         break;
       }
       case "deal.settle": {
@@ -66,6 +107,14 @@ export async function executePendingAction(
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
     await finishPending(pending.id, { status: "failed", result: reason }, now);
+    if (pending.kind === "offer.decide") {
+      return {
+        ok: false,
+        message:
+          "Maaf Pak/Bu, usulan nego itu sudah tidak menunggu keputusan lagi, " +
+          "jadi tidak saya jalankan. Kalau ada usulan baru, saya kabari lagi ya.",
+      };
+    }
     return { ok: false, message: reason };
   }
 }
