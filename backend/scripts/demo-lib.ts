@@ -8,6 +8,7 @@ import {
   allocationLines,
   allocations,
   batches,
+  criticalBatchAlerts,
   dayClosings,
   deals,
   events,
@@ -44,10 +45,11 @@ export async function resetDemoData(): Promise<void> {
     allocationLines,
     allocations,
     batches,
+  criticalBatchAlerts,
     partnerRequestLines,
     partnerRequests,
     partnerWaitlist,
-    partnerWaitlist,
+    criticalBatchAlerts,
     waPendingActions,
   ];
   for (const table of tables) await db.delete(table);
