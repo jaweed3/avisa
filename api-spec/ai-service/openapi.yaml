@@ -415,6 +415,12 @@ paths:
                           side_effect: write
                           description: Cek ketersediaan khusus mitra dan buat quote permintaan ikan; belum menahan stok.
                           backend_endpoint: POST /api/partner-requests/quote
+                        - name: request.waitlist
+                          permission: mitra
+                          authority: agent
+                          side_effect: write
+                          description: "Catat, koreksi, atau batalkan antrean tunggu mitra sesudah mitra menyetujui antre."
+                          backend_endpoint: POST /api/partner-requests/waitlist
                         - name: allocation.plan
                           permission: pelelang
                           authority: agent

@@ -445,6 +445,15 @@ export const aiServiceSpec: ServiceSpec = {
                 backend_endpoint: "POST /api/partner-requests/quote",
               },
               {
+                name: "request.waitlist",
+                permission: "mitra",
+                authority: "agent",
+                side_effect: "write",
+                description:
+                  "Catat, koreksi, atau batalkan antrean tunggu mitra sesudah mitra menyetujui antre.",
+                backend_endpoint: "POST /api/partner-requests/waitlist",
+              },
+              {
                 name: "allocation.plan",
                 permission: "pelelang",
                 authority: "agent",

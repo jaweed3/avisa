@@ -1,0 +1,196 @@
+info:
+  name: Antrean Tunggu Mitra
+  type: http
+  seq: 12
+  tags:
+    - 03-partners-demands
+http:
+  method: POST
+  url: "{{baseUrl}}/api/partner-requests/waitlist"
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "action": "join",
+        "species": "tongkol",
+        "kg": 30,
+        "grade": "A"
+      }
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+examples:
+  - name: 200 OK
+    description: Antrean mitra tercatat untuk hari operasional yang sama.
+    request:
+      url: "{{baseUrl}}/api/partner-requests/waitlist"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "action": "join",
+            "species": "tongkol",
+            "kg": 30,
+            "grade": "A"
+          }
+    response:
+      status: 200
+      statusText: OK
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": true,
+            "message": "Antrean tunggu mitra berhasil diproses.",
+            "data": {
+              "waitlist": {
+                "id": "0a21c390-1c1a-47a1-94da-b7e8aa123099",
+                "status": "waiting",
+                "species": "tongkol",
+                "grade": "A",
+                "requested_kg": 30,
+                "remaining_kg": 30,
+                "proposed_price_per_kg": null,
+                "max_price_per_kg": null,
+                "expires_at": "2027-01-01T17:00:00.000Z",
+                "message": "Siap Pak/Bu, antrean tongkol grade A 30 kg sudah saya catat untuk hari ini."
+              },
+              "message": "Siap Pak/Bu, antrean tongkol grade A 30 kg sudah saya catat untuk hari ini."
+            }
+          }
+  - name: 400 Validation Error
+    description: Payload/parameter tidak lolos validasi skema.
+    request:
+      url: "{{baseUrl}}/api/partner-requests/waitlist"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "action": "join",
+            "species": "tongkol",
+            "kg": 30,
+            "grade": "A"
+          }
+    response:
+      status: 400
+      statusText: Bad Request
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Validasi gagal pada input yang dikirim.",
+            "code": "VALIDATION_ERROR",
+            "errors": [
+              {
+                "field": "kg",
+                "message": "Kilo harus lebih dari 0."
+              }
+            ]
+          }
+  - name: 401 Unauthorized
+    description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+    request:
+      url: "{{baseUrl}}/api/partner-requests/waitlist"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "action": "join",
+            "species": "tongkol",
+            "kg": 30,
+            "grade": "A"
+          }
+    response:
+      status: 401
+      statusText: Unauthorized
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Silakan login terlebih dahulu.",
+            "code": "UNAUTHENTICATED"
+          }
+  - name: 403 Forbidden (Role)
+    description: "Endpoint ini khusus role mitra. Mitra tidak berhak mengakses (Guardrail #1)."
+    request:
+      url: "{{baseUrl}}/api/partner-requests/waitlist"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "action": "join",
+            "species": "tongkol",
+            "kg": 30,
+            "grade": "A"
+          }
+    response:
+      status: 403
+      statusText: Forbidden
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Akses ditolak: endpoint ini khusus mitra.",
+            "code": "FORBIDDEN_ROLE"
+          }
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: 200
+    - expression: res.body.success
+      operator: eq
+      value: true
+docs: |-
+  ## Antrean Tunggu Mitra
+  
+  - **Endpoint:** `POST /api/partner-requests/waitlist`
+  - **Status Kontrak:** `SYNC_REQUIRED`
+  - **Autentikasi / Akses:** Cookie Session / Actor Token (`mitra`)
+  - **Referensi Proposal:** Extend pain point #2 & Tool `request.waitlist`
+  
+  Hanya mitra pemilik akun dan hanya sesudah mitra menyetujui antre. Antrean dicocokkan deterministik saat intake baru, offer ditolak atau kedaluwarsa, tahanan permintaan dilepas, dan scheduler. Stok penuh langsung ditahan menunggu keputusan pelelang, stok sebagian ditawarkan ke mitra untuk dibalas AMBIL. Respons tidak memuat total stok, rencana alokasi, harga mitra lain, atau batas bawah pelelang.
+  
+  ### Daftar Kode Response
+  | HTTP | Kode (`code`) | Keterangan |
+  |---|---|---|
+  | `200` | — | Antrean mitra tercatat untuk hari operasional yang sama. |
+  | `400` | `VALIDATION_ERROR` | Payload/parameter tidak lolos validasi skema. |
+  | `401` | `UNAUTHENTICATED` | Cookie session Better Auth tidak ada atau sudah kedaluwarsa. |
+  | `403` | `FORBIDDEN_ROLE` | Endpoint ini khusus role mitra. Mitra tidak berhak mengakses (Guardrail #1). |

@@ -1,7 +1,8 @@
 # Avisa dari Pain Point Pengguna
 
 Status: disetujui Fatih 1 Januari 2027. Prioritas 1, permintaan ikan mitra
-sampai deal terkunci, diimplementasikan. Prioritas 2 sampai 5 belum dibangun.
+sampai deal terkunci, dan prioritas 2, antrean tunggu mitra yang dicarikan,
+diimplementasikan. Prioritas 3 sampai 5 belum dibangun.
 
 Prinsipnya sederhana: Avisa bukan chatbot yang bisa menjawab pertanyaan.
 Avisa berguna kalau satu chat pendek berubah menjadi pekerjaan yang beres,
