@@ -1409,6 +1409,13 @@ paths:
                     success: false
                     message: Kapasitas Resto Bahari hari ini tidak mencukupi. Susun ulang rencana alokasi.
                     code: CAPACITY_EXCEEDED
+                409_nomor_whatsapp_mitra_belum_siap:
+                  summary: 409 Nomor WhatsApp Mitra Belum Siap
+                  description: "Mode `baileys`: nomor WhatsApp mitra penerima belum terdaftar (atau sudah terdaftar tapi belum terverifikasi → `PARTNER_WA_UNVERIFIED`). Penawaran tidak diterbitkan dan alokasi tetap `draft`."
+                  value:
+                    success: false
+                    message: "Penawaran tidak diterbitkan karena nomor WhatsApp mitra belum siap: Resto Bahari (nomor WhatsApp belum terdaftar). Lengkapi nomor WhatsApp mitra lewat PATCH /api/partners/:id (pelelang) atau minta mitra menyimpannya lewat Pengaturan Portal Mitra (PATCH /api/partners/me), lalu ulangi."
+                    code: PARTNER_WA_MISSING
       parameters:
         - name: id
           in: path
@@ -1505,6 +1512,13 @@ paths:
                     success: false
                     message: "Approval gate: alokasi belum di-approve pelelang, penawaran tidak dikirim."
                     code: APPROVAL_GATE_LOCKED
+                409_nomor_whatsapp_mitra_belum_siap:
+                  summary: 409 Nomor WhatsApp Mitra Belum Siap
+                  description: "Mode `baileys`: mitra penerima belum punya nomor WhatsApp terdaftar (`PARTNER_WA_MISSING`) atau nomornya belum terverifikasi (`PARTNER_WA_UNVERIFIED`). Tidak ada offer yang diterbitkan."
+                  value:
+                    success: false
+                    message: "Penawaran tidak diterbitkan karena nomor WhatsApp mitra belum siap: Resto Bahari (nomor WhatsApp belum terdaftar). Lengkapi nomor WhatsApp mitra lewat PATCH /api/partners/:id (pelelang) atau minta mitra menyimpannya lewat Pengaturan Portal Mitra (PATCH /api/partners/me), lalu ulangi."
+                    code: PARTNER_WA_MISSING
       parameters:
         - name: id
           in: path
@@ -1881,6 +1895,13 @@ paths:
                     success: false
                     message: "Approval gate: alokasi belum disetujui pelelang."
                     code: APPROVAL_GATE_LOCKED
+                409_nomor_whatsapp_mitra_belum_siap:
+                  summary: 409 Nomor WhatsApp Mitra Belum Siap
+                  description: "Mode `baileys`: mitra tujuan redistribusi manual belum punya nomor WhatsApp terdaftar (`PARTNER_WA_MISSING`) atau belum terverifikasi (`PARTNER_WA_UNVERIFIED`). Pengalihan otomatis melewati mitra seperti ini dan memberi tahu pelelang lewat notifikasi."
+                  value:
+                    success: false
+                    message: "Penawaran tidak diterbitkan karena nomor WhatsApp mitra belum siap: Resto Layar (nomor WhatsApp belum terdaftar). Lengkapi nomor WhatsApp mitra lewat PATCH /api/partners/:id (pelelang) atau minta mitra menyimpannya lewat Pengaturan Portal Mitra (PATCH /api/partners/me), lalu ulangi."
+                    code: PARTNER_WA_MISSING
       parameters:
         - name: id
           in: path
@@ -3587,6 +3608,110 @@ paths:
           required: true
           schema:
             type: string
+  "/api/partners/{id}":
+    patch:
+      operationId: patch_api_partners_id
+      summary: "LPI Isi Nomor WhatsApp Mitra [SYNC_REQUIRED]"
+      description: "Khusus `pelelang`. Menerima `phone` format E.164 tanpa `+` (contoh `6281234567890`) atau `null` untuk menghapus. Dipakai untuk melengkapi mitra yang nomor WhatsApp-nya belum siap sehingga penawaran bisa diterbitkan (mode `baileys`). Nomor yang sudah dipakai mitra lain ditolak `409 PHONE_ALREADY_USED`; mitra tak dikenal `404 PARTNER_NOT_FOUND`.\n\n- **Status Kontrak:** `SYNC_REQUIRED`\n- **Autentikasi / Akses:** Cookie Session (`pelelang`)\n- **Referensi Proposal:** Onboarding mitra: LPI melengkapi nomor WhatsApp mitra"
+      tags:
+        - 03-partners-demands
+      responses:
+        "200":
+          description: Nomor WhatsApp mitra berhasil disimpan.
+          content:
+            application/json:
+              examples:
+                200_ok:
+                  summary: 200 OK
+                  description: Nomor WhatsApp mitra berhasil disimpan.
+                  value:
+                    success: true
+                    message: Nomor WhatsApp mitra berhasil disimpan.
+                    data:
+                      partner:
+                        id: partner-resto-bahari
+                        name: Resto Bahari
+                        kind: resto
+                        capacity_kg: 60
+                        grades:
+                          - A
+                        base_price: 32000
+                        yesterday_price: 30000
+                        tengkulak_price: 26000
+                        phone: "6281234567890"
+        "400":
+          description: Payload/parameter tidak lolos validasi skema.
+          content:
+            application/json:
+              examples:
+                400_validation_error:
+                  summary: 400 Validation Error
+                  description: Payload/parameter tidak lolos validasi skema.
+                  value:
+                    success: false
+                    message: Validasi gagal pada input yang dikirim.
+                    code: VALIDATION_ERROR
+                    errors:
+                      - field: phone
+                        message: "Nomor WhatsApp harus format 628... (10-17 digit tanpa + atau spasi)."
+        "401":
+          description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+          content:
+            application/json:
+              examples:
+                401_unauthorized:
+                  summary: 401 Unauthorized
+                  description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+                  value:
+                    *value
+        "403":
+          description: "Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1)."
+          content:
+            application/json:
+              examples:
+                403_forbidden_role:
+                  summary: 403 Forbidden (Role)
+                  description: "Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1)."
+                  value:
+                    success: false
+                    message: "Akses ditolak: endpoint ini khusus pelelang."
+                    code: FORBIDDEN_ROLE
+        "404":
+          description: Mitra dengan id tersebut tidak ada.
+          content:
+            application/json:
+              examples:
+                404_partner_not_found:
+                  summary: 404 Partner Not Found
+                  description: Mitra dengan id tersebut tidak ada.
+                  value:
+                    success: false
+                    message: Mitra tidak ditemukan.
+                    code: PARTNER_NOT_FOUND
+        "409":
+          description: Nomor WhatsApp sudah dipakai mitra lain.
+          content:
+            application/json:
+              examples:
+                409_phone_already_used:
+                  summary: 409 Phone Already Used
+                  description: Nomor WhatsApp sudah dipakai mitra lain.
+                  value:
+                    success: false
+                    message: Nomor WhatsApp sudah digunakan mitra lain.
+                    code: PHONE_ALREADY_USED
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example:
+              phone: "6281234567890"
   "/api/allocations/{id}/complete":
     post:
       operationId: post_api_allocations_id_complete

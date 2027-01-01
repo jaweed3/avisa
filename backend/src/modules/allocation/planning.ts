@@ -15,6 +15,7 @@ import { newId } from "../../shared/id";
 import { buildCandidates, supplyBatchOf } from "../demand/service";
 import { enqueueNotification } from "../notifications/service";
 import { usedPartnerCapacity } from "../partners/capacity";
+import { unreadyPartnerIds } from "../partners/wa-readiness";
 import { allocate, type AllocationLineDraft } from "./allocate";
 import { byUrgency, remainingMinutes, urgency } from "./freshness";
 import { allocationReadyMessage, type AllocationReadyLine } from "./messages";
@@ -62,6 +63,9 @@ export async function planAllocation(
     // Batch yang paling cepat turun mutu dikerjakan lebih dulu supaya mitra
     // terbatas jatuh ke batch paling mendesak, bukan urutan input. Batch
     // expired tidak ikut dialokasikan.
+    // Mode baileys: mitra yang nomor WhatsApp-nya belum siap tidak ikut direncanakan,
+    // supaya rencana yang keluar dari sini memang bisa di-approve.
+    const unready = await unreadyPartnerIds(tx);
     const eligible = batchRows.filter((batch) => batch.status !== "expired");
     for (const batch of byUrgency(eligible, now)) {
       const remaining = Math.max(0, batch.kg - (committed.get(batch.id) ?? 0));
@@ -70,6 +74,7 @@ export async function planAllocation(
       const candidates = await buildCandidates(tx, supply, {
         usedCapacity: used,
         boundPartnerId: batch.boundPartnerId,
+        excludePartnerIds: unready,
       });
       const batchLines = allocate(supply, candidates).map((line) => ({
         ...line,

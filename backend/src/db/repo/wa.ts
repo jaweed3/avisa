@@ -1,4 +1,4 @@
-import { and, desc, eq, gte } from "drizzle-orm";
+import { and, desc, eq, gte, ne } from "drizzle-orm";
 import { WA_HISTORY_LIMIT, WA_HISTORY_WINDOW_MINUTES } from "../../shared/limits";
 import { inboundMessages, outbox, user, waAccounts } from "../schema";
 import type { Executor } from "../types";
@@ -69,6 +69,15 @@ export async function upsertWaAccount(
       },
     });
 }
+/** Nomor yang tercatat di wa_accounts tetapi belum terverifikasi (status selain `verified`). */
+export async function findNonVerifiedWaPhones(exec: Executor): Promise<Set<string>> {
+  const rows = await exec
+    .select({ phone: waAccounts.phone })
+    .from(waAccounts)
+    .where(ne(waAccounts.status, "verified"));
+  return new Set(rows.map((row) => row.phone));
+}
+
 /** Akun Better Auth milik mitra (untuk identitas aktor saat wa_accounts belum ada). */
 export async function findUserIdByPartnerId(
   exec: Executor,

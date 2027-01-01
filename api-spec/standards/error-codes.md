@@ -30,6 +30,8 @@ Semua error pada endpoint bisnis (kecuali `/api/auth/*` native Better Auth) waji
 | `409` | `INSUFFICIENT_STOCK` | BE | Sisa stok batch tidak mencukupi saat `SELECT ... FOR UPDATE` penguncian deal (balapan dua mitra). |
 | `409` | `CAPACITY_EXCEEDED` | BE | Rencana/revisi/approval melebihi sisa kapasitas harian mitra (Asia/Jakarta). |
 | `409` | `PHONE_ALREADY_USED` | BE | Nomor WhatsApp pada `PATCH /api/partners/me` sudah terdaftar untuk mitra lain. |
+| `409` | `PARTNER_WA_MISSING` | BE | Mode `baileys`: mitra penerima penawaran belum punya nomor WhatsApp di `partners.phone`. Approve alokasi / kirim penawaran / redistribusi manual ditolak eksplisit; alokasi tetap `draft`, tidak ada offer `sent` yatim. Redistribusi otomatis melewati mitra seperti ini dan pelelang diberi notifikasi `wa-blocked:<offer_id>`. |
+| `409` | `PARTNER_WA_UNVERIFIED` | BE | Mode `baileys`: nomor mitra terdaftar tetapi baris `wa_accounts` untuk nomor itu belum berstatus `verified`. Tidak ada offer yang diterbitkan. |
 | `404` | `INVITE_NOT_FOUND` | BE | Token undangan mitra tidak dikenal (`GET /api/invites/{token}`, `POST /api/invites/{token}/accept`). |
 | `409` | `INVITE_ALREADY_USED` | BE | Link undangan sekali pakai sudah pernah dipakai. |
 | `409` | `INVITE_EXPIRED` | BE | Link undangan sudah lewat `expires_at` (berlaku 7 hari). |

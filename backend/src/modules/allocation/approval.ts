@@ -25,7 +25,7 @@ import { dispatchOffers, expireOffersForBatchInTx } from "../offers/service";
 import type { RedistributedOffer } from "../offers/outcome";
 import { assertCapacityAvailable, usedPartnerCapacity } from "../partners/capacity";
 import { isStale, remainingMinutes } from "./freshness";
-import { autoDowngradeMessage } from "./messages";
+import { autoApproveBlockedByWaMessage, autoDowngradeMessage } from "./messages";
 import { getAllocation, type AllocationDetail } from "./queries";
 
 /**
@@ -173,6 +173,15 @@ export async function approveStaleAllocations(
     } catch (error) {
       if (!(error instanceof ConflictError) && !(error instanceof ValidationError)) throw error;
       skipped.push({ allocationId: alloc.id, reason: error.message });
+      // Aturan cadangan tidak boleh berhenti senyap: kalau penyebabnya nomor WhatsApp mitra,
+      // pelelang harus tahu supaya bisa melengkapi nomor lalu approve manual.
+      if (error.code === "PARTNER_WA_MISSING" || error.code === "PARTNER_WA_UNVERIFIED") {
+        await enqueueNotification(getDb(), {
+          partnerId: PELELANG_ID,
+          text: autoApproveBlockedByWaMessage({ allocationId: alloc.id, reason: error.message }),
+          dedupeKey: `auto-approve-blocked:${alloc.id}`,
+        });
+      }
     }
   }
   return { approved, skipped };

@@ -199,5 +199,18 @@ export function dealHoldNeedsDecisionMessage(input: {
   );
 }
 
+/** Kabar ke pelelang: jatah tidak bisa dialihkan karena kandidat belum punya nomor WhatsApp. */
+export function redistributeBlockedByWaMessage(input: {
+  species: string;
+  kg: number;
+  partnerNames: string[];
+}): string {
+  return (
+    `Penawaran ${input.species} ${formatKg(input.kg)} belum bisa dialihkan: ` +
+    `mitra kandidat belum punya nomor WhatsApp terdaftar (${input.partnerNames.join(", ")}). ` +
+    "Lengkapi nomor WhatsApp mitra, lalu alihkan manual dari halaman Penawaran."
+  );
+}
+
 export const HELP_TEXT =
   "Bapak/Ibu bisa balas YA kalau cocok, TOLAK kalau belum, atau NEGO diikuti harga usulan, misalnya NEGO 27000.";

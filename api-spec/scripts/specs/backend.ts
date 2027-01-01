@@ -1267,6 +1267,18 @@ export const backendSpec: ServiceSpec = {
             "CAPACITY_EXCEEDED",
           ),
         },
+        {
+          name: "409 Nomor WhatsApp Mitra Belum Siap",
+          status: 409,
+          statusText: "Conflict",
+          code: "PARTNER_WA_MISSING",
+          description:
+            "Mode `baileys`: nomor WhatsApp mitra penerima belum terdaftar (atau sudah terdaftar tapi belum terverifikasi → `PARTNER_WA_UNVERIFIED`). Penawaran tidak diterbitkan dan alokasi tetap `draft`.",
+          body: fail(
+            "Penawaran tidak diterbitkan karena nomor WhatsApp mitra belum siap: Resto Bahari (nomor WhatsApp belum terdaftar). Lengkapi nomor WhatsApp mitra lewat PATCH /api/partners/:id (pelelang) atau minta mitra menyimpannya lewat Pengaturan Portal Mitra (PATCH /api/partners/me), lalu ulangi.",
+            "PARTNER_WA_MISSING",
+          ),
+        },
       ],
     },
 
@@ -1342,6 +1354,18 @@ export const backendSpec: ServiceSpec = {
           body: fail(
             "Approval gate: alokasi belum di-approve pelelang, penawaran tidak dikirim.",
             "APPROVAL_GATE_LOCKED",
+          ),
+        },
+        {
+          name: "409 Nomor WhatsApp Mitra Belum Siap",
+          status: 409,
+          statusText: "Conflict",
+          code: "PARTNER_WA_MISSING",
+          description:
+            "Mode `baileys`: mitra penerima belum punya nomor WhatsApp terdaftar (`PARTNER_WA_MISSING`) atau nomornya belum terverifikasi (`PARTNER_WA_UNVERIFIED`). Tidak ada offer yang diterbitkan.",
+          body: fail(
+            "Penawaran tidak diterbitkan karena nomor WhatsApp mitra belum siap: Resto Bahari (nomor WhatsApp belum terdaftar). Lengkapi nomor WhatsApp mitra lewat PATCH /api/partners/:id (pelelang) atau minta mitra menyimpannya lewat Pengaturan Portal Mitra (PATCH /api/partners/me), lalu ulangi.",
+            "PARTNER_WA_MISSING",
           ),
         },
       ],
@@ -1686,6 +1710,18 @@ export const backendSpec: ServiceSpec = {
           body: fail(
             "Approval gate: alokasi belum disetujui pelelang.",
             "APPROVAL_GATE_LOCKED",
+          ),
+        },
+        {
+          name: "409 Nomor WhatsApp Mitra Belum Siap",
+          status: 409,
+          statusText: "Conflict",
+          code: "PARTNER_WA_MISSING",
+          description:
+            "Mode `baileys`: mitra tujuan redistribusi manual belum punya nomor WhatsApp terdaftar (`PARTNER_WA_MISSING`) atau belum terverifikasi (`PARTNER_WA_UNVERIFIED`). Pengalihan otomatis melewati mitra seperti ini dan memberi tahu pelelang lewat notifikasi.",
+          body: fail(
+            "Penawaran tidak diterbitkan karena nomor WhatsApp mitra belum siap: Resto Layar (nomor WhatsApp belum terdaftar). Lengkapi nomor WhatsApp mitra lewat PATCH /api/partners/:id (pelelang) atau minta mitra menyimpannya lewat Pengaturan Portal Mitra (PATCH /api/partners/me), lalu ulangi.",
+            "PARTNER_WA_MISSING",
           ),
         },
       ],
@@ -2995,6 +3031,69 @@ export const backendSpec: ServiceSpec = {
           body: fail("Undangan ini sudah dipakai.", "INVITE_ALREADY_USED"),
         },
         UNAUTH_EX,
+      ],
+    },
+    {
+      folder: "03-partners-demands",
+      folderTitle: "03 Partners & Demands",
+      folderSeq: 3,
+      file: "10-update-partner-phone-by-lpi.yml",
+      seq: 10,
+      name: "LPI Isi Nomor WhatsApp Mitra",
+      method: "PATCH",
+      path: "/api/partners/{id}",
+      brunoPath: "/api/partners/{{partnerId}}",
+      auth: "Cookie Session (`pelelang`)",
+      contractStatus: "SYNC_REQUIRED",
+      proposalRef: "Onboarding mitra: LPI melengkapi nomor WhatsApp mitra",
+      summary: "Pelelang menyimpan atau menghapus nomor WhatsApp satu mitra",
+      description:
+        "Khusus `pelelang`. Menerima `phone` format E.164 tanpa `+` (contoh `6281234567890`) atau `null` untuk menghapus. Dipakai untuk melengkapi mitra yang nomor WhatsApp-nya belum siap sehingga penawaran bisa diterbitkan (mode `baileys`). Nomor yang sudah dipakai mitra lain ditolak `409 PHONE_ALREADY_USED`; mitra tak dikenal `404 PARTNER_NOT_FOUND`.",
+      tags: ["03-partners-demands"],
+      requestBody: { phone: "6281234567890" },
+      assertions: [
+        { expression: "res.status", operator: "eq", value: 200 },
+        { expression: "res.body.success", operator: "eq", value: true },
+      ],
+      examples: [
+        {
+          name: "200 OK",
+          status: 200,
+          statusText: "OK",
+          description: "Nomor WhatsApp mitra berhasil disimpan.",
+          body: ok("Nomor WhatsApp mitra berhasil disimpan.", {
+            partner: {
+              id: "partner-resto-bahari",
+              name: "Resto Bahari",
+              kind: "resto",
+              capacity_kg: 60,
+              grades: ["A"],
+              base_price: 32000,
+              yesterday_price: 30000,
+              tengkulak_price: 26000,
+              phone: "6281234567890",
+            },
+          }),
+        },
+        VALIDATION_EX("phone", "Nomor WhatsApp harus format 628... (10-17 digit tanpa + atau spasi)."),
+        UNAUTH_EX,
+        FORBIDDEN_ROLE_EX("pelelang"),
+        {
+          name: "404 Partner Not Found",
+          status: 404,
+          statusText: "Not Found",
+          code: "PARTNER_NOT_FOUND",
+          description: "Mitra dengan id tersebut tidak ada.",
+          body: fail("Mitra tidak ditemukan.", "PARTNER_NOT_FOUND"),
+        },
+        {
+          name: "409 Phone Already Used",
+          status: 409,
+          statusText: "Conflict",
+          code: "PHONE_ALREADY_USED",
+          description: "Nomor WhatsApp sudah dipakai mitra lain.",
+          body: fail("Nomor WhatsApp sudah digunakan mitra lain.", "PHONE_ALREADY_USED"),
+        },
       ],
     },
     {

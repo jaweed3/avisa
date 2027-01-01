@@ -48,6 +48,7 @@ Keamanan **tidak** bergantung pada prompt LLM; seluruh pengaman ditegakkan deter
 | `GET /api/partners/invites`, `POST /api/partners/invites` | — | — | ✓ | — |
 | `GET /api/partners` | — | ✓ | ✓ | — |
 | `GET/PATCH /api/partners/me` | — | ✓ (self) | — | — |
+| `PATCH /api/partners/{id}` | — | — | ✓ (isi/hapus nomor WA mitra) | — |
 | `GET /api/demands` | — | ✓ (scoped) | ✓ (semua) | — |
 | `POST /api/demands` | — | ✓ (scoped) | ✓ | — |
 | `POST/PATCH/DELETE /api/batches*` (kec. `photos` GET), `GET /api/supply` | — | — | ✓ | — |

@@ -50,6 +50,17 @@ export const partnersRoutes = new Elysia()
       { partner: serializePartnerSelf(updated.partner, updated.phone) },
     );
   })
+  .patch("/partners/:id", async ({ request, params, body }) => {
+    await requireRole(request.headers, ["pelelang"]);
+    const parsed = httpUpdatePartnerPhoneSchema.parse(body);
+    const updated = await updatePartnerPhone(params.id, parsed.phone);
+    return ok(
+      parsed.phone
+        ? "Nomor WhatsApp mitra berhasil disimpan."
+        : "Nomor WhatsApp mitra berhasil dihapus.",
+      { partner: serializePartnerSelf(updated.partner, updated.phone) },
+    );
+  })
   .get("/demands", async ({ request }) => {
     const actor = await requireRole(request.headers, ["pelelang", "mitra"]);
     const rows = await listDemandBoard();

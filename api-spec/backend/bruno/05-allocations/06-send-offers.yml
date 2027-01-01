@@ -167,6 +167,31 @@ examples:
             "message": "Approval gate: alokasi belum di-approve pelelang, penawaran tidak dikirim.",
             "code": "APPROVAL_GATE_LOCKED"
           }
+  - name: 409 Nomor WhatsApp Mitra Belum Siap
+    description: "Mode `baileys`: mitra penerima belum punya nomor WhatsApp terdaftar (`PARTNER_WA_MISSING`) atau nomornya belum terverifikasi (`PARTNER_WA_UNVERIFIED`). Tidak ada offer yang diterbitkan."
+    request:
+      url: "{{baseUrl}}/api/allocations/{{allocationId}}/offers/send"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: "{}"
+    response:
+      status: 409
+      statusText: Conflict
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Penawaran tidak diterbitkan karena nomor WhatsApp mitra belum siap: Resto Bahari (nomor WhatsApp belum terdaftar). Lengkapi nomor WhatsApp mitra lewat PATCH /api/partners/:id (pelelang) atau minta mitra menyimpannya lewat Pengaturan Portal Mitra (PATCH /api/partners/me), lalu ulangi.",
+            "code": "PARTNER_WA_MISSING"
+          }
 runtime:
   assertions:
     - expression: res.status
@@ -193,3 +218,4 @@ docs: |-
   | `403` | `FORBIDDEN_ROLE` | Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1). |
   | `404` | `ALLOCATION_NOT_FOUND` | ID alokasi tidak ditemukan. |
   | `409` | `APPROVAL_GATE_LOCKED` | Alokasi belum di-approve pelelang (Guardrail #2). |
+  | `409` | `PARTNER_WA_MISSING` | Mode `baileys`: mitra penerima belum punya nomor WhatsApp terdaftar (`PARTNER_WA_MISSING`) atau nomornya belum terverifikasi (`PARTNER_WA_UNVERIFIED`). Tidak ada offer yang diterbitkan. |

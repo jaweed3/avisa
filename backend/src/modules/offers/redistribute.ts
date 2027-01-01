@@ -2,7 +2,7 @@ import { getDb } from "../../db/client";
 import { findAllocationForUpdate, syncAllocationCompletion } from "../../db/repo/allocations";
 import { findBatch } from "../../db/repo/batches";
 import { logEvent } from "../../db/repo/events";
-import type { OfferRecord } from "../../db/repo/mappers";
+import type { BatchRecord, OfferRecord } from "../../db/repo/mappers";
 import type { AuditContext } from "../../shared/agent";
 import {
   findExpirableOffers,
@@ -17,11 +17,13 @@ import { findPartner, lockPartnerRows } from "../../db/repo/partners";
 import type { Executor } from "../../db/types";
 import { enqueueNotification } from "../notifications/service";
 import { ConflictError, NotFoundError, ValidationError } from "../../shared/errors";
+import { PELELANG_ID } from "../../infra/whatsapp/mode";
+import { assertPartnersWaReady, unreadyPartnerIds } from "../partners/wa-readiness";
 import { newId } from "../../shared/id";
 import { allocate } from "../allocation/allocate";
-import { buildCandidates, supplyBatchOf } from "../demand/service";
+import { buildCandidates, supplyBatchOf, type DemandCandidate } from "../demand/service";
 import { usedPartnerCapacity } from "../partners/capacity";
-import { offerMessage } from "./messages";
+import { offerMessage, redistributeBlockedByWaMessage } from "./messages";
 import type { RedistributedOffer } from "./outcome";
 import { assertTransition, OFFER_DEADLINE_MINUTES } from "./state";
 
@@ -72,17 +74,22 @@ export async function redistributeInTx(
   // penuh dari batch lain (atau kebutuhannya habis) tidak boleh menerima alihan.
   const used = await usedPartnerCapacity(exec);
   const supply = supplyBatchOf(batch);
-  const candidates = await buildCandidates(
+  // Mode baileys: mitra tanpa nomor WhatsApp siap dilewati supaya jatah tidak berhenti
+  // di offer yang pesannya gagal permanen.
+  const unready = await unreadyPartnerIds(exec);
+  const reachable = await buildCandidates(
     exec,
     { ...supply, kg: offer.kg },
-    {
-      usedCapacity: used,
-      excludePartnerIds: alreadyOffered,
-    },
+    { usedCapacity: used, excludePartnerIds: alreadyOffered },
   );
+  const blocked = reachable.filter((candidate) => unready.has(candidate.partner.id));
+  const candidates = reachable.filter((candidate) => !unready.has(candidate.partner.id));
   const lines = allocate({ ...supply, kg: offer.kg }, candidates);
   const line = lines[0];
-  if (!line) return null;
+  if (!line) {
+    await notifyRedistributeBlockedByWa(exec, offer, batch, blocked, ctx);
+    return null;
+  }
   const deadline = new Date(Date.now() + OFFER_DEADLINE_MINUTES * 60_000);
   const row: NewOfferRow = {
     id: newId(),
@@ -111,6 +118,39 @@ export async function redistributeInTx(
   });
   await logEvent(exec, "offer.redistributed", row.id, { from: offer.id, ...row }, ctx);
   return { ...row, partnerName: line.partnerName };
+}
+
+/**
+ * Alih-alih gagal senyap: kalau jatah tidak bisa dialihkan hanya karena kandidat yang cocok
+ * belum punya nomor WhatsApp siap, pelelang diberi tahu lewat notifikasi + event audit.
+ */
+async function notifyRedistributeBlockedByWa(
+  exec: Executor,
+  offer: OfferRecord,
+  batch: BatchRecord,
+  blocked: DemandCandidate[],
+  ctx?: AuditContext,
+): Promise<void> {
+  if (blocked.length === 0) return;
+  await logEvent(
+    exec,
+    "offer.redistribute_blocked",
+    offer.id,
+    {
+      reason: "partner_wa_missing",
+      candidates: blocked.map((candidate) => candidate.partner.id),
+    },
+    ctx,
+  );
+  await enqueueNotification(exec, {
+    partnerId: PELELANG_ID,
+    text: redistributeBlockedByWaMessage({
+      species: batch.species,
+      kg: offer.kg,
+      partnerNames: blocked.map((candidate) => candidate.partner.name),
+    }),
+    dedupeKey: `wa-blocked:${offer.id}`,
+  });
 }
 
 export interface ManualRedistributeInput {
@@ -160,6 +200,9 @@ export async function redistributeOffer(
         "VALIDATION_ERROR",
       );
     }
+    // Mitra pilihan manusia yang nomornya belum siap ditolak eksplisit, bukan dikirimi offer
+    // yang tidak akan pernah sampai.
+    await assertPartnersWaReady(tx, [partner.id]);
     const targetKg = manual.kg ?? offer.kg;
     const targetPrice = manual.pricePerKg ?? partner.basePrice;
     if (targetKg <= 0) {

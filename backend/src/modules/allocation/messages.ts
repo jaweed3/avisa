@@ -41,6 +41,14 @@ export function allocationReadyMessage(input: {
   );
 }
 
+/** Kabar ke pelelang: aturan cadangan tidak bisa auto-approve karena nomor WA mitra belum siap. */
+export function autoApproveBlockedByWaMessage(input: {
+  allocationId: string;
+  reason: string;
+}): string {
+  return `Aturan cadangan tidak bisa menyetujui alokasi ${input.allocationId} otomatis: ${input.reason}`;
+}
+
 /** Kabar ke pelelang bahwa batch turun grade otomatis karena kesegarannya habis. */
 export function autoDowngradeMessage(input: {
   species: string;

@@ -16,6 +16,7 @@ import type { AuditContext } from "../../shared/agent";
 import { ConflictError, NotFoundError, ValidationError } from "../../shared/errors";
 import { newId } from "../../shared/id";
 import { assertCapacityAvailable, usedPartnerCapacity } from "../partners/capacity";
+import { assertPartnersWaReady } from "../partners/wa-readiness";
 import { getAllocation, type AllocationDetail } from "./queries";
 
 export interface ManualAllocationLineInput {
@@ -94,6 +95,12 @@ export async function createManualAllocation(
       partnerList,
       used,
       lineRows.map((l) => ({ partnerId: l.partnerId, kg: l.kg })),
+    );
+    // Mode baileys: mitra yang nomor WhatsApp-nya belum siap ditolak sejak awal,
+    // bukan baru ketahuan saat approve.
+    await assertPartnersWaReady(
+      tx,
+      lineRows.map((l) => l.partnerId),
     );
 
     const id = newId();

@@ -26,6 +26,7 @@ function normalizeBrunoPath(url: string): string {
   const withoutBase = url.replace(/^\{\{baseUrl\}\}/, "").split("?")[0] ?? "";
   return withoutBase
     .replace(/\{\{batchId\}\}/g, "{id}")
+    .replace(/\{\{partnerId\}\}/g, "{id}")
     .replace(/\{\{allocationId\}\}/g, "{id}")
     .replace(/\{\{offerId\}\}/g, "{id}")
     .replace(/\{\{dealId\}\}/g, "{id}")
@@ -200,7 +201,7 @@ function validateService(serviceName: "backend" | "ai-service", expectedCount: n
   );
 }
 
-validateService("backend", 49);
+validateService("backend", 50);
 validateService("ai-service", 7);
 
 if (errors.length > 0) {

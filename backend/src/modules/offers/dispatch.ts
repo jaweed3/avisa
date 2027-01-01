@@ -10,6 +10,7 @@ import type { Executor } from "../../db/types";
 import { enqueueNotification } from "../notifications/service";
 
 import { ConflictError, NotFoundError } from "../../shared/errors";
+import { assertPartnersWaReady } from "../partners/wa-readiness";
 import { newId } from "../../shared/id";
 
 import { offerMessage } from "./messages";
@@ -24,6 +25,12 @@ export async function dispatchOffers(
   const existing = await findOffers(exec, { allocationId });
   if (existing.length > 0) return existing;
   const items = await findAllocationLines(exec, allocationId);
+  // Mode baileys: mitra tanpa nomor WhatsApp siap tidak boleh diberi offer "sent" yang
+  // pesannya gagal permanen diam-diam — gagalkan eksplisit sebelum baris offer dibuat.
+  await assertPartnersWaReady(
+    exec,
+    items.map((line) => line.partnerId),
+  );
   const deadline = new Date(Date.now() + OFFER_DEADLINE_MINUTES * 60_000);
   const rows: NewOfferRow[] = items.map((line) => ({
     id: newId(),

@@ -1,4 +1,4 @@
-import { eq, sql } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 import type { Partner } from "../../shared/schemas";
 import { toPartner } from "./mappers";
 import { partners } from "../schema";
@@ -48,6 +48,28 @@ export interface CreatePartnerInput {
 /** Tambah mitra baru (dipakai alur undangan LPI). */
 export async function insertPartner(exec: Executor, input: CreatePartnerInput): Promise<void> {
   await exec.insert(partners).values(input);
+}
+
+export interface PartnerContact {
+  id: string;
+  name: string;
+  phone: string | null;
+}
+
+/** Kontak dasar semua mitra (atau subset id) untuk pengecekan kesiapan nomor WhatsApp. */
+export async function findPartnerContacts(
+  exec: Executor,
+  partnerIds?: string[],
+): Promise<PartnerContact[]> {
+  if (partnerIds && partnerIds.length === 0) return [];
+  const query = exec
+    .select({ id: partners.id, name: partners.name, phone: partners.phone })
+    .from(partners);
+  const rows =
+    partnerIds && partnerIds.length > 0
+      ? await query.where(inArray(partners.id, partnerIds))
+      : await query;
+  return rows.map((row) => ({ id: row.id, name: row.name, phone: row.phone ?? null }));
 }
 
 export async function setPartnerPhone(
