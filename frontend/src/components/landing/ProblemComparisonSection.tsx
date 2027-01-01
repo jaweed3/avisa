@@ -135,7 +135,7 @@ export function ProblemComparisonSection() {
                             </span>
                           )}
                         </span>
-                        <span className="font-mono text-[10px] text-ocean-200/80">
+                        <span className="font-sans text-[10px] font-medium text-ocean-200/80">
                           {stat.source}
                         </span>
                       </div>

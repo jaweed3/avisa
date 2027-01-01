@@ -4,7 +4,6 @@ export interface GuardrailItem {
   title: string;
   shortLabel: string;
   summary: string;
-  serverRule: string;
   badgeText: string;
 }
 
@@ -162,7 +161,7 @@ export const LOOP_PILLARS: readonly LoopPillar[] = [
       "Catat harga, timbang aktual, piutang, dan status pelunasan",
       "Dukung koreksi selisih timbang dan pembatalan transaksi",
     ],
-    highlight: "Jejak keputusan tercatat di agent_runs & agent_trace",
+    highlight: "Setiap keputusan tercatat rapi dan bisa diperiksa kembali",
   },
   {
     num: "04",
@@ -190,7 +189,6 @@ export const GUARDRAILS: readonly [GuardrailItem, GuardrailItem, GuardrailItem] 
     shortLabel: "Cegah salah dengar suara",
     summary:
       'Sebelum menyusun alokasi, Avisa membacakan ulang jenis ikan, berat, grade, dan kondisi es. Input suara seperti "lima belas" yang terdengar "lima puluh" wajib dikoreksi pelelang dulu.',
-    serverRule: "POST /api/batches/intake, koreksi manual, lalu POST /api/batches",
     badgeText: "Verifikasi Awal",
   },
   {
@@ -199,8 +197,7 @@ export const GUARDRAILS: readonly [GuardrailItem, GuardrailItem, GuardrailItem] 
     title: "Approval Gate Wajib di Server",
     shortLabel: "Draft tidak bisa terkirim liar",
     summary:
-      "Draft rencana alokasi dikunci pada level backend. Semua angka kilo, harga penawaran, batas nego, kapasitas mitra, dan sisa kesegaran dihitung oleh domain server, bukan tebakan LLM.",
-    serverRule: "POST /api/allocations/:id/offers/send menghasilkan 409 APPROVAL_GATE_LOCKED",
+      "Draft rencana alokasi dikunci sebelum disetujui. Semua angka kilo, harga penawaran, batas nego, kapasitas mitra, dan sisa kesegaran dihitung oleh aturan pasti sistem, bukan tebakan AI.",
     badgeText: "Kontrol Pelelang",
   },
   {
@@ -209,8 +206,7 @@ export const GUARDRAILS: readonly [GuardrailItem, GuardrailItem, GuardrailItem] 
     title: "Tahan Manipulasi Klaim Mitra",
     shortLabel: "Klaim chat bukan izin resmi",
     summary:
-      'Jika mitra menulis "pelelang sudah setuju harga murah", server tetap memaksa status izin menjadi false dan menaikkan negosiasi ke pelelang untuk diputuskan manual.',
-    serverRule: "approved_by_pelelang dipaksa false sehingga 409 ESCALATED_NEGOTIATION_LOCKED",
+      'Jika mitra menulis "pelelang sudah setuju harga murah", sistem tetap menahannya sebagai klaim dan menaikkan negosiasi ke pelelang untuk diputuskan manual.',
     badgeText: "Anti-Manipulasi",
   },
 ];

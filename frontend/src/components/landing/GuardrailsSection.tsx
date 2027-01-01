@@ -94,9 +94,6 @@ export function GuardrailsSection() {
               <p className="mt-2.5 text-sm leading-relaxed text-teal-50">
                 {currentGuardrail.summary}
               </p>
-              <div className="mt-5 rounded-xl border border-white/20 bg-ocean-900/55 px-3.5 py-2.5 font-mono text-[11px] leading-relaxed text-ocean-50">
-                {currentGuardrail.serverRule}
-              </div>
             </div>
           </div>
         </div>

@@ -25,7 +25,6 @@ export function RolesSection() {
                 <LayoutDashboard className="h-3.5 w-3.5" />
                 Desktop Board
               </span>
-              <span className="font-mono text-xs text-ocean-200">/tpi/dashboard</span>
             </div>
             <h3 className="mt-4 text-xl font-extrabold tracking-[-0.02em] text-white">
               Pelelang / Koperasi TPI
@@ -52,7 +51,6 @@ export function RolesSection() {
                 <Smartphone className="h-3.5 w-3.5" />
                 Portal Responsif
               </span>
-              <span className="font-mono text-xs text-ocean-200">/mitra/dashboard</span>
             </div>
             <h3 className="mt-4 text-xl font-extrabold tracking-[-0.02em] text-white">
               Mitra Pembeli (Resto · Pasar · Pengolah)

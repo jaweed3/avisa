@@ -71,7 +71,7 @@ export function ScopeFooterSection({
                       {item.measure}
                     </p>
                   </div>
-                  <p className="mt-4 font-mono text-[11px] font-semibold text-emerald-300">
+                  <p className="mt-4 font-sans text-[11px] font-semibold text-emerald-300">
                     {item.note}
                   </p>
                 </article>
