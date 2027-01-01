@@ -23,6 +23,8 @@ export interface ParsedPartnerReply {
   action: "accept" | "reject" | "negotiate";
   pricePerKg?: number;
   kg?: number;
+  /** Harga belum jelas: tanya satu pertanyaan, jangan proses deal/nego. */
+  clarify?: boolean;
 }
 
 export interface AgentRunPayload {
@@ -141,7 +143,12 @@ export async function parsePartnerReply(
   referencePricePerKg?: number,
 ): Promise<ParsedPartnerReply | null> {
   const data = await requestAi<{
-    reply: { action: "accept" | "reject" | "negotiate"; price_per_kg?: number; kg?: number } | null;
+    reply: {
+      action: "accept" | "reject" | "negotiate";
+      price_per_kg?: number;
+      kg?: number;
+      clarify?: boolean;
+    } | null;
   }>("/reply/parse", {
     method: "POST",
     headers: internalHeaders("application/json"),
@@ -152,6 +159,7 @@ export async function parsePartnerReply(
     action: data.reply.action,
     ...(data.reply.price_per_kg !== undefined ? { pricePerKg: data.reply.price_per_kg } : {}),
     ...(data.reply.kg !== undefined ? { kg: data.reply.kg } : {}),
+    ...(data.reply.clarify ? { clarify: true } : {}),
   };
 }
 

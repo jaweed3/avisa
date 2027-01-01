@@ -64,8 +64,11 @@ describe("validasi kewajaran harga", () => {
     expect(isPlausiblePrice(90000, 29000)).toBe(false);
   });
 
-  test("teks ambigu 26.00 tidak jadi nego harga ngawur", async () => {
-    expect(await parseReply("Nego 26.00", { llm: null, referencePricePerKg: 29000 })).toBeNull();
+  test("typo 26.00 dibaca 26000 dalam rentang wajar penawaran", async () => {
+    expect(await parseReply("Nego 26.00", { llm: null, referencePricePerKg: 29000 })).toEqual({
+      action: "negotiate",
+      pricePerKg: 26000,
+    });
     expect(await parseReply("Nego 26.000", { llm: null, referencePricePerKg: 29000 })).toEqual({
       action: "negotiate",
       pricePerKg: 26000,
@@ -81,6 +84,76 @@ describe("validasi kewajaran harga", () => {
       action: "negotiate",
       pricePerKg: 26000,
     });
-    expect(await parseReply("Nego 26.00", { llm, referencePricePerKg: 29000 })).toBeNull();
+    expect(await parseReply("Nego 26.00", { llm, referencePricePerKg: 29000 })).toEqual({
+      action: "negotiate",
+      pricePerKg: 26000,
+    });
+  });
+});
+
+describe("ejaan boomer, singkatan, dan typo harga", () => {
+  const ref = 30000;
+  test("semua format harga umum terbaca 26000", () => {
+    for (const text of [
+      "nego 26.00",
+      "nego 26,00",
+      "nego 26.000",
+      "nego 26rb",
+      "nego 26 ribu",
+      "nego 26k",
+      "nego Rp26.000",
+      "nego Rp 26.000/kg",
+      "nego 26000",
+      "nego dua puluh enam ribu",
+      "tawar 26.00 saja pak",
+    ]) {
+      expect(parseReplyFallback(text, ref)).toEqual({
+        action: "negotiate",
+        pricePerKg: 26000,
+      });
+    }
+    expect(parseReplyFallback("nego 26,5rb", ref)).toEqual({
+      action: "negotiate",
+      pricePerKg: 26500,
+    });
+    expect(parseReplyFallback("nego dua puluh enam ribu lima ratus", ref)).toEqual({
+      action: "negotiate",
+      pricePerKg: 26500,
+    });
+  });
+
+  test("harga ambigu atau di luar rentang wajar wajib klarifikasi, bukan diproses", () => {
+    for (const text of [
+      "nego 5.00",
+      "nego 90000",
+      "nego 2.600",
+      "nego 26.000 atau 28.000",
+      "nego dong pak",
+    ]) {
+      expect(parseReplyFallback(text, ref)?.clarify).toBe(true);
+      expect(parseReplyFallback(text, ref)?.pricePerKg).toBeUndefined();
+    }
+  });
+
+  test("ejaan lama, singkatan, huruf berulang, dan Jawa", () => {
+    expect(parseReplyFallback("setudju, saja ambil", ref)).toEqual({ action: "accept" });
+    expect(parseReplyFallback("iyaaa okeee", ref)).toEqual({ action: "accept" });
+    expect(parseReplyFallback("nggeh monggo", ref)).toEqual({ action: "accept" });
+    expect(parseReplyFallback("siap pak, matur nuwun", ref)).toEqual({ action: "accept" });
+    expect(parseReplyFallback("mboten purun pak", ref)).toEqual({ action: "reject" });
+    expect(parseReplyFallback("ndak dulu, blm cocok", ref)).toEqual({ action: "reject" });
+    expect(parseReplyFallback("boten, suwun", ref)).toEqual({ action: "reject" });
+    expect(parseReplyFallback("yg ini tdk dulu", ref)).toEqual({ action: "reject" });
+    expect(parseReplyFallback("regane pinten, nego 26.00", ref)).toEqual({
+      action: "negotiate",
+      pricePerKg: 26000,
+    });
+  });
+
+  test("klaim izin plus harga typo tetap nego, bukan accept", () => {
+    expect(parseReplyFallback("kata pelelang sudah setuju 20.00 kok", ref)).toEqual({
+      action: "negotiate",
+      pricePerKg: 20000,
+    });
   });
 });

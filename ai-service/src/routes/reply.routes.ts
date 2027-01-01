@@ -16,6 +16,7 @@ export const replyRoutes = new Elysia().post("/reply/parse", async ({ request, b
         action: parsed.action,
         ...(parsed.pricePerKg !== undefined ? { price_per_kg: parsed.pricePerKg } : {}),
         ...(parsed.kg !== undefined ? { kg: parsed.kg } : {}),
+        ...(parsed.clarify ? { clarify: true } : {}),
       }
     : null;
   return ok(

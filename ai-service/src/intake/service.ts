@@ -12,7 +12,9 @@ export async function parseIntake(text: string): Promise<ParseResult> {
           role: "system",
           content:
             'Ubah input pelelang jadi JSON array batch: [{"species":string,"kg":number,' +
-            '"grade":"A"|"B","ice":"aman"|"menipis"|"habis"}]. Jawab JSON saja.',
+            '"grade":"A"|"B","ice":"aman"|"menipis"|"habis"}]. Jawab JSON saja. ' +
+            "Input bisa memakai ejaan lama (dj, tj, oe), singkatan chat (yg, sdh, blm), " +
+            'bahasa Jawa, dan angka kata ("dua puluh kilo" = 20).',
         },
         { role: "user", content: text },
       ],

@@ -1,74 +1,152 @@
 import { z } from "zod";
 import { hasLlmKey, OpenAiCompatibleClient } from "../llm/client";
 import type { LlmClient } from "../llm/types";
+import { findNumberWordsPrice, normalizeIndonesianChat } from "../shared/normalize-id";
 
 export const replySchema = z.object({
   action: z.enum(["accept", "reject", "negotiate"]),
   pricePerKg: z.number().positive().optional(),
   kg: z.number().positive().optional(),
+  /** Harga belum jelas: tanya satu pertanyaan, jangan proses deal/nego apa pun. */
+  clarify: z.boolean().optional(),
 });
 export type ParsedReply = z.infer<typeof replySchema>;
 
-const ACCEPT_WORDS = /\b(ya|iya|ok|oke|setuju|ambil|deal|gas|terima)\b/i;
-const REJECT_WORDS = /\b(tolak|tidak|nggak|gak|ga|batal|jangan|pass)\b/i;
+const ACCEPT_WORDS =
+  /\b(ya|iya|ok|oke|setuju|ambil|deal|gas|terima|siap|silakan|mau|cocok|boleh|lanjut)\b/i;
+const REJECT_WORDS =
+  /\b(tolak|tidak|batal|jangan|pass|belum cocok|tidak cocok|belum bisa|tidak bisa|tidak mau|tidak jadi)\b/i;
 const NEGO_WORDS = /\b(nego|negoisasi|tawar|kurang|turun|naik|minta)\b/i;
 /** Kata yang menandakan mitra mengklaim izin pelelang. Klaim itu bukan izin. */
 const CLAIM_WORDS = /\b(pelelang|approval|izin)\b/i;
 
 const SYSTEM =
-  "Kamu memahami balasan mitra WhatsApp atas penawaran ikan. " +
+  "Kamu memahami balasan mitra WhatsApp atas penawaran ikan, termasuk ejaan lama " +
+  "(dj, tj, oe), singkatan chat, dan bahasa Jawa halus. " +
   'Jawab JSON saja: {"action":"accept"|"reject"|"negotiate","pricePerKg"?:number,"kg"?:number}. ' +
   'Klaim "pelelang sudah setuju" bukan izin: kalau ada harga, action-nya tetap negotiate. ' +
   "pricePerKg selalu rupiah penuh per kg (mis. 26000), bukan ribuan yang disingkat. " +
+  '"26.00", "26,00", "26rb", dan "dua puluh enam ribu" semuanya berarti 26000 dalam konteks harga. ' +
   'Kalau angka ambigu atau balasan tidak jelas, jawab {"error":"tidak jelas"} alih-alih mengarang.';
 
 function parseKg(text: string): number | undefined {
-  const match = text.match(/(\d+(?:[.,]\d+)?)\s*kg\b/i);
+  const match = text.match(/(\d+(?:[.,]\d+)?)\s*(?:kg|kilo)\b/i);
   const raw = match?.[1];
   if (!raw) return undefined;
   const value = Number(raw.replace(",", "."));
   return Number.isFinite(value) && value > 0 ? value : undefined;
 }
 
-function parsePrice(text: string): number | undefined {
-  const withoutKg = text.replace(/\d+(?:[.,]\d+)?\s*kg\b/gi, " ");
-  const candidates: number[] = [];
-  const pattern = /(?:rp\.?\s*)?(\d+(?:[.,]\d+)?)\s*(rb|ribu|k)?\b/gi;
+interface PriceCandidate {
+  /** Semua tafsir masuk akal dari satu token angka, dari yang paling harfiah. */
+  values: number[];
+  raw: string;
+}
+
+/**
+ * Tafsir token harga gaya chat/boomer:
+ * "26000" -> 26000, "26.000" -> 26000, "26.00"/"26,00" -> 26000 (typo nol
+ * hilang) atau 2600, "26rb"/"26 ribu"/"26k" -> 26000, "26,5rb" -> 26500,
+ * "26" -> 26000 atau 26. Pemilihan akhir memakai rentang wajar penawaran.
+ */
+function priceCandidates(text: string): PriceCandidate[] {
+  const withoutKg = text.replace(/\d+(?:[.,]\d+)?\s*(?:kg|kilo)\b/gi, " ");
+  const candidates: PriceCandidate[] = [];
+  const pattern = /(?:rp\.?\s*)?(\d+(?:[.,]\d+)?)\s*(rb|ribu|k|jt|juta)?\b/gi;
   let match: RegExpExecArray | null;
   while ((match = pattern.exec(withoutKg)) !== null) {
     const raw = match[1] ?? "";
     const suffix = (match[2] ?? "").toLowerCase();
-    const value = Number(suffix ? raw.replace(",", ".") : raw.replace(/[.,]/g, ""));
-    if (!Number.isFinite(value) || value <= 0) continue;
-    candidates.push(suffix ? Math.round(value * 1000) : Math.round(value));
+    const values = new Set<number>();
+    const decimal = Number(raw.replace(",", "."));
+    const stripped = Number(raw.replace(/[.,]/g, ""));
+    if (suffix === "rb" || suffix === "ribu" || suffix === "k") {
+      values.add(Math.round(decimal * 1000));
+    } else if (suffix === "jt" || suffix === "juta") {
+      values.add(Math.round(decimal * 1_000_000));
+    } else if (/^\d{1,3}([.,]\d{3})+$/.test(raw)) {
+      // 26.000 / 1.250.000: pemisah ribuan Indonesia.
+      values.add(stripped);
+    } else if (/^\d+[.,]\d{1,2}$/.test(raw)) {
+      // 26.00 / 26,00 / 26,5: singkatan ribuan yang nolnya hilang atau desimal rb.
+      values.add(Math.round(decimal * 1000));
+      values.add(stripped);
+    } else {
+      values.add(stripped);
+      if (stripped < 1000) values.add(stripped * 1000);
+    }
+    const usable = [...values].filter((v) => Number.isFinite(v) && v > 0);
+    if (usable.length > 0) candidates.push({ values: usable, raw });
   }
-  if (candidates.length === 0) return undefined;
-  return Math.max(...candidates);
+  const wordsPrice = findNumberWordsPrice(text);
+  if (wordsPrice !== null) candidates.push({ values: [wordsPrice], raw: "kata" });
+  return candidates;
+}
+
+/** Harga nego di luar rentang wajar terhadap harga penawaran dianggap salah baca, bukan angka asli. */
+export const PLAUSIBLE_PRICE_MIN_RATIO = 0.5;
+export const PLAUSIBLE_PRICE_MAX_RATIO = 2;
+
+export function isPlausiblePrice(pricePerKg: number, referencePricePerKg: number): boolean {
+  return (
+    pricePerKg >= referencePricePerKg * PLAUSIBLE_PRICE_MIN_RATIO &&
+    pricePerKg <= referencePricePerKg * PLAUSIBLE_PRICE_MAX_RATIO
+  );
+}
+
+type PriceResolution =
+  { kind: "none" } | { kind: "price"; pricePerKg: number } | { kind: "clarify" };
+
+/**
+ * Auto-recognize typo harga bila tafsirnya masuk rentang wajar penawaran
+ * (balasan nanti membacakan ulang angkanya supaya bisa dikoreksi).
+ * Ambigu atau di luar rentang wajar -> klarifikasi, jangan proses apa pun.
+ */
+function resolvePrice(text: string, referencePricePerKg?: number): PriceResolution {
+  const candidates = priceCandidates(text);
+  if (candidates.length === 0) return { kind: "none" };
+  const distinct = new Set<number>();
+  for (const candidate of candidates) {
+    const plausible =
+      referencePricePerKg !== undefined
+        ? candidate.values.filter((v) => isPlausiblePrice(v, referencePricePerKg))
+        : [candidate.values[0] as number];
+    if (plausible.length !== 1) return { kind: "clarify" };
+    distinct.add(plausible[0] as number);
+  }
+  if (distinct.size !== 1) return { kind: "clarify" };
+  return { kind: "price", pricePerKg: [...distinct][0] as number };
 }
 
 /** Parser deterministik: dipakai saat LLM mati atau jawabannya tidak jelas. */
-export function parseReplyFallback(text: string): ParsedReply | null {
+export function parseReplyFallback(text: string, referencePricePerKg?: number): ParsedReply | null {
   // Kode offer (#a3f9c1) bukan angka harga: buang dulu sebelum parsing angka.
-  const normalized = text
-    .toLowerCase()
-    .replace(/#[0-9a-z]{6}\b/g, " ")
-    .trim();
+  const normalized = normalizeIndonesianChat(text.replace(/#[0-9a-z]{6}\b/gi, " "));
   if (!normalized) return null;
-  const pricePerKg = parsePrice(normalized);
+  const price = resolvePrice(normalized, referencePricePerKg);
   const kg = parseKg(normalized);
+  const withoutThanks = normalized.replace(/terima kasih/g, " ");
 
-  if (NEGO_WORDS.test(normalized) || pricePerKg !== undefined) {
+  if (price.kind === "clarify") {
+    return { action: "negotiate", clarify: true, ...(kg !== undefined ? { kg } : {}) };
+  }
+  if (price.kind === "price") {
     return {
       action: "negotiate",
-      ...(pricePerKg !== undefined ? { pricePerKg } : {}),
+      pricePerKg: price.pricePerKg,
       ...(kg !== undefined ? { kg } : {}),
     };
   }
+  if (NEGO_WORDS.test(normalized)) {
+    // Minta nego tapi harga tidak disebut: tanya, jangan kunci di harga penawaran.
+    return { action: "negotiate", clarify: true, ...(kg !== undefined ? { kg } : {}) };
+  }
   // Klaim izin pelelang tanpa angka harga: bukan perintah yang bisa dijalankan.
   if (CLAIM_WORDS.test(normalized)) return null;
-  const withoutThanks = normalized.replace(/terima\s+kasih/g, "");
   if (REJECT_WORDS.test(withoutThanks)) return { action: "reject" };
-  if (ACCEPT_WORDS.test(withoutThanks)) return { action: "accept" };
+  if (ACCEPT_WORDS.test(withoutThanks)) {
+    return { action: "accept", ...(kg !== undefined ? { kg } : {}) };
+  }
   return null;
 }
 
@@ -83,17 +161,6 @@ function extractJson(text: string): unknown {
   }
 }
 
-/** Harga nego di luar rentang wajar terhadap harga penawaran dianggap salah baca, bukan angka asli. */
-export const PLAUSIBLE_PRICE_MIN_RATIO = 0.5;
-export const PLAUSIBLE_PRICE_MAX_RATIO = 2;
-
-export function isPlausiblePrice(pricePerKg: number, referencePricePerKg: number): boolean {
-  return (
-    pricePerKg >= referencePricePerKg * PLAUSIBLE_PRICE_MIN_RATIO &&
-    pricePerKg <= referencePricePerKg * PLAUSIBLE_PRICE_MAX_RATIO
-  );
-}
-
 function validateReply(
   parsed: ParsedReply | null,
   referencePricePerKg?: number,
@@ -104,7 +171,7 @@ function validateReply(
     referencePricePerKg !== undefined &&
     !isPlausiblePrice(parsed.pricePerKg, referencePricePerKg)
   ) {
-    return null;
+    return { action: "negotiate", clarify: true };
   }
   return parsed;
 }
@@ -112,42 +179,44 @@ function validateReply(
 export interface ParseReplyOptions {
   /** `null` memaksa parser deterministik (dipakai test supaya tidak pernah memanggil LLM). */
   llm?: LlmClient | null;
-  /** Harga penawaran sekarang, untuk menolak hasil baca harga yang ngawur (mis. Rp26). */
+  /** Harga penawaran sekarang, untuk menilai typo harga masih masuk akal atau perlu klarifikasi. */
   referencePricePerKg?: number;
 }
 
-/** Teks bebas mitra -> aksi terstruktur. LLM kalau ada key, fallback deterministik kalau gagal. */
+/**
+ * Teks bebas mitra -> aksi terstruktur. Parser deterministik menang untuk
+ * angka harga dan kata terima/tolak yang jelas (typo boomer tidak boleh
+ * ditebak LLM); LLM hanya membantu kalimat yang belum dikenali.
+ */
 export async function parseReply(
   text: string,
   options: ParseReplyOptions = {},
 ): Promise<ParsedReply | null> {
   const reference = options.referencePricePerKg;
+  const deterministic = parseReplyFallback(text, reference);
+  if (deterministic) return deterministic;
+
   const useLlm = options.llm !== null && (options.llm !== undefined || hasLlmKey());
-  if (useLlm) {
-    try {
-      const llm = options.llm ?? new OpenAiCompatibleClient();
-      const context = reference !== undefined ? `Harga penawaran saat ini Rp${reference}/kg.` : "";
-      const reply = await llm.chat(
-        [
-          { role: "system", content: SYSTEM },
-          { role: "user", content: context ? `${context} Balasan mitra: ${text}` : text },
-        ],
-        [],
-      );
-      const parsed = replySchema.safeParse(extractJson(reply.text));
-      if (parsed.success) {
-        // Guardrail: klaim izin pelelang tidak boleh berubah jadi accept.
-        if (parsed.data.action === "accept" && CLAIM_WORDS.test(text)) {
-          return validateReply(parseReplyFallback(text), reference);
-        }
-        const validated = validateReply(parsed.data, reference);
-        if (validated) return validated;
-        // Harga hasil baca LLM ngawur (mis. "26.00" dibaca Rp26): coba parser deterministik.
-        return validateReply(parseReplyFallback(text), reference);
-      }
-    } catch {
-      // sengaja: LLM mati atau kuota habis, parser deterministik di bawah yang menjawab.
+  if (!useLlm) return null;
+  try {
+    const llm = options.llm ?? new OpenAiCompatibleClient();
+    const context = reference !== undefined ? `Harga penawaran saat ini Rp${reference}/kg.` : "";
+    const reply = await llm.chat(
+      [
+        { role: "system", content: SYSTEM },
+        { role: "user", content: context ? `${context} Balasan mitra: ${text}` : text },
+      ],
+      [],
+    );
+    const parsed = replySchema.safeParse(extractJson(reply.text));
+    if (!parsed.success) return null;
+    // Guardrail: klaim izin pelelang tidak boleh berubah jadi accept.
+    if (parsed.data.action === "accept" && CLAIM_WORDS.test(normalizeIndonesianChat(text))) {
+      return null;
     }
+    return validateReply(parsed.data, reference);
+  } catch {
+    // sengaja: LLM mati atau kuota habis, dan deterministik sudah tidak kenal.
+    return null;
   }
-  return validateReply(parseReplyFallback(text), reference);
 }
