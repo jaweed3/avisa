@@ -16,6 +16,8 @@ export const DOMAIN_TABLES = [
   "inbound_messages",
   "outbox",
   "events",
+  "partner_request_lines",
+  "partner_requests",
   "deals",
   "offers",
   "allocation_lines",

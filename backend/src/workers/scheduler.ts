@@ -10,6 +10,7 @@ import {
 import { releaseExpiredDealHolds } from "../modules/deals/service";
 import { reminderMessage } from "../modules/offers/messages";
 import { expireOffers } from "../modules/offers/service";
+import { expirePartnerRequests } from "../modules/requests/service";
 import { flushOutbox } from "../modules/notifications/service";
 import { enqueueNotification } from "../modules/notifications/service";
 import type { TextSender } from "../infra/whatsapp/transport";
@@ -34,6 +35,7 @@ export interface SchedulerOptions {
 
 export interface SchedulerTickResult {
   expired: number;
+  requestsExpired: number;
   redistributed: number;
   reminders: number;
   autoApproved: number;
@@ -63,6 +65,7 @@ export async function runSchedulerTick(
 ): Promise<SchedulerTickResult> {
   const db = getDb();
   const now = options.now ?? new Date();
+  const requestsExpired = await expirePartnerRequests(now);
   const expired = await expireOffers(now);
 
   // Aturan cadangan saat pelelang diam: draft yang lewat batas waktu disetujui
@@ -122,6 +125,7 @@ export async function runSchedulerTick(
 
   return {
     expired: expired.length,
+    requestsExpired: requestsExpired.length,
     redistributed: expired.filter((item) => item.redistributed).length,
     reminders: due.length,
     autoApproved: auto.approved.length,

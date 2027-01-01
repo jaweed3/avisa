@@ -1,7 +1,14 @@
 import { and, desc, eq, gte, inArray, lt, ne, sql } from "drizzle-orm";
 import type { AllocationStatus } from "../../shared/status";
 import { toAllocation, type AllocationLineRecord, type AllocationRecord } from "./mappers";
-import { allocationLines, allocations, deals, offers } from "../schema";
+import {
+  allocationLines,
+  allocations,
+  deals,
+  offers,
+  partnerRequestLines,
+  partnerRequests,
+} from "../schema";
 import type { Executor } from "../types";
 
 export interface NewAllocationRow {
@@ -175,7 +182,7 @@ export async function sumCommittedKgByBatch(
   if (batchIds.length === 0) return totals;
   const add = (batchId: string, kg: number) =>
     totals.set(batchId, (totals.get(batchId) ?? 0) + Number(kg));
-  const [draftRows, offerRows, dealRows] = await Promise.all([
+  const [draftRows, offerRows, dealRows, holdRows] = await Promise.all([
     exec
       .select({
         batchId: allocationLines.batchId,
@@ -203,10 +210,24 @@ export async function sumCommittedKgByBatch(
       .from(deals)
       .where(and(inArray(deals.batchId, batchIds), inArray(deals.status, ["locked", "settled"])))
       .groupBy(deals.batchId),
+    // Tahanan permintaan mitra menunggu keputusan pelelang ikut mengikat stok,
+    // supaya rencana alokasi dan redistribusi tidak menjanjikan kg yang sama.
+    exec
+      .select({
+        batchId: partnerRequestLines.batchId,
+        kg: sql<number>`coalesce(sum(${partnerRequestLines.kg}), 0)`,
+      })
+      .from(partnerRequestLines)
+      .innerJoin(partnerRequests, eq(partnerRequestLines.requestId, partnerRequests.id))
+      .where(
+        and(eq(partnerRequests.status, "hold"), inArray(partnerRequestLines.batchId, batchIds)),
+      )
+      .groupBy(partnerRequestLines.batchId),
   ]);
   for (const row of draftRows) add(row.batchId, row.kg);
   for (const row of offerRows) add(row.batchId, row.kg);
   for (const row of dealRows) add(row.batchId, row.kg);
+  for (const row of holdRows) add(row.batchId, row.kg);
   return totals;
 }
 

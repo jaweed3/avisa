@@ -23,6 +23,24 @@ const DDL = [
     active TINYINT(1) NOT NULL DEFAULT 1, created_at DATETIME NOT NULL,
     UNIQUE KEY idx_demand_partner (partner_id, species, grade)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+  `CREATE TABLE IF NOT EXISTS partner_requests (
+    id VARCHAR(36) PRIMARY KEY, partner_id VARCHAR(36) NOT NULL,
+    species VARCHAR(60) NOT NULL, grade VARCHAR(1) NOT NULL,
+    requested_kg DOUBLE NOT NULL, fulfilled_kg DOUBLE NOT NULL DEFAULT 0,
+    price_per_kg INT NOT NULL DEFAULT 0, subtotal INT NOT NULL DEFAULT 0,
+    proposed_price_per_kg INT NULL, below_floor TINYINT(1) NOT NULL DEFAULT 0,
+    status VARCHAR(20) NOT NULL DEFAULT 'quoted',
+    quote_expires_at DATETIME NOT NULL, hold_expires_at DATETIME NULL,
+    decided_at DATETIME NULL, created_at DATETIME NOT NULL, updated_at DATETIME NOT NULL,
+    INDEX idx_request_partner_status (partner_id, status),
+    INDEX idx_request_hold_expires (hold_expires_at)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+  `CREATE TABLE IF NOT EXISTS partner_request_lines (
+    id VARCHAR(36) PRIMARY KEY, request_id VARCHAR(36) NOT NULL,
+    batch_id VARCHAR(36) NOT NULL, kg DOUBLE NOT NULL, price_per_kg INT NOT NULL,
+    created_at DATETIME NOT NULL,
+    INDEX idx_request_line_request (request_id), INDEX idx_request_line_batch (batch_id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
   `CREATE TABLE IF NOT EXISTS allocations (
     id VARCHAR(36) PRIMARY KEY, status VARCHAR(20) NOT NULL DEFAULT 'draft',
     created_at DATETIME NOT NULL, approved_at DATETIME NULL

@@ -101,7 +101,7 @@ export async function handlePendingReply(
 
   if (wantsNo && ALL_WORDS_RE.test(trimmed) && pending.length > 1) {
     // Keputusan nego tidak pernah diputus borongan: satu usulan, satu jawaban.
-    if (pending.some((row) => row.kind === "offer.decide")) {
+    if (pending.some((row) => row.kind === "offer.decide" || row.kind === "request.decide")) {
       return {
         handled: true,
         action: "ask",
@@ -116,7 +116,7 @@ export async function handlePendingReply(
     return { handled: true, action: "cancel", reply: "Baik, semua permintaan dibatalkan." };
   }
 
-  if (wantsNo && chosen.kind !== "offer.decide") {
+  if (wantsNo && chosen.kind !== "offer.decide" && chosen.kind !== "request.decide") {
     await finishPending(chosen.id, { status: "cancelled", result: "dibatalkan pengguna" }, now);
     return {
       handled: true,
@@ -136,7 +136,7 @@ export async function handlePendingReply(
   const outcome = await executePendingAction(chosen, actor, now, {
     decision: wantsNo ? "reject" : "accept",
   });
-  if (chosen.kind === "offer.decide") {
+  if (chosen.kind === "offer.decide" || chosen.kind === "request.decide") {
     return { handled: true, action: "confirm", reply: outcome.message };
   }
   return {

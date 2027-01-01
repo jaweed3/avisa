@@ -73,6 +73,54 @@ export const batches = mysqlTable("batches", {
   createdAt: createdAt(),
 });
 
+/**
+ * Permintaan ikan dari mitra lewat chat. `quoted` belum menahan stok,
+ * `hold` menahan stok menunggu keputusan pelelang, lalu approved/rejected/expired.
+ */
+export const partnerRequests = mysqlTable(
+  "partner_requests",
+  {
+    id: id(),
+    partnerId: varchar("partner_id", { length: 36 }).notNull(),
+    species: varchar("species", { length: 60 }).notNull(),
+    grade: varchar("grade", { length: 1 }).notNull(),
+    requestedKg: double("requested_kg").notNull(),
+    fulfilledKg: double("fulfilled_kg").notNull().default(0),
+    pricePerKg: int("price_per_kg").notNull().default(0),
+    subtotal: int("subtotal").notNull().default(0),
+    proposedPricePerKg: int("proposed_price_per_kg"),
+    belowFloor: boolean("below_floor").notNull().default(false),
+    status: varchar("status", { length: 20 }).notNull().default("quoted"),
+    quoteExpiresAt: datetime("quote_expires_at").notNull(),
+    holdExpiresAt: datetime("hold_expires_at"),
+    decidedAt: datetime("decided_at"),
+    createdAt: createdAt(),
+    updatedAt: datetime("updated_at")
+      .notNull()
+      .$defaultFn(() => new Date()),
+  },
+  (table) => [
+    index("idx_request_partner_status").on(table.partnerId, table.status),
+    index("idx_request_hold_expires").on(table.holdExpiresAt),
+  ],
+);
+
+export const partnerRequestLines = mysqlTable(
+  "partner_request_lines",
+  {
+    id: id(),
+    requestId: varchar("request_id", { length: 36 }).notNull(),
+    batchId: varchar("batch_id", { length: 36 }).notNull(),
+    kg: double("kg").notNull(),
+    pricePerKg: int("price_per_kg").notNull(),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    index("idx_request_line_request").on(table.requestId),
+    index("idx_request_line_batch").on(table.batchId),
+  ],
+);
+
 export const allocations = mysqlTable("allocations", {
   id: id(),
   status: varchar("status", { length: 20 }).notNull().default("draft"),

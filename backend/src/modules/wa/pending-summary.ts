@@ -35,6 +35,13 @@ export async function summarizePendingAction(
       `di ${formatRupiah(Number(payload.price_per_kg))}/kg`
     );
   }
+  if (kind === "request.decide") {
+    return (
+      `Permintaan ${payload.partner_name}: ${payload.species} grade ${payload.grade} ` +
+      `${formatKg(Number(payload.kg))} di ${formatRupiah(Number(payload.price_per_kg))}/kg, ` +
+      `subtotal ${formatRupiah(Number(payload.subtotal))}`
+    );
+  }
   if (kind === "deal.settle") {
     return `Settle deal ${payload.deal_id}: timbang aktual ${payload.actual_kg} kg, dibayar Rp${payload.paid_amount}`;
   }

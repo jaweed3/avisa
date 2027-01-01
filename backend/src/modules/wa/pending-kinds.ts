@@ -6,6 +6,7 @@ import { ValidationError } from "../../shared/errors";
 export const PENDING_KINDS = [
   "allocation.approve",
   "offer.decide",
+  "request.decide",
   "deal.settle",
   "deal.pay",
   "deal.cancel",
@@ -33,6 +34,20 @@ export const pendingPayloadSchemas = {
       partner_name: z.string().min(1).max(120),
       kg: kgSchema,
       price_per_kg: moneySchema,
+    })
+    .strict(),
+  // Keputusan pelelang atas permintaan ikan mitra yang stoknya sedang ditahan.
+  // Dibuat deterministik oleh domain saat mitra membalas AMBIL, bukan oleh agent.
+  "request.decide": z
+    .object({
+      request_id: idSchema,
+      partner_id: idSchema,
+      partner_name: z.string().min(1).max(120),
+      species: z.string().min(1).max(60),
+      grade: z.enum(["A", "B"]),
+      kg: kgSchema,
+      price_per_kg: moneySchema,
+      subtotal: moneySchema,
     })
     .strict(),
   "deal.settle": z

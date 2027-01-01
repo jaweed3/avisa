@@ -11,6 +11,7 @@ import { healthRoutes } from "./health.routes";
 import { offersRoutes } from "./offers.routes";
 import { partnersRoutes } from "./partners.routes";
 import { reportsRoutes } from "./reports.routes";
+import { requestsRoutes } from "./requests.routes";
 
 const MUTATING = new Set(["POST", "PATCH", "PUT", "DELETE"]);
 
@@ -62,5 +63,6 @@ export const apiRoutes = new Elysia({ prefix: "/api" })
   .use(offersRoutes)
   .use(dealsRoutes)
   .use(reportsRoutes)
+  .use(requestsRoutes)
   .use(agentRoutes)
   .use(guideRoutes);

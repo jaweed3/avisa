@@ -37,11 +37,16 @@ const MITRA_ALLOWED = new Set([
   "GET /api/offers",
   "POST /api/offers/{id}/respond",
   "GET /api/deals",
+  "POST /api/partner-requests/quote",
   "POST /api/invites/{token}/accept",
 ]);
 
 /** Operasi khusus mitra (pelelang ditolak 403). */
-const MITRA_ONLY = new Set(["GET /api/partners/me", "PATCH /api/partners/me"]);
+const MITRA_ONLY = new Set([
+  "GET /api/partners/me",
+  "PATCH /api/partners/me",
+  "POST /api/partner-requests/quote",
+]);
 
 /** Operasi publik tanpa sesi: health, protokol auth, panduan maskot, dan detail undangan mitra. */
 const PUBLIC_PATHS = new Set(["/api/health", "/api/invites/{token}", "/api/guide/ask"]);

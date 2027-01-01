@@ -5,6 +5,7 @@ import { cancelDeal, payDealOutstanding, settleDeal } from "../deals/service";
 import { enqueueNotification } from "../notifications/service";
 import { formatKg, formatRupiah, negoDecisionRejectedMessage } from "../offers/messages";
 import { decideEscalatedOffer } from "../offers/service";
+import { decidePartnerRequest } from "../requests/service";
 import { closeDay } from "../reporting/service";
 import { finishPending, type PendingActionRecord } from "./pending-store";
 
@@ -67,6 +68,23 @@ export async function executePendingAction(
         }
         break;
       }
+      case "request.decide": {
+        if (actor.role !== "pelelang") {
+          throw new Error("Keputusan permintaan mitra hanya bisa diambil pelelang.");
+        }
+        const decision = opts.decision ?? "accept";
+        const outcome = await decidePartnerRequest(String(p.request_id), decision, now, ctx);
+        message =
+          outcome.status === "approved"
+            ? `Siap Pak/Bu, permintaan ${p.partner_name} saya setujui. ` +
+              `${p.species} grade ${p.grade} ${formatKg(outcome.request.fulfilledKg)} di ` +
+              `${formatRupiah(outcome.request.pricePerKg)}/kg sudah terkunci, ` +
+              `piutang ${formatRupiah(outcome.subtotal)} tercatat. Mitranya sudah saya kabari juga.`
+            : `Baik Pak/Bu, permintaan ${p.partner_name} ${p.species} grade ${p.grade} ` +
+              `${formatKg(Number(p.kg))} tidak jadi dipenuhi, tahanannya saya lepas. ` +
+              "Mitranya sudah saya kabari dengan sopan.";
+        break;
+      }
       case "deal.settle": {
         const deal = await settleDeal(
           String(p.deal_id),
@@ -107,12 +125,15 @@ export async function executePendingAction(
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
     await finishPending(pending.id, { status: "failed", result: reason }, now);
-    if (pending.kind === "offer.decide") {
+    if (pending.kind === "offer.decide" || pending.kind === "request.decide") {
       return {
         ok: false,
         message:
-          "Maaf Pak/Bu, usulan nego itu sudah tidak menunggu keputusan lagi, " +
-          "jadi tidak saya jalankan. Kalau ada usulan baru, saya kabari lagi ya.",
+          pending.kind === "request.decide"
+            ? "Maaf Pak/Bu, permintaan mitra itu sudah tidak menunggu keputusan lagi, " +
+              "jadi tidak saya jalankan. Kalau ada permintaan baru, saya kabari lagi ya."
+            : "Maaf Pak/Bu, usulan nego itu sudah tidak menunggu keputusan lagi, " +
+              "jadi tidak saya jalankan. Kalau ada usulan baru, saya kabari lagi ya.",
       };
     }
     return { ok: false, message: reason };

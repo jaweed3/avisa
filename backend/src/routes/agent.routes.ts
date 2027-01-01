@@ -89,9 +89,9 @@ export const agentRoutes = new Elysia()
     }
     // Keputusan nego disiapkan domain saat usulan mitra naik ke pelelang,
     // bukan oleh agent: agent tidak boleh mengarang permintaan keputusannya.
-    if (parsed.data.kind === "offer.decide") {
+    if (parsed.data.kind === "offer.decide" || parsed.data.kind === "request.decide") {
       throw new ValidationError(
-        "Keputusan nego disiapkan otomatis saat usulan mitra masuk.",
+        "Keputusan nego dan permintaan mitra disiapkan otomatis saat usulan mitra masuk.",
         "VALIDATION_ERROR",
       );
     }

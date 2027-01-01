@@ -1,5 +1,9 @@
 import { getDb } from "../../db/client";
-import { findAllocationForUpdate, syncAllocationCompletion } from "../../db/repo/allocations";
+import {
+  findAllocationForUpdate,
+  sumCommittedKgByBatch,
+  syncAllocationCompletion,
+} from "../../db/repo/allocations";
 import { findBatch } from "../../db/repo/batches";
 import { logEvent } from "../../db/repo/events";
 import type { BatchRecord, OfferRecord } from "../../db/repo/mappers";
@@ -85,7 +89,10 @@ export async function redistributeInTx(
   );
   const blocked = reachable.filter((candidate) => unready.has(candidate.partner.id));
   const candidates = reachable.filter((candidate) => !unready.has(candidate.partner.id));
-  const lines = allocate({ ...supply, kg: offer.kg }, candidates);
+  // Stok yang sedang ditahan permintaan mitra lain tidak ikut dialihkan.
+  const committed = await sumCommittedKgByBatch(exec, [batch.id]);
+  const freeKg = Math.max(0, batch.kg - (committed.get(batch.id) ?? 0));
+  const lines = allocate({ ...supply, kg: Math.min(offer.kg, freeKg) }, candidates);
   const line = lines[0];
   if (!line) {
     await notifyRedistributeBlockedByWa(exec, offer, batch, blocked, ctx);

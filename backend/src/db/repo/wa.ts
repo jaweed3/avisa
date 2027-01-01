@@ -213,6 +213,98 @@ export async function cancelOfferDecidePendings(
   }
 }
 
+export interface RequestDecidePendingInput {
+  actorId: string;
+  requestId: string;
+  partnerId: string;
+  partnerName: string;
+  species: string;
+  grade: string;
+  kg: number;
+  pricePerKg: number;
+  subtotal: number;
+  summary: string;
+  expiresAt: Date;
+  now?: Date;
+}
+
+function pendingRequestId(payload: unknown): string | null {
+  if (!payload || typeof payload !== "object") return null;
+  const value = (payload as Record<string, unknown>).request_id;
+  return typeof value === "string" ? value : null;
+}
+
+/** Pending keputusan permintaan mitra, dibuat deterministik saat stok ditahan. */
+export async function upsertRequestDecidePending(
+  exec: Executor,
+  input: RequestDecidePendingInput,
+): Promise<void> {
+  const now = input.now ?? new Date();
+  const payload = {
+    request_id: input.requestId,
+    partner_id: input.partnerId,
+    partner_name: input.partnerName,
+    species: input.species,
+    grade: input.grade,
+    kg: input.kg,
+    price_per_kg: input.pricePerKg,
+    subtotal: input.subtotal,
+  };
+  const rows = await exec
+    .select()
+    .from(waPendingActions)
+    .where(
+      and(
+        eq(waPendingActions.actorId, input.actorId),
+        eq(waPendingActions.kind, "request.decide"),
+        eq(waPendingActions.status, "pending"),
+      ),
+    );
+  const same = rows.find((row) => pendingRequestId(row.payload) === input.requestId);
+  if (same) {
+    await exec
+      .update(waPendingActions)
+      .set({ summary: input.summary, payload, expiresAt: input.expiresAt })
+      .where(eq(waPendingActions.id, same.id));
+    return;
+  }
+  await exec.insert(waPendingActions).values({
+    id: newId(),
+    actorId: input.actorId,
+    role: "pelelang",
+    kind: "request.decide",
+    summary: input.summary,
+    payload,
+    status: "pending",
+    expiresAt: input.expiresAt,
+    createdAt: now,
+  });
+}
+
+export async function cancelRequestDecidePendings(
+  exec: Executor,
+  requestId: string,
+  now: Date = new Date(),
+): Promise<void> {
+  const rows = await exec
+    .select()
+    .from(waPendingActions)
+    .where(
+      and(eq(waPendingActions.kind, "request.decide"), eq(waPendingActions.status, "pending")),
+    );
+  for (const row of rows) {
+    if (pendingRequestId(row.payload) !== requestId) continue;
+    await exec
+      .update(waPendingActions)
+      .set({
+        status: "cancelled",
+        result: "permintaan sudah diputuskan atau kedaluwarsa",
+        consumedAt: now,
+      })
+      .where(eq(waPendingActions.id, row.id));
+  }
+}
+
 export interface WaTurn {
   direction: "in" | "out";
   text: string;

@@ -13,6 +13,9 @@ import {
   events,
   offers,
   outbox,
+  partnerRequestLines,
+  partnerRequests,
+  waPendingActions,
 } from "../src/db/schema";
 import { checkAiHealth, parseIntakeText } from "../src/infra/ai-client";
 import type { BatchInput } from "../src/shared/schemas";
@@ -40,6 +43,9 @@ export async function resetDemoData(): Promise<void> {
     allocationLines,
     allocations,
     batches,
+    partnerRequestLines,
+    partnerRequests,
+    waPendingActions,
   ];
   for (const table of tables) await db.delete(table);
 }

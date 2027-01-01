@@ -3,6 +3,7 @@ import { markInboundHandled, markInboundIgnored } from "../../db/repo/inbound";
 import type { InboundMessageResult, ReplyParser } from "../offers/inbound";
 import { gateInboundMessage, replyToPartner, tryOfferReply } from "../offers/inbound";
 import type { InboundMessageInput } from "../offers/inbound";
+import { holdActivePartnerRequest } from "../requests/service";
 import { replyWithAgent, type WaAgentRunner } from "./agent-channel";
 import { resolveWaActor } from "./identity";
 import { HELP_COMMANDS, HELP_REPLY } from "./messages";
@@ -95,7 +96,29 @@ export async function handleWhatsAppMessage(
     return { status: "handled", ...base, action };
   }
 
-  // 3) Mitra: balasan penawaran tetap jalur deterministik (cepat + tanpa biaya LLM).
+  // 3) Mitra membalas AMBIL atas quote permintaan ikan: tahan stok secara
+  // deterministik dan kirim keputusan ke pelelang, tanpa tebakan model.
+  if (
+    actor.role === "mitra" &&
+    partnerId &&
+    /^(ambil|tak ambil|saya ambil|nggeh ambil|monggo ambil|oke ambil|ok ambil)[.! ]*$/i.test(text)
+  ) {
+    const held = await holdActivePartnerRequest(partnerId);
+    if (held.status === "hold") {
+      // Ack mitra sudah diantrekan domain bersama pesan keputusan pelelang.
+      await markInboundHandled(db, inboundId, {
+        partnerId,
+        action: "request_hold",
+        kind: "request",
+      });
+      return { status: "handled", ...base, action: "request_hold" };
+    }
+    await replyToPartner(db, partnerScopeId, inboundId, held.message, phone);
+    await markInboundHandled(db, inboundId, { partnerId, action: "request_hold", kind: "request" });
+    return { status: "handled", ...base, action: "request_hold" };
+  }
+
+  // 4) Mitra: balasan penawaran tetap jalur deterministik (cepat + tanpa biaya LLM).
   if (actor.role === "mitra" && partnerId) {
     const handled = await tryOfferReply(
       { inboundId, partnerId, text },
@@ -104,7 +127,7 @@ export async function handleWhatsAppMessage(
     if (handled) return handled;
   }
 
-  // 4) Sisanya: agent (scoped ke aktor lewat token aktor).
+  // 5) Sisanya: agent (scoped ke aktor lewat token aktor).
   return replyWithAgent({
     actor,
     partnerScopeId,

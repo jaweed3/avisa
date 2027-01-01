@@ -1,6 +1,7 @@
 import { findDraftAllocationLinesCreatedBetween } from "../../db/repo/allocations";
 import { findCapacityDealsCreatedBetween } from "../../db/repo/deals";
 import { findActiveOffers } from "../../db/repo/offers";
+import { heldRequestKgByPartner } from "../../db/repo/requests";
 import type { Executor } from "../../db/types";
 import { ConflictError } from "../../shared/errors";
 import type { Partner } from "../../shared/schemas";
@@ -43,6 +44,7 @@ export async function usedPartnerCapacity(
   );
   const activeOffers = await findActiveOffers(exec);
   const deals = await findCapacityDealsCreatedBetween(exec, start, end);
+  const heldRequests = await heldRequestKgByPartner(exec);
 
   const used = new Map<string, number>();
   const add = (partnerId: string, kg: number) =>
@@ -53,6 +55,7 @@ export async function usedPartnerCapacity(
     add(offer.partnerId, Math.min(offer.negotiatedKg ?? offer.kg, offer.kg));
   }
   for (const deal of deals) add(deal.partnerId, deal.actualKg ?? deal.kg);
+  for (const [partnerId, kg] of heldRequests) add(partnerId, kg);
   return used;
 }
 
