@@ -21,7 +21,7 @@ const confirmInputSchema = z
     allocation_id: z.string().min(1).max(64).optional(),
     deal_id: z.string().min(1).max(64).optional(),
     actual_kg: z.number().nonnegative().max(1_000_000).optional(),
-    paid_amount: z.number().nonnegative().max(1_000_000).optional(),
+    paid_amount: z.number().int().nonnegative().max(1_000_000_000).optional(),
     amount: z.number().int().positive().max(1_000_000_000).optional(),
     reason: z.string().min(1).max(200).optional(),
     batch_id: z.string().min(1).max(64).optional(),

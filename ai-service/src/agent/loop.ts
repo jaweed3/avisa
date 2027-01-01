@@ -2,7 +2,7 @@ import { liveEnvNumber } from "../config/env";
 import type { LlmClient, LlmMessage, LlmReply } from "../llm/types";
 import { AppError } from "../shared/errors";
 import { createFeedback, type AgentFeedback } from "./feedback";
-import { finishAgentRun, retryFinalAnswer } from "./final-answer";
+import { finishAgentRun, retryFinalAnswer, sanitizeFinalAnswer } from "./final-answer";
 import {
   MAX_AGENT_STEPS,
   MAX_TOKENS_PER_RUN_DEFAULT,
@@ -125,7 +125,7 @@ export async function runAgent(
 
       if (reply.toolCalls.length === 0) {
         const thinking = reply.thinking?.trim() || reply.text.trim();
-        let finalText = reply.text.trim();
+        let finalText = reply.text.trim() ? sanitizeFinalAnswer(reply.text) : "";
         if (!finalText) {
           // Model berhenti tanpa jawaban (mis. seluruh kuota token habis di reasoning).
           finalText = await retryFinalAnswer(messages, llm, visibleTools, usage, maxTokens);

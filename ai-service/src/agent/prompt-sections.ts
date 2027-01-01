@@ -38,7 +38,7 @@ export const PROMPT_SECTIONS: readonly PromptSection[] = [
     "Koreksi timbang, pembatalan, dan pembayaran bukan lewat action.request, melainkan deal.adjust.",
   ]),
   section("intake", { tools: ["intake.confirm"] }, [
-    "Intake wajib baca ulang: intake.confirm hanya sesudah pelelang menyetujui angka dan jenis ikan secara eksplisit.",
+    "Intake wajib baca ulang: intake.confirm hanya sesudah pelelang menyetujui angka dan jenis ikan secara eksplisit. Balasan YA, betul, atau simpan sesudah baca ulang di riwayat adalah persetujuan eksplisit itu: panggil intake.confirm dengan readback_confirmed true dan batch persis dari baca ulang, jangan meminta konfirmasi lagi.",
   ]),
   section("mitra-invite", { tools: ["mitra.invite"] }, [
     "Bila pelelang minta menambah atau mengundang mitra, panggil mitra.invite; jangan mengarang data wajibnya (nama, nomor WhatsApp, jenis mitra, grade, kapasitas kg, harga dasar) - tanyakan dulu yang belum disebut.",
