@@ -28,13 +28,21 @@ import {
   escalationMessage,
   negoAcceptedDealMessage,
   negoApprovedDealMessage,
+  negoDecisionRejectedMessage,
   formatKg,
   formatRupiah,
 } from "./messages";
 import type { OfferOutcome } from "./outcome";
 import { matchPartnerWaitlist } from "../requests/service";
+import { findRequestLines } from "../../db/repo/requests";
 import { redistributeInTx } from "./redistribute";
 import { assertTransition } from "./state";
+
+function assertOfferOpen(offer: OfferRecord, now: Date = new Date()): void {
+  if (offer.deadlineAt <= now) {
+    throw new ConflictError("Penawaran sudah lewat batas waktu.", "OFFER_EXPIRED");
+  }
+}
 
 async function acceptOffer(
   offer: OfferRecord,
@@ -47,6 +55,7 @@ async function acceptOffer(
   const deal = await getDb().transaction(async (tx) => {
     const fresh = await findOfferForUpdate(tx, offer.id);
     if (!fresh) throw new NotFoundError("Penawaran tidak ditemukan.", "OFFER_NOT_FOUND");
+    assertOfferOpen(fresh);
     assertTransition(fresh.status, "accepted");
     const created = await reserveStock(tx, { offer: fresh, kg, pricePerKg });
     await setOfferStatus(tx, offer.id, "accepted");
@@ -96,6 +105,7 @@ async function rejectOffer(
   await getDb().transaction(async (tx) => {
     const fresh = await findOfferForUpdate(tx, offer.id);
     if (!fresh) throw new NotFoundError("Penawaran tidak ditemukan.", "OFFER_NOT_FOUND");
+    assertOfferOpen(fresh);
     assertTransition(fresh.status, "rejected");
     await setOfferStatus(tx, offer.id, "rejected");
     await logEvent(tx, "offer.rejected", offer.id, input, ctx);
@@ -103,18 +113,22 @@ async function rejectOffer(
   // Stok bebas dicarikan ke antrean tunggu lebih dulu. Redistribusi biasa
   // hanya jalan kalau tidak ada antrean yang cocok menahan stok ini.
   const matched = await matchPartnerWaitlist(new Date(), {}, ctx);
-  const redistributed =
-    matched.length > 0
-      ? null
-      : await getDb().transaction(async (tx) => {
-          const fresh = await findOfferForUpdate(tx, offer.id);
-          if (!fresh) return null;
-          const next = await redistributeInTx(tx, fresh, ctx);
-          if (!next && (await syncAllocationCompletion(tx, fresh.allocationId))) {
-            await logEvent(tx, "allocation.completed", fresh.allocationId, { auto: true }, ctx);
-          }
-          return next;
-        });
+  let matchedThisBatch = false;
+  for (const requestId of matched) {
+    const lines = await findRequestLines(getDb(), requestId);
+    if (lines.some((line) => line.batchId === offer.batchId)) matchedThisBatch = true;
+  }
+  const redistributed = matchedThisBatch
+    ? null
+    : await getDb().transaction(async (tx) => {
+        const fresh = await findOfferForUpdate(tx, offer.id);
+        if (!fresh) return null;
+        const next = await redistributeInTx(tx, fresh, ctx);
+        if (!next && (await syncAllocationCompletion(tx, fresh.allocationId))) {
+          await logEvent(tx, "allocation.completed", fresh.allocationId, { auto: true }, ctx);
+        }
+        return next;
+      });
   return { status: "rejected", offerId: offer.id, redistributed };
 }
 
@@ -137,6 +151,7 @@ async function negotiateOffer(
   await db.transaction(async (tx) => {
     const fresh = await findOfferForUpdate(tx, offer.id);
     if (!fresh) throw new NotFoundError("Penawaran tidak ditemukan.", "OFFER_NOT_FOUND");
+    assertOfferOpen(fresh);
     assertTransition(fresh.status, "negotiating");
     await markOfferNegotiating(tx, offer.id, { pricePerKg: price, kg });
     await logEvent(tx, "offer.negotiate_escalated", offer.id, { price, floor }, ctx);
@@ -169,7 +184,7 @@ async function negotiateOffer(
         pricePerKg: price,
         floor,
       }),
-      dedupeKey: `escalate:${offer.id}:${price}`,
+      dedupeKey: `escalate:${offer.id}:${price}:${kg}`,
     });
   });
   return { status: "negotiating", offerId: offer.id, pricePerKg: price, floor };
@@ -231,13 +246,13 @@ export async function decideEscalatedOffer(
 ): Promise<OfferOutcome> {
   const offer = await findOffer(getDb(), offerId);
   if (!offer) throw new NotFoundError("Penawaran tidak ditemukan.", "OFFER_NOT_FOUND");
+  assertOfferOpen(offer);
   if (offer.status !== "negotiating") {
     throw new ConflictError(
       `Penawaran berstatus ${offer.status}, tidak ada nego yang menunggu keputusan pelelang.`,
       "INVALID_STATE_TRANSITION",
     );
   }
-  await logEvent(getDb(), "offer.negotiation_decided", offerId, { decision }, ctx);
   const outcome =
     decision === "reject"
       ? await rejectOffer(offer, { action: "reject" }, ctx)
@@ -253,5 +268,16 @@ export async function decideEscalatedOffer(
   // ditutup: keputusan sudah diambil, balasan YA berikutnya tidak boleh
   // mengeksekusi apa pun lagi.
   await cancelOfferDecidePendings(getDb(), offerId);
+  await logEvent(getDb(), "offer.negotiation_decided", offerId, { decision }, ctx);
+  if (outcome.status === "rejected") {
+    await enqueueNotification(getDb(), {
+      partnerId: offer.partnerId,
+      text: negoDecisionRejectedMessage({
+        pricePerKg: offer.negotiatedPricePerKg ?? offer.pricePerKg,
+        redistributed: outcome.redistributed !== null,
+      }),
+      dedupeKey: `nego-decision-reject:${offerId}`,
+    });
+  }
   return outcome;
 }

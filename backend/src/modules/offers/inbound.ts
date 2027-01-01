@@ -6,6 +6,7 @@ import {
   markInboundHandled,
   markInboundIgnored,
 } from "../../db/repo/inbound";
+import { findBatch } from "../../db/repo/batches";
 import { findOffers } from "../../db/repo/offers";
 import { findPartnerPhone } from "../../db/repo/partners";
 import { isPelelangPhone } from "../../infra/whatsapp/mode";
@@ -132,13 +133,22 @@ export async function tryOfferReply(
 
   const offer = pickOffer(active, text);
   if (!offer) {
+    // Pesan yang bukan balasan penawaran diteruskan ke agent, bukan ditahan
+    // daftar kode. Hanya balasan deal yang ambigu yang diminta kodenya.
+    const parser = deps.replyParser ?? parsePartnerReply;
+    const parsed = await parser(text, active[0]?.pricePerKg);
+    if (!parsed) return null;
     const reason = `Ada ${active.length} penawaran aktif; sebutkan kode penawaran (#xxxxxx).`;
     await markInboundIgnored(db, inboundId, reason, "offer_reply");
-    const list = active
-      .map(
-        (o) => `• #${offerCode(o.id)} ${o.kg} kg di Rp${o.pricePerKg.toLocaleString("id-ID")}/kg`,
-      )
-      .join("\n");
+    const lines: string[] = [];
+    for (const o of active) {
+      const batch = await findBatch(db, o.batchId);
+      const fish = batch ? `${batch.species} grade ${batch.grade} ` : "";
+      lines.push(
+        `• #${offerCode(o.id)} ${fish}${o.kg} kg di Rp${o.pricePerKg.toLocaleString("id-ID")}/kg`,
+      );
+    }
+    const list = lines.join("\n");
     await replyToPartner(
       db,
       partnerId,

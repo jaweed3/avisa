@@ -41,8 +41,13 @@ export function formatDeadline(deadline: Date, now = new Date()): string {
   return `${day} pukul ${time} WIB`;
 }
 
-const replyHint =
-  "Kalau cocok, balas YA. Kalau belum cocok, balas TOLAK, atau NEGO diikuti harga usulan, misalnya NEGO 27000.";
+function replyHint(offerId: string): string {
+  const code = offerId.replace(/-/g, "").slice(0, 6).toLowerCase();
+  return (
+    `Kalau cocok, balas YA #${code}. Kalau belum cocok, balas TOLAK #${code}, ` +
+    `atau NEGO harga usulan #${code}, misalnya NEGO 27000 #${code}.`
+  );
+}
 
 export interface OfferMessageInput {
   offerId: string;
@@ -62,7 +67,7 @@ export function offerMessage(input: OfferMessageInput): string {
     ? `Ada jatah ${fish} yang belum diambil mitra sebelumnya, kami tawarkan ke Bapak/Ibu di ${formatRupiah(input.pricePerKg)}/kg.`
     : `Ada ${fish} yang kami tawarkan ke Bapak/Ibu di ${formatRupiah(input.pricePerKg)}/kg.`;
   return (
-    `${opening}\n\n${replyHint}\n\n` +
+    `${opening}\n\n${replyHint(input.offerId)}\n\n` +
     `Mohon kabari sebelum ${formatDeadline(input.deadlineAt)} ya, supaya ikannya tidak menunggu terlalu lama.`
   );
 }
@@ -73,7 +78,7 @@ export function reminderMessage(input: OfferMessageInput): string {
     : formatKg(input.kg);
   return (
     `Pak/Bu, mengingatkan penawaran ${fish} di ${formatRupiah(input.pricePerKg)}/kg tadi. ` +
-    `Kami tunggu kabarnya sebelum ${formatDeadline(input.deadlineAt)} ya. ${replyHint}`
+    `Kami tunggu kabarnya sebelum ${formatDeadline(input.deadlineAt)} ya. ${replyHint(input.offerId)}`
   );
 }
 

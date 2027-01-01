@@ -6,6 +6,7 @@ import {
   finishPending,
   hasExpiredPendingAction,
   listPendingActions,
+  listPendingActionsByRole,
   type PendingActionRecord,
 } from "./pending-store";
 
@@ -16,34 +17,116 @@ export interface PendingReplyOutcome {
   reply?: string;
 }
 
-const YES_RE =
-  /^(ya+|iya+|y|nggeh|monggo|siap|ok(e|ay)?|lanjut(kan)?|setuju|betul|benar|gas|sip|boleh|silakan|proses|eksekusi|kerjakan)\b/i;
-const NO_RE =
-  /^(batal(kan|in)?|jangan|tidak|belum|ndak|mboten|boten|ora|gak|nggak|enggak|tolak|skip|jangan\s+jadi|tidak\s+jadi)\b/i;
-const ALL_WORDS_RE = /\b(semua|semuanya)\b/i;
+const YES_WORDS = new Set([
+  "ya",
+  "iya",
+  "y",
+  "nggeh",
+  "monggo",
+  "siap",
+  "ok",
+  "oke",
+  "okay",
+  "lanjut",
+  "lanjutkan",
+  "setuju",
+  "gas",
+  "sip",
+  "boleh",
+  "silakan",
+  "proses",
+  "eksekusi",
+  "kerjakan",
+]);
+const NO_WORDS = new Set([
+  "batal",
+  "batalkan",
+  "batalin",
+  "jangan",
+  "tidak",
+  "belum",
+  "ndak",
+  "mboten",
+  "boten",
+  "ora",
+  "gak",
+  "nggak",
+  "enggak",
+  "tolak",
+  "skip",
+]);
+const ADDRESS_WORDS = new Set(["pak", "bu", "mas", "mbak"]);
+const ORDINAL_WORDS: Record<string, number> = {
+  pertama: 1,
+  satu: 1,
+  kedua: 2,
+  dua: 2,
+  ketiga: 3,
+  tiga: 3,
+  keempat: 4,
+  empat: 4,
+  kelima: 5,
+  lima: 5,
+};
 
-const STOP_WORDS = ["yang", "untuk", "sama", "terus", "lanjut", "silakan", "setuju"];
+interface ParsedPendingReply {
+  decision: "yes" | "no";
+  ordinal: number | null;
+  all: boolean;
+}
 
-function matchesSummary(summary: string, text: string): boolean {
-  const summaryLower = summary.toLowerCase();
+/**
+ * Grammar balasan pending sengaja ketat: kata keputusan eksplisit, boleh
+ * sapaan, "semua", dan nomor urut. Kata kunci ringkasan dan digit di kalimat
+ * bebas tidak pernah mengeksekusi keputusan.
+ */
+function parsePendingReply(text: string): ParsedPendingReply | null {
   const words = text
     .toLowerCase()
     .split(/[^a-z0-9]+/)
-    .filter(
-      (word) =>
-        (word.length >= 4 || (/^\d+$/.test(word) && word.length >= 2)) &&
-        !STOP_WORDS.includes(word),
-    );
-  return words.some((word) => summaryLower.includes(word));
-}
-
-function parseOrdinal(text: string): number | null {
-  const match = text.match(/\b([1-9])\b/);
-  if (match?.[1]) return Number(match[1]);
-  if (/\b(pertama|satu)\b/i.test(text)) return 1;
-  if (/\b(kedua|dua)\b/i.test(text)) return 2;
-  if (/\b(ketiga|tiga)\b/i.test(text)) return 3;
-  return null;
+    .filter(Boolean)
+    .map((word) => (/^ya+$/.test(word) ? "ya" : /^iya+$/.test(word) ? "iya" : word));
+  let index = 0;
+  while (ADDRESS_WORDS.has(words[index] ?? "")) index += 1;
+  let decision: "yes" | "no";
+  const first = words[index] ?? "";
+  const second = words[index + 1] ?? "";
+  if (
+    (first === "tidak" || first === "jangan" || first === "belum") &&
+    (second === "jadi" || second === "bisa")
+  ) {
+    decision = "no";
+    index += 2;
+  } else if (YES_WORDS.has(first)) {
+    decision = "yes";
+    index += 1;
+  } else if (NO_WORDS.has(first)) {
+    decision = "no";
+    index += 1;
+  } else {
+    return null;
+  }
+  let all = false;
+  let ordinal: number | null = null;
+  for (; index < words.length; index += 1) {
+    const word = words[index] ?? "";
+    if (ADDRESS_WORDS.has(word) || word === "saja" || word === "aja") continue;
+    if (decision === "yes" && YES_WORDS.has(word)) continue;
+    if (word === "semua" || word === "semuanya") {
+      if (all) return null;
+      all = true;
+      continue;
+    }
+    if (word === "yang" && ordinal === null) continue;
+    const parsedOrdinal = /^[1-9]$/.test(word) ? Number(word) : ORDINAL_WORDS[word];
+    if (parsedOrdinal !== undefined && ordinal === null) {
+      ordinal = parsedOrdinal;
+      continue;
+    }
+    return null;
+  }
+  if (all && ordinal !== null) return null;
+  return { decision, ordinal, all };
 }
 
 function numberedList(pending: PendingActionRecord[]): string {
@@ -52,13 +135,19 @@ function numberedList(pending: PendingActionRecord[]): string {
 
 function pickPending(
   pending: PendingActionRecord[],
-  text: string,
+  parsed: ParsedPendingReply,
 ): PendingActionRecord | { error: string } {
-  if (pending.length === 1) return pending[0] as PendingActionRecord;
-  const ordinal = parseOrdinal(text);
-  if (ordinal !== null && pending[ordinal - 1]) return pending[ordinal - 1] as PendingActionRecord;
-  const byKeyword = pending.filter((row) => matchesSummary(row.summary, text));
-  if (byKeyword.length === 1) return byKeyword[0] as PendingActionRecord;
+  if (parsed.ordinal !== null) {
+    return (
+      pending[parsed.ordinal - 1] ?? {
+        error:
+          `Nomor ${parsed.ordinal} tidak ada di daftar keputusan. ` +
+          `Ada ${pending.length} hal yang menunggu konfirmasi Bapak/Ibu:\n${numberedList(pending)}\n` +
+          `Balas "ya <nomor>" untuk menyetujui atau "tidak <nomor>" untuk menolak (mis. "ya 1").`,
+      }
+    );
+  }
+  if (pending.length === 1 || parsed.all) return pending[0] as PendingActionRecord;
   return {
     error:
       `Ada ${pending.length} hal yang menunggu konfirmasi Bapak/Ibu:\n${numberedList(pending)}\n` +
@@ -70,7 +159,7 @@ function pickPending(
  * Tafsirkan balasan pendek pengguna atas permintaan konfirmasi yang menunggu.
  * Tanpa kode: "ya"/"lanjut"/"setuju" menjalankan, "batal"/"tidak" membatalkan.
  * Kalau ada lebih dari satu permintaan menunggu, pengguna cukup menyebut nomor
- * atau kata kuncinya ("ya yang alokasi"); selain itu ditanya balik.
+ * dengan nomornya; selain itu ditanya balik.
  */
 export async function handlePendingReply(
   actor: AuthActor,
@@ -78,15 +167,29 @@ export async function handlePendingReply(
   now: Date = new Date(),
 ): Promise<PendingReplyOutcome> {
   const trimmed = text.trim();
-  const wantsYes = YES_RE.test(trimmed);
-  const wantsNo = NO_RE.test(trimmed);
-  if (!wantsYes && !wantsNo) return { handled: false };
+  const parsed = parsePendingReply(trimmed);
+  if (!parsed) return { handled: false };
+  const wantsNo = parsed.decision === "no";
 
-  const listed = await listPendingActions(actor.userId, now);
+  const listed =
+    actor.role === "pelelang"
+      ? await listPendingActionsByRole("pelelang", now)
+      : await listPendingActions(actor.userId, now);
   const pending =
     actor.role === "pelelang" ? await sortPendingForReply(actor.userId, listed, now) : listed;
+  const staleRemoved = listed.length - pending.length;
+  if (staleRemoved > 0 && parsed.ordinal === null && !parsed.all) {
+    return {
+      handled: true,
+      action: "ask",
+      reply:
+        pending.length === 0
+          ? "Pak/Bu, keputusan itu sudah tidak menunggu keputusan lagi, jadi tidak saya jalankan ya."
+          : `Pak/Bu, ada keputusan yang sudah tidak menunggu keputusan lagi. Yang masih menunggu:\n${numberedList(pending)}\nBalas "ya <nomor>" atau "tidak <nomor>" ya.`,
+    };
+  }
   if (pending.length === 0) {
-    if (await hasExpiredPendingAction(actor.userId)) {
+    if (await hasExpiredPendingAction(actor.userId, now)) {
       return {
         handled: true,
         action: "ask",
@@ -97,12 +200,12 @@ export async function handlePendingReply(
     return { handled: false };
   }
 
-  const chosen = pickPending(pending, trimmed);
+  const chosen = pickPending(pending, parsed);
   if ("error" in chosen) {
     return { handled: true, action: "ask", reply: chosen.error };
   }
 
-  if (wantsNo && ALL_WORDS_RE.test(trimmed) && pending.length > 1) {
+  if (wantsNo && parsed.all && pending.length > 1) {
     // Keputusan nego tidak pernah diputus borongan: satu usulan, satu jawaban.
     if (
       pending.some(
@@ -121,7 +224,9 @@ export async function handlePendingReply(
       };
     }
     for (const row of pending) {
-      await finishPending(row.id, { status: "cancelled", result: "dibatalkan pengguna" }, now);
+      await finishPending(row.id, { status: "cancelled", result: "dibatalkan pengguna" }, now, [
+        "pending",
+      ]);
     }
     return { handled: true, action: "cancel", reply: "Baik, semua permintaan dibatalkan." };
   }
@@ -132,11 +237,18 @@ export async function handlePendingReply(
     chosen.kind !== "request.decide" &&
     chosen.kind !== "batch.rescue"
   ) {
-    await finishPending(chosen.id, { status: "cancelled", result: "dibatalkan pengguna" }, now);
+    const cancelled = await finishPending(
+      chosen.id,
+      { status: "cancelled", result: "dibatalkan pengguna" },
+      now,
+      ["pending"],
+    );
     return {
       handled: true,
-      action: "cancel",
-      reply: `Baik, dibatalkan: ${chosen.summary}.`,
+      action: cancelled ? "cancel" : "ask",
+      reply: cancelled
+        ? `Baik, dibatalkan: ${chosen.summary}.`
+        : "Permintaan itu sudah diproses atau dibatalkan sebelumnya.",
     };
   }
 

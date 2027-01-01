@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { and, desc, eq, sql } from "drizzle-orm";
-import { liveEnv, liveEnvNumber } from "../../config/env";
+import { agentInitiativeEnabled, liveEnvNumber } from "../../config/env";
 import { getDb } from "../../db/client";
 import { findAllocation, findAllocationLines } from "../../db/repo/allocations";
 import { findBatch, findBatchesByIds } from "../../db/repo/batches";
@@ -17,7 +17,7 @@ import { remainingMinutes } from "../allocation/freshness";
 import { enqueueNotification } from "../notifications/service";
 import { formatKg, formatRupiah } from "../offers/messages";
 import type { PendingKind } from "./pending-kinds";
-import { listPendingActions, type PendingActionRecord } from "./pending-store";
+import { finishPending, listPendingActionsByRole, type PendingActionRecord } from "./pending-store";
 
 /**
  * Keputusan LPI yang dikejar ringkasan ini. Jenis lain di wa_pending_actions
@@ -77,12 +77,6 @@ export interface PendingDecisionDigestResult {
 
 function isDecisionKind(kind: PendingKind): kind is DecisionKind {
   return (DECISION_KINDS as readonly string[]).includes(kind);
-}
-
-function initiativeEnabled(override?: boolean): boolean {
-  if (override !== undefined) return override;
-  const raw = liveEnv("AGENT_INITIATIVE");
-  return raw === undefined || (raw !== "0" && raw.toLowerCase() !== "false");
 }
 
 function waitingMinutes(createdAt: Date, now: Date): number {
@@ -271,9 +265,10 @@ export async function listPendingDecisions(
   options: { exec?: Executor; thresholdMinutes?: number } = {},
 ): Promise<PendingDecision[]> {
   const exec = options.exec ?? getDb();
+  void actorId;
   const pending = options.exec
-    ? await listPendingActionsInExec(exec, actorId, now)
-    : await listPendingActions(actorId, now);
+    ? await listPendingActionsInExec(exec, now)
+    : await listPendingActionsByRole("pelelang", now);
   const decisions: PendingDecision[] = [];
   for (const row of pending) {
     const decision = await describeDecision(exec, row, now, options.thresholdMinutes);
@@ -282,15 +277,11 @@ export async function listPendingDecisions(
   return decisions.sort(compareDecisions);
 }
 
-async function listPendingActionsInExec(
-  exec: Executor,
-  actorId: string,
-  now: Date,
-): Promise<PendingActionRecord[]> {
+async function listPendingActionsInExec(exec: Executor, now: Date): Promise<PendingActionRecord[]> {
   const rows = await exec
     .select()
     .from(waPendingActions)
-    .where(and(eq(waPendingActions.actorId, actorId), eq(waPendingActions.status, "pending")))
+    .where(and(eq(waPendingActions.role, "pelelang"), eq(waPendingActions.status, "pending")))
     .orderBy(desc(waPendingActions.createdAt));
   return rows
     .filter((row) => row.expiresAt > now)
@@ -325,7 +316,23 @@ export async function sortPendingForReply(
     .map((id) => byId.get(id))
     .filter((row): row is PendingActionRecord => row !== undefined);
   const frontIds = new Set(front.map((row) => row.id));
-  return [...front, ...pending.filter((row) => !frontIds.has(row.id))];
+  const rest: PendingActionRecord[] = [];
+  for (const row of pending) {
+    if (frontIds.has(row.id)) continue;
+    if (isDecisionKind(row.kind)) {
+      // Keputusan yang sudah tidak valid tidak boleh tetap bisa dieksekusi
+      // lewat nomor di belakang daftar ringkasan.
+      await finishPending(
+        row.id,
+        { status: "cancelled", result: "keputusan sudah tidak valid" },
+        now,
+        ["pending"],
+      );
+      continue;
+    }
+    rest.push(row);
+  }
+  return [...front, ...rest];
 }
 
 export function pendingDecisionsMessage(
@@ -376,7 +383,7 @@ export async function sendPendingDecisionDigest(
   } = {},
 ): Promise<PendingDecisionDigestResult> {
   const now = options.now ?? new Date();
-  if (!initiativeEnabled(options.enabled)) {
+  if (!agentInitiativeEnabled(options.enabled)) {
     return {
       sent: false,
       decisions: [],

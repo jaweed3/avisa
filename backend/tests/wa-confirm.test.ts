@@ -157,8 +157,8 @@ describe.skipIf(!dbUp)("permintaan konfirmasi manusia", () => {
     expect(ask.reply).toContain("ya <nomor>");
     expect(await listOffers()).toHaveLength(0);
 
-    // Pilih berdasarkan kata kunci tanpa nomor.
-    const byKeyword = await handlePendingReply(PELELANG, "ya yang alokasi");
+    // Nomor mengikuti urutan daftar yang ditampilkan.
+    const byKeyword = await handlePendingReply(PELELANG, "ya 1");
     expect(byKeyword.action).toBe("confirm");
     expect(byKeyword.reply).toContain("Sudah dijalankan");
     expect((await listOffers()).length).toBeGreaterThan(0);
@@ -209,6 +209,28 @@ describe.skipIf(!dbUp)("permintaan konfirmasi manusia", () => {
     });
     const outcome = await handlePendingReply(PELELANG, "kenapa ongkos turun hari ini?");
     expect(outcome.handled).toBe(false);
+    expect(await listPendingActions(PELELANG.userId)).toHaveLength(1);
+  });
+
+  test("kalimat konfirmasi intake tidak mengeksekusi pending lain", async () => {
+    const { plan } = await draftAllocation();
+    await createPendingAction(PELELANG, {
+      kind: "allocation.approve",
+      payload: { allocation_id: plan.id },
+    });
+    for (const text of [
+      "betul mas, simpan kakap 20 kilo itu, lalu susun rencana alokasinya",
+      "ya betul, simpan cakalang 30 kilo itu saja",
+      "ya, cek stok tongkol dulu",
+      "ya kakap",
+      "ya kakap 2 kilo",
+      "ya jangan",
+      "tidak 1 kilo kakapnya",
+    ]) {
+      const outcome = await handlePendingReply(PELELANG, text);
+      expect(outcome.handled).toBe(false);
+    }
+    expect(await listOffers()).toHaveLength(0);
     expect(await listPendingActions(PELELANG.userId)).toHaveLength(1);
   });
 

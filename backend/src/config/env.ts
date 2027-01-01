@@ -159,3 +159,10 @@ export function liveEnvNumber(name: string, fallback: number): number {
   const value = Number(liveEnv(name) ?? fallback);
   return Number.isFinite(value) ? value : fallback;
 }
+
+/** Kill switch inisiatif agent; override test menang atas env. */
+export function agentInitiativeEnabled(override?: boolean): boolean {
+  if (override !== undefined) return override;
+  const raw = liveEnv("AGENT_INITIATIVE");
+  return raw === undefined || (raw !== "0" && raw.toLowerCase() !== "false");
+}

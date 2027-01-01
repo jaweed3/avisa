@@ -5,7 +5,7 @@
  * tabel, pagar kode) yang di WhatsApp tampil apa adanya dan terlihat aneh.
  * Fungsi ini mengubahnya jadi format WhatsApp yang benar sebelum pesan
  * masuk outbox: tebal satu asterisk seperlunya, judul dan tabel jadi teks
- * biasa, bullet jadi baris rapi, UUID penuh dipendekkan. URL tidak disentuh
+ * biasa, bullet jadi baris rapi, UUID penuh dibuang. URL tidak disentuh
  * supaya link undangan tetap utuh.
  */
 
@@ -68,8 +68,9 @@ export function formatWhatsAppText(raw: string): string {
   text = lines
     .filter((line): line is string => line !== null)
     .join("\n")
-    // UUID penuh tidak perlu dibaca manusia; kode pendeknya cukup.
-    .replace(UUID_PATTERN, (uuid) => uuid.slice(0, 8))
+    // UUID internal tidak pernah dibaca manusia.
+    .replace(new RegExp(`\\s*${UUID_PATTERN.source}`, "gi"), "")
+    .replace(/\s+([.,;:!?])/g, "$1")
     // Maksimal satu baris kosong antar paragraf.
     .replace(/\n{3,}/g, "\n\n")
     .trim();

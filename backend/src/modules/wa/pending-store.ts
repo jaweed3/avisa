@@ -1,4 +1,4 @@
-import { and, desc, eq, lt, sql } from "drizzle-orm";
+import { and, desc, eq, gt, lt, sql } from "drizzle-orm";
 import { getDb } from "../../db/client";
 import { waPendingActions } from "../../db/schema/wa";
 import type { AuthActor } from "../../lib/auth-guard";
@@ -68,11 +68,20 @@ export async function createPendingAction(
     (row) => row.kind === input.kind && canonicalPayload(row.payload) === canonicalPayload(payload),
   );
   if (same) {
-    await db
-      .update(waPendingActions)
-      .set({ summary, payload })
-      .where(eq(waPendingActions.id, same.id));
-    return { ...same, summary, payload };
+    const updated = await db.transaction(async (tx) => {
+      await tx.execute(sql`SELECT id FROM wa_pending_actions WHERE id = ${same.id} FOR UPDATE`);
+      const [row] = await tx
+        .select()
+        .from(waPendingActions)
+        .where(eq(waPendingActions.id, same.id));
+      if (!row || row.status !== "pending" || row.expiresAt <= now) return false;
+      await tx
+        .update(waPendingActions)
+        .set({ summary, payload })
+        .where(eq(waPendingActions.id, same.id));
+      return true;
+    });
+    if (updated) return { ...same, summary, payload };
   }
 
   const id = newId();
@@ -124,12 +133,39 @@ export async function listPendingActions(
   return rows.map(toRecord);
 }
 
+/**
+ * Semua pending satu peran. Pelelang hanya satu orang, tetapi pending bisa
+ * tercatat atas id fallback WA sebelum akun web-nya ada; keputusan yang sama
+ * harus tetap terlihat dan bisa dijawab dari kanal mana pun.
+ */
+export async function listPendingActionsByRole(
+  role: string,
+  now: Date = new Date(),
+): Promise<PendingActionRecord[]> {
+  await sweepExpired(now);
+  const rows = await getDb()
+    .select()
+    .from(waPendingActions)
+    .where(and(eq(waPendingActions.role, role), eq(waPendingActions.status, "pending")))
+    .orderBy(desc(waPendingActions.createdAt));
+  return rows.map(toRecord);
+}
+
 /** Apakah aktor pernah punya permintaan kedaluwarsa (untuk menjelaskan ke pengguna). */
-export async function hasExpiredPendingAction(actorId: string): Promise<boolean> {
+export async function hasExpiredPendingAction(
+  actorId: string,
+  now: Date = new Date(),
+): Promise<boolean> {
   const rows = await getDb()
     .select({ id: waPendingActions.id })
     .from(waPendingActions)
-    .where(and(eq(waPendingActions.actorId, actorId), eq(waPendingActions.status, "expired")))
+    .where(
+      and(
+        eq(waPendingActions.actorId, actorId),
+        eq(waPendingActions.status, "expired"),
+        gt(waPendingActions.expiresAt, new Date(now.getTime() - 24 * 60 * 60_000)),
+      ),
+    )
     .limit(1);
   return rows.length > 0;
 }
@@ -142,7 +178,7 @@ export async function claimPendingAction(id: string, now: Date): Promise<boolean
   return getDb().transaction(async (tx) => {
     await tx.execute(sql`SELECT id FROM wa_pending_actions WHERE id = ${id} FOR UPDATE`);
     const [row] = await tx.select().from(waPendingActions).where(eq(waPendingActions.id, id));
-    if (!row || row.status !== "pending") return false;
+    if (!row || row.status !== "pending" || row.expiresAt <= now) return false;
     await tx
       .update(waPendingActions)
       .set({ status: "consumed", consumedAt: now })
@@ -156,9 +192,16 @@ export async function finishPending(
   id: string,
   patch: { status: PendingFinalStatus; result: string },
   now: Date,
-): Promise<void> {
-  await getDb()
-    .update(waPendingActions)
-    .set({ ...patch, consumedAt: now })
-    .where(eq(waPendingActions.id, id));
+  fromStatuses: PendingStatus[] = ["pending", "consumed"],
+): Promise<boolean> {
+  return getDb().transaction(async (tx) => {
+    await tx.execute(sql`SELECT id FROM wa_pending_actions WHERE id = ${id} FOR UPDATE`);
+    const [row] = await tx.select().from(waPendingActions).where(eq(waPendingActions.id, id));
+    if (!row || !fromStatuses.includes(row.status as PendingStatus)) return false;
+    await tx
+      .update(waPendingActions)
+      .set({ ...patch, consumedAt: now })
+      .where(eq(waPendingActions.id, id));
+    return true;
+  });
 }

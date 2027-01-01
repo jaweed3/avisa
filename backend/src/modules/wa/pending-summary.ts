@@ -45,15 +45,15 @@ export async function summarizePendingAction(
     );
   }
   if (kind === "deal.settle") {
-    return `Settle deal ${payload.deal_id}: timbang aktual ${payload.actual_kg} kg, dibayar Rp${payload.paid_amount}`;
+    return `Selesaikan transaksi: timbang aktual ${formatKg(Number(payload.actual_kg))}, dibayar ${formatRupiah(Number(payload.paid_amount))}`;
   }
   if (kind === "deal.pay") {
-    return `Catat pelunasan Rp${payload.amount} untuk deal ${payload.deal_id}`;
+    return `Catat pelunasan ${formatRupiah(Number(payload.amount))}`;
   }
   if (kind === "deal.cancel") {
     const deal = await findDeal(db, String(payload.deal_id));
-    const extra = deal ? ` (${deal.kg} kg ${deal.partnerId})` : "";
-    return `Batalkan deal ${payload.deal_id}${extra}${payload.reason ? ` — alasan: ${payload.reason}` : ""}`;
+    const extra = deal ? ` ${formatKg(deal.kg)} di ${formatRupiah(deal.pricePerKg)}/kg` : "";
+    return `Batalkan transaksi${extra}${payload.reason ? `, alasan: ${payload.reason}` : ""}`;
   }
   if (kind === "batch.rescue") {
     return (
@@ -65,8 +65,8 @@ export async function summarizePendingAction(
   }
   if (kind === "batch.downgrade") {
     const batch = await findBatch(db, String(payload.batch_id));
-    const extra = batch ? ` (${batch.species} ${batch.kg} kg grade ${batch.grade})` : "";
-    return `Turunkan grade batch ${payload.batch_id}${extra} menjadi grade B`;
+    const extra = batch ? ` ${batch.species} ${formatKg(batch.kg)} grade ${batch.grade}` : "";
+    return `Turunkan grade batch${extra} menjadi grade B`;
   }
   return "Tutup hari operasional dan bekukan laporan hari ini";
 }

@@ -1,4 +1,4 @@
-import { liveEnv, liveEnvNumber } from "../../config/env";
+import { agentInitiativeEnabled, liveEnvNumber } from "../../config/env";
 import { getDb } from "../../db/client";
 import { insertAgentRun, insertTrace, patchAgentRun } from "../../db/repo/agent";
 import {
@@ -78,12 +78,6 @@ export interface CriticalBatchScanOptions {
   cooldownMinutes?: number;
   dailyMax?: number;
   enabled?: boolean;
-}
-
-function initiativeEnabled(override?: boolean): boolean {
-  if (override !== undefined) return override;
-  const raw = liveEnv("AGENT_INITIATIVE");
-  return raw === undefined || (raw !== "0" && raw.toLowerCase() !== "false");
 }
 
 function normalizeSpecies(raw: string): string {
@@ -259,7 +253,7 @@ export async function scanCriticalBatches(
   ctx?: AuditContext,
 ): Promise<CriticalBatchScanResult> {
   const now = options.now ?? new Date();
-  if (!initiativeEnabled(options.enabled)) return { alerts: [], scanned: 0, skipped: 0 };
+  if (!agentInitiativeEnabled(options.enabled)) return { alerts: [], scanned: 0, skipped: 0 };
   await expireCriticalBatchAlerts(now);
   const threshold =
     options.thresholdMinutes ??
@@ -371,7 +365,7 @@ export async function scanCriticalBatches(
         downgrade: option.downgrade,
         belowFloor: option.belowFloor,
         summary:
-          `Selamatkan ${batch.species} grade ${batch.grade} ${formatKg(option.kg)} ` +
+          `Selamatkan ${batch.species} grade ${option.grade} ${formatKg(option.kg)} ` +
           `ke ${option.partner.name} di ${formatRupiah(option.pricePerKg)}/kg`,
         expiresAt,
         now,
@@ -498,11 +492,24 @@ export async function decideCriticalBatchAlert(
     }
 
     await lockBatchRow(tx, alert.batchId);
-    const { start, end } = jakartaDayRange(now);
-    const batch = (await findBatchesLandedBetween(tx, start, end)).find(
-      (row) => row.id === alert.batchId,
-    );
+    const batch = await findBatch(tx, alert.batchId);
     if (!batch) throw new NotFoundError("Batch tidak ditemukan.", "BATCH_NOT_FOUND");
+    if (
+      batch.status === "expired" ||
+      batch.status === "draft" ||
+      remainingMinutes(batch, now) <= 0 ||
+      (batch.boundPartnerId !== null && batch.boundPartnerId !== alert.partnerId)
+    ) {
+      throw new ConflictError("Batch kritis sudah berubah.", "INVALID_STATE_TRANSITION");
+    }
+    if (alert.waitlistId) {
+      const waitlist = (await findWaitingWaitlist(tx, now)).find(
+        (entry) => entry.id === alert.waitlistId,
+      );
+      if (!waitlist) {
+        throw new ConflictError("Antrean mitra pilihan sudah berubah.", "INVALID_STATE_TRANSITION");
+      }
+    }
     const committed = await sumCommittedKgByBatch(tx, [batch.id]);
     const freeKg = Math.max(0, batch.kg - (committed.get(batch.id) ?? 0));
     if (freeKg + EPSILON < alert.kg) {

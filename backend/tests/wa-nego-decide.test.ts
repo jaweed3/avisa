@@ -252,7 +252,7 @@ describe.skipIf(!dbUp)("keputusan nego pelelang lewat WhatsApp", () => {
     expect(await listDeals()).toHaveLength(0);
   });
 
-  test("dua nego pending: YA ambigu ditanya balik, kata kunci hanya menjalankan yang disebut", async () => {
+  test("dua nego pending: YA ambigu ditanya balik, nomor hanya menjalankan yang disebut", async () => {
     await escalatedNego(20, 26000);
     await escalatedNego(10, 25000, true);
     const { runner } = recordingRunner();
@@ -266,7 +266,7 @@ describe.skipIf(!dbUp)("keputusan nego pelelang lewat WhatsApp", () => {
     expect(rows.some((r) => r.text.includes("menunggu keputusan"))).toBe(true);
 
     const chosen = await handleWhatsAppMessage(
-      { waMessageId: msgId("lpi-ya-10kg"), fromPhone: PELELANG_PHONE, text: "ya yang 10 kg" },
+      { waMessageId: msgId("lpi-ya-10kg"), fromPhone: PELELANG_PHONE, text: "ya 2" },
       { agentRunner: runner as never },
     );
     expect(chosen.action).toBe("confirmed");

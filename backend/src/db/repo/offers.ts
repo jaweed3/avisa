@@ -71,11 +71,7 @@ export async function findOffersDueSoon(
     .select()
     .from(offers)
     .where(
-      and(
-        inArray(offers.status, ["sent", "negotiating"]),
-        gt(offers.deadlineAt, now),
-        lte(offers.deadlineAt, until),
-      ),
+      and(eq(offers.status, "sent"), gt(offers.deadlineAt, now), lte(offers.deadlineAt, until)),
     );
   return rows.map(toOffer);
 }

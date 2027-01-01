@@ -30,6 +30,7 @@ import { buildCandidates, supplyBatchOf, type DemandCandidate } from "../demand/
 import { usedPartnerCapacity } from "../partners/capacity";
 import { formatKg, formatRupiah, offerMessage, redistributeBlockedByWaMessage } from "./messages";
 import { matchPartnerWaitlist } from "../requests/service";
+import { findRequestLines } from "../../db/repo/requests";
 import { ensurePartnerOnboarding } from "../wa/onboarding";
 import type { RedistributedOffer } from "./outcome";
 import { assertTransition, OFFER_DEADLINE_MINUTES } from "./state";
@@ -68,7 +69,7 @@ async function closeExpiredNegotiation(exec: Executor, offer: OfferRecord): Prom
     text:
       `Untuk Bapak/Ibu pelelang: usulan nego ${partner?.name ?? "mitra"} ${fish}` +
       `${formatKg(kg)} di ${formatRupiah(price)}/kg sudah lewat batas waktunya tanpa ` +
-      "keputusan, jadi saya tutup dan jatahnya saya carikan ke mitra lain ya.",
+      "keputusan, jadi saya tutup ya.",
     dedupeKey: `nego-expired-pelelang:${offer.id}`,
   });
 }
@@ -89,7 +90,7 @@ export async function expireOffersForBatchInTx(
   const results: BatchOfferExpiry[] = [];
   for (const offer of active) {
     const fresh = await findOfferForUpdate(exec, offer.id);
-    if (!fresh) continue;
+    if (!fresh || (fresh.status !== "sent" && fresh.status !== "negotiating")) continue;
     assertTransition(fresh.status, "expired");
     await setOfferStatus(exec, fresh.id, "expired");
     await closeExpiredNegotiation(exec, fresh);
@@ -107,7 +108,17 @@ export async function redistributeInTx(
   exec: Executor,
   offer: OfferRecord,
   ctx?: AuditContext,
+  now: Date = new Date(),
 ): Promise<RedistributedOffer | null> {
+  const freshOffer = await findOfferForUpdate(exec, offer.id);
+  if (
+    !freshOffer ||
+    (freshOffer.status !== "rejected" && freshOffer.status !== "expired") ||
+    freshOffer.redistributedOfferId
+  ) {
+    return null;
+  }
+  offer = freshOffer;
   const batch = await findBatch(exec, offer.batchId);
   if (!batch) return null;
   await lockPartnerRows(exec);
@@ -136,7 +147,7 @@ export async function redistributeInTx(
     await notifyRedistributeBlockedByWa(exec, offer, batch, blocked, ctx);
     return null;
   }
-  const deadline = new Date(Date.now() + OFFER_DEADLINE_MINUTES * 60_000);
+  const deadline = new Date(now.getTime() + OFFER_DEADLINE_MINUTES * 60_000);
   const row: NewOfferRow = {
     id: newId(),
     allocationId: offer.allocationId,
@@ -252,8 +263,26 @@ export async function redistributeOffer(
     await assertPartnersWaReady(tx, [partner.id]);
     const targetKg = manual.kg ?? offer.kg;
     const targetPrice = manual.pricePerKg ?? partner.basePrice;
-    if (targetKg <= 0) {
-      throw new ValidationError("Berat pengalihan harus lebih dari 0 kg.", "VALIDATION_ERROR");
+    if (targetKg <= 0 || targetPrice <= 0) {
+      throw new ValidationError(
+        "Berat dan harga pengalihan harus lebih dari 0.",
+        "VALIDATION_ERROR",
+      );
+    }
+    if (batch.boundPartnerId !== null && batch.boundPartnerId !== partner.id) {
+      throw new ValidationError("Batch ini terikat untuk mitra lain.", "VALIDATION_ERROR");
+    }
+    const batchOffers = await findOffers(tx, { batchId: batch.id });
+    if (batchOffers.some((row) => row.partnerId === partner.id)) {
+      throw new ValidationError(
+        "Mitra tujuan sudah pernah ditawari batch ini.",
+        "VALIDATION_ERROR",
+      );
+    }
+    const committed = await sumCommittedKgByBatch(tx, [batch.id]);
+    const freeStockKg = Math.max(0, batch.kg - (committed.get(batch.id) ?? 0));
+    if (targetKg > freeStockKg + 1e-9) {
+      throw new ConflictError("Sisa stok batch tidak mencukupi.", "INSUFFICIENT_STOCK");
     }
     const used = await usedPartnerCapacity(tx);
     const freeKg = Math.max(0, partner.capacityKg - (used.get(partner.id) ?? 0));
@@ -301,6 +330,14 @@ export async function redistributeOffer(
   });
 }
 
+async function matchedTouchesBatch(requestIds: string[], batchId: string): Promise<boolean> {
+  for (const requestId of requestIds) {
+    const lines = await findRequestLines(getDb(), requestId);
+    if (lines.some((line) => line.batchId === batchId)) return true;
+  }
+  return false;
+}
+
 /** Poller kedaluwarsa: offer lewat deadline jadi expired lalu redistribusi. */
 export async function expireOffers(
   now = new Date(),
@@ -312,7 +349,7 @@ export async function expireOffers(
   for (const offer of stale) {
     const expiredOne = await db.transaction(async (tx) => {
       const fresh = await findOfferForUpdate(tx, offer.id);
-      if (!fresh) return null;
+      if (!fresh || (fresh.status !== "sent" && fresh.status !== "negotiating")) return null;
       assertTransition(fresh.status, "expired");
       await setOfferStatus(tx, offer.id, "expired");
       await closeExpiredNegotiation(tx, fresh);
@@ -321,18 +358,17 @@ export async function expireOffers(
     });
     if (!expiredOne) continue;
     const matched = await matchPartnerWaitlist(now, {}, ctx);
-    const next =
-      matched.length > 0
-        ? null
-        : await db.transaction(async (tx) => {
-            const fresh = await findOfferForUpdate(tx, offer.id);
-            if (!fresh) return null;
-            const redistributed = await redistributeInTx(tx, fresh, ctx);
-            if (!redistributed && (await syncAllocationCompletion(tx, fresh.allocationId))) {
-              await logEvent(tx, "allocation.completed", fresh.allocationId, { auto: true }, ctx);
-            }
-            return redistributed;
-          });
+    const next = (await matchedTouchesBatch(matched, offer.batchId))
+      ? null
+      : await db.transaction(async (tx) => {
+          const fresh = await findOfferForUpdate(tx, offer.id);
+          if (!fresh) return null;
+          const redistributed = await redistributeInTx(tx, fresh, ctx, now);
+          if (!redistributed && (await syncAllocationCompletion(tx, fresh.allocationId))) {
+            await logEvent(tx, "allocation.completed", fresh.allocationId, { auto: true }, ctx);
+          }
+          return redistributed;
+        });
     results.push({ expired: offer.id, redistributed: next });
   }
   return results;

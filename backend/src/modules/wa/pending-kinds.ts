@@ -20,7 +20,7 @@ export type PendingKind = (typeof PENDING_KINDS)[number];
 const idSchema = z.string().min(1).max(64);
 const moneySchema = z.number().int().positive().max(MAX_MONEY);
 const paidAmountSchema = z.number().nonnegative().max(MAX_MONEY);
-const kgSchema = z.number().nonnegative().max(MAX_KG);
+const kgSchema = z.number().positive().max(MAX_KG);
 
 /** Bentuk payload per jenis aksi; satuan uang (rupiah) dan berat (kg) dipisah. */
 export const pendingPayloadSchemas = {

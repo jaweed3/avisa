@@ -1,13 +1,12 @@
-import { getDb } from "../../db/client";
 import type { AuthActor } from "../../lib/auth-guard";
 import { approveAllocation, downgradeBatch } from "../allocation/service";
 import { cancelDeal, payDealOutstanding, settleDeal } from "../deals/service";
-import { enqueueNotification } from "../notifications/service";
-import { formatKg, formatRupiah, negoDecisionRejectedMessage } from "../offers/messages";
+import { formatKg, formatRupiah } from "../offers/messages";
 import { decideEscalatedOffer } from "../offers/service";
 import { decideCriticalBatchAlert } from "../initiative/critical-batch";
 import { decidePartnerRequest } from "../requests/service";
 import { closeDay } from "../reporting/service";
+import { validatePendingPayload } from "./pending-kinds";
 import { finishPending, type PendingActionRecord } from "./pending-store";
 
 export type PendingExecutionResult = { ok: true; message: string } | { ok: false; message: string };
@@ -24,13 +23,13 @@ export async function executePendingAction(
   opts: { decision?: "accept" | "reject" } = {},
 ): Promise<PendingExecutionResult> {
   const ctx = { actorRole: actor.role, actorId: actor.userId };
-  const p = pending.payload;
   try {
+    const p = validatePendingPayload(pending.kind, pending.payload);
     let message: string;
     switch (pending.kind) {
       case "allocation.approve": {
         const approval = await approveAllocation(String(p.allocation_id), ctx);
-        message = `Alokasi ${approval.id} disetujui dan penawaran diterbitkan (${approval.offers.length} penawaran).`;
+        message = `Rencana alokasi disetujui dan penawaran diterbitkan (${approval.offers.length} penawaran).`;
         break;
       }
       case "offer.decide": {
@@ -50,14 +49,6 @@ export async function executePendingAction(
             `sudah terkunci, piutang ${formatRupiah(outcome.deal.receivable)} tercatat. ` +
             "Mitranya sudah saya kabari juga.";
         } else if (outcome.status === "rejected") {
-          await enqueueNotification(getDb(), {
-            partnerId: String(p.partner_id),
-            text: negoDecisionRejectedMessage({
-              pricePerKg: Number(p.price_per_kg),
-              redistributed: outcome.redistributed !== null,
-            }),
-            dedupeKey: `nego-decision-reject:${p.offer_id}`,
-          });
           message =
             `Baik Pak/Bu, usulan ${p.partner_name} di ` +
             `${formatRupiah(Number(p.price_per_kg))}/kg tidak jadi diterima. ` +
@@ -110,39 +101,45 @@ export async function executePendingAction(
           Number(p.paid_amount),
           ctx,
         );
-        message = `Deal ${deal.id} selesai: timbang ${deal.actualKg} kg, tagihan Rp${deal.receivable}, dibayar Rp${deal.paidAmount}, sisa piutang Rp${deal.outstanding}.`;
+        message =
+          `Transaksi selesai: timbang ${formatKg(deal.actualKg ?? 0)}, tagihan ${formatRupiah(deal.receivable)}, ` +
+          `dibayar ${formatRupiah(deal.paidAmount)}, sisa piutang ${formatRupiah(deal.outstanding)}.`;
         break;
       }
       case "deal.pay": {
         const deal = await payDealOutstanding(String(p.deal_id), Number(p.amount), ctx);
-        message = `Pelunasan Rp${p.amount} dicatat untuk deal ${deal.id}; sisa piutang Rp${deal.outstanding}.`;
+        message =
+          `Pelunasan ${formatRupiah(Number(p.amount))} dicatat; ` +
+          `sisa piutang ${formatRupiah(deal.outstanding)}.`;
         break;
       }
       case "deal.cancel": {
-        const deal = await cancelDeal(
+        await cancelDeal(
           String(p.deal_id),
           typeof p.reason === "string" ? p.reason : undefined,
           ctx,
         );
-        message = `Deal ${deal.id} dibatalkan; stok dilepas dan piutang dinolkan.`;
+        message = "Transaksi dibatalkan; stok dilepas dan piutang dinolkan.";
         break;
       }
       case "batch.downgrade": {
         const result = await downgradeBatch(String(p.batch_id), ctx);
-        message = `Batch ${result.batch.id} diturunkan ke grade ${result.batch.grade}.`;
+        message = `Batch ${result.batch.species} diturunkan ke grade ${result.batch.grade}.`;
         break;
       }
+      default:
+        throw new Error("Jenis permintaan konfirmasi tidak dikenal.");
       case "report.closeDay": {
         const report = await closeDay(now, ctx);
         message = `Hari operasional ${report.reportDate} ditutup: ${report.batches} batch, ${report.totalKg} kg, laporan dibekukan.`;
         break;
       }
     }
-    await finishPending(pending.id, { status: "consumed", result: message }, now);
+    await finishPending(pending.id, { status: "consumed", result: message }, now, ["consumed"]);
     return { ok: true, message };
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
-    await finishPending(pending.id, { status: "failed", result: reason }, now);
+    await finishPending(pending.id, { status: "failed", result: reason }, now, ["consumed"]);
     if (
       pending.kind === "offer.decide" ||
       pending.kind === "request.decide" ||

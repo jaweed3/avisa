@@ -1,14 +1,7 @@
 import { and, desc, eq, gte, ne, sql } from "drizzle-orm";
 import { newId } from "../../shared/id";
 import { WA_HISTORY_LIMIT, WA_HISTORY_WINDOW_MINUTES } from "../../shared/limits";
-import {
-  inboundMessages,
-  outbox,
-  user,
-  waAccounts,
-  waOnboardings,
-  waPendingActions,
-} from "../schema";
+import { inboundMessages, outbox, user, waAccounts, waPendingActions } from "../schema";
 import type { Executor } from "../types";
 
 export interface WaAccountRecord {
@@ -105,8 +98,85 @@ export async function findPelelangUserId(exec: Executor): Promise<string | null>
     .select({ id: user.id })
     .from(user)
     .where(eq(user.role, "pelelang"))
+    .orderBy(user.createdAt, user.id)
     .limit(1);
   return row?.id ?? null;
+}
+
+type PendingRow = typeof waPendingActions.$inferSelect;
+
+function payloadString(payload: unknown, key: string): string | null {
+  if (!payload || typeof payload !== "object") return null;
+  const value = (payload as Record<string, unknown>)[key];
+  return typeof value === "string" ? value : null;
+}
+
+async function findPendingByKind(
+  exec: Executor,
+  kind: string,
+  actorId?: string,
+): Promise<PendingRow[]> {
+  const conditions = [eq(waPendingActions.kind, kind), eq(waPendingActions.status, "pending")];
+  if (actorId) conditions.push(eq(waPendingActions.actorId, actorId));
+  return exec
+    .select()
+    .from(waPendingActions)
+    .where(and(...conditions));
+}
+
+async function upsertDecisionPending(
+  exec: Executor,
+  input: {
+    actorId: string;
+    kind: string;
+    payloadKey: string;
+    payloadId: string;
+    payload: Record<string, unknown>;
+    summary: string;
+    expiresAt: Date;
+    now: Date;
+  },
+): Promise<string> {
+  const rows = await findPendingByKind(exec, input.kind, input.actorId);
+  const same = rows.find((row) => payloadString(row.payload, input.payloadKey) === input.payloadId);
+  if (same) {
+    await exec
+      .update(waPendingActions)
+      .set({ summary: input.summary, payload: input.payload, expiresAt: input.expiresAt })
+      .where(and(eq(waPendingActions.id, same.id), eq(waPendingActions.status, "pending")));
+    return same.id;
+  }
+  const id = newId();
+  await exec.insert(waPendingActions).values({
+    id,
+    actorId: input.actorId,
+    role: "pelelang",
+    kind: input.kind,
+    summary: input.summary,
+    payload: input.payload,
+    status: "pending",
+    expiresAt: input.expiresAt,
+    createdAt: input.now,
+  });
+  return id;
+}
+
+async function cancelDecisionPendings(
+  exec: Executor,
+  kind: string,
+  payloadKey: string,
+  payloadId: string,
+  result: string,
+  now: Date,
+): Promise<void> {
+  const rows = await findPendingByKind(exec, kind);
+  for (const row of rows) {
+    if (payloadString(row.payload, payloadKey) !== payloadId) continue;
+    await exec
+      .update(waPendingActions)
+      .set({ status: "cancelled", result, consumedAt: now })
+      .where(and(eq(waPendingActions.id, row.id), eq(waPendingActions.status, "pending")));
+  }
 }
 
 export interface OfferDecidePendingInput {
@@ -119,12 +189,6 @@ export interface OfferDecidePendingInput {
   summary: string;
   expiresAt: Date;
   now?: Date;
-}
-
-function pendingOfferId(payload: unknown): string | null {
-  if (!payload || typeof payload !== "object") return null;
-  const value = (payload as Record<string, unknown>).offer_id;
-  return typeof value === "string" ? value : null;
 }
 
 /**
@@ -145,21 +209,12 @@ export async function upsertOfferDecidePending(
     kg: input.kg,
     price_per_kg: input.pricePerKg,
   };
-  const rows = await exec
-    .select()
-    .from(waPendingActions)
-    .where(
-      and(
-        eq(waPendingActions.actorId, input.actorId),
-        eq(waPendingActions.kind, "offer.decide"),
-        eq(waPendingActions.status, "pending"),
-      ),
-    );
-  const sameOffer = rows.filter((row) => pendingOfferId(row.payload) === input.offerId);
+  const rows = await findPendingByKind(exec, "offer.decide", input.actorId);
+  const sameOffer = rows.filter((row) => payloadString(row.payload, "offer_id") === input.offerId);
   const identical = sameOffer.find(
     (row) =>
       JSON.stringify(row.payload) === JSON.stringify(payload) ||
-      (pendingOfferId(row.payload) === input.offerId &&
+      (payloadString(row.payload, "offer_id") === input.offerId &&
         Number((row.payload as Record<string, unknown>).price_per_kg) === input.pricePerKg &&
         Number((row.payload as Record<string, unknown>).kg) === input.kg),
   );
@@ -168,13 +223,13 @@ export async function upsertOfferDecidePending(
     await exec
       .update(waPendingActions)
       .set({ status: "cancelled", result: "digantikan usulan nego terbaru", consumedAt: now })
-      .where(eq(waPendingActions.id, row.id));
+      .where(and(eq(waPendingActions.id, row.id), eq(waPendingActions.status, "pending")));
   }
   if (identical) {
     await exec
       .update(waPendingActions)
       .set({ summary: input.summary, payload, expiresAt: input.expiresAt })
-      .where(eq(waPendingActions.id, identical.id));
+      .where(and(eq(waPendingActions.id, identical.id), eq(waPendingActions.status, "pending")));
     return;
   }
   await exec.insert(waPendingActions).values({
@@ -200,17 +255,14 @@ export async function cancelOfferDecidePendings(
   offerId: string,
   now: Date = new Date(),
 ): Promise<void> {
-  const rows = await exec
-    .select()
-    .from(waPendingActions)
-    .where(and(eq(waPendingActions.kind, "offer.decide"), eq(waPendingActions.status, "pending")));
-  for (const row of rows) {
-    if (pendingOfferId(row.payload) !== offerId) continue;
-    await exec
-      .update(waPendingActions)
-      .set({ status: "cancelled", result: "sudah diputuskan lewat jalur lain", consumedAt: now })
-      .where(eq(waPendingActions.id, row.id));
-  }
+  await cancelDecisionPendings(
+    exec,
+    "offer.decide",
+    "offer_id",
+    offerId,
+    "sudah diputuskan lewat jalur lain",
+    now,
+  );
 }
 
 export interface RequestDecidePendingInput {
@@ -226,12 +278,6 @@ export interface RequestDecidePendingInput {
   summary: string;
   expiresAt: Date;
   now?: Date;
-}
-
-function pendingRequestId(payload: unknown): string | null {
-  if (!payload || typeof payload !== "object") return null;
-  const value = (payload as Record<string, unknown>).request_id;
-  return typeof value === "string" ? value : null;
 }
 
 /** Pending keputusan permintaan mitra, dibuat deterministik saat stok ditahan. */
@@ -250,34 +296,15 @@ export async function upsertRequestDecidePending(
     price_per_kg: input.pricePerKg,
     subtotal: input.subtotal,
   };
-  const rows = await exec
-    .select()
-    .from(waPendingActions)
-    .where(
-      and(
-        eq(waPendingActions.actorId, input.actorId),
-        eq(waPendingActions.kind, "request.decide"),
-        eq(waPendingActions.status, "pending"),
-      ),
-    );
-  const same = rows.find((row) => pendingRequestId(row.payload) === input.requestId);
-  if (same) {
-    await exec
-      .update(waPendingActions)
-      .set({ summary: input.summary, payload, expiresAt: input.expiresAt })
-      .where(eq(waPendingActions.id, same.id));
-    return;
-  }
-  await exec.insert(waPendingActions).values({
-    id: newId(),
+  await upsertDecisionPending(exec, {
     actorId: input.actorId,
-    role: "pelelang",
     kind: "request.decide",
-    summary: input.summary,
+    payloadKey: "request_id",
+    payloadId: input.requestId,
     payload,
-    status: "pending",
+    summary: input.summary,
     expiresAt: input.expiresAt,
-    createdAt: now,
+    now,
   });
 }
 
@@ -286,23 +313,14 @@ export async function cancelRequestDecidePendings(
   requestId: string,
   now: Date = new Date(),
 ): Promise<void> {
-  const rows = await exec
-    .select()
-    .from(waPendingActions)
-    .where(
-      and(eq(waPendingActions.kind, "request.decide"), eq(waPendingActions.status, "pending")),
-    );
-  for (const row of rows) {
-    if (pendingRequestId(row.payload) !== requestId) continue;
-    await exec
-      .update(waPendingActions)
-      .set({
-        status: "cancelled",
-        result: "permintaan sudah diputuskan atau kedaluwarsa",
-        consumedAt: now,
-      })
-      .where(eq(waPendingActions.id, row.id));
-  }
+  await cancelDecisionPendings(
+    exec,
+    "request.decide",
+    "request_id",
+    requestId,
+    "permintaan sudah diputuskan atau kedaluwarsa",
+    now,
+  );
 }
 
 export interface RescuePendingInput {
@@ -321,12 +339,6 @@ export interface RescuePendingInput {
   summary: string;
   expiresAt: Date;
   now?: Date;
-}
-
-function pendingAlertId(payload: unknown): string | null {
-  if (!payload || typeof payload !== "object") return null;
-  const value = (payload as Record<string, unknown>).alert_id;
-  return typeof value === "string" ? value : null;
 }
 
 /** Pending keputusan penyelamatan batch kritis, dibuat trigger deterministik. */
@@ -348,37 +360,16 @@ export async function upsertRescuePending(
     downgrade: input.downgrade,
     below_floor: input.belowFloor,
   };
-  const rows = await exec
-    .select()
-    .from(waPendingActions)
-    .where(
-      and(
-        eq(waPendingActions.actorId, input.actorId),
-        eq(waPendingActions.kind, "batch.rescue"),
-        eq(waPendingActions.status, "pending"),
-      ),
-    );
-  const same = rows.find((row) => pendingAlertId(row.payload) === input.alertId);
-  if (same) {
-    await exec
-      .update(waPendingActions)
-      .set({ summary: input.summary, payload, expiresAt: input.expiresAt })
-      .where(eq(waPendingActions.id, same.id));
-    return same.id;
-  }
-  const id = newId();
-  await exec.insert(waPendingActions).values({
-    id,
+  return upsertDecisionPending(exec, {
     actorId: input.actorId,
-    role: "pelelang",
     kind: "batch.rescue",
-    summary: input.summary,
+    payloadKey: "alert_id",
+    payloadId: input.alertId,
     payload,
-    status: "pending",
+    summary: input.summary,
     expiresAt: input.expiresAt,
-    createdAt: now,
+    now,
   });
-  return id;
 }
 
 export async function cancelRescuePendings(
@@ -386,23 +377,14 @@ export async function cancelRescuePendings(
   alertId: string,
   now: Date = new Date(),
 ): Promise<void> {
-  const rows = await exec
-    .select()
-    .from(waPendingActions)
-    .where(and(eq(waPendingActions.kind, "batch.rescue"), eq(waPendingActions.status, "pending")));
-  for (const row of rows) {
-    if (pendingAlertId(row.payload) !== alertId) continue;
-    await exec
-      .update(waPendingActions)
-      .set({ status: "cancelled", result: "alert batch kritis sudah ditutup", consumedAt: now })
-      .where(eq(waPendingActions.id, row.id));
-  }
-}
-
-function pendingAllocationId(payload: unknown): string | null {
-  if (!payload || typeof payload !== "object") return null;
-  const value = (payload as Record<string, unknown>).allocation_id;
-  return typeof value === "string" ? value : null;
+  await cancelDecisionPendings(
+    exec,
+    "batch.rescue",
+    "alert_id",
+    alertId,
+    "alert batch kritis sudah ditutup",
+    now,
+  );
 }
 
 /** Tutup pending approval alokasi yang sudah diputus lewat jalur lain. */
@@ -411,19 +393,14 @@ export async function cancelAllocationApprovePendings(
   allocationId: string,
   now: Date = new Date(),
 ): Promise<void> {
-  const rows = await exec
-    .select()
-    .from(waPendingActions)
-    .where(
-      and(eq(waPendingActions.kind, "allocation.approve"), eq(waPendingActions.status, "pending")),
-    );
-  for (const row of rows) {
-    if (pendingAllocationId(row.payload) !== allocationId) continue;
-    await exec
-      .update(waPendingActions)
-      .set({ status: "cancelled", result: "rencana alokasi sudah diputuskan", consumedAt: now })
-      .where(eq(waPendingActions.id, row.id));
-  }
+  await cancelDecisionPendings(
+    exec,
+    "allocation.approve",
+    "allocation_id",
+    allocationId,
+    "rencana alokasi sudah diputuskan",
+    now,
+  );
 }
 
 export interface WaTurn {
@@ -501,14 +478,14 @@ export async function claimWaOnboarding(
   exec: Executor,
   input: { phone: string; role: string; partnerId: string | null },
 ): Promise<boolean> {
-  const [existing] = await exec
-    .select({ phone: waOnboardings.phone })
-    .from(waOnboardings)
-    .where(and(eq(waOnboardings.phone, input.phone), eq(waOnboardings.role, input.role)));
-  if (existing) return false;
-  await exec
-    .insert(waOnboardings)
-    .values({ phone: input.phone, role: input.role, partnerId: input.partnerId })
-    .onDuplicateKeyUpdate({ set: { phone: sql`phone` } });
-  return true;
+  const result = await exec.execute(
+    sql`INSERT IGNORE INTO wa_onboardings (phone, role, partner_id) VALUES (${input.phone}, ${input.role}, ${input.partnerId})`,
+  );
+  const header = Array.isArray(result) ? result[0] : result;
+  return Boolean(
+    header &&
+    typeof header === "object" &&
+    "affectedRows" in header &&
+    Number((header as { affectedRows: unknown }).affectedRows) > 0,
+  );
 }

@@ -80,90 +80,149 @@ export function reminderWindowMs(minutes?: number): number {
  * Satu putaran scheduler: kedaluwarsakan penawaran lewat deadline, kirim pengingat
  * untuk yang hampir habis waktunya (sekali saja lewat dedupe_key), lalu kirim outbox.
  */
+async function runStep<T>(name: string, fallback: T, step: () => Promise<T>): Promise<T> {
+  try {
+    return await step();
+  } catch (error) {
+    console.error(
+      `Scheduler langkah ${name} gagal: ${error instanceof Error ? error.message : String(error)}`,
+    );
+    return fallback;
+  }
+}
+
 export async function runSchedulerTick(
   options: SchedulerOptions = {},
 ): Promise<SchedulerTickResult> {
   const db = getDb();
   const now = options.now ?? new Date();
-  const waitlistExpired = await expirePartnerWaitlist(now);
-  const requestsExpired = await expirePartnerRequests(now);
-  const expired = await expireOffers(now);
+  const waitlistExpired = await runStep("expire-waitlist", [] as string[], () =>
+    expirePartnerWaitlist(now),
+  );
+  const requestsExpired = await runStep("expire-requests", [] as string[], () =>
+    expirePartnerRequests(now),
+  );
+  const expired = await runStep(
+    "expire-offers",
+    [] as Awaited<ReturnType<typeof expireOffers>>,
+    () => expireOffers(now),
+  );
   // Jaring pengaman antrean: stok yang bebas lewat jalan lain tetap dicarikan.
-  const waitlistMatched = await matchPartnerWaitlist(now);
+  const waitlistMatched = await runStep("match-waitlist", [] as string[], () =>
+    matchPartnerWaitlist(now),
+  );
 
   // Aturan cadangan saat pelelang diam: draft yang lewat batas waktu disetujui
   // otomatis supaya ikan tidak menunggu sampai turun mutu.
-  const auto = await approveStaleAllocations({
-    now,
-    minutes:
-      options.autoApproveMinutes ??
-      liveEnvNumber("ALLOCATION_AUTO_APPROVE_MINUTES", AUTO_APPROVE_MINUTES_DEFAULT),
-  });
+  const auto = await runStep("auto-approve", { approved: [] as string[], skipped: [] }, () =>
+    approveStaleAllocations({
+      now,
+      minutes:
+        options.autoApproveMinutes ??
+        liveEnvNumber("ALLOCATION_AUTO_APPROVE_MINUTES", AUTO_APPROVE_MINUTES_DEFAULT),
+    }),
+  );
 
   // Reservasi stok deal juga punya batas waktu: kalau mitra diam setelah accept,
   // stok tidak boleh terkunci selamanya.
-  const holds = await releaseExpiredDealHolds({
-    now,
-    ...(options.dealHoldTimeoutMinutes === undefined
-      ? {}
-      : { timeoutMinutes: options.dealHoldTimeoutMinutes }),
-  });
+  const holds = await runStep(
+    "release-deal-holds",
+    { released: [] as string[], needsDecision: [] as string[], skipped: [] },
+    () =>
+      releaseExpiredDealHolds({
+        now,
+        ...(options.dealHoldTimeoutMinutes === undefined
+          ? {}
+          : { timeoutMinutes: options.dealHoldTimeoutMinutes }),
+      }),
+  );
 
   // Deteksi mutu jatuh: batch grade A yang kesegarannya habis turun ke B dan
   // jatahnya dialihkan ke pengolah, tanpa menunggu manusia memencet tombol.
-  const downgrade = await autoDowngradeStaleBatches({
-    now,
-    ...(options.autoDowngradeEnabled === undefined
-      ? {}
-      : { enabled: options.autoDowngradeEnabled }),
-  });
+  const downgrade = await runStep(
+    "auto-downgrade",
+    { downgraded: [] as string[], skipped: [] },
+    () =>
+      autoDowngradeStaleBatches({
+        now,
+        ...(options.autoDowngradeEnabled === undefined
+          ? {}
+          : { enabled: options.autoDowngradeEnabled }),
+      }),
+  );
 
   // Inisiatif batch kritis: deteksi deterministik, LPI yang memutuskan.
-  const critical = await scanCriticalBatches({
-    now,
-    ...(options.initiativeEnabled === undefined ? {} : { enabled: options.initiativeEnabled }),
-  });
+  const critical = await runStep(
+    "critical-batch",
+    { alerts: [] as unknown[], scanned: 0, skipped: 0 },
+    () =>
+      scanCriticalBatches({
+        now,
+        ...(options.initiativeEnabled === undefined ? {} : { enabled: options.initiativeEnabled }),
+      }),
+  );
 
   // Ringkasan keputusan LPI yang menggantung. Kill switch inisiatif hanya
   // mematikan digest ini dan batch kritis, pengingat offer deterministik di
   // bawah tetap jalan.
-  const digest = await sendPendingDecisionDigest({
-    now,
-    ...(options.initiativeEnabled === undefined ? {} : { enabled: options.initiativeEnabled }),
-    ...(options.pendingDecisionThresholdMinutes === undefined
-      ? {}
-      : { thresholdMinutes: options.pendingDecisionThresholdMinutes }),
-    ...(options.pendingDecisionCooldownMinutes === undefined
-      ? {}
-      : { cooldownMinutes: options.pendingDecisionCooldownMinutes }),
-  });
-
-  const due = await findOffersDueSoon(db, now, reminderWindowMs(options.reminderMinutes));
-  for (const offer of due) {
-    const batch = await findBatch(db, offer.batchId);
-    await enqueueNotification(db, {
-      partnerId: offer.partnerId,
-      text: reminderMessage({
-        offerId: offer.id,
-        species: batch?.species,
-        grade: batch?.grade,
-        kg: offer.kg,
-        pricePerKg: offer.pricePerKg,
-        deadlineAt: offer.deadlineAt,
+  const digest = await runStep(
+    "pending-decision-digest",
+    {
+      sent: false,
+      decisions: [],
+      overdue: 0,
+      message: null,
+      dedupeKey: null,
+      reason: "none" as const,
+    },
+    () =>
+      sendPendingDecisionDigest({
+        now,
+        ...(options.initiativeEnabled === undefined ? {} : { enabled: options.initiativeEnabled }),
+        ...(options.pendingDecisionThresholdMinutes === undefined
+          ? {}
+          : { thresholdMinutes: options.pendingDecisionThresholdMinutes }),
+        ...(options.pendingDecisionCooldownMinutes === undefined
+          ? {}
+          : { cooldownMinutes: options.pendingDecisionCooldownMinutes }),
       }),
-      dedupeKey: `remind:${offer.id}`,
-    });
-  }
+  );
 
+  const due = await runStep(
+    "offer-reminders",
+    [] as Awaited<ReturnType<typeof findOffersDueSoon>>,
+    () => findOffersDueSoon(db, now, reminderWindowMs(options.reminderMinutes)),
+  );
+  await runStep("enqueue-offer-reminders", undefined, async () => {
+    for (const offer of due) {
+      const batch = await findBatch(db, offer.batchId);
+      await enqueueNotification(db, {
+        partnerId: offer.partnerId,
+        text: reminderMessage({
+          offerId: offer.id,
+          species: batch?.species,
+          grade: batch?.grade,
+          kg: offer.kg,
+          pricePerKg: offer.pricePerKg,
+          deadlineAt: offer.deadlineAt,
+        }),
+        dedupeKey: `remind:${offer.id}`,
+      });
+    }
+  });
   const retentionDays =
     options.traceRetentionDays ?? liveEnvNumber("AGENT_TRACE_RETENTION_DAYS", 30);
   const tracePurged =
     retentionDays > 0
-      ? await deleteTraceOlderThan(db, new Date(now.getTime() - retentionDays * 24 * 60 * 60_000))
+      ? await runStep("trace-purge", 0, () =>
+          deleteTraceOlderThan(db, new Date(now.getTime() - retentionDays * 24 * 60 * 60_000)),
+        )
       : 0;
 
   const flush = options.sender
-    ? await flushOutbox(options.sender)
+    ? await runStep("flush-outbox", { sent: 0, failed: 0, pending: 0 }, () =>
+        flushOutbox(options.sender!),
+      )
     : { sent: 0, failed: 0, pending: 0 };
 
   return {

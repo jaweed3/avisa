@@ -275,6 +275,10 @@ describe.skipIf(!dbUp)("Sinkronisasi FE-BE: CRUD stok, S3 proxy, alokasi manual,
     if (!redistBatch) throw new Error("batch redistribusi kosong");
     const redistPlan = await planAllocation([redistBatch.id]);
     await approveAllocation(redistPlan.id);
+    // Bebaskan stok dari offer rencana supaya redistribusi manual punya sisa nyata.
+    await getDb().execute(
+      sql`UPDATE offers SET status = 'expired' WHERE batch_id = ${redistBatch.id} AND status = 'sent'`,
+    );
     const manualOfferId = newId();
     await getDb()
       .insert(offers)

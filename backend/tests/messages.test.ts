@@ -23,7 +23,7 @@ describe("bahasa pesan WhatsApp", () => {
     expect(text).toContain("tongkol grade A 10 kg");
     expect(text).toContain("Rp32.000/kg");
     expect(text).toContain("balas YA");
-    expect(text).not.toContain("#abcdef");
+    expect(text).toContain("YA #abcdef");
     expect(text).not.toContain("2026-12-30T");
   });
 
@@ -47,7 +47,6 @@ describe("bahasa pesan WhatsApp", () => {
     expect(text).not.toContain("26.775");
     expect(text).not.toContain("batas izin");
     expect(text).not.toContain("klaim");
-    expect(text).not.toContain("#abcdef");
   });
 
   test("reject hanya bilang dialihkan bila redistribusi benar-benar terjadi", () => {
@@ -111,6 +110,5 @@ describe("bahasa pesan WhatsApp", () => {
     expect(text).toContain("Resto Bahari mengusulkan *Rp20.000/kg*");
     expect(text).not.toContain("batas izin");
     expect(text).not.toContain("eskalasi");
-    expect(text).not.toContain("#abcdef");
   });
 });

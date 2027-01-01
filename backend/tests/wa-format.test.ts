@@ -25,7 +25,7 @@ describe("formatWhatsAppText", () => {
 
   test("judul, pagar kode, kode inline, dan blockquote jadi teks biasa", () => {
     const input = "# Laporan\n```\n```\nKode `ed6ef1b7-556f-4e93-bfe9-db2d13a5f0e6`\n> catatan";
-    expect(formatWhatsAppText(input)).toBe("Laporan\nKode ed6ef1b7\ncatatan");
+    expect(formatWhatsAppText(input)).toBe("Laporan\nKode\ncatatan");
   });
 
   test("tabel markdown jadi baris teks biasa", () => {
@@ -33,10 +33,10 @@ describe("formatWhatsAppText", () => {
     expect(formatWhatsAppText(input)).toBe("Mitra: Kilo\nResto Bahari: 20 kg");
   });
 
-  test("UUID penuh dipendekkan, URL undangan tidak disentuh", () => {
+  test("UUID penuh dibuang, URL undangan tidak disentuh", () => {
     const url = "https://contoh.id/invite/abc-123_token";
     const input = `Rencana 672f6d88-0003-4c5d-a4b6-604bcfe67bb4 siap. Link: ${url}`;
-    expect(formatWhatsAppText(input)).toBe(`Rencana 672f6d88 siap. Link: ${url}`);
+    expect(formatWhatsAppText(input)).toBe(`Rencana siap. Link: ${url}`);
   });
 
   test("link markdown diratakan tanpa kehilangan URL", () => {
