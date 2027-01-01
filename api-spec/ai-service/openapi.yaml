@@ -367,13 +367,13 @@ paths:
         - 04-agent
       responses:
         "200":
-          description: Daftar lengkap 21 tool agen.
+          description: Daftar lengkap tool agen.
           content:
             application/json:
               examples:
                 200_ok:
                   summary: 200 OK
-                  description: Daftar lengkap 21 tool agen.
+                  description: Daftar lengkap tool agen.
                   value:
                     success: true
                     message: Daftar spesifikasi tool berhasil dimuat.
@@ -409,6 +409,12 @@ paths:
                           side_effect: write
                           description: "Simpan kebutuhan harian mitra (mitra: miliknya sendiri)."
                           backend_endpoint: POST /api/demands
+                        - name: request.quote
+                          permission: mitra
+                          authority: agent
+                          side_effect: write
+                          description: Cek ketersediaan khusus mitra dan buat quote permintaan ikan; belum menahan stok.
+                          backend_endpoint: POST /api/partner-requests/quote
                         - name: allocation.plan
                           permission: pelelang
                           authority: agent

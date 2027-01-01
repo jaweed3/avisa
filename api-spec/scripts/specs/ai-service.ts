@@ -388,7 +388,7 @@ export const aiServiceSpec: ServiceSpec = {
           name: "200 OK",
           status: 200,
           statusText: "OK",
-          description: "Daftar lengkap 21 tool agen.",
+          description: "Daftar lengkap tool agen.",
           body: ok("Daftar spesifikasi tool berhasil dimuat.", {
             items: [
               {
@@ -434,6 +434,15 @@ export const aiServiceSpec: ServiceSpec = {
                 description:
                   "Simpan kebutuhan harian mitra (mitra: miliknya sendiri).",
                 backend_endpoint: "POST /api/demands",
+              },
+              {
+                name: "request.quote",
+                permission: "mitra",
+                authority: "agent",
+                side_effect: "write",
+                description:
+                  "Cek ketersediaan khusus mitra dan buat quote permintaan ikan; belum menahan stok.",
+                backend_endpoint: "POST /api/partner-requests/quote",
               },
               {
                 name: "allocation.plan",

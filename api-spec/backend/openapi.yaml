@@ -3608,6 +3608,86 @@ paths:
           required: true
           schema:
             type: string
+  /api/partner-requests/quote:
+    post:
+      operationId: post_api_partner_requests_quote
+      summary: "Quote Permintaan Ikan Mitra [SYNC_REQUIRED]"
+      description: "Hanya mitra pemilik akun. Quote belum menahan stok; balasan AMBIL lewat WhatsApp menahan 15 menit dan meminta keputusan pelelang. Respons tidak memuat total stok, rencana alokasi, harga mitra lain, atau batas bawah pelelang.\n\n- **Status Kontrak:** `SYNC_REQUIRED`\n- **Autentikasi / Akses:** Cookie Session / Actor Token (`mitra`)\n- **Referensi Proposal:** Extend pain point #1 & Tool `request.quote`"
+      tags:
+        - 03-partners-demands
+      responses:
+        "200":
+          description: Quote untuk mitra itu sendiri.
+          content:
+            application/json:
+              examples:
+                200_ok:
+                  summary: 200 OK
+                  description: Quote untuk mitra itu sendiri.
+                  value:
+                    success: true
+                    message: Ketersediaan untuk mitra berhasil dicek.
+                    data:
+                      request:
+                        id: 0a21c390-1c1a-47a1-94da-b7e8aa123099
+                        status: quoted
+                        species: tongkol
+                        grade: A
+                        requested_kg: 30
+                        fulfilled_kg: 30
+                        price_per_kg: 30000
+                        subtotal: 900000
+                        proposed_price_per_kg: null
+                        below_floor: false
+                        quote_expires_at: 2027-01-01T07:15:00.000Z
+                        hold_minutes: 15
+                        alternatives: []
+                        message: "Ada Pak/Bu, tongkol grade A. 30 kg bisa saya penuhi untuk Bapak/Ibu."
+        "400":
+          description: Payload/parameter tidak lolos validasi skema.
+          content:
+            application/json:
+              examples:
+                400_validation_error:
+                  summary: 400 Validation Error
+                  description: Payload/parameter tidak lolos validasi skema.
+                  value:
+                    success: false
+                    message: Validasi gagal pada input yang dikirim.
+                    code: VALIDATION_ERROR
+                    errors:
+                      - field: kg
+                        message: Kilo harus lebih dari 0.
+        "401":
+          description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+          content:
+            application/json:
+              examples:
+                401_unauthorized:
+                  summary: 401 Unauthorized
+                  description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+                  value:
+                    *value
+        "403":
+          description: "Endpoint ini khusus role mitra. Mitra tidak berhak mengakses (Guardrail #1)."
+          content:
+            application/json:
+              examples:
+                403_forbidden_role:
+                  summary: 403 Forbidden (Role)
+                  description: "Endpoint ini khusus role mitra. Mitra tidak berhak mengakses (Guardrail #1)."
+                  value:
+                    success: false
+                    message: "Akses ditolak: endpoint ini khusus mitra."
+                    code: FORBIDDEN_ROLE
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example:
+              species: tongol
+              kg: 30
+              grade: A
   "/api/partners/{id}":
     patch:
       operationId: patch_api_partners_id

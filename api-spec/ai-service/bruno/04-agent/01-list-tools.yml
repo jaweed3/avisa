@@ -17,7 +17,7 @@ settings:
   maxRedirects: 5
 examples:
   - name: 200 OK
-    description: Daftar lengkap 21 tool agen.
+    description: Daftar lengkap tool agen.
     request:
       url: "{{baseUrl}}/agent/tools"
       method: GET
@@ -74,6 +74,14 @@ examples:
                   "side_effect": "write",
                   "description": "Simpan kebutuhan harian mitra (mitra: miliknya sendiri).",
                   "backend_endpoint": "POST /api/demands"
+                },
+                {
+                  "name": "request.quote",
+                  "permission": "mitra",
+                  "authority": "agent",
+                  "side_effect": "write",
+                  "description": "Cek ketersediaan khusus mitra dan buat quote permintaan ikan; belum menahan stok.",
+                  "backend_endpoint": "POST /api/partner-requests/quote"
                 },
                 {
                   "name": "allocation.plan",
@@ -246,5 +254,5 @@ docs: |-
   ### Daftar Kode Response
   | HTTP | Kode (`code`) | Keterangan |
   |---|---|---|
-  | `200` | — | Daftar lengkap 21 tool agen. |
+  | `200` | — | Daftar lengkap tool agen. |
   | `403` | `INVALID_INTERNAL_KEY` | Header x-internal-key tidak sesuai dengan AI_SERVICE_KEY. |
