@@ -14,6 +14,7 @@ interface StockFormModalProps {
   partners: Partner[];
   busy: boolean;
   error?: string | null;
+  storageAvailable?: boolean;
   onClose: () => void;
   onSubmit: (payload: StockFormPayload) => void;
 }
@@ -26,6 +27,7 @@ export function StockFormModal({
   partners,
   busy,
   error,
+  storageAvailable = true,
   onClose,
   onSubmit,
 }: StockFormModalProps) {
@@ -360,20 +362,36 @@ export function StockFormModal({
                 </div>
               ))}
               {photos.length < MAX_PHOTOS && (
-                <label className="inline-flex h-14 cursor-pointer items-center gap-1.5 rounded-xl border border-dashed border-ocean-300 bg-ocean-50/40 px-3.5 text-xs font-semibold text-ocean-700 transition hover:bg-ocean-50">
+                <label
+                  className={`inline-flex h-14 items-center gap-1.5 rounded-xl border border-dashed px-3.5 text-xs font-semibold transition ${
+                    storageAvailable
+                      ? "cursor-pointer border-ocean-300 bg-ocean-50/40 text-ocean-700 hover:bg-ocean-50"
+                      : "cursor-not-allowed border-slate-300 bg-slate-100 text-slate-400"
+                  }`}
+                >
                   <ImagePlus className="h-4 w-4" />
-                  {uploadingPhotos ? "Mengunggah..." : "Tambah Foto"}
+                  {!storageAvailable
+                    ? "Storage Offline"
+                    : uploadingPhotos
+                      ? "Mengunggah..."
+                      : "Tambah Foto"}
                   <input
                     type="file"
                     accept="image/jpeg,image/png,image/webp"
                     multiple
-                    disabled={busy || uploadingPhotos}
+                    disabled={busy || uploadingPhotos || !storageAvailable}
                     onChange={(e) => void handleAddPhotos(e)}
                     className="hidden"
                   />
                 </label>
               )}
             </div>
+            {!storageAvailable && (
+              <p className="mt-1.5 text-[11px] font-medium text-amber-700">
+                Penyimpanan foto (RustFS S3) sedang tidak aktif. Simpan data batch tetap bisa
+                berjalan tanpa foto.
+              </p>
+            )}
           </div>
 
           <div className="flex justify-end gap-2 border-t border-slate-100 pt-4">

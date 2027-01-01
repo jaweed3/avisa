@@ -1,4 +1,5 @@
 import { Anchor, ArrowUpRight, Fish, Flame, Tag } from "lucide-react";
+import { AssistantAvatar } from "./AssistantAvatar";
 import { PROMPT_CHIPS, type PromptChip } from "./types";
 
 interface IntakeWelcomeProps {
@@ -16,13 +17,7 @@ const CHIP_ICON = {
 export function IntakeWelcome({ onPickPrompt, disabled = false }: IntakeWelcomeProps) {
   return (
     <div className="mx-auto flex h-full w-full max-w-2xl flex-col items-center justify-center px-2 py-8 text-center">
-      <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-ocean-600 via-ocean-bright to-lagoon-teal shadow-[0_14px_30px_-10px_rgba(11,79,138,0.55)]">
-        <img
-          src="/assets/logos/png/logo-avisa-dark-bg.png"
-          alt="Logo Avisa"
-          className="h-10 w-10 object-contain"
-        />
-      </div>
+      <AssistantAvatar pose="greeting" size="lg" />
 
       <h1 className="mt-5 font-display text-2xl font-bold tracking-[-0.02em] text-ocean-900 sm:text-3xl">
         Catat tangkapan cukup lewat chat atau suara

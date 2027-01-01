@@ -1,4 +1,11 @@
-import { downloadObject, isS3Configured, objectExists, uploadObject } from "../../infra/s3";
+import {
+  describeS3Error,
+  downloadObject,
+  ensureBucketExists,
+  isS3Configured,
+  objectExists,
+  uploadObject,
+} from "../../infra/s3";
 import { NotFoundError, ServiceUnavailableError, ValidationError } from "../../shared/errors";
 
 /** Foto batch: batas ukuran, format yang didukung, dan validasi tanda tangan file. */
@@ -103,12 +110,10 @@ export async function storeBatchPhoto(
   const filename = `${crypto.randomUUID()}.${detected}`;
   const key = `batches/photos/${date}/${filename}`;
   try {
+    await ensureBucketExists();
     await uploadObject(key, bytes, file.type);
-  } catch {
-    throw new ServiceUnavailableError(
-      "Gagal menyimpan foto ke S3. Pastikan RustFS aktif dan bucket tersedia.",
-      "STORAGE_UNAVAILABLE",
-    );
+  } catch (err) {
+    throw new ServiceUnavailableError(describeS3Error(err), "STORAGE_UNAVAILABLE");
   }
   return { key, date, filename, url: `/api/batches/photos/${date}/${filename}` };
 }

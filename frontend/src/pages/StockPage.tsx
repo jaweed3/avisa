@@ -10,8 +10,10 @@ import { PageHeader } from "../components/ui/PageHeader";
 import { PhotoPreviewModal } from "../components/ui/PhotoPreviewModal";
 import { StatCard } from "../components/ui/StatCard";
 import { extractApiError } from "../lib/api";
+import { USE_MOCK } from "../lib/env";
 import { formatKg, shortCode } from "../lib/format";
 import { useBoardStore } from "../stores/board.store";
+import { toast } from "../stores/toast.store";
 import type { BatchInput, SupplyItem } from "../types/api";
 
 type StockFilter = "all" | "gradeA" | "gradeB" | "remaining" | "critical" | "allocated" | "expired";
@@ -52,10 +54,12 @@ export function StockPage() {
   const {
     supply,
     partners,
+    health,
     loading,
     error,
     loadSupply,
     loadPartners,
+    loadHealth,
     createBatch,
     updateBatch,
     downgradeBatch,
@@ -66,7 +70,6 @@ export function StockPage() {
   const [filter, setFilter] = useState<StockFilter>("all");
   const [sortBy, setSortBy] = useState<StockSort>("urgency");
   const [query, setQuery] = useState("");
-  const [notice, setNotice] = useState<{ tone: "success" | "error"; message: string } | null>(null);
   const [busy, setBusy] = useState(false);
 
   const [formState, setFormState] = useState<{ mode: "create" | "edit"; item?: SupplyItem } | null>(
@@ -80,7 +83,8 @@ export function StockPage() {
   useEffect(() => {
     void loadSupply();
     void loadPartners();
-  }, [loadSupply, loadPartners]);
+    void loadHealth();
+  }, [loadSupply, loadPartners, loadHealth]);
 
   const totalKg = supply.reduce((sum, i) => sum + i.batch.kg, 0);
   const readyKg = supply
@@ -125,7 +129,6 @@ export function StockPage() {
     if (!formState) return;
     setBusy(true);
     setFormError(null);
-    setNotice(null);
     try {
       if (formState.mode === "create") {
         const clean: BatchInput = {
@@ -147,10 +150,7 @@ export function StockPage() {
             : {}),
         };
         await createBatch(clean);
-        setNotice({
-          tone: "success",
-          message: `Batch ${payload.species} (${formatKg(payload.kg)}) berhasil ditambahkan.`,
-        });
+        toast.success(`Batch ${payload.species} (${formatKg(payload.kg)}) berhasil ditambahkan.`);
       } else if (formState.item) {
         await updateBatch(formState.item.batch.id, {
           species: payload.species,
@@ -161,10 +161,9 @@ export function StockPage() {
           condition_note: payload.condition_note,
           photos: payload.photos,
         });
-        setNotice({
-          tone: "success",
-          message: `Batch ${payload.species} (${shortCode(formState.item.batch.id)}) berhasil diperbarui.`,
-        });
+        toast.success(
+          `Batch ${payload.species} (${shortCode(formState.item.batch.id)}) berhasil diperbarui.`,
+        );
       }
       setFormState(null);
     } catch (err) {
@@ -177,13 +176,12 @@ export function StockPage() {
   const handleConfirmDowngrade = async () => {
     if (!downgradeItem) return;
     setBusy(true);
-    setNotice(null);
     try {
       const msg = await downgradeBatch(downgradeItem.batch.id);
-      setNotice({ tone: "success", message: msg });
+      toast.success(msg);
       setDowngradeItem(null);
     } catch (err) {
-      setNotice({ tone: "error", message: extractApiError(err) });
+      toast.error(extractApiError(err));
     } finally {
       setBusy(false);
     }
@@ -192,16 +190,14 @@ export function StockPage() {
   const handleConfirmDelete = async () => {
     if (!deleteItem) return;
     setBusy(true);
-    setNotice(null);
     try {
       await deleteBatch(deleteItem.batch.id);
-      setNotice({
-        tone: "success",
-        message: `Batch ${deleteItem.batch.species} (${shortCode(deleteItem.batch.id)}) dihapus.`,
-      });
+      toast.success(
+        `Batch ${deleteItem.batch.species} (${shortCode(deleteItem.batch.id)}) dihapus.`,
+      );
       setDeleteItem(null);
     } catch (err) {
-      setNotice({ tone: "error", message: extractApiError(err) });
+      toast.error(extractApiError(err));
     } finally {
       setBusy(false);
     }
@@ -245,9 +241,6 @@ export function StockPage() {
       />
 
       {error && <AlertBanner tone="error" message={error} onClose={clearError} />}
-      {notice && (
-        <AlertBanner tone={notice.tone} message={notice.message} onClose={() => setNotice(null)} />
-      )}
 
       <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
@@ -274,8 +267,32 @@ export function StockPage() {
         />
       </div>
 
-      {/* Toolbar search, filter, sort */}
-      <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+      {/* Toolbar search, sort, dan filter chips (2 baris rapi) */}
+      <div className="mb-4 space-y-2.5">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+          <div className="relative min-w-0 flex-1">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Cari ikan, kode, kapal..."
+              className="w-full rounded-xl border border-slate-300 bg-white py-2 pl-9 pr-3 text-sm focus:border-ocean-600 focus:outline-none focus:ring-2 focus:ring-ocean-100"
+            />
+          </div>
+          <select
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value as StockSort)}
+            aria-label="Urutkan stok"
+            className="w-full shrink-0 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 focus:border-ocean-600 focus:outline-none focus:ring-2 focus:ring-ocean-100 sm:w-52"
+          >
+            <option value="urgency">Paling Mendesak</option>
+            <option value="remaining">Sisa Terbanyak</option>
+            <option value="weight">Berat Terbesar</option>
+            <option value="newest">Terbaru</option>
+          </select>
+        </div>
+
         <div className="flex flex-wrap gap-1.5">
           {FILTER_LABELS.map((opt) => {
             const count = supply.filter((item) => matchFilter(item, opt.key)).length;
@@ -293,7 +310,7 @@ export function StockPage() {
               >
                 {opt.label}
                 <span
-                  className={`rounded-full px-1.5 py-0.5 font-mono text-[10px] tabular-nums ${
+                  className={`inline-flex min-w-[18px] items-center justify-center rounded-full px-1.5 py-0.5 font-sans text-[11px] font-semibold leading-none tabular-nums ${
                     active ? "bg-white/20 text-white" : "bg-slate-100 text-slate-600"
                   }`}
                 >
@@ -302,30 +319,6 @@ export function StockPage() {
               </button>
             );
           })}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative min-w-[200px] flex-1 sm:flex-initial">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <input
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Cari ikan, kode, kapal..."
-              className="w-full rounded-xl border border-slate-300 bg-white py-2 pl-9 pr-3 text-sm focus:border-ocean-600 focus:outline-none focus:ring-2 focus:ring-ocean-100 sm:w-60"
-            />
-          </div>
-          <select
-            value={sortBy}
-            onChange={(e) => setSortBy(e.target.value as StockSort)}
-            aria-label="Urutkan stok"
-            className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 focus:border-ocean-600 focus:outline-none focus:ring-2 focus:ring-ocean-100"
-          >
-            <option value="urgency">Paling Mendesak</option>
-            <option value="remaining">Sisa Terbanyak</option>
-            <option value="weight">Berat Terbesar</option>
-            <option value="newest">Terbaru</option>
-          </select>
         </div>
       </div>
 
@@ -355,6 +348,7 @@ export function StockPage() {
           partners={partners}
           busy={busy}
           error={formError}
+          storageAvailable={USE_MOCK || health?.storage !== false}
           onClose={() => setFormState(null)}
           onSubmit={(payload) => void handleSaveForm(payload)}
         />

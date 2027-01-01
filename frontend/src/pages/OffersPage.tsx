@@ -13,6 +13,7 @@ import { StatCard } from "../components/ui/StatCard";
 import { extractApiError } from "../lib/api";
 import { formatKg, shortCode } from "../lib/format";
 import { useBoardStore } from "../stores/board.store";
+import { toast } from "../stores/toast.store";
 import type { OfferRecord, OfferStatus } from "../types/api";
 
 const FILTER_OPTIONS: Array<{ value: OfferStatus | "all"; label: string }> = [
@@ -41,7 +42,6 @@ export function OffersPage() {
   const [statusFilter, setStatusFilter] = useState<OfferStatus | "all">("all");
   const [query, setQuery] = useState("");
   const [nowMs, setNowMs] = useState(() => Date.now());
-  const [notice, setNotice] = useState<{ tone: "success" | "error"; message: string } | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
 
   const [decisionTarget, setDecisionTarget] = useState<{
@@ -86,18 +86,15 @@ export function OffersPage() {
 
   const handleExpire = async () => {
     setBusyId("expire");
-    setNotice(null);
     try {
       const count = await expireOffers();
-      setNotice({
-        tone: "success",
-        message:
-          count > 0
-            ? `${count} penawaran yang melewati deadline diproses & dialihkan otomatis bila ada kandidat cocok.`
-            : "Belum ada penawaran aktif yang melewati batas waktu.",
-      });
+      toast.success(
+        count > 0
+          ? `${count} penawaran yang melewati deadline diproses & dialihkan otomatis bila ada kandidat cocok.`
+          : "Belum ada penawaran aktif yang melewati batas waktu.",
+      );
     } catch (err) {
-      setNotice({ tone: "error", message: extractApiError(err) });
+      toast.error(extractApiError(err));
     } finally {
       setBusyId(null);
     }
@@ -106,13 +103,12 @@ export function OffersPage() {
   const handleConfirmDecision = async () => {
     if (!decisionTarget) return;
     setBusyId(decisionTarget.offer.id);
-    setNotice(null);
     try {
       const data = await decideNegotiation(decisionTarget.offer.id, decisionTarget.decision);
-      setNotice({ tone: "success", message: data.next });
+      toast.success(data.next);
       setDecisionTarget(null);
     } catch (err) {
-      setNotice({ tone: "error", message: extractApiError(err) });
+      toast.error(extractApiError(err));
     } finally {
       setBusyId(null);
     }
@@ -123,18 +119,18 @@ export function OffersPage() {
     manual?: { partner_id: string; kg: number; price_per_kg: number },
   ) => {
     setBusyId(`redist:${offer.id}`);
-    setNotice(null);
     try {
       const result = await redistributeOffer(offer.id, manual);
-      setNotice({
-        tone: result.redistributed ? "success" : "error",
-        message: result.redistributed
-          ? `Stok dialihkan ke ${result.redistributed.partner_name} (${formatKg(result.redistributed.kg)}).`
-          : result.message,
-      });
-      if (result.redistributed) setRedistTarget(null);
+      if (result.redistributed) {
+        toast.success(
+          `Stok dialihkan ke ${result.redistributed.partner_name} (${formatKg(result.redistributed.kg)}).`,
+        );
+        setRedistTarget(null);
+      } else {
+        toast.error(result.message);
+      }
     } catch (err) {
-      setNotice({ tone: "error", message: extractApiError(err) });
+      toast.error(extractApiError(err));
     } finally {
       setBusyId(null);
     }
@@ -169,9 +165,6 @@ export function OffersPage() {
       />
 
       {error && <AlertBanner tone="error" message={error} onClose={clearError} />}
-      {notice && (
-        <AlertBanner tone={notice.tone} message={notice.message} onClose={() => setNotice(null)} />
-      )}
 
       <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
@@ -220,7 +213,7 @@ export function OffersPage() {
               >
                 {opt.label}
                 <span
-                  className={`rounded-full px-1.5 py-0.5 font-mono text-[10px] tabular-nums ${
+                  className={`inline-flex min-w-[18px] items-center justify-center rounded-full px-1.5 py-0.5 font-sans text-[11px] font-semibold leading-none tabular-nums ${
                     active ? "bg-white/20 text-white" : "bg-slate-100 text-slate-600"
                   }`}
                 >

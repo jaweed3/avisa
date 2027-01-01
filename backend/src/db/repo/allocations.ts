@@ -81,6 +81,36 @@ export async function markAllocationApproved(
     .where(eq(allocations.id, id));
 }
 
+export async function markAllocationDone(exec: Executor, id: string): Promise<void> {
+  await exec.update(allocations).set({ status: "done" }).where(eq(allocations.id, id));
+}
+
+/**
+ * Periksa apakah seluruh penawaran dan transaksi milik satu alokasi sudah tuntas
+ * (tidak ada offer sent/negotiating dan tidak ada deal locked). Jika ya, naikkan status ke done.
+ */
+export async function syncAllocationCompletion(
+  exec: Executor,
+  allocationId: string,
+): Promise<boolean> {
+  const alloc = await findAllocation(exec, allocationId);
+  if (!alloc || alloc.status !== "approved") return false;
+  const offerRows = await exec
+    .select({ id: offers.id, status: offers.status })
+    .from(offers)
+    .where(eq(offers.allocationId, allocationId));
+  if (offerRows.length === 0) return false;
+  if (offerRows.some((o) => o.status === "sent" || o.status === "negotiating")) return false;
+  const offerIds = offerRows.map((o) => o.id);
+  const dealRows = await exec
+    .select({ status: deals.status })
+    .from(deals)
+    .where(inArray(deals.offerId, offerIds));
+  if (dealRows.some((d) => d.status === "locked")) return false;
+  await markAllocationDone(exec, allocationId);
+  return true;
+}
+
 export async function updateAllocationLine(
   exec: Executor,
   lineId: string,

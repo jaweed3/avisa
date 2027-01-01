@@ -35,6 +35,7 @@ export interface HealthData {
   ai_service: boolean;
   llm: boolean;
   google_oauth?: boolean;
+  storage?: boolean;
 }
 
 export type PartnerGrade = "A" | "B" | "AB";

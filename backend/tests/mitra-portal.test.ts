@@ -1,9 +1,10 @@
-import { beforeEach, describe, expect, test } from "bun:test";
-import { sql } from "drizzle-orm";
+import { afterAll, beforeEach, describe, expect, test } from "bun:test";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { createApp } from "../src/app";
 import { getDb, pingDb } from "../src/db/client";
 import { setPartnerPhone } from "../src/db/repo/partners";
 import { insertDeal } from "../src/db/repo/deals";
+import { partnerDemands } from "../src/db/schema";
 import { resetRateLimits } from "../src/lib/rate-limit";
 import { newId } from "../src/shared/id";
 import { loginCookie } from "./helpers/auth";
@@ -18,9 +19,32 @@ async function resetPartnerPhonesAndDeals() {
   resetRateLimits();
 }
 
+async function restoreBahariDefaultDemand() {
+  const db = getDb();
+  await db
+    .delete(partnerDemands)
+    .where(
+      and(
+        eq(partnerDemands.partnerId, "partner-resto-bahari"),
+        isNull(partnerDemands.species),
+        eq(partnerDemands.grade, "A"),
+      ),
+    );
+  await db.insert(partnerDemands).values({
+    id: newId(),
+    partnerId: "partner-resto-bahari",
+    species: null,
+    grade: "A",
+    kgPerDay: 60,
+    maxPricePerKg: 32000,
+    active: true,
+  });
+}
+
 describe.skipIf(!dbUp)("Portal mitra scoped endpoints", () => {
   const app = createApp();
   beforeEach(resetPartnerPhonesAndDeals);
+  afterAll(restoreBahariDefaultDemand);
 
   test("GET /api/partners/me dan PATCH /api/partners/me hanya mengubah nomor WA sendiri", async () => {
     const bahariCookie = await loginCookie(app, "bahari@avisa.demo");
@@ -163,5 +187,48 @@ describe.skipIf(!dbUp)("Portal mitra scoped endpoints", () => {
     expect(forbidRes.status).toBe(403);
     const forbidBody = (await forbidRes.json()) as { code: string };
     expect(forbidBody.code).toBe("FORBIDDEN_ROLE");
+  });
+
+  test("POST /api/demands memperbarui harga maksimum dan membersihkan duplikat species NULL", async () => {
+    const db = getDb();
+    await db.insert(partnerDemands).values({
+      id: newId(),
+      partnerId: "partner-resto-bahari",
+      species: null,
+      grade: "A",
+      kgPerDay: 50,
+      maxPricePerKg: 88000,
+      active: true,
+    });
+    const bahariCookie = await loginCookie(app, "bahari@avisa.demo");
+    const updateRes = await app.handle(
+      new Request("http://localhost/api/demands", {
+        method: "POST",
+        headers: { cookie: bahariCookie, "content-type": "application/json" },
+        body: JSON.stringify({
+          species: null,
+          grade: "A",
+          kg_per_day: 55,
+          max_price_per_kg: 31000,
+          active: true,
+        }),
+      }),
+    );
+    expect(updateRes.status).toBe(200);
+    const listRes = await app.handle(
+      new Request("http://localhost/api/demands", { headers: { cookie: bahariCookie } }),
+    );
+    const listBody = (await listRes.json()) as {
+      data: {
+        items: Array<{
+          demand: { species: string | null; grade: string; max_price_per_kg: number };
+        }>;
+      };
+    };
+    const nullRows = listBody.data.items.filter(
+      (r) => r.demand.species === null && r.demand.grade === "A",
+    );
+    expect(nullRows).toHaveLength(1);
+    expect(nullRows[0]?.demand.max_price_per_kg).toBe(31000);
   });
 });

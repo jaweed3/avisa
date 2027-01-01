@@ -1,5 +1,5 @@
 import { getDb } from "../../db/client";
-import { findAllocationForUpdate } from "../../db/repo/allocations";
+import { findAllocationForUpdate, syncAllocationCompletion } from "../../db/repo/allocations";
 import { findBatch } from "../../db/repo/batches";
 import { logEvent } from "../../db/repo/events";
 import type { OfferRecord } from "../../db/repo/mappers";
@@ -225,7 +225,11 @@ export async function expireOffers(
       assertTransition(fresh.status, "expired");
       await setOfferStatus(tx, offer.id, "expired");
       await logEvent(tx, "offer.expired", offer.id, {}, ctx);
-      return { expired: offer.id, redistributed: await redistributeInTx(tx, fresh, ctx) };
+      const next = await redistributeInTx(tx, fresh, ctx);
+      if (!next && (await syncAllocationCompletion(tx, fresh.allocationId))) {
+        await logEvent(tx, "allocation.completed", fresh.allocationId, { auto: true }, ctx);
+      }
+      return { expired: offer.id, redistributed: next };
     });
     if (result) results.push(result);
   }

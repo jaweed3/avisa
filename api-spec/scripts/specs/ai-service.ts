@@ -704,5 +704,49 @@ export const aiServiceSpec: ServiceSpec = {
         },
       ],
     },
+    {
+      folder: "05-guide",
+      folderTitle: "05 App Guide Companion",
+      folderSeq: 5,
+      file: "01-guide-ask.yml",
+      seq: 1,
+      name: "Tanya Pemandu Avisa (Read-Only)",
+      method: "POST",
+      path: "/guide/ask",
+      auth: "Internal (`x-internal-key`)",
+      contractStatus: "SYNC_REQUIRED",
+      proposalRef: "Maskot Pendamping Interaktif (Read-Only)",
+      summary: "Jawab pertanyaan panduan aplikasi Avisa dengan ekspresi maskot & tautan navigasi",
+      description:
+        "Endpoint read-only tanpa akses database untuk widget maskot pendamping. Menjawab seputar alur kerja TPI, Portal Mitra, Approval Gate, dan batasan scope `AGENT.md` memakai LLM bila tersedia atau fallback basis pengetahuan deterministik.",
+      tags: ["05-guide"],
+      headers: [{ name: "x-internal-key", value: "{{internalKey}}" }],
+      requestBody: {
+        question: "Apa itu Approval Gate?",
+        role: "pelelang",
+        current_path: "/tpi/allocations",
+      },
+      assertions: [
+        { expression: "res.status", operator: "eq", value: 200 },
+        { expression: "res.body.success", operator: "eq", value: true },
+      ],
+      examples: [
+        {
+          name: "200 OK (Mode Fallback)",
+          status: 200,
+          statusText: "OK",
+          description: "Jawaban deterministik beserta pose maskot dan tautan sesuai role.",
+          body: ok("Panduan Avisa berhasil dijawab.", {
+            reply:
+              "Setiap rencana alokasi wajib melewati Approval Gate pelelang sebelum penawaran dikirim ke mitra.",
+            pose: "warning",
+            links: [{ path: "/tpi/allocations", label: "Rencana Alokasi" }],
+            source: "fallback",
+          }),
+        },
+        VALIDATION_EX("question", "Pertanyaan minimal 2 karakter."),
+        INVALID_KEY_EX,
+      ],
+    },
   ],
 };

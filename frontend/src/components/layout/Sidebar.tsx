@@ -99,7 +99,7 @@ export function Sidebar({
                         </span>
                         {badgeCount > 0 && (
                           <span
-                            className={`inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 font-mono text-[10px] font-bold tabular-nums ${
+                            className={`inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 font-sans text-[11px] font-bold leading-none tabular-nums ${
                               item.badgeKey === "tpiEscalatedOffers"
                                 ? "bg-urgency-coral text-white"
                                 : "bg-teal-bright/25 text-teal-bright ring-1 ring-teal-bright/40"

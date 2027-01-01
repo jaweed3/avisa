@@ -2,6 +2,8 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { assertSafeRuntimeConfig, loadEnv } from "../src/config/env";
 import {
   buildObjectUrl,
+  describeS3Error,
+  ensureBucketExists,
   getS3Client,
   isS3Configured,
   pingS3,
@@ -96,5 +98,46 @@ describe("konfigurasi S3 / RustFS", () => {
       S3_SECRET_ACCESS_KEY: "avisa_dev",
     });
     expect(await pingS3(unreachable)).toBe(false);
+  });
+
+  test("ensureBucketExists membuat bucket otomatis saat 404 dan describeS3Error jelas", async () => {
+    const calls: string[] = [];
+    let bucketExists = false;
+    const server = Bun.serve({
+      port: 0,
+      fetch(req) {
+        const url = new URL(req.url);
+        calls.push(`${req.method} ${url.pathname}`);
+        if (req.method === "HEAD") {
+          return new Response(null, { status: bucketExists ? 200 : 404 });
+        }
+        if (req.method === "PUT") {
+          bucketExists = true;
+          return new Response(null, { status: 200 });
+        }
+        return new Response("unexpected", { status: 500 });
+      },
+    });
+    try {
+      const cfg = loadEnv({
+        S3_ENDPOINT: `http://127.0.0.1:${server.port}`,
+        S3_BUCKET: "avisa-test",
+        S3_ACCESS_KEY_ID: "avisa_dev",
+        S3_SECRET_ACCESS_KEY: "avisa_dev",
+      });
+      await ensureBucketExists(cfg);
+      expect(calls).toEqual(["HEAD /avisa-test", "PUT /avisa-test"]);
+
+      calls.length = 0;
+      await ensureBucketExists(cfg);
+      expect(calls).toEqual(["HEAD /avisa-test"]);
+
+      expect(describeS3Error(new Error("ECONNREFUSED"), cfg)).toContain(
+        "docker compose up -d rustfs",
+      );
+      expect(describeS3Error(new Error("S3_AUTH_FAILED"), cfg)).toContain("ditolak");
+    } finally {
+      server.stop(true);
+    }
   });
 });

@@ -4,7 +4,7 @@
  * - `planning.ts` : rencana alokasi otomatis (draft + pesan ke pelelang)
  * - `manual.ts`   : alokasi manual, hapus draft, revisi baris draft
  * - `queries.ts`  : baca daftar/detail alokasi (dengan nama mitra & batch)
- * - `approval.ts` : approval gate, turun grade, auto-approve, auto-downgrade
+ * - `approval.ts` : approval gate, selesai manual, turun grade, auto-approve, auto-downgrade
  */
 export { confirmBatches, deleteBatch, listSupply, updateBatch } from "./batches";
 export type { SupplyItem } from "./batches";
@@ -21,6 +21,7 @@ export {
   approveAllocation,
   approveStaleAllocations,
   autoDowngradeStaleBatches,
+  completeAllocation,
   downgradeBatch,
 } from "./approval";
 export type {
