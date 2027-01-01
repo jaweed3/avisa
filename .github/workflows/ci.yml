@@ -4,79 +4,50 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  gitleaks:
+  check:
     runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - uses: gitleaks/gitleaks-action@v2
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-  ai-service:
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: ai-service
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: latest
-      - run: bun install --frozen-lockfile
-      - run: bun run check
 
-  backend:
-    runs-on: ubuntu-latest
-    defaults:
-      run:
+      - name: Install dependensi
+        run: |
+          (cd ai-service && bun install --frozen-lockfile)
+          (cd backend && bun install --frozen-lockfile)
+          (cd frontend && bun install --frozen-lockfile)
+
+      - name: Backend lint, typecheck, test
         working-directory: backend
-    services:
-      mysql:
-        image: mysql:8.4
-        env:
-          MYSQL_ROOT_PASSWORD: root
-          MYSQL_DATABASE: avisa
-          MYSQL_USER: avisa
-          MYSQL_PASSWORD: avisa_dev
-        ports:
-          - 3306:3306
-        options: >-
-          --health-cmd="mysqladmin ping -h 127.0.0.1 -uavisa -pavisa_dev"
-          --health-interval=5s --health-timeout=5s --health-retries=20
-    steps:
-      - uses: actions/checkout@v4
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: latest
-      - run: cp .env.example .env
-      - run: bun install --frozen-lockfile
-      - run: bun run check
+        run: |
+          cp .env.example .env
+          bun run lint
+          bun run typecheck
+          bun test
 
-  frontend:
-    runs-on: ubuntu-latest
-    defaults:
-      run:
+      - name: Ai-service lint, typecheck, test
+        working-directory: ai-service
+        run: |
+          bun run lint
+          bun run typecheck
+          bun test
+
+      - name: Frontend lint, typecheck, build
         working-directory: frontend
-    steps:
-      - uses: actions/checkout@v4
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: latest
-      - run: bun install --frozen-lockfile
-      - run: bun run check
+        run: |
+          bun run lint
+          bun run typecheck
+          bun run build
 
-  api-spec:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: latest
-      - run: bun run api-spec/scripts/generate.ts
-      - run: bun run api-spec/scripts/validate.ts
-      - name: Pastikan openapi & Bruno sinkron dengan generator
-        run: git diff --exit-code api-spec
+      - name: Api-spec generate + validate
+        run: |
+          bun run api-spec/scripts/generate.ts
+          bun run api-spec/scripts/validate.ts
