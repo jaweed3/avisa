@@ -35,12 +35,6 @@ export interface ProblemReality {
   desc: string;
 }
 
-export interface TargetChip {
-  id: "tpi" | "mitra" | "scope";
-  label: string;
-  hint: string;
-}
-
 export interface AiHumanPair {
   aiTask: string;
   humanTask: string;
@@ -106,12 +100,6 @@ export const PROBLEM_REALITIES: readonly ProblemReality[] = [
     title: "Batal bikin stok telat dialihkan",
     desc: "Ikan cepat turun mutu bila jatah batal tidak segera ditawarkan ulang.",
   },
-];
-
-export const TARGET_USERS: readonly TargetChip[] = [
-  { id: "tpi", label: "Pelelang & Koperasi TPI", hint: "TPI kecil dan menengah" },
-  { id: "mitra", label: "Resto, Pasar & UMKM", hint: "Mitra pembeli harian" },
-  { id: "scope", label: "Fokus Pasca-Mendarat", hint: "Bukan marketplace terbuka" },
 ];
 
 export const LOOP_PILLARS: readonly LoopPillar[] = [

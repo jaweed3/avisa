@@ -1,21 +1,9 @@
-import {
-  Anchor,
-  Clock,
-  Fish,
-  MessageSquareWarning,
-  Scale,
-  Store,
-  Thermometer,
-  TrendingDown,
-  Users,
-} from "lucide-react";
+import { Clock, Fish, MessageSquareWarning, Scale, Thermometer, TrendingDown } from "lucide-react";
 import {
   PROBLEM_REALITIES,
   PROBLEM_STATS,
-  TARGET_USERS,
   type ProblemReality,
   type ProblemStat,
-  type TargetChip,
 } from "./landingData";
 
 const REALITY_ICONS: Record<ProblemReality["id"], typeof MessageSquareWarning> = {
@@ -28,12 +16,6 @@ const STAT_ICONS: Record<ProblemStat["id"], typeof Fish> = {
   volume: Fish,
   temp: Thermometer,
   loss: TrendingDown,
-};
-
-const TARGET_ICONS: Record<TargetChip["id"], typeof Users> = {
-  tpi: Users,
-  mitra: Store,
-  scope: Anchor,
 };
 
 export function ProblemComparisonSection() {
@@ -145,31 +127,6 @@ export function ProblemComparisonSection() {
                 );
               })}
             </ul>
-          </div>
-        </div>
-
-        {/* Bottom Strip: Target Audience Chips */}
-        <div
-          data-anim="problem-card"
-          className="mt-4 flex flex-col items-start gap-3 rounded-2xl border border-ocean-200/20 bg-ocean-900/60 px-5 py-3 lg:flex-row lg:items-center lg:justify-between"
-        >
-          <span className="shrink-0 font-sans text-[11px] font-extrabold uppercase tracking-wider text-ocean-200">
-            Cocok untuk
-          </span>
-          <div className="flex flex-wrap items-center gap-2 lg:flex-nowrap">
-            {TARGET_USERS.map((item) => {
-              const Icon = TARGET_ICONS[item.id];
-              return (
-                <div
-                  key={item.id}
-                  className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-teal-bright/25 bg-ocean-800/80 px-3 py-1.5 text-xs"
-                >
-                  <Icon className="h-3.5 w-3.5 shrink-0 text-teal-bright" />
-                  <span className="font-bold text-white">{item.label}</span>
-                  <span className="hidden text-ocean-200/80 xl:inline">· {item.hint}</span>
-                </div>
-              );
-            })}
           </div>
         </div>
       </div>
