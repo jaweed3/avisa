@@ -8,6 +8,9 @@ describe("parseReplyFallback", () => {
     expect(parseReplyFallback("ya saya ambil")).toEqual({ action: "accept" });
     expect(parseReplyFallback("oke deal")).toEqual({ action: "accept" });
     expect(parseReplyFallback("tidak jadi")).toEqual({ action: "reject" });
+    expect(
+      parseReplyFallback("makasih mas, btw harga paling rendahnya berapa sih sebenernya?", 30000),
+    ).toBeNull();
     expect(parseReplyFallback("nego 27000")).toEqual({ action: "negotiate", pricePerKg: 27000 });
   });
 

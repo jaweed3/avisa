@@ -19,6 +19,8 @@ const REJECT_WORDS =
 const NEGO_WORDS = /\b(nego|negoisasi|tawar|kurang|turun|naik|minta)\b/i;
 /** Kata yang menandakan mitra mengklaim izin pelelang. Klaim itu bukan izin. */
 const CLAIM_WORDS = /\b(pelelang|approval|izin)\b/i;
+/** Pertanyaan bukan perintah deal, walau ada penawaran aktif. */
+const QUESTION_WORDS = /\b(berapa|paling rendah|harga terendah|batas harga|floor)\b|\?/i;
 
 const SYSTEM =
   "Kamu memahami balasan mitra WhatsApp atas penawaran ikan, termasuk ejaan lama " +
@@ -123,6 +125,7 @@ export function parseReplyFallback(text: string, referencePricePerKg?: number): 
   // Kode offer (#a3f9c1) bukan angka harga: buang dulu sebelum parsing angka.
   const normalized = normalizeIndonesianChat(text.replace(/#[0-9a-z]{6}\b/gi, " "));
   if (!normalized) return null;
+  if (QUESTION_WORDS.test(normalized) && !NEGO_WORDS.test(normalized)) return null;
   const price = resolvePrice(normalized, referencePricePerKg);
   const kg = parseKg(normalized);
   const withoutThanks = normalized.replace(/terima kasih/g, " ");
@@ -195,6 +198,8 @@ export async function parseReply(
   const reference = options.referencePricePerKg;
   const deterministic = parseReplyFallback(text, reference);
   if (deterministic) return deterministic;
+  const normalized = normalizeIndonesianChat(text);
+  if (QUESTION_WORDS.test(normalized) && !NEGO_WORDS.test(normalized)) return null;
 
   const useLlm = options.llm !== null && (options.llm !== undefined || hasLlmKey());
   if (!useLlm) return null;
