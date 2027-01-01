@@ -1,4 +1,5 @@
 import type { AuthActor } from "../../lib/auth-guard";
+import { sortPendingForReply } from "./pending-decisions";
 import { executePendingAction } from "./pending-execute";
 import {
   claimPendingAction,
@@ -81,7 +82,9 @@ export async function handlePendingReply(
   const wantsNo = NO_RE.test(trimmed);
   if (!wantsYes && !wantsNo) return { handled: false };
 
-  const pending = await listPendingActions(actor.userId, now);
+  const listed = await listPendingActions(actor.userId, now);
+  const pending =
+    actor.role === "pelelang" ? await sortPendingForReply(actor.userId, listed, now) : listed;
   if (pending.length === 0) {
     if (await hasExpiredPendingAction(actor.userId)) {
       return {

@@ -22,6 +22,7 @@ export interface PendingActionRecord {
   result: string | null;
   expiresAt: Date;
   consumedAt: Date | null;
+  createdAt: Date;
 }
 
 /** Masa berlaku konfirmasi manusia (menit). */
@@ -39,6 +40,7 @@ function toRecord(row: typeof waPendingActions.$inferSelect): PendingActionRecor
     result: row.result ?? null,
     expiresAt: row.expiresAt,
     consumedAt: row.consumedAt ?? null,
+    createdAt: row.createdAt,
   };
 }
 
@@ -97,6 +99,7 @@ export async function createPendingAction(
     result: null,
     expiresAt,
     consumedAt: null,
+    createdAt: now,
   };
 }
 

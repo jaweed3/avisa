@@ -21,7 +21,7 @@ export function allocationReadyMessage(input: {
   lines: AllocationReadyLine[];
 }): string {
   const head =
-    `Rencana alokasi ${input.allocationId} siap di-approve: ` +
+    `Rencana alokasi siap disetujui: ` +
     `${input.lines.length} baris, total ${formatKg(input.totalKg)}.`;
   if (input.lines.length === 0) {
     return (
@@ -46,7 +46,7 @@ export function autoApproveBlockedByWaMessage(input: {
   allocationId: string;
   reason: string;
 }): string {
-  return `Aturan cadangan tidak bisa menyetujui alokasi ${input.allocationId} otomatis: ${input.reason}`;
+  return `Aturan cadangan tidak bisa menyetujui rencana alokasi otomatis: ${input.reason}`;
 }
 
 /** Kabar ke pelelang bahwa batch turun grade otomatis karena kesegarannya habis. */

@@ -18,6 +18,7 @@ import {
   type NewOfferRow,
 } from "../../db/repo/offers";
 import { findPartner, lockPartnerRows } from "../../db/repo/partners";
+import { cancelOfferDecidePendings } from "../../db/repo/wa";
 import type { Executor } from "../../db/types";
 import { enqueueNotification } from "../notifications/service";
 import { ConflictError, NotFoundError, ValidationError } from "../../shared/errors";
@@ -27,7 +28,7 @@ import { newId } from "../../shared/id";
 import { allocate } from "../allocation/allocate";
 import { buildCandidates, supplyBatchOf, type DemandCandidate } from "../demand/service";
 import { usedPartnerCapacity } from "../partners/capacity";
-import { offerMessage, redistributeBlockedByWaMessage } from "./messages";
+import { formatKg, formatRupiah, offerMessage, redistributeBlockedByWaMessage } from "./messages";
 import { matchPartnerWaitlist } from "../requests/service";
 import { ensurePartnerOnboarding } from "../wa/onboarding";
 import type { RedistributedOffer } from "./outcome";
@@ -39,6 +40,38 @@ export interface ExpiredOfferResult {
 }
 
 export type BatchOfferExpiry = ExpiredOfferResult;
+
+/**
+ * Nego yang kedaluwarsa tanpa keputusan LPI ditutup jujur: pending keputusan
+ * dibatalkan, mitra dan LPI masing-masing dikabari sekali. Diam bukan izin.
+ */
+async function closeExpiredNegotiation(exec: Executor, offer: OfferRecord): Promise<void> {
+  if (offer.status !== "negotiating") return;
+  await cancelOfferDecidePendings(exec, offer.id);
+  const [batch, partner] = await Promise.all([
+    findBatch(exec, offer.batchId),
+    findPartner(exec, offer.partnerId),
+  ]);
+  const fish = batch ? `${batch.species} grade ${batch.grade} ` : "";
+  const kg = offer.negotiatedKg ?? offer.kg;
+  const price = offer.negotiatedPricePerKg ?? offer.pricePerKg;
+  await enqueueNotification(exec, {
+    partnerId: offer.partnerId,
+    text:
+      `Maaf Pak/Bu, usulan nego ${fish}${formatKg(kg)} di ${formatRupiah(price)}/kg tadi ` +
+      "sudah lewat batas waktunya tanpa keputusan, jadi belum bisa saya kunci ya. " +
+      "Kalau masih butuh, sebutkan lagi saja, saya cekkan yang terbaru.",
+    dedupeKey: `nego-expired-mitra:${offer.id}`,
+  });
+  await enqueueNotification(exec, {
+    partnerId: PELELANG_ID,
+    text:
+      `Untuk Bapak/Ibu pelelang: usulan nego ${partner?.name ?? "mitra"} ${fish}` +
+      `${formatKg(kg)} di ${formatRupiah(price)}/kg sudah lewat batas waktunya tanpa ` +
+      "keputusan, jadi saya tutup dan jatahnya saya carikan ke mitra lain ya.",
+    dedupeKey: `nego-expired-pelelang:${offer.id}`,
+  });
+}
 
 /**
  * Expire semua offer aktif (sent/negotiating) milik satu batch lalu alihkan
@@ -59,6 +92,7 @@ export async function expireOffersForBatchInTx(
     if (!fresh) continue;
     assertTransition(fresh.status, "expired");
     await setOfferStatus(exec, fresh.id, "expired");
+    await closeExpiredNegotiation(exec, fresh);
     await logEvent(exec, "offer.expired", fresh.id, { reason }, ctx);
     // Di dalam transaksi pemanggil pencocokan antrean tidak bisa jalan.
     // Redistribusi biasa tetap dipakai untuk turun grade, antrean dicocokkan
@@ -281,6 +315,7 @@ export async function expireOffers(
       if (!fresh) return null;
       assertTransition(fresh.status, "expired");
       await setOfferStatus(tx, offer.id, "expired");
+      await closeExpiredNegotiation(tx, fresh);
       await logEvent(tx, "offer.expired", offer.id, {}, ctx);
       return fresh;
     });

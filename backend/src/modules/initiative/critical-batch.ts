@@ -6,7 +6,12 @@ import {
   insertAllocationLines,
   sumCommittedKgByBatch,
 } from "../../db/repo/allocations";
-import { findBatchesLandedBetween, lockBatchRow, updateBatchGrade } from "../../db/repo/batches";
+import {
+  findBatch,
+  findBatchesLandedBetween,
+  lockBatchRow,
+  updateBatchGrade,
+} from "../../db/repo/batches";
 import { findDemands } from "../../db/repo/demands";
 import { logEvent } from "../../db/repo/events";
 import {
@@ -217,6 +222,19 @@ export async function expireCriticalBatchAlerts(now: Date = new Date()): Promise
       if (!alert || alert.status !== "pending" || alert.expiresAt > now) return false;
       await updateCriticalBatchAlert(tx, alert.id, { status: "expired", decidedAt: now }, now);
       await cancelRescuePendings(tx, alert.id, now);
+      const [batch, partner] = await Promise.all([
+        findBatch(tx, alert.batchId),
+        findPartner(tx, alert.partnerId),
+      ]);
+      await enqueueNotification(tx, {
+        partnerId: PELELANG_ID,
+        text:
+          `Untuk Bapak/Ibu pelelang: pilihan penyelamatan ${batch?.species ?? "ikan"} ` +
+          `grade ${batch?.grade ?? "-"} ${formatKg(alert.kg)} ke ${partner?.name ?? "mitra"} ` +
+          `di ${formatRupiah(alert.pricePerKg)}/kg sudah lewat batas waktunya tanpa keputusan, ` +
+          "jadi saya tutup ya. Stoknya belum saya tawarkan ke mitra itu.",
+        dedupeKey: `critical-batch-expired:${alert.id}`,
+      });
       await logEvent(
         tx,
         "initiative.critical_batch_expired",

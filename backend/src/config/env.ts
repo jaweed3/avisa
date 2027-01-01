@@ -83,6 +83,20 @@ const envSchema = z.object({
   CRITICAL_BATCH_COOLDOWN_MINUTES: z.coerce.number().int().nonnegative().default(30),
   /** Batas alert inisiatif batch kritis per hari operasional. */
   CRITICAL_BATCH_DAILY_MAX: z.coerce.number().int().nonnegative().default(20),
+  /** Ambang tunggu keputusan nego sebelum diringkas ke LPI (menit). */
+  PENDING_DECISION_WAIT_OFFER_DECIDE_MINUTES: z.coerce.number().int().nonnegative().default(15),
+  /** Ambang tunggu permintaan mitra, tahanannya hidup 15 menit. */
+  PENDING_DECISION_WAIT_REQUEST_DECIDE_MINUTES: z.coerce.number().int().nonnegative().default(10),
+  /** Ambang tunggu batch kritis, alertnya hidup maksimal 15 menit. */
+  PENDING_DECISION_WAIT_BATCH_RESCUE_MINUTES: z.coerce.number().int().nonnegative().default(10),
+  /** Ambang tunggu rencana alokasi, pending konfirmasinya hidup 10 menit. */
+  PENDING_DECISION_WAIT_ALLOCATION_APPROVE_MINUTES: z.coerce
+    .number()
+    .int()
+    .nonnegative()
+    .default(5),
+  /** Cooldown satu ringkasan keputusan menggantung untuk LPI (menit). */
+  PENDING_DECISION_DIGEST_COOLDOWN_MINUTES: z.coerce.number().int().nonnegative().default(30),
 });
 
 export type AppEnv = z.output<typeof envSchema>;

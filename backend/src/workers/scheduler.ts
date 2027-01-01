@@ -16,6 +16,7 @@ import {
   matchPartnerWaitlist,
 } from "../modules/requests/service";
 import { scanCriticalBatches } from "../modules/initiative/critical-batch";
+import { sendPendingDecisionDigest } from "../modules/wa/pending-decisions";
 import { flushOutbox } from "../modules/notifications/service";
 import { enqueueNotification } from "../modules/notifications/service";
 import type { TextSender } from "../infra/whatsapp/transport";
@@ -35,6 +36,10 @@ export interface SchedulerOptions {
   traceRetentionDays?: number;
   /** Kill switch trigger batch kritis; default ikut env AGENT_INITIATIVE. */
   initiativeEnabled?: boolean;
+  /** Override ambang tunggu ringkasan keputusan; default per jenis keputusan. */
+  pendingDecisionThresholdMinutes?: number;
+  /** Cooldown ringkasan keputusan menggantung; default 30 menit. */
+  pendingDecisionCooldownMinutes?: number;
   intervalMs?: number;
   /** Waktu acuan; default sekarang. Dipakai test supaya deterministik. */
   now?: Date;
@@ -57,6 +62,10 @@ export interface SchedulerTickResult {
   tracePurged: number;
   /** Alert batch kritis baru yang dikirim ke pelelang pada putaran ini. */
   criticalAlerts: number;
+  /** Ringkasan keputusan menggantung terkirim pada putaran ini, 0 atau 1. */
+  pendingDecisionDigests: number;
+  /** Keputusan yang sudah melewati ambang tunggu saat ringkasan diperiksa. */
+  pendingDecisionsOverdue: number;
   sent: number;
   failed: number;
 }
@@ -115,6 +124,20 @@ export async function runSchedulerTick(
     ...(options.initiativeEnabled === undefined ? {} : { enabled: options.initiativeEnabled }),
   });
 
+  // Ringkasan keputusan LPI yang menggantung. Kill switch inisiatif hanya
+  // mematikan digest ini dan batch kritis, pengingat offer deterministik di
+  // bawah tetap jalan.
+  const digest = await sendPendingDecisionDigest({
+    now,
+    ...(options.initiativeEnabled === undefined ? {} : { enabled: options.initiativeEnabled }),
+    ...(options.pendingDecisionThresholdMinutes === undefined
+      ? {}
+      : { thresholdMinutes: options.pendingDecisionThresholdMinutes }),
+    ...(options.pendingDecisionCooldownMinutes === undefined
+      ? {}
+      : { cooldownMinutes: options.pendingDecisionCooldownMinutes }),
+  });
+
   const due = await findOffersDueSoon(db, now, reminderWindowMs(options.reminderMinutes));
   for (const offer of due) {
     const batch = await findBatch(db, offer.batchId);
@@ -156,6 +179,8 @@ export async function runSchedulerTick(
     holdsNeedingDecision: holds.needsDecision.length,
     tracePurged,
     criticalAlerts: critical.alerts.length,
+    pendingDecisionDigests: digest.sent ? 1 : 0,
+    pendingDecisionsOverdue: digest.overdue,
     ...flush,
   };
 }

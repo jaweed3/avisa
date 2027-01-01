@@ -72,7 +72,7 @@ export function reminderMessage(input: OfferMessageInput): string {
     ? `${input.species}${input.grade ? ` grade ${input.grade}` : ""} ${formatKg(input.kg)}`
     : formatKg(input.kg);
   return (
-    `Halo, mengingatkan penawaran ${fish} di ${formatRupiah(input.pricePerKg)}/kg tadi. ` +
+    `Pak/Bu, mengingatkan penawaran ${fish} di ${formatRupiah(input.pricePerKg)}/kg tadi. ` +
     `Kami tunggu kabarnya sebelum ${formatDeadline(input.deadlineAt)} ya. ${replyHint}`
   );
 }

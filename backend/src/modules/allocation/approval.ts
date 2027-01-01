@@ -17,6 +17,7 @@ import { findDeals } from "../../db/repo/deals";
 import { logEvent } from "../../db/repo/events";
 import type { BatchRecord, OfferRecord } from "../../db/repo/mappers";
 import { findPartners, lockPartnerRows } from "../../db/repo/partners";
+import { cancelAllocationApprovePendings } from "../../db/repo/wa";
 import { PELELANG_ID } from "../../infra/whatsapp/mode";
 import type { AuditContext } from "../../shared/agent";
 import { ConflictError, NotFoundError, ValidationError } from "../../shared/errors";
@@ -63,6 +64,7 @@ export async function approveAllocation(
     const used = await usedPartnerCapacity(tx, { excludeAllocationId: id });
     assertCapacityAvailable(partnerList, used, lines);
     await markAllocationApproved(tx, id, new Date());
+    await cancelAllocationApprovePendings(tx, id);
     await logEvent(tx, "allocation.approved", id, {}, ctx);
     const offers = await dispatchOffers(tx, id, ctx);
     return { id, status: "approved" as const, offers };
@@ -165,7 +167,7 @@ export async function approveStaleAllocations(
       await enqueueNotification(getDb(), {
         partnerId: PELELANG_ID,
         text:
-          `Aturan cadangan aktif: rencana alokasi ${alloc.id} disetujui otomatis karena ` +
+          `Aturan cadangan aktif: rencana alokasi disetujui otomatis karena ` +
           `tidak ada keputusan pelelang dalam ${minutes} menit. Penawaran sudah dikirim ke mitra.`,
         dedupeKey: `auto-approve:${alloc.id}`,
       });

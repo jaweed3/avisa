@@ -20,14 +20,16 @@ export async function summarizePendingAction(
   const db = getDb();
   if (kind === "allocation.approve") {
     const allocation = await getAllocation(String(payload.allocation_id));
-    if (!allocation) return `Setujui rencana alokasi ${payload.allocation_id}.`;
+    if (!allocation) return "Setujui rencana alokasi yang menunggu.";
     const shown = allocation.items
       .slice(0, 3)
-      .map((line) => `${line.partnerName} ${line.kg}kg @ Rp${line.pricePerKg}`);
+      .map(
+        (line) => `${line.partnerName} ${formatKg(line.kg)} di ${formatRupiah(line.pricePerKg)}/kg`,
+      );
     const rest = allocation.items.length - shown.length;
-    const lines = shown.join(", ") + (rest > 0 ? `, +${rest} baris lain` : "");
+    const lines = shown.join(", ") + (rest > 0 ? `, dan ${rest} baris lain` : "");
     const totalKg = allocation.items.reduce((sum, line) => sum + line.kg, 0);
-    return `Setujui rencana alokasi ${allocation.id} (${totalKg} kg: ${lines || "tanpa baris"}) lalu terbitkan penawarannya`;
+    return `Setujui rencana alokasi ${formatKg(totalKg)} (${lines || "tanpa baris"}) lalu terbitkan penawarannya`;
   }
   if (kind === "offer.decide") {
     return (

@@ -399,6 +399,33 @@ export async function cancelRescuePendings(
   }
 }
 
+function pendingAllocationId(payload: unknown): string | null {
+  if (!payload || typeof payload !== "object") return null;
+  const value = (payload as Record<string, unknown>).allocation_id;
+  return typeof value === "string" ? value : null;
+}
+
+/** Tutup pending approval alokasi yang sudah diputus lewat jalur lain. */
+export async function cancelAllocationApprovePendings(
+  exec: Executor,
+  allocationId: string,
+  now: Date = new Date(),
+): Promise<void> {
+  const rows = await exec
+    .select()
+    .from(waPendingActions)
+    .where(
+      and(eq(waPendingActions.kind, "allocation.approve"), eq(waPendingActions.status, "pending")),
+    );
+  for (const row of rows) {
+    if (pendingAllocationId(row.payload) !== allocationId) continue;
+    await exec
+      .update(waPendingActions)
+      .set({ status: "cancelled", result: "rencana alokasi sudah diputuskan", consumedAt: now })
+      .where(eq(waPendingActions.id, row.id));
+  }
+}
+
 export interface WaTurn {
   direction: "in" | "out";
   text: string;

@@ -1,5 +1,6 @@
 import { getDb } from "../../db/client";
 import { syncAllocationCompletion } from "../../db/repo/allocations";
+import { findBatch } from "../../db/repo/batches";
 import { logEvent } from "../../db/repo/events";
 import type { OfferRecord } from "../../db/repo/mappers";
 import type { AuditContext } from "../../shared/agent";
@@ -143,6 +144,8 @@ async function negotiateOffer(
     // yang sama: balasan YA/TIDAK dari nomor pelelang mengeksekusinya tanpa
     // tebakan model. Masa berlakunya mengikuti batas jawab penawaran.
     const partnerName = partner?.name ?? offer.partnerId;
+    const batch = await findBatch(tx, offer.batchId);
+    const fish = batch ? `${batch.species} grade ${batch.grade} ` : "";
     const now = new Date();
     await upsertOfferDecidePending(tx, {
       actorId: (await findPelelangUserId(tx)) ?? "wa-pelelang",
@@ -151,7 +154,9 @@ async function negotiateOffer(
       partnerName,
       kg,
       pricePerKg: price,
-      summary: `Usulan nego ${partnerName} ${formatKg(kg)} di ${formatRupiah(price)}/kg`,
+      summary:
+        `Usulan nego ${partnerName}: ${fish}${formatKg(kg)} di ${formatRupiah(price)}/kg, ` +
+        `subtotal ${formatRupiah(Math.round(kg * price))}`,
       expiresAt: new Date(Math.min(fresh.deadlineAt.getTime(), now.getTime() + 30 * 60_000)),
       now,
     });

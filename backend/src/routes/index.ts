@@ -6,6 +6,7 @@ import { agentRoutes } from "./agent.routes";
 import { allocationsRoutes } from "./allocations.routes";
 import { batchesRoutes } from "./batches.routes";
 import { dealsRoutes } from "./deals.routes";
+import { decisionsRoutes } from "./decisions.routes";
 import { guideRoutes } from "./guide.routes";
 import { healthRoutes } from "./health.routes";
 import { initiativeRoutes } from "./initiative.routes";
@@ -65,6 +66,7 @@ export const apiRoutes = new Elysia({ prefix: "/api" })
   .use(dealsRoutes)
   .use(reportsRoutes)
   .use(requestsRoutes)
+  .use(decisionsRoutes)
   .use(initiativeRoutes)
   .use(agentRoutes)
   .use(guideRoutes);
