@@ -15,7 +15,10 @@ import {
   expirePartnerWaitlist,
   matchPartnerWaitlist,
 } from "../modules/requests/service";
-import { scanCriticalBatches } from "../modules/initiative/critical-batch";
+import {
+  scanCriticalBatches,
+  type CriticalBatchScanResult,
+} from "../modules/initiative/critical-batch";
 import { sendPendingDecisionDigest } from "../modules/wa/pending-decisions";
 import { flushOutbox } from "../modules/notifications/service";
 import { enqueueNotification } from "../modules/notifications/service";
@@ -156,7 +159,7 @@ export async function runSchedulerTick(
   // Inisiatif batch kritis: deteksi deterministik, LPI yang memutuskan.
   const critical = await runStep(
     "critical-batch",
-    { alerts: [] as unknown[], scanned: 0, skipped: 0 },
+    { alerts: [], scanned: 0, skipped: 0 } satisfies CriticalBatchScanResult,
     () =>
       scanCriticalBatches({
         now,

@@ -1,5 +1,7 @@
+import { sql } from "drizzle-orm";
 import {
   boolean,
+  check,
   datetime,
   double,
   index,
@@ -32,7 +34,14 @@ export const partners = mysqlTable(
     phone: varchar("phone", { length: 20 }),
     createdAt: createdAt(),
   },
-  (table) => [uniqueIndex("idx_partner_phone").on(table.phone)],
+  (table) => [
+    uniqueIndex("idx_partner_phone").on(table.phone),
+    check("chk_partner_capacity", sql`${table.capacityKg} >= 0`),
+    check(
+      "chk_partner_prices",
+      sql`${table.basePrice} >= 0 AND ${table.yesterdayPrice} >= 0 AND ${table.tengkulakPrice} >= 0`,
+    ),
+  ],
 );
 
 export const partnerDemands = mysqlTable(
@@ -48,30 +57,37 @@ export const partnerDemands = mysqlTable(
     active: boolean("active").notNull().default(true),
     createdAt: createdAt(),
   },
-  (table) => [uniqueIndex("idx_demand_partner").on(table.partnerId, table.species, table.grade)],
+  (table) => [
+    uniqueIndex("idx_demand_partner").on(table.partnerId, table.species, table.grade),
+    check("chk_demand_amounts", sql`${table.kgPerDay} >= 0 AND ${table.maxPricePerKg} >= 0`),
+  ],
 );
 
-export const batches = mysqlTable("batches", {
-  id: id(),
-  species: varchar("species", { length: 60 }).notNull(),
-  kg: double("kg").notNull(),
-  grade: varchar("grade", { length: 1 }).notNull(),
-  ice: varchar("ice", { length: 10 }).notNull(),
-  status: varchar("status", { length: 20 }).notNull().default("confirmed"),
-  /** Harga minta pengepul per kg; null = pakai harga dasar mitra. */
-  askPricePerKg: int("ask_price_per_kg"),
-  /** Batch terikat ke satu mitra (utang/langganan): tidak boleh dialokasikan bebas. */
-  boundPartnerId: varchar("bound_partner_id", { length: 36 }),
-  boundReason: varchar("bound_reason", { length: 20 }),
-  /** Asal kapal/dermaga, catatan kondisi fisik, dan array path proxy foto backend. */
-  originLabel: varchar("origin_label", { length: 160 }),
-  conditionNote: text("condition_note"),
-  photos: json("photos").$type<string[]>(),
-  landedAt: datetime("landed_at")
-    .notNull()
-    .$defaultFn(() => new Date()),
-  createdAt: createdAt(),
-});
+export const batches = mysqlTable(
+  "batches",
+  {
+    id: id(),
+    species: varchar("species", { length: 60 }).notNull(),
+    kg: double("kg").notNull(),
+    grade: varchar("grade", { length: 1 }).notNull(),
+    ice: varchar("ice", { length: 10 }).notNull(),
+    status: varchar("status", { length: 20 }).notNull().default("confirmed"),
+    /** Harga minta pengepul per kg; null = pakai harga dasar mitra. */
+    askPricePerKg: int("ask_price_per_kg"),
+    /** Batch terikat ke satu mitra (utang/langganan): tidak boleh dialokasikan bebas. */
+    boundPartnerId: varchar("bound_partner_id", { length: 36 }),
+    boundReason: varchar("bound_reason", { length: 20 }),
+    /** Asal kapal/dermaga, catatan kondisi fisik, dan array path proxy foto backend. */
+    originLabel: varchar("origin_label", { length: 160 }),
+    conditionNote: text("condition_note"),
+    photos: json("photos").$type<string[]>(),
+    landedAt: datetime("landed_at")
+      .notNull()
+      .$defaultFn(() => new Date()),
+    createdAt: createdAt(),
+  },
+  (table) => [check("chk_batch_kg", sql`${table.kg} > 0`)],
+);
 
 /**
  * Permintaan ikan dari mitra lewat chat. `quoted` belum menahan stok,
@@ -105,6 +121,10 @@ export const partnerRequests = mysqlTable(
   (table) => [
     index("idx_request_partner_status").on(table.partnerId, table.status),
     index("idx_request_hold_expires").on(table.holdExpiresAt),
+    check(
+      "chk_request_amounts",
+      sql`${table.requestedKg} > 0 AND ${table.fulfilledKg} >= 0 AND ${table.fulfilledKg} <= ${table.requestedKg} AND ${table.pricePerKg} >= 0 AND ${table.subtotal} >= 0`,
+    ),
   ],
 );
 
@@ -121,6 +141,8 @@ export const partnerRequestLines = mysqlTable(
   (table) => [
     index("idx_request_line_request").on(table.requestId),
     index("idx_request_line_batch").on(table.batchId),
+    uniqueIndex("idx_request_line_unique_batch").on(table.requestId, table.batchId),
+    check("chk_request_line_amounts", sql`${table.kg} > 0 AND ${table.pricePerKg} >= 0`),
   ],
 );
 
@@ -158,6 +180,10 @@ export const partnerWaitlist = mysqlTable(
     index("idx_waitlist_status_created").on(table.status, table.seq),
     index("idx_waitlist_partner_status").on(table.partnerId, table.status),
     index("idx_waitlist_expires").on(table.expiresAt),
+    check(
+      "chk_waitlist_amounts",
+      sql`${table.requestedKg} > 0 AND ${table.remainingKg} >= 0 AND ${table.remainingKg} <= ${table.requestedKg}`,
+    ),
   ],
 );
 
@@ -196,6 +222,10 @@ export const criticalBatchAlerts = mysqlTable(
     index("idx_critical_alert_batch").on(table.batchId, table.createdAt),
     index("idx_critical_alert_status").on(table.status, table.expiresAt),
     index("idx_critical_alert_signature").on(table.signature),
+    check(
+      "chk_critical_alert_amounts",
+      sql`${table.freeKg} >= 0 AND ${table.kg} > 0 AND ${table.pricePerKg} >= 0 AND ${table.subtotal} >= 0`,
+    ),
   ],
 );
 
@@ -219,7 +249,15 @@ export const allocationLines = mysqlTable(
     tengkulakPrice: int("tengkulak_price").notNull(),
     reason: text("reason").notNull(),
   },
-  (table) => [index("idx_line_alloc").on(table.allocationId)],
+  (table) => [
+    index("idx_line_alloc").on(table.allocationId),
+    uniqueIndex("idx_line_unique_batch_partner").on(
+      table.allocationId,
+      table.batchId,
+      table.partnerId,
+    ),
+    check("chk_line_amounts", sql`${table.kg} > 0 AND ${table.pricePerKg} >= 0`),
+  ],
 );
 
 export const offers = mysqlTable(
@@ -244,6 +282,7 @@ export const offers = mysqlTable(
     index("idx_offer_partner").on(table.partnerId),
     index("idx_offer_status").on(table.status),
     index("idx_offer_deadline").on(table.deadlineAt),
+    check("chk_offer_amounts", sql`${table.kg} > 0 AND ${table.pricePerKg} >= 0`),
   ],
 );
 
@@ -284,5 +323,10 @@ export const deals = mysqlTable(
   (table) => [
     index("idx_deal_batch").on(table.batchId),
     uniqueIndex("idx_deal_ticket_code").on(table.ticketCode),
+    uniqueIndex("idx_deal_offer_unique").on(table.offerId),
+    check(
+      "chk_deal_amounts",
+      sql`${table.kg} > 0 AND (${table.actualKg} IS NULL OR ${table.actualKg} > 0) AND ${table.pricePerKg} >= 0 AND ${table.receivable} >= 0 AND ${table.paidAmount} >= 0`,
+    ),
   ],
 );

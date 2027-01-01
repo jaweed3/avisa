@@ -1,3 +1,4 @@
+import { subtotalKg } from "../../shared/money";
 import { getDb } from "../../db/client";
 import { syncAllocationCompletion } from "../../db/repo/allocations";
 import { findBatch } from "../../db/repo/batches";
@@ -171,7 +172,7 @@ async function negotiateOffer(
       pricePerKg: price,
       summary:
         `Usulan nego ${partnerName}: ${fish}${formatKg(kg)} di ${formatRupiah(price)}/kg, ` +
-        `subtotal ${formatRupiah(Math.round(kg * price))}`,
+        `subtotal ${formatRupiah(subtotalKg(kg, price))}`,
       expiresAt: new Date(Math.min(fresh.deadlineAt.getTime(), now.getTime() + 30 * 60_000)),
       now,
     });

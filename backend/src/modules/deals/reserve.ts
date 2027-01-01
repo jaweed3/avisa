@@ -1,3 +1,4 @@
+import { subtotalKg } from "../../shared/money";
 import { findBatch, lockBatchRow } from "../../db/repo/batches";
 import { findLockedDealsByBatch, insertDeal, type NewDealRow } from "../../db/repo/deals";
 import type { OfferRecord } from "../../db/repo/mappers";
@@ -49,7 +50,7 @@ export async function reserveStock(exec: Executor, input: ReserveStockInput): Pr
     partnerId: offer.partnerId,
     kg,
     pricePerKg,
-    receivable: Math.round(kg * pricePerKg),
+    receivable: subtotalKg(kg, pricePerKg),
     paidAmount: 0,
     ticketCode: generateTicketCode(),
     pickupLocation: DEFAULT_PICKUP_LOCATION,

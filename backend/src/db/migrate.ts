@@ -257,6 +257,74 @@ const ALTERS = [
   "ALTER TABLE partner_waitlist ADD COLUMN seq INT NOT NULL AUTO_INCREMENT UNIQUE",
 ];
 
+const CHECK_CONSTRAINTS: Array<[string, string, string]> = [
+  ["partners", "chk_partner_capacity", "capacity_kg >= 0"],
+  [
+    "partners",
+    "chk_partner_prices",
+    "base_price >= 0 AND yesterday_price >= 0 AND tengkulak_price >= 0",
+  ],
+  ["partner_demands", "chk_demand_amounts", "kg_per_day >= 0 AND max_price_per_kg >= 0"],
+  ["batches", "chk_batch_kg", "kg > 0"],
+  [
+    "partner_requests",
+    "chk_request_amounts",
+    "requested_kg > 0 AND fulfilled_kg >= 0 AND fulfilled_kg <= requested_kg AND price_per_kg >= 0 AND subtotal >= 0",
+  ],
+  ["partner_request_lines", "chk_request_line_amounts", "kg > 0 AND price_per_kg >= 0"],
+  [
+    "partner_waitlist",
+    "chk_waitlist_amounts",
+    "requested_kg > 0 AND remaining_kg >= 0 AND remaining_kg <= requested_kg",
+  ],
+  [
+    "critical_batch_alerts",
+    "chk_critical_alert_amounts",
+    "free_kg >= 0 AND kg > 0 AND price_per_kg >= 0 AND subtotal >= 0",
+  ],
+  ["allocation_lines", "chk_line_amounts", "kg > 0 AND price_per_kg >= 0"],
+  ["offers", "chk_offer_amounts", "kg > 0 AND price_per_kg >= 0"],
+  [
+    "deals",
+    "chk_deal_amounts",
+    "kg > 0 AND (actual_kg IS NULL OR actual_kg > 0) AND price_per_kg >= 0 AND receivable >= 0 AND paid_amount >= 0",
+  ],
+];
+
+const UNIQUE_INDEXES: Array<[string, string, string]> = [
+  ["partner_request_lines", "idx_request_line_unique_batch", "request_id, batch_id"],
+  ["allocation_lines", "idx_line_unique_batch_partner", "allocation_id, batch_id, partner_id"],
+  ["deals", "idx_deal_offer_unique", "offer_id"],
+];
+
+/**
+ * Constraint aman dipasang hanya bila belum ada. Bila data lama melanggar,
+ * ALTER gagal keras saat migrate, bukan diam-diam membersihkan data manusia.
+ * FK dan unique parsial pending/waitlist sengaja belum dipaksakan: payload
+ * pending generik dan status aktif tidak bisa diwakili unique biasa MariaDB
+ * tanpa generated column yang mengubah model data.
+ */
+async function ensureConstraints(conn: mysql.Connection): Promise<void> {
+  for (const [table, name, expression] of CHECK_CONSTRAINTS) {
+    const [rows] = await conn.query(
+      "SELECT CONSTRAINT_NAME FROM information_schema.TABLE_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = DATABASE() AND TABLE_NAME = ? AND CONSTRAINT_NAME = ?",
+      [table, name],
+    );
+    if (Array.isArray(rows) && rows.length === 0) {
+      await conn.query(`ALTER TABLE \`${table}\` ADD CONSTRAINT \`${name}\` CHECK (${expression})`);
+    }
+  }
+  for (const [table, name, columns] of UNIQUE_INDEXES) {
+    const [rows] = await conn.query(
+      "SELECT INDEX_NAME FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND INDEX_NAME = ?",
+      [table, name],
+    );
+    if (Array.isArray(rows) && rows.length === 0) {
+      await conn.query(`ALTER TABLE \`${table}\` ADD UNIQUE KEY \`${name}\` (${columns})`);
+    }
+  }
+}
+
 /** Kolom atau index yang sudah ada di database lama bukan error. */
 const ALREADY_EXISTS = new Set(["ER_DUP_FIELDNAME", "ER_DUP_KEYNAME"]);
 
@@ -271,5 +339,6 @@ export async function migrate(): Promise<void> {
       if (!code || !ALREADY_EXISTS.has(code)) throw e;
     }
   }
+  await ensureConstraints(conn);
   await conn.end();
 }

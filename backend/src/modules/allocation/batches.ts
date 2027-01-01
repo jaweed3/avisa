@@ -13,6 +13,7 @@ import {
 import { logEvent } from "../../db/repo/events";
 import type { BatchRecord } from "../../db/repo/mappers";
 import { findOffers } from "../../db/repo/offers";
+import { lockPartnerRows } from "../../db/repo/partners";
 import type { AuditContext } from "../../shared/agent";
 import { ConflictError, NotFoundError } from "../../shared/errors";
 import { newId } from "../../shared/id";
@@ -56,6 +57,9 @@ export async function updateBatch(
   ctx?: AuditContext,
 ): Promise<BatchRecord> {
   return getDb().transaction(async (tx) => {
+    // Mutex partner dulu: ubah kg/spesies/grade tidak boleh balapan dengan
+    // plan, hold, match antrean, atau alokasi manual yang membaca availability.
+    await lockPartnerRows(tx);
     await lockBatchRow(tx, batchId);
     const batch = await findBatch(tx, batchId);
     if (!batch) throw new NotFoundError("Batch tidak ditemukan.", "BATCH_NOT_FOUND");
@@ -79,6 +83,7 @@ export async function updateBatch(
 
 export async function deleteBatch(batchId: string, ctx?: AuditContext): Promise<{ id: string }> {
   return getDb().transaction(async (tx) => {
+    await lockPartnerRows(tx);
     await lockBatchRow(tx, batchId);
     const batch = await findBatch(tx, batchId);
     if (!batch) throw new NotFoundError("Batch tidak ditemukan.", "BATCH_NOT_FOUND");

@@ -5,7 +5,7 @@ import { findPartner, findPartners } from "../../db/repo/partners";
 import type { Executor } from "../../db/types";
 import { NotFoundError } from "../../shared/errors";
 import type { DemandInput, Partner, PartnerDemand } from "../../shared/schemas";
-import { usedPartnerCapacity } from "../partners/capacity";
+import { freeCapacityKg, remainingDemandKg, usedPartnerCapacity } from "../partners/capacity";
 import { canServe, demandWindowFor, offerPriceFor, type SupplyBatch } from "./demand";
 
 /** Kandidat alokasi: mitra + sisa kg yang boleh diisi + harga yang akan ditawarkan. */
@@ -52,7 +52,10 @@ export async function buildCandidates(
     if (options.boundPartnerId && partner.id !== options.boundPartnerId) continue;
     const window = demandWindowFor(partner, batch, demands);
     if (!canServe(partner, batch, window)) continue;
-    const capacityFree = partner.capacityKg - (options.usedCapacity.get(partner.id) ?? 0);
+    const capacityFree = freeCapacityKg(
+      partner.capacityKg,
+      options.usedCapacity.get(partner.id) ?? 0,
+    );
     const freeKg = Math.min(capacityFree, window.kgPerDay);
     if (freeKg <= 0) continue;
     candidates.push({
@@ -81,12 +84,12 @@ export async function listDemandBoard(now = new Date()): Promise<DemandBoardRow[
   return demands.map((demand) => {
     const partner = partnerList.find((p) => p.id === demand.partnerId);
     const usedKg = used.get(demand.partnerId) ?? 0;
-    const capacityFreeKg = Math.max(0, (partner?.capacityKg ?? 0) - usedKg);
+    const capacityFreeKg = freeCapacityKg(partner?.capacityKg ?? 0, usedKg);
     return {
       demand,
       partnerName: partner?.name ?? demand.partnerId,
       capacityFreeKg,
-      remainingDemandKg: Math.max(0, Math.min(capacityFreeKg, demand.kgPerDay - usedKg)),
+      remainingDemandKg: remainingDemandKg(capacityFreeKg, demand.kgPerDay, usedKg),
     };
   });
 }

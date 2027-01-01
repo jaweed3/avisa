@@ -59,6 +59,19 @@ export async function usedPartnerCapacity(
   return used;
 }
 
+export function freeCapacityKg(capacityKg: number, usedKg: number): number {
+  return Math.max(0, capacityKg - usedKg);
+}
+
+/** Sisa demand harian: tidak pernah melebihi sisa kapasitas maupun sisa kuota demand. */
+export function remainingDemandKg(
+  capacityFreeKg: number,
+  kgPerDay: number,
+  usedKg: number,
+): number {
+  return Math.max(0, Math.min(capacityFreeKg, kgPerDay - usedKg));
+}
+
 /** Tolak komitmen baru yang melewati sisa kapasitas harian mitra. */
 export function assertCapacityAvailable(
   partners: Partner[],
@@ -73,7 +86,7 @@ export function assertCapacityAvailable(
     const partner = partners.find((p) => p.id === partnerId);
     if (!partner)
       throw new ConflictError(`Mitra ${partnerId} tidak ditemukan.`, "PARTNER_NOT_FOUND");
-    const free = partner.capacityKg - (used.get(partnerId) ?? 0);
+    const free = freeCapacityKg(partner.capacityKg, used.get(partnerId) ?? 0);
     if (kg > free + EPSILON) {
       throw new ConflictError(
         `Kapasitas ${partner.name} hari ini tersisa ${Math.max(0, free)} kg, ` +

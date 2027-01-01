@@ -14,6 +14,7 @@ import type { Executor } from "../types";
 export interface NewAllocationRow {
   id: string;
   status: AllocationStatus;
+  approvedAt?: Date | null;
 }
 
 export interface NewAllocationLineRow {

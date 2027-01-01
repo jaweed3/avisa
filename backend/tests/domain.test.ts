@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { allocate, negoFloor, type AllocationCandidate } from "../src/modules/allocation/allocate";
 import { remainingMinutes, urgency } from "../src/modules/allocation/freshness";
 import { canTransition } from "../src/modules/offers/state";
+import { subtotalKg, subtotalLines } from "../src/shared/money";
 import type { Partner } from "../src/shared/schemas";
 
 const partners: Partner[] = [
@@ -82,5 +83,18 @@ describe("state machine offers", () => {
     expect(canTransition("negotiating", "accepted")).toBe(true);
     expect(canTransition("accepted", "rejected")).toBe(false);
     expect(canTransition("expired", "accepted")).toBe(false);
+  });
+});
+
+describe("money", () => {
+  test("subtotal multi-line sama dengan jumlah piutang per deal", () => {
+    const lines = [
+      { kg: 0.333, pricePerKg: 10001 },
+      { kg: 0.333, pricePerKg: 10001 },
+      { kg: 0.334, pricePerKg: 10001 },
+    ];
+    expect(subtotalLines(lines)).toBe(
+      lines.reduce((sum, line) => sum + subtotalKg(line.kg, line.pricePerKg), 0),
+    );
   });
 });

@@ -237,6 +237,25 @@ describe.skipIf(!dbUp)("inisiatif batch kritis", () => {
     expect(await listDeals()).toHaveLength(0);
   });
 
+  test("scan yang sama mengurangi kapasitas tentatif antar alert", async () => {
+    await criticalBatch(50);
+    await criticalBatch(50);
+    const scan = await scanCriticalBatches();
+    expect(scan.alerts.length).toBeGreaterThan(1);
+    const partnerRows = await getDb().select().from(partners);
+    const capacity = new Map(partnerRows.map((row) => [row.id, row.capacityKg]));
+    const proposed = new Map<string, number>();
+    for (const alert of scan.alerts) {
+      proposed.set(
+        alert.option.partner.id,
+        (proposed.get(alert.option.partner.id) ?? 0) + alert.option.kg,
+      );
+    }
+    for (const [partnerId, kg] of proposed) {
+      expect(kg).toBeLessThanOrEqual((capacity.get(partnerId) ?? 0) + 1e-9);
+    }
+  });
+
   test("scheduler memicu alert sekali dan kill switch scheduler menghormati env override", async () => {
     await criticalBatch();
     const tick = await runSchedulerTick({ initiativeEnabled: false });

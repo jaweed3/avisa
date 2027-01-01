@@ -27,7 +27,7 @@ import { assertPartnersWaReady, unreadyPartnerIds } from "../partners/wa-readine
 import { newId } from "../../shared/id";
 import { allocate } from "../allocation/allocate";
 import { buildCandidates, supplyBatchOf, type DemandCandidate } from "../demand/service";
-import { usedPartnerCapacity } from "../partners/capacity";
+import { freeCapacityKg, usedPartnerCapacity } from "../partners/capacity";
 import { formatKg, formatRupiah, offerMessage, redistributeBlockedByWaMessage } from "./messages";
 import { matchPartnerWaitlist } from "../requests/service";
 import { findRequestLines } from "../../db/repo/requests";
@@ -285,7 +285,7 @@ export async function redistributeOffer(
       throw new ConflictError("Sisa stok batch tidak mencukupi.", "INSUFFICIENT_STOCK");
     }
     const used = await usedPartnerCapacity(tx);
-    const freeKg = Math.max(0, partner.capacityKg - (used.get(partner.id) ?? 0));
+    const freeKg = freeCapacityKg(partner.capacityKg, used.get(partner.id) ?? 0);
     if (targetKg > freeKg + 1e-9) {
       throw new ConflictError(
         `Kapasitas bebas ${partner.name} tersisa ${freeKg} kg.`,

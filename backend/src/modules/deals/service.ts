@@ -10,7 +10,7 @@ export type { ReserveStockInput } from "./reserve";
 export { listDeals } from "./queries";
 export type { DealView } from "./queries";
 export { cancelDeal, payDealOutstanding, recordPartnerPayment, settleDeal } from "./lifecycle";
-export type { CancelledDeal, RecordPaymentResult, SettledDeal } from "./lifecycle";
+export type { CancelledDeal, PaidDeal, RecordPaymentResult, SettledDeal } from "./lifecycle";
 export {
   decideCancelRequest,
   decideWeighCorrection,

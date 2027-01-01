@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { getDb, pingDb } from "../src/db/client";
 import { sumCommittedKgByBatch } from "../src/db/repo/allocations";
 import { setPartnerPhone } from "../src/db/repo/partners";
-import { batches, outbox, partnerRequests, waPendingActions } from "../src/db/schema";
+import { allocations, batches, outbox, partnerRequests, waPendingActions } from "../src/db/schema";
 import { confirmBatches } from "../src/modules/allocation/service";
 import { listDeals } from "../src/modules/deals/service";
 import {
@@ -104,6 +104,26 @@ describe.skipIf(!dbUp)("permintaan ikan mitra", () => {
       .from(waPendingActions)
       .where(eq(waPendingActions.kind, "request.decide"));
     expect(pendings[0]?.status).toBe("consumed");
+    const allocationRows = await getDb().select().from(allocations);
+    expect(allocationRows).toHaveLength(1);
+    expect(allocationRows[0]?.status).toBe("approved");
+    expect(allocationRows[0]?.approvedAt).not.toBeNull();
+  });
+
+  test("AMBIL ambigu bila dua quote aktif, tidak menahan stok", async () => {
+    const [tongkol, cakalang] = await confirmBatches([
+      { species: "tongkol", kg: 30, grade: "A", ice: "aman" },
+      { species: "cakalang", kg: 20, grade: "A", ice: "aman" },
+    ]);
+    await quotePartnerRequest(PARTNER, { species: "tongkol", kg: 10, grade: "A" });
+    await quotePartnerRequest(PARTNER, { species: "cakalang", kg: 10, grade: "A" });
+    const result = await holdActivePartnerRequest(PARTNER);
+    expect(result.status).toBe("ambiguous");
+    expect(result.message).toContain("tongkol grade A 10 kg");
+    expect(result.message).toContain("cakalang grade A 10 kg");
+    expect((await sumCommittedKgByBatch(getDb(), [tongkol!.id])).get(tongkol!.id) ?? 0).toBe(0);
+    expect((await sumCommittedKgByBatch(getDb(), [cakalang!.id])).get(cakalang!.id) ?? 0).toBe(0);
+    expect(await listDeals()).toHaveLength(0);
   });
 
   test("dua mitra berebut stok terakhir: hanya satu tahanan menang", async () => {

@@ -1,3 +1,4 @@
+import { subtotalKg } from "../../shared/money";
 import { getDb } from "../../db/client";
 import { sumCommittedKgByBatch, syncAllocationCompletion } from "../../db/repo/allocations";
 import { findBatch } from "../../db/repo/batches";
@@ -40,6 +41,14 @@ export type SettledDeal = Omit<DealRecord, "actualKg" | "status"> & {
   receivable: number;
   paidAmount: number;
   status: "settled";
+  outstanding: number;
+  releasedKg: number;
+  alreadyApplied: boolean;
+};
+
+/** Hasil pembayaran satu deal; status asal dipertahankan, locked tidak diklaim settled. */
+export type PaidDeal = Omit<DealRecord, "actualKg"> & {
+  actualKg: number;
   outstanding: number;
   releasedKg: number;
   alreadyApplied: boolean;
@@ -168,7 +177,7 @@ export async function settleDeal(
       );
     }
     const oldKg = deal.actualKg ?? deal.kg;
-    const receivable = Math.round(actualKg * deal.pricePerKg);
+    const receivable = subtotalKg(actualKg, deal.pricePerKg);
     const requestedPaid = Math.round(paidAmount);
     const effectivePaid = Math.max(deal.paidAmount, requestedPaid);
     if (deal.status === "settled" && Math.abs(oldKg - actualKg) <= EPSILON) {
@@ -362,7 +371,7 @@ export async function payDealOutstanding(
   dealId: string,
   amount: number,
   ctx?: AuditContext,
-): Promise<SettledDeal> {
+): Promise<PaidDeal> {
   const before = await getDb().transaction(async (tx) => findDealForUpdate(tx, dealId));
   if (!before) throw new NotFoundError("Deal tidak ditemukan.", "DEAL_NOT_FOUND");
   await recordPartnerPayment({ partnerId: before.partnerId, amount, dealId }, ctx);
@@ -371,7 +380,6 @@ export async function payDealOutstanding(
   return {
     ...deal,
     actualKg: deal.actualKg ?? deal.kg,
-    status: "settled" as const,
     outstanding: Math.max(0, deal.receivable - deal.paidAmount),
     releasedKg: 0,
     alreadyApplied: false,

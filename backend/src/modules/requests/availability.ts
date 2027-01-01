@@ -11,7 +11,13 @@ import { negoFloor } from "../allocation/allocate";
 import { byUrgency, remainingMinutes } from "../allocation/freshness";
 import { demandWindowFor, offerPriceFor } from "../demand/demand";
 import { formatKg, formatRupiah } from "../offers/messages";
-import { jakartaDayRange, usedPartnerCapacity } from "../partners/capacity";
+import {
+  freeCapacityKg,
+  jakartaDayRange,
+  remainingDemandKg,
+  usedPartnerCapacity,
+} from "../partners/capacity";
+import { subtotalLines } from "../../shared/money";
 
 export const REQUEST_QUOTE_MINUTES = 15;
 export const REQUEST_HOLD_MINUTES = 15;
@@ -150,7 +156,7 @@ export async function loadAvailability(
   const usedKg = used.get(partnerId) ?? 0;
   return {
     partner,
-    capacityFreeKg: Math.max(0, partner.capacityKg - usedKg),
+    capacityFreeKg: freeCapacityKg(partner.capacityKg, usedKg),
     batches,
     committed,
     demands,
@@ -172,7 +178,7 @@ function demandCapKg(availability: Availability, species: string, grade: Grade):
     return availability.demands.length === 0 ? availability.capacityFreeKg : 0;
   }
   const kgPerDay = matching.reduce((sum, demand) => sum + demand.kgPerDay, 0);
-  return Math.max(0, Math.min(availability.capacityFreeKg, kgPerDay - availability.usedKg));
+  return remainingDemandKg(availability.capacityFreeKg, kgPerDay, availability.usedKg);
 }
 
 function eligibleBatches(
@@ -255,7 +261,7 @@ export function summarizeLines(lines: QuoteLine[]): {
   subtotal: number;
 } {
   const kg = lines.reduce((sum, line) => sum + line.kg, 0);
-  const subtotal = Math.round(lines.reduce((sum, line) => sum + line.kg * line.pricePerKg, 0));
+  const subtotal = subtotalLines(lines);
   return { kg, pricePerKg: kg > 0 ? Math.round(subtotal / kg) : 0, subtotal };
 }
 

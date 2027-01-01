@@ -1,6 +1,6 @@
 import type { BatchRecord, DealRecord } from "../../db/repo/mappers";
 import type { DealPaymentStatus } from "../../modules/deals/aging";
-import type { CancelledDeal, SettledDeal } from "../../modules/deals/service";
+import type { CancelledDeal, PaidDeal, SettledDeal } from "../../modules/deals/service";
 import { iso } from "./iso";
 
 /** Turunan piutang yang dihitung service; kalau tidak ada, diturunkan dari baris deal. */
@@ -47,7 +47,7 @@ export function serializeDeal(
   };
 }
 
-export function serializeSettledDeal(deal: SettledDeal) {
+export function serializeSettledDeal(deal: SettledDeal | PaidDeal) {
   return {
     ...serializeDeal(deal),
     outstanding: deal.outstanding,
