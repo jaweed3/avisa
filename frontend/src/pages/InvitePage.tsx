@@ -50,6 +50,17 @@ export function InvitePage() {
     if (status === "idle") void bootstrap();
   }, [status, bootstrap]);
 
+  // Kembali dari halaman Google lewat tombol Back (bfcache) tidak boleh menyisakan
+  // tombol dalam status sibuk.
+  useEffect(() => {
+    const handlePageShow = () => {
+      setGoogleBusy(false);
+      setAccepting(false);
+    };
+    window.addEventListener("pageshow", handlePageShow);
+    return () => window.removeEventListener("pageshow", handlePageShow);
+  }, []);
+
   useEffect(() => {
     let cancelled = false;
     attemptedToken.current = null;

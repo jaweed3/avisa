@@ -28,6 +28,14 @@ export function LoginPage() {
     if (health === null) void loadHealth();
   }, [health, loadHealth]);
 
+  // Kembali dari halaman Google lewat tombol Back (bfcache) tidak boleh menyisakan
+  // tombol dalam status sibuk/terkunci.
+  useEffect(() => {
+    const handlePageShow = () => setSubmitting(false);
+    window.addEventListener("pageshow", handlePageShow);
+    return () => window.removeEventListener("pageshow", handlePageShow);
+  }, []);
+
   useGSAP(
     () => {
       const mm = gsap.matchMedia();
