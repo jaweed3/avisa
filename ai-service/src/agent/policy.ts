@@ -24,7 +24,7 @@ export async function assertAllowed(
   ) {
     throw new ForbiddenError(`Tool ${tool.name} hanya untuk pelelang.`);
   }
-  // Tool khusus mitra (request.quote) fail-closed: hanya role mitra yang
+  // Tool khusus mitra (request.quote, request.waitlist) fail-closed: hanya role mitra yang
   // lolos, backend tetap penjaga akhir dengan role mitra di endpoint-nya.
   if (tool.permission === "mitra" && ctx.role !== "mitra") {
     throw new ForbiddenError(`Tool ${tool.name} hanya untuk mitra.`);

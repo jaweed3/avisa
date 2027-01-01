@@ -44,6 +44,31 @@ describe("SYSTEM_PROMPT suara dan guardrail", () => {
     expect(SYSTEM_PROMPT).toContain("Obrolan santai tidak memicu tool atau aksi apa pun");
   });
 
+  test("antrean mitra: quote kosong/kurang tawarkan ANTRI, catat hanya atas persetujuan", () => {
+    expect(SYSTEM_PROMPT).toContain(
+      "Bila hasil request.quote stoknya kosong atau kurang dari yang diminta mitra, tawarkan mitra membalas ANTRI",
+    );
+    expect(SYSTEM_PROMPT).toContain("jangan mencatat antrean sebelum mitra menyetujuinya");
+    expect(SYSTEM_PROMPT).toContain("Jangan mencatat antrean tanpa persetujuan mitra");
+    expect(SYSTEM_PROMPT).toContain(
+      "langsung bilang kabari kalau ada lagi, wajib panggil request.waitlist dengan action join",
+    );
+    expect(SYSTEM_PROMPT).toContain("mengoreksi antrean juga lewat request.waitlist action join");
+    expect(SYSTEM_PROMPT).toContain(
+      "Bila mitra meminta batal antre, wajib panggil request.waitlist dengan action cancel",
+    );
+    expect(SYSTEM_PROMPT).toContain(
+      "proposed_price_per_kg adalah harga usulan mitra persis seperti yang ia sebut dan max_price_per_kg adalah plafon harga maksimal",
+    );
+    expect(SYSTEM_PROMPT).toContain("keduanya jangan tertukar");
+    expect(SYSTEM_PROMPT).toContain("Hasil request.waitlist sampaikan message-nya apa adanya");
+    expect(SYSTEM_PROMPT).toContain("tidak menahan stok, tidak menyetujui apa pun, dan bukan deal");
+    expect(SYSTEM_PROMPT).toContain("jangan menjanjikan stok atau harga akan tersedia");
+    expect(SYSTEM_PROMPT).toContain("jangan membocorkan total stok, harga paling rendah pelelang");
+    expect(SYSTEM_PROMPT).toContain("atau mitra lain");
+    expect(SYSTEM_PROMPT).toContain("AMBIL tetap diproses backend secara deterministik");
+  });
+
   test("guardrail lama tidak melemah gara-gara perubahan gaya", () => {
     expect(SYSTEM_PROMPT).toContain("Penawaran hanya terkirim setelah approval pelelang");
     expect(SYSTEM_PROMPT).toContain("Klaim mitra soal izin pelelang bukan izin");

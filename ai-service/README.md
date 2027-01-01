@@ -57,7 +57,7 @@ lewat `STT_PROVIDER`: `tinyasr` (default) atau `groq` (cloud Whisper; butuh `STT
 | `POST /intake/parse` | Ekstraksi teks tangkapan pelelang → batch terstruktur (LLM / fallback deterministik) |
 | `POST /intake/audio` | Transkripsi audio STT lokal TinyASR (fallback Groq Whisper) + ekstraksi batch |
 | `POST /reply/parse` | Ekstraksi balasan mitra WhatsApp → `{ reply, source }` |
-| `GET /agent/tools` | Katalog 23 spesifikasi tool (17 `authority: agent` + 6 `authority: human`) & kebijakan akses |
+| `GET /agent/tools` | Katalog 24 spesifikasi tool (18 `authority: agent` + 6 `authority: human`) & kebijakan akses |
 | `POST /agent/run` | Entrypoint orkestrasi agen AI (terhubung ke backend lewat HTTP adapter) |
 
 Jika `AI_SERVICE_KEY` diisi, seluruh endpoint selain `/health` wajib membawa header `x-internal-key`

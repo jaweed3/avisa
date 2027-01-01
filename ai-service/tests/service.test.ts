@@ -106,7 +106,7 @@ describe("ai-service v1 HTTP contract", () => {
     expect(body.data.reply?.price_per_kg).toBe(20000);
   });
 
-  test("GET /agent/tools mengembalikan 23 spesifikasi tool dalam snake_case", async () => {
+  test("GET /agent/tools mengembalikan 24 spesifikasi tool dalam snake_case", async () => {
     const res = await app.handle(new Request("http://localhost/agent/tools"));
     expect(res.status).toBe(200);
     const body = (await res.json()) as {
@@ -121,11 +121,15 @@ describe("ai-service v1 HTTP contract", () => {
       };
     };
     expect(body.success).toBe(true);
-    expect(body.data.items).toHaveLength(23);
+    expect(body.data.items).toHaveLength(24);
     expect(body.data.items[0]?.side_effect).toBeDefined();
     const quote = body.data.items.find((item) => item.name === "request.quote");
     expect(quote?.permission).toBe("mitra");
     expect(quote?.backend_endpoint).toBe("POST /api/partner-requests/quote");
+    const waitlist = body.data.items.find((item) => item.name === "request.waitlist");
+    expect(waitlist?.permission).toBe("mitra");
+    expect(waitlist?.side_effect).toBe("write");
+    expect(waitlist?.backend_endpoint).toBe("POST /api/partner-requests/waitlist");
   });
 
   test("x-internal-key ditolak dengan 403 INVALID_INTERNAL_KEY bila AI_SERVICE_KEY diset", async () => {

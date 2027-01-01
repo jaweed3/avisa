@@ -32,9 +32,28 @@ function rupiah(value: number | null): string {
   return value === null ? "belum ada" : `Rp${value}`;
 }
 
+interface PartnerWaitlist {
+  id: string;
+  status: string;
+  species: string;
+  grade: string | null;
+  requested_kg: number;
+  remaining_kg: number;
+  proposed_price_per_kg: number | null;
+  max_price_per_kg: number | null;
+  expires_at: string | null;
+  message: string;
+}
+
+interface PartnerWaitlistResult {
+  waitlist: PartnerWaitlist | null;
+  message: string;
+}
+
 /**
  * Permintaan ikan dari mitra: backend yang menghitung ketersediaan dan harga
- * penawaran (quote). Tool ini tidak menahan stok dan tidak menyetujui apa
+ * penawaran (quote) serta mencatat antrean tunggu (waitlist) bila mitra
+ * menyetujui antre. Kedua tool tidak menahan stok dan tidak menyetujui apa
  * pun; penahanan baru terjadi bila mitra membalas AMBIL dan backend
  * memprosesnya secara deterministik di luar agent.
  */
@@ -52,9 +71,9 @@ export const requestTools: AnyTool[] = [
     input: z
       .object({
         species: z.string().min(1).max(60),
-        kg: z.number().positive().max(1_000_000),
+        kg: z.coerce.number().positive().max(1_000_000),
         grade: z.enum(["A", "B"]).optional(),
-        proposed_price_per_kg: z.number().int().positive().max(1_000_000_000).optional(),
+        proposed_price_per_kg: z.coerce.number().int().positive().max(1_000_000_000).optional(),
       })
       .strict(),
     parameters: obj(
@@ -109,6 +128,85 @@ export const requestTools: AnyTool[] = [
         `Alternatif: ${alternatives}. ` +
         `Stok belum ditahan dan belum ada persetujuan apa pun. ` +
         `Pesan untuk mitra, pakai apa adanya: ${r.message}`
+      );
+    },
+  }),
+  defineTool({
+    name: "request.waitlist",
+    description:
+      "Khusus mitra: catat antrean tunggu mitra (action join) atau batalkan antreannya " +
+      "(action cancel). Panggil hanya bila mitra menyetujui antre, langsung bilang kabari kalau " +
+      "ada lagi, mengoreksi antrean yang sudah tercatat (join lagi dengan nilai koreksinya), atau " +
+      "meminta batal antre (cancel). Jangan mencatat antrean tanpa persetujuan mitra. Sertakan " +
+      "jenis ikan, kg, dan grade yang disebut mitra atau yang jelas dari permintaan terakhirnya. " +
+      "proposed_price_per_kg adalah harga usulan mitra persis seperti yang ia sebut, sedangkan " +
+      "max_price_per_kg adalah plafon harga maksimal yang mitra sanggupi; keduanya jangan " +
+      "tertukar, dan jangan jadikan harga usulan sebagai plafon atau sebaliknya. Tool ini hanya " +
+      "mencatat antrean: tidak menahan stok, tidak menyetujui apa pun, dan tidak membuat deal, " +
+      "jadi jangan menjanjikan stok atau harga akan tersedia. Jawaban akhir memakai message dari " +
+      "hasil tool apa adanya.",
+    input: z
+      .object({
+        action: z.enum(["join", "cancel"]),
+        species: z.string().min(1).max(60).optional(),
+        kg: z.coerce.number().positive().max(1_000_000).optional(),
+        grade: z.enum(["A", "B"]).optional(),
+        proposed_price_per_kg: z.coerce.number().int().positive().max(1_000_000_000).optional(),
+        max_price_per_kg: z.coerce.number().int().positive().max(1_000_000_000).optional(),
+      })
+      .strict(),
+    parameters: obj(
+      {
+        action: { type: "string", enum: ["join", "cancel"] },
+        species: { type: "string" },
+        kg: { type: "number" },
+        grade: { type: "string", enum: ["A", "B"] },
+        proposed_price_per_kg: { type: "integer" },
+        max_price_per_kg: { type: "integer" },
+      },
+      ["action"],
+    ),
+    permission: "mitra",
+    authority: "agent",
+    sideEffect: "write",
+    idempotencyKey: (input) =>
+      `waitlist:${input.action}:${input.species?.trim().toLowerCase() ?? "-"}:` +
+      `${input.kg ?? "-"}:${input.grade ?? "-"}:` +
+      `${input.proposed_price_per_kg ?? "-"}:${input.max_price_per_kg ?? "-"}`,
+    handler: async (input, ctx) => {
+      const data = await callBackend<PartnerWaitlistResult>("/api/partner-requests/waitlist", {
+        method: "POST",
+        body: {
+          action: input.action,
+          ...(input.species !== undefined ? { species: input.species } : {}),
+          ...(input.kg !== undefined ? { kg: input.kg } : {}),
+          ...(input.grade !== undefined ? { grade: input.grade } : {}),
+          ...(input.proposed_price_per_kg !== undefined
+            ? { proposed_price_per_kg: input.proposed_price_per_kg }
+            : {}),
+          ...(input.max_price_per_kg !== undefined
+            ? { max_price_per_kg: input.max_price_per_kg }
+            : {}),
+        },
+        ...toolRequestOptions(ctx),
+      });
+      const disclaimer =
+        "Antrean ini tidak menahan stok, tidak menyetujui apa pun, dan bukan deal. ";
+      if (data.waitlist === null) {
+        return `${disclaimer}Pesan untuk mitra, pakai apa adanya: ${data.message}`;
+      }
+      const w = data.waitlist;
+      const waitlistMessage =
+        w.message && w.message !== data.message ? `Pesan antrean: ${w.message} ` : "";
+      return (
+        `Antrean mitra waitlistId=${w.id} status=${w.status} ${w.species} ` +
+        `grade=${w.grade ?? "tidak disebut"} diminta=${w.requested_kg}kg ` +
+        `sisaAntre=${w.remaining_kg}kg hargaUsulan=${rupiah(w.proposed_price_per_kg)}/kg ` +
+        `plafonMaksimal=${rupiah(w.max_price_per_kg)}/kg ` +
+        `berlakuSampai=${w.expires_at ?? "tidak disebut"}. ` +
+        disclaimer +
+        waitlistMessage +
+        `Pesan untuk mitra, pakai apa adanya: ${data.message}`
       );
     },
   }),

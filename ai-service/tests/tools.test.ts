@@ -131,6 +131,32 @@ beforeAll(() => {
           },
         });
       }
+      if (url.pathname === "/api/partner-requests/waitlist" && request.method === "POST") {
+        const payload = body as Record<string, unknown>;
+        if (payload.action === "cancel") {
+          return envelope("Antrean mitra berhasil dibatalkan.", {
+            waitlist: null,
+            message: "Baik, antreannya sudah saya batalkan ya, Pak/Bu.",
+          });
+        }
+        const message =
+          "Siap, antrean tongkol 20 kg sudah tercatat. Nanti saya kabari kalau ada lagi ya, Pak/Bu.";
+        return envelope("Antrean mitra berhasil dicatat.", {
+          waitlist: {
+            id: "wait-1",
+            status: "waiting",
+            species: payload.species as string,
+            grade: (payload.grade as string | undefined) ?? null,
+            requested_kg: payload.kg as number,
+            remaining_kg: payload.kg as number,
+            proposed_price_per_kg: (payload.proposed_price_per_kg as number | undefined) ?? null,
+            max_price_per_kg: (payload.max_price_per_kg as number | undefined) ?? null,
+            expires_at: "2027-01-02T05:00:00.000Z",
+            message,
+          },
+          message,
+        });
+      }
       if (url.pathname === "/api/demands" && request.method === "POST") {
         const payload = body as Record<string, unknown>;
         return envelope("Kebutuhan mitra berhasil disimpan.", {
@@ -449,7 +475,8 @@ describe("tool agent lewat backend HTTP", () => {
     expect(names).toContain("offers.respond");
     expect(names).toContain("mitra.invite");
     expect(names).toContain("request.quote");
-    expect(names).toHaveLength(17);
+    expect(names).toContain("request.waitlist");
+    expect(names).toHaveLength(18);
     const catalog = new Map(TOOL_SPECS.map((spec) => [spec.name, spec]));
     expect(catalog.get("deals.pay")?.authority).toBe("human");
     expect(catalog.get("action.request")?.authority).toBe("agent");
@@ -458,12 +485,18 @@ describe("tool agent lewat backend HTTP", () => {
     expect(catalog.get("request.quote")?.authority).toBe("agent");
     expect(catalog.get("request.quote")?.permission).toBe("mitra");
     expect(catalog.get("request.quote")?.backend_endpoint).toBe("POST /api/partner-requests/quote");
+    expect(catalog.get("request.waitlist")?.authority).toBe("agent");
+    expect(catalog.get("request.waitlist")?.permission).toBe("mitra");
+    expect(catalog.get("request.waitlist")?.side_effect).toBe("write");
+    expect(catalog.get("request.waitlist")?.backend_endpoint).toBe(
+      "POST /api/partner-requests/waitlist",
+    );
     // Katalog dan tool agent yang terdaftar harus sinkron dua arah.
     for (const name of names) {
       expect(catalog.get(name)?.authority).toBe("agent");
     }
     expect(catalog.get("report.closeDay")?.authority).toBe("human");
-    expect(catalog.size).toBe(23);
+    expect(catalog.size).toBe(24);
   });
 
   test("mitra.invite mengirim data mitra ke POST /api/partners/invites dan mengembalikan link undangan", async () => {
@@ -708,6 +741,115 @@ describe("tool agent lewat backend HTTP", () => {
     ).rejects.toThrow(/hanya untuk mitra/);
     await expect(
       assertAllowed(quote!, input, {
+        actorId: "agent-1",
+        role: "agent",
+        runId: crypto.randomUUID(),
+      }),
+    ).rejects.toThrow(/hanya untuk mitra/);
+    expect(calls).toHaveLength(0);
+  });
+
+  test("request.waitlist join mencatat antrean mitra, proposed dan max tidak tertukar", async () => {
+    const waitlist = tools.find((tool) => tool.name === "request.waitlist");
+    expect(waitlist).toBeDefined();
+    expect(waitlist!.permission).toBe("mitra");
+    expect(waitlist!.authority).toBe("agent");
+    expect(waitlist!.sideEffect).toBe("write");
+    const output = await waitlist!.handler(
+      {
+        action: "join",
+        species: "tongkol",
+        kg: 20,
+        grade: "A",
+        proposed_price_per_kg: 25000,
+        max_price_per_kg: 28000,
+      },
+      {
+        actorId: "user-mitra",
+        role: "mitra",
+        runId: crypto.randomUUID(),
+        actorToken: "token-aktor-mitra",
+      },
+    );
+    expect(calls.map((call) => `${call.method} ${call.path}`)).toEqual([
+      "POST /api/partner-requests/waitlist",
+    ]);
+    // Harga usulan persis dan plafon maksimal diteruskan terpisah, tidak tertukar.
+    expect(calls[0]?.body).toEqual({
+      action: "join",
+      species: "tongkol",
+      kg: 20,
+      grade: "A",
+      proposed_price_per_kg: 25000,
+      max_price_per_kg: 28000,
+    });
+    expect(calls[0]?.actorToken).toBe("token-aktor-mitra");
+    expect(output).toContain("waitlistId=wait-1 status=waiting");
+    expect(output).toContain("diminta=20kg sisaAntre=20kg");
+    expect(output).toContain("hargaUsulan=Rp25000/kg plafonMaksimal=Rp28000/kg");
+    expect(output).toContain("tidak menahan stok, tidak menyetujui apa pun, dan bukan deal");
+    expect(output).toContain(
+      "Siap, antrean tongkol 20 kg sudah tercatat. Nanti saya kabari kalau ada lagi ya, Pak/Bu.",
+    );
+  });
+
+  test("request.waitlist cancel tanpa field opsional dan waitlist null tetap sampaikan message", async () => {
+    const waitlist = tools.find((tool) => tool.name === "request.waitlist");
+    expect(waitlist).toBeDefined();
+    const output = await waitlist!.handler(
+      { action: "cancel" },
+      { actorId: "user-mitra", role: "mitra", runId: crypto.randomUUID() },
+    );
+    expect(calls.map((call) => `${call.method} ${call.path}`)).toEqual([
+      "POST /api/partner-requests/waitlist",
+    ]);
+    expect(calls[0]?.body).toEqual({ action: "cancel" });
+    expect(output).not.toContain("waitlistId=");
+    expect(output).toContain("Baik, antreannya sudah saya batalkan ya, Pak/Bu.");
+  });
+
+  test("request.waitlist idempotency key stabil untuk input sama, beda untuk aksi/plafon beda", () => {
+    const waitlist = tools.find((tool) => tool.name === "request.waitlist");
+    expect(waitlist?.idempotencyKey).toBeDefined();
+    const input = {
+      action: "join",
+      species: "Tongkol",
+      kg: 20,
+      grade: "A",
+      proposed_price_per_kg: 25000,
+      max_price_per_kg: 28000,
+    };
+    expect(waitlist!.idempotencyKey!(input)).toBe(
+      waitlist!.idempotencyKey!({ ...input, species: "tongkol" }),
+    );
+    expect(waitlist!.idempotencyKey!(input)).not.toBe(
+      waitlist!.idempotencyKey!({ ...input, max_price_per_kg: 29000 }),
+    );
+    expect(waitlist!.idempotencyKey!(input)).not.toBe(
+      waitlist!.idempotencyKey!({ action: "cancel" }),
+    );
+  });
+
+  test("policy request.waitlist: mitra lolos, pelelang dan agent ditolak sebelum backend", async () => {
+    const waitlist = tools.find((tool) => tool.name === "request.waitlist");
+    expect(waitlist).toBeDefined();
+    const input = { action: "join", species: "tongkol", kg: 20 };
+    await expect(
+      assertAllowed(waitlist!, input, {
+        actorId: "user-mitra",
+        role: "mitra",
+        runId: crypto.randomUUID(),
+      }),
+    ).resolves.toBeUndefined();
+    await expect(
+      assertAllowed(waitlist!, input, {
+        actorId: "user-pelelang",
+        role: "pelelang",
+        runId: crypto.randomUUID(),
+      }),
+    ).rejects.toThrow(/hanya untuk mitra/);
+    await expect(
+      assertAllowed(waitlist!, input, {
         actorId: "agent-1",
         role: "agent",
         runId: crypto.randomUUID(),

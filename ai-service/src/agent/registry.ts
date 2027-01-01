@@ -18,7 +18,7 @@ export interface ToolContext {
  * Aturan akses tool. "shared" = boleh dipanggil kedua peran; backend tetap
  * membatasi data mitra ke partnerId miliknya (GET /api/offers, /api/deals,
  * /api/demands sudah di-scope server untuk role mitra). "mitra" = khusus
- * mitra (request.quote), ditolak untuk peran lain di policy dan backend.
+ * mitra (request.quote, request.waitlist), ditolak untuk peran lain di policy dan backend.
  */
 export type Permission =
   "public" | "pelelang" | "pelelang_approved" | "partner_own_offer" | "mitra" | "shared";
