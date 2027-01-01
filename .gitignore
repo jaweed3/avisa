@@ -7,3 +7,12 @@ dist/
 .wa-auth/
 .wa-auth-*/
 AGENTS.md
+
+# index lokal codebase-memory MCP
+.codebase-memory/
+
+# OS, editor, dan artefak tooling
+.DS_Store
+*.tsbuildinfo
+coverage/
+*.log
