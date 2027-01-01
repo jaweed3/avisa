@@ -1,5 +1,3 @@
-import { Cpu, Lock, ShieldCheck } from "lucide-react";
-
 function HarborDefs({ suffix }: { suffix: string }) {
   return (
     <defs>
@@ -292,65 +290,5 @@ export function HeroHarborArtwork() {
         <FrontWaves />
       </svg>
     </>
-  );
-}
-
-export function HeroMetricsStrip() {
-  return (
-    <div
-      id="hero-ocean-edge"
-      className="relative z-20 border-t border-ocean-200/15 bg-[#1063A6] py-4"
-    >
-      <div className="mx-auto grid max-w-7xl grid-cols-1 gap-3 px-4 sm:grid-cols-3 sm:px-6 lg:px-8">
-        <div
-          data-hero-metric
-          className="flex items-center gap-3 rounded-2xl border border-ocean-200/25 bg-ocean-600/80 px-4 py-3"
-        >
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-ocean-bright text-white">
-            <Cpu className="h-4 w-4" />
-          </span>
-          <div>
-            <strong className="block text-sm leading-tight text-white">
-              28 Tool Agent Terukur
-            </strong>
-            <span className="text-xs text-ocean-100">
-              Goal, thinking &amp; tool call tersimpan di trace
-            </span>
-          </div>
-        </div>
-        <div
-          data-hero-metric
-          className="flex items-center gap-3 rounded-2xl border border-teal-bright/35 bg-ocean-600/80 px-4 py-3"
-        >
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-lagoon-teal text-white">
-            <ShieldCheck className="h-4 w-4" />
-          </span>
-          <div>
-            <strong className="block text-sm leading-tight text-white">
-              Approval Gate di Server
-            </strong>
-            <span className="text-xs text-ocean-100">
-              Harga, batas nego &amp; izin dikunci kode backend
-            </span>
-          </div>
-        </div>
-        <div
-          data-hero-metric
-          className="flex items-center gap-3 rounded-2xl border border-lock-green/35 bg-ocean-600/80 px-4 py-3"
-        >
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-lock-green text-white">
-            <Lock className="h-4 w-4" />
-          </span>
-          <div>
-            <strong className="block text-sm leading-tight text-white">
-              Kunci Deal Transaksional
-            </strong>
-            <span className="text-xs text-ocean-100">
-              Reservasi DB mencegah satu batch terjual ganda
-            </span>
-          </div>
-        </div>
-      </div>
-    </div>
   );
 }

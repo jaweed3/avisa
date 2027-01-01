@@ -298,7 +298,7 @@ export function LandingPage() {
         primaryCtaLabel={primaryCtaLabel}
       />
 
-      <main className="avisa-ocean-main relative overflow-hidden">
+      <main id="hero-ocean-edge" className="avisa-ocean-main relative overflow-hidden">
         <OceanBubbles />
         <ProblemComparisonSection />
         <PillarsSection />

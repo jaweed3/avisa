@@ -2,7 +2,7 @@ import { ArrowDown, ArrowRight } from "lucide-react";
 import { useRef } from "react";
 import { gsap, useGSAP } from "../../lib/gsap";
 import { WaterTransitionLink } from "../ui/WaterTransitionLink";
-import { HeroHarborArtwork, HeroMetricsStrip } from "./HeroHarborScene";
+import { HeroHarborArtwork } from "./HeroHarborScene";
 
 interface HeroSectionProps {
   isAuthenticated: boolean;
@@ -33,19 +33,6 @@ export function HeroSection({ isAuthenticated, primaryCtaTo, primaryCtaLabel }: 
             duration: 0.72,
             stagger: 0.09,
             ease: "power3.out",
-            clearProps: "transform,opacity",
-          },
-        );
-        gsap.fromTo(
-          "[data-hero-metric]",
-          { y: 18, opacity: 0 },
-          {
-            y: 0,
-            opacity: 1,
-            duration: 0.6,
-            delay: 0.25,
-            stagger: 0.08,
-            ease: "power2.out",
             clearProps: "transform,opacity",
           },
         );
@@ -226,8 +213,6 @@ export function HeroSection({ isAuthenticated, primaryCtaTo, primaryCtaLabel }: 
           </div>
         </div>
       </div>
-
-      <HeroMetricsStrip />
     </section>
   );
 }
