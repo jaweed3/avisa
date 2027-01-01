@@ -355,4 +355,36 @@ describe.skipIf(!dbUp)("alur WhatsApp: agent menyiapkan, manusia membalas YA", (
     );
     expect(forbidden.status).toBe(403);
   });
+
+  test("rencana alokasi tidak dobel: pesan domain rinci, balasan agent ack pendek", async () => {
+    const resolved = await resolveWaActor(PELELANG_PHONE);
+    if (!resolved) throw new Error("nomor pelelang tidak terpetakan");
+    const runner = async () => {
+      const { plan } = await draftAllocation();
+      await createPendingAction(resolved.actor, {
+        kind: "allocation.approve",
+        payload: { allocation_id: plan.id },
+      });
+      return {
+        text:
+          "Siap Pak/Bu, tangkapan tercatat. Rencana alokasi: Resto Bahari 60 kg " +
+          "di Rp30.000/kg, Pasar Segar 60 kg di Rp29.000/kg. Balas YA untuk menyetujui.",
+        source: "llm",
+        run_id: "run-rencana",
+      };
+    };
+    const result = await handleWhatsAppMessage(
+      { waMessageId: "wa-plan-dedupe-1", fromPhone: PELELANG_PHONE, text: "ya, catat dan susun" },
+      { agentRunner: runner },
+    );
+    expect(result.action).toBe("agent");
+    const rows = await getDb().select().from(outbox);
+    const planMessages = rows.filter((row) => row.dedupeKey.startsWith("allocation-planned:"));
+    expect(planMessages).toHaveLength(1);
+    expect(planMessages[0]?.text).toContain("Rencana alokasi");
+    const agentReply = rows.find((row) => row.dedupeKey === `wa-agent:${result.inboundId}`);
+    expect(agentReply?.text).toContain("rencananya sudah saya kirim di pesan terpisah");
+    expect(agentReply?.text).toContain("balas YA");
+    expect(agentReply?.text).not.toContain("Resto Bahari 60 kg");
+  });
 });

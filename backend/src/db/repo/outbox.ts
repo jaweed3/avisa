@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, lt, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, like, lt, sql } from "drizzle-orm";
 import { newId } from "../../shared/id";
 import type { OutboxStatus } from "../../shared/status";
 import { outbox } from "../schema";
@@ -30,6 +30,19 @@ export async function insertOutboxMessage(
     .insert(outbox)
     .values({ id: newId(), ...message, targetPhone: message.targetPhone ?? null })
     .onDuplicateKeyUpdate({ set: { id: sql`id` } });
+}
+
+/** Kunci dedupe outbox berawalan tertentu untuk satu penerima (cek pesan baru). */
+export async function listOutboxDedupeKeys(
+  exec: Executor,
+  partnerId: string,
+  prefix: string,
+): Promise<Set<string>> {
+  const rows = await exec
+    .select({ dedupeKey: outbox.dedupeKey })
+    .from(outbox)
+    .where(and(eq(outbox.partnerId, partnerId), like(outbox.dedupeKey, `${prefix}%`)));
+  return new Set(rows.map((row) => row.dedupeKey));
 }
 
 export async function findOutboxByDedupeKey(

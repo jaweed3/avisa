@@ -1,6 +1,7 @@
 import { env } from "../../config/env";
 import { getDb } from "../../db/client";
 import { markInboundFailed, markInboundHandled, markInboundIgnored } from "../../db/repo/inbound";
+import { listOutboxDedupeKeys } from "../../db/repo/outbox";
 import { findWaHistory } from "../../db/repo/wa";
 import type { AuthActor } from "../../lib/auth-guard";
 import { AppError } from "../../shared/errors";
@@ -9,6 +10,7 @@ import { runAgentForActor } from "../agent/run";
 import { enqueueNotification } from "../notifications/service";
 import { replyToPartner, type InboundMessageResult } from "../offers/inbound";
 import { AGENT_DISABLED_REPLY, EMPTY_AGENT_REPLY, toHistory, truncateReply } from "./messages";
+import { listPendingActions } from "./pending-store";
 
 export type WaAgentRunner = (
   actor: AuthActor,
@@ -57,8 +59,29 @@ export async function replyWithAgent(input: AgentChannelInput): Promise<InboundM
       limit: WA_HISTORY_LIMIT,
       excludeInboundId: inboundId,
     });
+    // Pesan rencana alokasi domain dikirim planAllocation sendiri. Kalau run
+    // ini baru membuatnya, balasan akhir agent yang mengulang isi rencana yang
+    // sama diganti ack pendek supaya pelelang tidak menerima dua pesan dobel.
+    const planKeysBefore =
+      actor.role === "pelelang"
+        ? await listOutboxDedupeKeys(db, partnerScopeId, "allocation-planned:")
+        : new Set<string>();
     const result = await runner(actor, { goal: text, history: toHistory(turns) });
-    const reply = truncateReply(result.text.trim() || EMPTY_AGENT_REPLY);
+    let reply = truncateReply(result.text.trim() || EMPTY_AGENT_REPLY);
+    if (actor.role === "pelelang" && /rencana|alokasi/i.test(reply)) {
+      const planKeysAfter = await listOutboxDedupeKeys(db, partnerScopeId, "allocation-planned:");
+      const planSentDuringRun = [...planKeysAfter].some((key) => !planKeysBefore.has(key));
+      if (planSentDuringRun) {
+        const pending = await listPendingActions(actor.userId);
+        const awaitingApproval = pending.some((row) => row.kind === "allocation.approve");
+        reply =
+          "Siap Pak/Bu, tangkapannya sudah tercatat dan rencananya sudah saya kirim " +
+          "di pesan terpisah. Penawaran belum dikirim ke mitra" +
+          (awaitingApproval
+            ? ", balas YA kalau rencananya disetujui ya."
+            : ", menunggu keputusan Bapak/Ibu.");
+      }
+    }
     await enqueueNotification(db, {
       partnerId: partnerScopeId,
       targetPhone: phone,
