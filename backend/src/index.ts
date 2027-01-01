@@ -4,6 +4,7 @@ import { migrate } from "./db/migrate";
 import { seedAuthUsers, seedPartners } from "./db/seed";
 import { waMode } from "./infra/whatsapp/mode";
 import { startScheduler } from "./workers/scheduler";
+import { startTelegramWorker } from "./workers/telegram";
 import { startWhatsAppWorker } from "./workers/whatsapp";
 
 assertSafeRuntimeConfig();
@@ -25,4 +26,10 @@ if (env.SCHEDULER) {
     startScheduler();
     console.log("Scheduler jalan tanpa WhatsApp (WA_MODE=simulated): kedaluwarsa dan pengingat.");
   }
+}
+
+// Kanal Telegram adapter tipis di atas pipeline yang sama; hidup hanya bila
+// TELEGRAM_BOT_TOKEN terisi, selain itu startTelegramWorker mengembalikan null.
+if (startTelegramWorker()) {
+  console.log("Worker Telegram jalan: long polling getUpdates + outbox telegram.");
 }
