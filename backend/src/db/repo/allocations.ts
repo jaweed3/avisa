@@ -220,7 +220,10 @@ export async function sumCommittedKgByBatch(
       .from(partnerRequestLines)
       .innerJoin(partnerRequests, eq(partnerRequestLines.requestId, partnerRequests.id))
       .where(
-        and(eq(partnerRequests.status, "hold"), inArray(partnerRequestLines.batchId, batchIds)),
+        and(
+          sql`(${partnerRequests.status} = 'hold' OR (${partnerRequests.status} = 'quoted' AND ${partnerRequests.source} = 'waitlist_partial'))`,
+          inArray(partnerRequestLines.batchId, batchIds),
+        ),
       )
       .groupBy(partnerRequestLines.batchId),
   ]);

@@ -17,6 +17,7 @@ export const DOMAIN_TABLES = [
   "outbox",
   "events",
   "partner_request_lines",
+  "partner_waitlist",
   "partner_requests",
   "deals",
   "offers",

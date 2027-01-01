@@ -1,10 +1,20 @@
-import { and, desc, eq, gt, inArray, lt, sql } from "drizzle-orm";
-import { partnerRequestLines, partnerRequests } from "../schema";
+import { and, asc, desc, eq, gt, inArray, lt, sql } from "drizzle-orm";
+import { partnerRequestLines, partnerRequests, partnerWaitlist } from "../schema";
 import type { Executor } from "../types";
 
-export type PartnerRequestStatus = "quoted" | "hold" | "approved" | "rejected" | "expired";
-export type PartnerRequestRecord = Omit<typeof partnerRequests.$inferSelect, "status"> & {
+export type PartnerRequestStatus =
+  "quoted" | "hold" | "approved" | "rejected" | "expired" | "cancelled";
+export type PartnerRequestSource = "direct" | "waitlist_full" | "waitlist_partial";
+export type PartnerRequestRecord = Omit<
+  typeof partnerRequests.$inferSelect,
+  "status" | "source"
+> & {
   status: PartnerRequestStatus;
+  source: PartnerRequestSource;
+};
+export type PartnerWaitlistStatus = "waiting" | "matched" | "fulfilled" | "cancelled" | "expired";
+export type PartnerWaitlistRecord = Omit<typeof partnerWaitlist.$inferSelect, "status"> & {
+  status: PartnerWaitlistStatus;
 };
 export type PartnerRequestLineRecord = typeof partnerRequestLines.$inferSelect;
 
@@ -20,12 +30,22 @@ export interface NewPartnerRequestRow {
   proposedPricePerKg: number | null;
   belowFloor: boolean;
   status: PartnerRequestStatus;
+  source?: PartnerRequestSource;
+  waitlistId?: string | null;
   quoteExpiresAt: Date;
   holdExpiresAt: Date | null;
 }
 
 function toRequest(row: typeof partnerRequests.$inferSelect): PartnerRequestRecord {
-  return { ...row, status: row.status as PartnerRequestStatus };
+  return {
+    ...row,
+    status: row.status as PartnerRequestStatus,
+    source: row.source as PartnerRequestSource,
+  };
+}
+
+function toWaitlist(row: typeof partnerWaitlist.$inferSelect): PartnerWaitlistRecord {
+  return { ...row, status: row.status as PartnerWaitlistStatus };
 }
 
 export async function insertPartnerRequest(
@@ -80,6 +100,7 @@ export async function findActivePartnerRequest(
       and(
         eq(partnerRequests.partnerId, partnerId),
         inArray(partnerRequests.status, ["quoted", "hold"]),
+        gt(partnerRequests.fulfilledKg, 0),
       ),
     )
     .orderBy(desc(partnerRequests.createdAt));
@@ -113,6 +134,7 @@ export async function updatePartnerRequest(
     subtotal: number;
     belowFloor: boolean;
     status: PartnerRequestStatus;
+    quoteExpiresAt: Date;
     holdExpiresAt: Date | null;
     decidedAt: Date | null;
   }>,
@@ -159,7 +181,9 @@ export async function heldRequestKgByPartner(exec: Executor): Promise<Map<string
       kg: sql<number>`coalesce(sum(${partnerRequests.fulfilledKg}), 0)`,
     })
     .from(partnerRequests)
-    .where(eq(partnerRequests.status, "hold"))
+    .where(
+      sql`${partnerRequests.status} = 'hold' OR (${partnerRequests.status} = 'quoted' AND ${partnerRequests.source} = 'waitlist_partial')`,
+    )
     .groupBy(partnerRequests.partnerId);
   return new Map(rows.map((row) => [row.partnerId, Number(row.kg)]));
 }
@@ -191,5 +215,156 @@ export async function findQuotedRequestsAfter(
       ),
     )
     .orderBy(desc(partnerRequests.createdAt));
+  return rows.map(toRequest);
+}
+
+export interface NewPartnerWaitlistRow {
+  id: string;
+  partnerId: string;
+  species: string;
+  grade: string | null;
+  requestedKg: number;
+  remainingKg: number;
+  proposedPricePerKg: number | null;
+  maxPricePerKg: number | null;
+  status: PartnerWaitlistStatus;
+  expiresAt: Date;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export async function insertPartnerWaitlist(
+  exec: Executor,
+  row: NewPartnerWaitlistRow,
+): Promise<void> {
+  await exec.insert(partnerWaitlist).values(row);
+}
+
+export async function findPartnerWaitlist(
+  exec: Executor,
+  id: string,
+): Promise<PartnerWaitlistRecord | null> {
+  const [row] = await exec.select().from(partnerWaitlist).where(eq(partnerWaitlist.id, id));
+  return row ? toWaitlist(row) : null;
+}
+
+export async function findPartnerWaitlistForUpdate(
+  exec: Executor,
+  id: string,
+): Promise<PartnerWaitlistRecord | null> {
+  await exec.execute(sql`SELECT id FROM partner_waitlist WHERE id = ${id} FOR UPDATE`);
+  return findPartnerWaitlist(exec, id);
+}
+
+/** Antrean aktif mitra untuk spesies yang sama, untuk dedupe dan koreksi. */
+export async function findActiveWaitlistForPartnerSpecies(
+  exec: Executor,
+  partnerId: string,
+  species: string,
+  now: Date,
+): Promise<PartnerWaitlistRecord | null> {
+  const rows = await exec
+    .select()
+    .from(partnerWaitlist)
+    .where(
+      and(
+        eq(partnerWaitlist.partnerId, partnerId),
+        eq(partnerWaitlist.species, species),
+        inArray(partnerWaitlist.status, ["waiting", "matched"]),
+        gt(partnerWaitlist.expiresAt, now),
+      ),
+    )
+    .orderBy(asc(partnerWaitlist.seq));
+  return rows[0] ? toWaitlist(rows[0]) : null;
+}
+
+export async function findActiveWaitlistForPartner(
+  exec: Executor,
+  partnerId: string,
+  now: Date,
+): Promise<PartnerWaitlistRecord[]> {
+  const rows = await exec
+    .select()
+    .from(partnerWaitlist)
+    .where(
+      and(
+        eq(partnerWaitlist.partnerId, partnerId),
+        inArray(partnerWaitlist.status, ["waiting", "matched"]),
+        gt(partnerWaitlist.expiresAt, now),
+      ),
+    )
+    .orderBy(asc(partnerWaitlist.seq));
+  return rows.map(toWaitlist);
+}
+
+/** Semua antrean menunggu, urut waktu meminta lalu id supaya adil dan stabil. */
+export async function findWaitingWaitlist(
+  exec: Executor,
+  now: Date,
+): Promise<PartnerWaitlistRecord[]> {
+  const rows = await exec
+    .select()
+    .from(partnerWaitlist)
+    .where(and(eq(partnerWaitlist.status, "waiting"), gt(partnerWaitlist.expiresAt, now)))
+    .orderBy(asc(partnerWaitlist.seq));
+  return rows.map(toWaitlist);
+}
+
+export async function updatePartnerWaitlist(
+  exec: Executor,
+  id: string,
+  patch: Partial<{
+    grade: string | null;
+    requestedKg: number;
+    remainingKg: number;
+    proposedPricePerKg: number | null;
+    maxPricePerKg: number | null;
+    status: PartnerWaitlistStatus;
+    matchedRequestId: string | null;
+    lastStockSignature: string | null;
+    notBefore: Date | null;
+    expiresAt: Date;
+  }>,
+  now: Date,
+): Promise<void> {
+  await exec
+    .update(partnerWaitlist)
+    .set({ ...patch, updatedAt: now })
+    .where(eq(partnerWaitlist.id, id));
+}
+
+export async function findExpiredWaitlist(
+  exec: Executor,
+  now: Date,
+): Promise<PartnerWaitlistRecord[]> {
+  const rows = await exec
+    .select()
+    .from(partnerWaitlist)
+    .where(
+      and(
+        inArray(partnerWaitlist.status, ["waiting", "matched"]),
+        lt(partnerWaitlist.expiresAt, now),
+      ),
+    )
+    .orderBy(asc(partnerWaitlist.seq));
+  return rows.map(toWaitlist);
+}
+
+/** Tawaran sebagian antrean yang jendela jawab mitranya sudah lewat. */
+export async function findExpiredWaitlistPartialOffers(
+  exec: Executor,
+  now: Date,
+): Promise<PartnerRequestRecord[]> {
+  const rows = await exec
+    .select()
+    .from(partnerRequests)
+    .where(
+      and(
+        eq(partnerRequests.status, "quoted"),
+        eq(partnerRequests.source, "waitlist_partial"),
+        lt(partnerRequests.quoteExpiresAt, now),
+      ),
+    )
+    .orderBy(asc(partnerRequests.createdAt), asc(partnerRequests.id));
   return rows.map(toRequest);
 }

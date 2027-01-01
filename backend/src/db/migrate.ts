@@ -30,6 +30,7 @@ const DDL = [
     price_per_kg INT NOT NULL DEFAULT 0, subtotal INT NOT NULL DEFAULT 0,
     proposed_price_per_kg INT NULL, below_floor TINYINT(1) NOT NULL DEFAULT 0,
     status VARCHAR(20) NOT NULL DEFAULT 'quoted',
+    source VARCHAR(20) NOT NULL DEFAULT 'direct', waitlist_id VARCHAR(36) NULL,
     quote_expires_at DATETIME NOT NULL, hold_expires_at DATETIME NULL,
     decided_at DATETIME NULL, created_at DATETIME NOT NULL, updated_at DATETIME NOT NULL,
     INDEX idx_request_partner_status (partner_id, status),
@@ -40,6 +41,21 @@ const DDL = [
     batch_id VARCHAR(36) NOT NULL, kg DOUBLE NOT NULL, price_per_kg INT NOT NULL,
     created_at DATETIME NOT NULL,
     INDEX idx_request_line_request (request_id), INDEX idx_request_line_batch (batch_id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+  `CREATE TABLE IF NOT EXISTS partner_waitlist (
+    id VARCHAR(36) PRIMARY KEY, seq INT NOT NULL AUTO_INCREMENT,
+    partner_id VARCHAR(36) NOT NULL,
+    species VARCHAR(60) NOT NULL, grade VARCHAR(1) NULL,
+    requested_kg DOUBLE NOT NULL, remaining_kg DOUBLE NOT NULL,
+    proposed_price_per_kg INT NULL, max_price_per_kg INT NULL,
+    status VARCHAR(20) NOT NULL DEFAULT 'waiting',
+    matched_request_id VARCHAR(36) NULL, last_stock_signature VARCHAR(500) NULL,
+    not_before DATETIME NULL, expires_at DATETIME NOT NULL,
+    created_at DATETIME NOT NULL, updated_at DATETIME NOT NULL,
+    UNIQUE KEY idx_waitlist_seq (seq),
+    INDEX idx_waitlist_status_created (status, seq),
+    INDEX idx_waitlist_partner_status (partner_id, status),
+    INDEX idx_waitlist_expires (expires_at)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
   `CREATE TABLE IF NOT EXISTS allocations (
     id VARCHAR(36) PRIMARY KEY, status VARCHAR(20) NOT NULL DEFAULT 'draft',
@@ -222,6 +238,9 @@ const ALTERS = [
   "ALTER TABLE deals ADD COLUMN pickup_deadline_at DATETIME NULL",
   "ALTER TABLE deals ADD UNIQUE KEY idx_deal_ticket_code (ticket_code)",
   "ALTER TABLE inbound_messages ADD COLUMN kind VARCHAR(20) NULL",
+  "ALTER TABLE partner_requests ADD COLUMN source VARCHAR(20) NOT NULL DEFAULT 'direct'",
+  "ALTER TABLE partner_requests ADD COLUMN waitlist_id VARCHAR(36) NULL",
+  "ALTER TABLE partner_waitlist ADD COLUMN seq INT NOT NULL AUTO_INCREMENT UNIQUE",
 ];
 
 /** Kolom atau index yang sudah ada di database lama bukan error. */

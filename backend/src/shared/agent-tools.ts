@@ -15,6 +15,8 @@ export const AGENT_TOOL_NAMES = [
   "deals.list",
   "action.request",
   "report.daily",
+  "request.quote",
+  "request.waitlist",
 ] as const;
 
 /** Keputusan manusia: tidak pernah boleh jadi tugas agent. */

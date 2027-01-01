@@ -91,6 +91,9 @@ export const partnerRequests = mysqlTable(
     proposedPricePerKg: int("proposed_price_per_kg"),
     belowFloor: boolean("below_floor").notNull().default(false),
     status: varchar("status", { length: 20 }).notNull().default("quoted"),
+    /** direct | waitlist_full | waitlist_partial. */
+    source: varchar("source", { length: 20 }).notNull().default("direct"),
+    waitlistId: varchar("waitlist_id", { length: 36 }),
     quoteExpiresAt: datetime("quote_expires_at").notNull(),
     holdExpiresAt: datetime("hold_expires_at"),
     decidedAt: datetime("decided_at"),
@@ -118,6 +121,43 @@ export const partnerRequestLines = mysqlTable(
   (table) => [
     index("idx_request_line_request").on(table.requestId),
     index("idx_request_line_batch").on(table.batchId),
+  ],
+);
+
+/**
+ * Antrean tunggu mitra untuk hari operasional yang sama. `waiting` belum
+ * menahan stok, `matched` sedang ditawarkan atau ditahan lewat partner_requests,
+ * lalu fulfilled/cancelled/expired. remaining_kg berkurang hanya sesudah deal
+ * sebagian disetujui pelelang.
+ */
+export const partnerWaitlist = mysqlTable(
+  "partner_waitlist",
+  {
+    id: id(),
+    /** Urutan antrean yang stabil, created_at detik saja tidak cukup adil. */
+    seq: int("seq").autoincrement().notNull(),
+    partnerId: varchar("partner_id", { length: 36 }).notNull(),
+    species: varchar("species", { length: 60 }).notNull(),
+    grade: varchar("grade", { length: 1 }),
+    requestedKg: double("requested_kg").notNull(),
+    remainingKg: double("remaining_kg").notNull(),
+    proposedPricePerKg: int("proposed_price_per_kg"),
+    maxPricePerKg: int("max_price_per_kg"),
+    status: varchar("status", { length: 20 }).notNull().default("waiting"),
+    matchedRequestId: varchar("matched_request_id", { length: 36 }),
+    lastStockSignature: varchar("last_stock_signature", { length: 500 }),
+    notBefore: datetime("not_before"),
+    expiresAt: datetime("expires_at").notNull(),
+    createdAt: createdAt(),
+    updatedAt: datetime("updated_at")
+      .notNull()
+      .$defaultFn(() => new Date()),
+  },
+  (table) => [
+    uniqueIndex("idx_waitlist_seq").on(table.seq),
+    index("idx_waitlist_status_created").on(table.status, table.seq),
+    index("idx_waitlist_partner_status").on(table.partnerId, table.status),
+    index("idx_waitlist_expires").on(table.expiresAt),
   ],
 );
 

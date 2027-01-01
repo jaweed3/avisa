@@ -15,6 +15,7 @@ import {
   outbox,
   partnerRequestLines,
   partnerRequests,
+  partnerWaitlist,
   waPendingActions,
 } from "../src/db/schema";
 import { checkAiHealth, parseIntakeText } from "../src/infra/ai-client";
@@ -45,6 +46,8 @@ export async function resetDemoData(): Promise<void> {
     batches,
     partnerRequestLines,
     partnerRequests,
+    partnerWaitlist,
+  partnerWaitlist,
     waPendingActions,
   ];
   for (const table of tables) await db.delete(table);

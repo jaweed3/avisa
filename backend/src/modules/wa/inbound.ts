@@ -3,7 +3,12 @@ import { markInboundHandled, markInboundIgnored } from "../../db/repo/inbound";
 import type { InboundMessageResult, ReplyParser } from "../offers/inbound";
 import { gateInboundMessage, replyToPartner, tryOfferReply } from "../offers/inbound";
 import type { InboundMessageInput } from "../offers/inbound";
-import { holdActivePartnerRequest } from "../requests/service";
+import {
+  cancelPartnerWaitlist,
+  holdActivePartnerRequest,
+  joinWaitlistFromLatestQuote,
+  rejectWaitlistOffer,
+} from "../requests/service";
 import { replyWithAgent, type WaAgentRunner } from "./agent-channel";
 import { resolveWaActor } from "./identity";
 import { HELP_COMMANDS, HELP_REPLY } from "./messages";
@@ -82,7 +87,39 @@ export async function handleWhatsAppMessage(
     return { status: "handled", ...base, action: "help" };
   }
 
-  // 2) Balasan konfirmasi manusia atas permintaan yang menunggu ("ya"/"batal").
+  // 2) Antrean tunggu: ANTRI, BATAL ANTRE, TOLAK ANTREAN deterministik.
+  if (actor.role === "mitra" && partnerId) {
+    const normalized = text
+      .toLowerCase()
+      .replace(/[!.,]+$/g, "")
+      .trim();
+    const waitlistAction = /^(antri|antre|nggeh antri|oke antri|ok antri|siap antri)$/.test(
+      normalized,
+    )
+      ? "join"
+      : /^(batal antre|batal antri|batalkan antrean|batal antrean)$/.test(normalized)
+        ? "cancel"
+        : /^(tolak antrean|tolak antrian|tidak jadi antre|gak jadi antre)$/.test(normalized)
+          ? "reject"
+          : null;
+    if (waitlistAction) {
+      const result =
+        waitlistAction === "join"
+          ? await joinWaitlistFromLatestQuote(partnerId)
+          : waitlistAction === "cancel"
+            ? await cancelPartnerWaitlist(partnerId)
+            : await rejectWaitlistOffer(partnerId);
+      await replyToPartner(db, partnerScopeId, inboundId, result.message, phone);
+      await markInboundHandled(db, inboundId, {
+        partnerId,
+        action: `waitlist_${waitlistAction}`,
+        kind: "request",
+      });
+      return { status: "handled", ...base, action: `waitlist_${waitlistAction}` };
+    }
+  }
+
+  // 3) Balasan konfirmasi manusia atas permintaan yang menunggu ("ya"/"batal").
   const pendingReply = await handlePendingReply(actor, text);
   if (pendingReply.handled && pendingReply.reply) {
     const action =
@@ -96,7 +133,7 @@ export async function handleWhatsAppMessage(
     return { status: "handled", ...base, action };
   }
 
-  // 3) Mitra membalas AMBIL atas quote permintaan ikan: tahan stok secara
+  // 4) Mitra membalas AMBIL atas quote permintaan ikan: tahan stok secara
   // deterministik dan kirim keputusan ke pelelang, tanpa tebakan model.
   if (
     actor.role === "mitra" &&
@@ -118,7 +155,7 @@ export async function handleWhatsAppMessage(
     return { status: "handled", ...base, action: "request_hold" };
   }
 
-  // 4) Mitra: balasan penawaran tetap jalur deterministik (cepat + tanpa biaya LLM).
+  // 5) Mitra: balasan penawaran tetap jalur deterministik (cepat + tanpa biaya LLM).
   if (actor.role === "mitra" && partnerId) {
     const handled = await tryOfferReply(
       { inboundId, partnerId, text },
@@ -127,7 +164,7 @@ export async function handleWhatsAppMessage(
     if (handled) return handled;
   }
 
-  // 5) Sisanya: agent (scoped ke aktor lewat token aktor).
+  // 6) Sisanya: agent (scoped ke aktor lewat token aktor).
   return replyWithAgent({
     actor,
     partnerScopeId,

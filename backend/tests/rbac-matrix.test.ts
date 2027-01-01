@@ -38,6 +38,7 @@ const MITRA_ALLOWED = new Set([
   "POST /api/offers/{id}/respond",
   "GET /api/deals",
   "POST /api/partner-requests/quote",
+  "POST /api/partner-requests/waitlist",
   "POST /api/invites/{token}/accept",
 ]);
 
@@ -46,6 +47,7 @@ const MITRA_ONLY = new Set([
   "GET /api/partners/me",
   "PATCH /api/partners/me",
   "POST /api/partner-requests/quote",
+  "POST /api/partner-requests/waitlist",
 ]);
 
 /** Operasi publik tanpa sesi: health, protokol auth, panduan maskot, dan detail undangan mitra. */

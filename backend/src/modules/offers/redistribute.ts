@@ -28,6 +28,7 @@ import { allocate } from "../allocation/allocate";
 import { buildCandidates, supplyBatchOf, type DemandCandidate } from "../demand/service";
 import { usedPartnerCapacity } from "../partners/capacity";
 import { offerMessage, redistributeBlockedByWaMessage } from "./messages";
+import { matchPartnerWaitlist } from "../requests/service";
 import { ensurePartnerOnboarding } from "../wa/onboarding";
 import type { RedistributedOffer } from "./outcome";
 import { assertTransition, OFFER_DEADLINE_MINUTES } from "./state";
@@ -59,6 +60,9 @@ export async function expireOffersForBatchInTx(
     assertTransition(fresh.status, "expired");
     await setOfferStatus(exec, fresh.id, "expired");
     await logEvent(exec, "offer.expired", fresh.id, { reason }, ctx);
+    // Di dalam transaksi pemanggil pencocokan antrean tidak bisa jalan.
+    // Redistribusi biasa tetap dipakai untuk turun grade, antrean dicocokkan
+    // scheduler dan pemicu berikutnya dari stok yang masih bebas.
     results.push({ expired: fresh.id, redistributed: await redistributeInTx(exec, fresh, ctx) });
   }
   return results;
@@ -272,19 +276,29 @@ export async function expireOffers(
   const stale = await findExpirableOffers(db, now);
   const results: ExpiredOfferResult[] = [];
   for (const offer of stale) {
-    const result = await db.transaction(async (tx) => {
+    const expiredOne = await db.transaction(async (tx) => {
       const fresh = await findOfferForUpdate(tx, offer.id);
       if (!fresh) return null;
       assertTransition(fresh.status, "expired");
       await setOfferStatus(tx, offer.id, "expired");
       await logEvent(tx, "offer.expired", offer.id, {}, ctx);
-      const next = await redistributeInTx(tx, fresh, ctx);
-      if (!next && (await syncAllocationCompletion(tx, fresh.allocationId))) {
-        await logEvent(tx, "allocation.completed", fresh.allocationId, { auto: true }, ctx);
-      }
-      return { expired: offer.id, redistributed: next };
+      return fresh;
     });
-    if (result) results.push(result);
+    if (!expiredOne) continue;
+    const matched = await matchPartnerWaitlist(now, {}, ctx);
+    const next =
+      matched.length > 0
+        ? null
+        : await db.transaction(async (tx) => {
+            const fresh = await findOfferForUpdate(tx, offer.id);
+            if (!fresh) return null;
+            const redistributed = await redistributeInTx(tx, fresh, ctx);
+            if (!redistributed && (await syncAllocationCompletion(tx, fresh.allocationId))) {
+              await logEvent(tx, "allocation.completed", fresh.allocationId, { auto: true }, ctx);
+            }
+            return redistributed;
+          });
+    results.push({ expired: offer.id, redistributed: next });
   }
   return results;
 }

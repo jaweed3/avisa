@@ -18,6 +18,7 @@ import { ConflictError, NotFoundError } from "../../shared/errors";
 import { newId } from "../../shared/id";
 import type { BatchInput } from "../../shared/schemas";
 import { jakartaDayRange } from "../partners/capacity";
+import { matchPartnerWaitlist } from "../requests/service";
 
 export async function confirmBatches(
   inputs: BatchInput[],
@@ -38,11 +39,15 @@ export async function confirmBatches(
     photos: b.photos ?? [],
     landedAt: new Date(),
   }));
-  return getDb().transaction(async (tx) => {
+  const created = await getDb().transaction(async (tx) => {
     await insertBatches(tx, rows);
     for (const row of rows) await logEvent(tx, "batch.confirmed", row.id, row, ctx);
     return rows;
   });
+  // Intake baru adalah pemicu antrean: mitra yang sudah menunggu dicarikan
+  // lebih dulu sebelum stok direncanakan bebas atau diminta mitra baru.
+  await matchPartnerWaitlist(new Date(), {}, ctx);
+  return created;
 }
 
 export async function updateBatch(

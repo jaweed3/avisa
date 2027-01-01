@@ -31,6 +31,7 @@ import {
   formatRupiah,
 } from "./messages";
 import type { OfferOutcome } from "./outcome";
+import { matchPartnerWaitlist } from "../requests/service";
 import { redistributeInTx } from "./redistribute";
 import { assertTransition } from "./state";
 
@@ -91,18 +92,28 @@ async function rejectOffer(
   input: RespondInput,
   ctx?: AuditContext,
 ): Promise<OfferOutcome> {
-  const redistributed = await getDb().transaction(async (tx) => {
+  await getDb().transaction(async (tx) => {
     const fresh = await findOfferForUpdate(tx, offer.id);
     if (!fresh) throw new NotFoundError("Penawaran tidak ditemukan.", "OFFER_NOT_FOUND");
     assertTransition(fresh.status, "rejected");
     await setOfferStatus(tx, offer.id, "rejected");
     await logEvent(tx, "offer.rejected", offer.id, input, ctx);
-    const next = await redistributeInTx(tx, fresh, ctx);
-    if (!next && (await syncAllocationCompletion(tx, fresh.allocationId))) {
-      await logEvent(tx, "allocation.completed", fresh.allocationId, { auto: true }, ctx);
-    }
-    return next;
   });
+  // Stok bebas dicarikan ke antrean tunggu lebih dulu. Redistribusi biasa
+  // hanya jalan kalau tidak ada antrean yang cocok menahan stok ini.
+  const matched = await matchPartnerWaitlist(new Date(), {}, ctx);
+  const redistributed =
+    matched.length > 0
+      ? null
+      : await getDb().transaction(async (tx) => {
+          const fresh = await findOfferForUpdate(tx, offer.id);
+          if (!fresh) return null;
+          const next = await redistributeInTx(tx, fresh, ctx);
+          if (!next && (await syncAllocationCompletion(tx, fresh.allocationId))) {
+            await logEvent(tx, "allocation.completed", fresh.allocationId, { auto: true }, ctx);
+          }
+          return next;
+        });
   return { status: "rejected", offerId: offer.id, redistributed };
 }
 
