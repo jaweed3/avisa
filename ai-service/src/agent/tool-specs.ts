@@ -1,6 +1,5 @@
-import type { Permission } from "./registry";
-
-import type { ToolAuthority } from "./registry";
+import type { Permission, RegisteredTool, ToolAuthority, ToolSideEffect } from "./registry";
+import { tools } from "./tools";
 
 export type { ToolAuthority };
 
@@ -9,72 +8,17 @@ export interface ToolSpec {
   permission: Permission;
   /** `human` = keputusan manusia, tidak pernah dikirim ke LLM. */
   authority: ToolAuthority;
-  side_effect: "read" | "write" | "external";
+  side_effect: ToolSideEffect;
   description: string;
   backend_endpoint: string | null;
 }
 
 /**
- * Katalog 28 tool Avisa (22 tool agent + 6 keputusan manusia) beserta endpoint backend padanannya.
- * Implementasi eksekusi HTTP via backend-client.ts dipegang tim AI Service.
+ * Keputusan manusia: tidak punya handler di ai-service, hanya entri
+ * katalog supaya GET /agent/tools menampilkan batas wewenang lengkap.
+ * Eksekusinya lewat route backend masing-masing sesudah manusia memutuskan.
  */
-export const TOOL_SPECS: ToolSpec[] = [
-  {
-    name: "intake.parse",
-    authority: "agent",
-    permission: "pelelang",
-    side_effect: "read",
-    description: "Ubah teks/transkrip suara menjadi batch ikan terstruktur.",
-    backend_endpoint: null,
-  },
-  {
-    name: "intake.confirm",
-    authority: "agent",
-    permission: "pelelang",
-    side_effect: "write",
-    description: "Simpan batch terverifikasi ke database melalui backend.",
-    backend_endpoint: "POST /api/batches",
-  },
-  {
-    name: "supply.list",
-    authority: "agent",
-    permission: "pelelang",
-    side_effect: "read",
-    description: "Daftar stok tangkapan hari ini beserta sisa kg yang belum dialokasikan.",
-    backend_endpoint: "GET /api/supply",
-  },
-  {
-    name: "demand.list",
-    authority: "agent",
-    permission: "shared",
-    side_effect: "read",
-    description: "Daftar kebutuhan harian mitra dan sisa kapasitas.",
-    backend_endpoint: "GET /api/demands",
-  },
-  {
-    name: "demand.upsert",
-    authority: "agent",
-    permission: "shared",
-    side_effect: "write",
-    description: "Simpan kebutuhan harian mitra (mitra: miliknya sendiri).",
-    backend_endpoint: "POST /api/demands",
-  },
-  {
-    name: "allocation.plan",
-    authority: "agent",
-    permission: "pelelang",
-    side_effect: "write",
-    description: "Susun usulan rencana alokasi deterministik dengan pembanding harga.",
-    backend_endpoint: "POST /api/allocations/plan",
-  },
-  {
-    name: "allocation.list",
-    authority: "agent",
-    permission: "pelelang",
-    side_effect: "read",
-    description: "Daftar rencana alokasi beserta status dan barisnya.",
-    backend_endpoint: "GET /api/allocations",
-  },
+const HUMAN_TOOL_SPECS: ToolSpec[] = [
   {
     name: "allocation.approve",
     authority: "human",
@@ -91,117 +35,6 @@ export const TOOL_SPECS: ToolSpec[] = [
     description:
       "Turunkan grade batch yang mutunya jatuh lalu alihkan penawaran aktif ke pengolah.",
     backend_endpoint: "POST /api/batches/{id}/downgrade",
-  },
-  {
-    name: "batch.rescue",
-    authority: "agent",
-    permission: "pelelang",
-    side_effect: "external",
-    description:
-      "Pindai sisa batch kritis yang mau turun mutu, susun pilihan penyelamatan, dan antrekan pesan keputusan YA/TIDAK ke LPI; stok belum ditahan, belum ada offer atau deal.",
-    backend_endpoint: "POST /api/initiative/critical-batch/scan",
-  },
-  {
-    name: "offers.list",
-    authority: "agent",
-    permission: "shared",
-    side_effect: "read",
-    description: "Daftar penawaran beserta status tanggapan mitra.",
-    backend_endpoint: "GET /api/offers",
-  },
-  {
-    name: "offers.send",
-    authority: "agent",
-    permission: "pelelang_approved",
-    side_effect: "external",
-    description: "Kirim penawaran ke mitra (wajib alokasi sudah approved).",
-    backend_endpoint: "POST /api/allocations/{id}/offers/send",
-  },
-  {
-    name: "offers.respond",
-    authority: "agent",
-    permission: "partner_own_offer",
-    side_effect: "write",
-    description: "Catat respons terima/tolak/nego mitra.",
-    backend_endpoint: "POST /api/offers/{id}/respond",
-  },
-  {
-    name: "offers.expire",
-    authority: "agent",
-    permission: "pelelang",
-    side_effect: "write",
-    description: "Tandai penawaran lewat batas waktu dan alihkan stok.",
-    backend_endpoint: "POST /api/offers/expire",
-  },
-  {
-    name: "offers.redistribute",
-    authority: "agent",
-    permission: "pelelang_approved",
-    side_effect: "external",
-    description: "Alihkan stok dari offer ditolak/kedaluwarsa ke mitra alternatif.",
-    backend_endpoint: "POST /api/offers/{id}/redistribute",
-  },
-  {
-    name: "request.quote",
-    authority: "agent",
-    permission: "mitra",
-    side_effect: "write",
-    description:
-      "Penawaran (quote) untuk permintaan ikan mitra: ketersediaan, harga, dan alternatif dari domain, tanpa menahan stok atau menyetujui apa pun; mitra membalas AMBIL untuk menahan.",
-    backend_endpoint: "POST /api/partner-requests/quote",
-  },
-  {
-    name: "request.waitlist",
-    authority: "agent",
-    permission: "mitra",
-    side_effect: "write",
-    description:
-      "Antrean tunggu mitra: catat antrean (join) hanya bila mitra menyetujui antre atau minta dikabari kalau ada lagi, koreksi antrean, atau batal antre (cancel); hanya mencatat antrean, tanpa menahan stok, menyetujui, atau membuat deal.",
-    backend_endpoint: "POST /api/partner-requests/waitlist",
-  },
-  {
-    name: "decisions.list",
-    authority: "agent",
-    permission: "shared",
-    side_effect: "read",
-    description:
-      "Baca keputusan menggantung yang dibatasi per peran: pelelang melihat nego, permintaan, batch kritis, dan rencana alokasi yang menunggu dia; mitra hanya melihat nego, permintaan, dan penawaran miliknya sendiri.",
-    backend_endpoint: "GET /api/decisions/pending",
-  },
-  {
-    name: "action.request",
-    authority: "agent",
-    permission: "pelelang",
-    side_effect: "write",
-    description:
-      "Siapkan permintaan konfirmasi manusia untuk aksi approval/uang/batal/turun grade/tutup hari; eksekusi menunggu balasan YA.",
-    backend_endpoint: "POST /api/agent/confirmations",
-  },
-  {
-    name: "deals.list",
-    authority: "agent",
-    permission: "shared",
-    side_effect: "read",
-    description: "Daftar transaksi terkunci dan piutang.",
-    backend_endpoint: "GET /api/deals",
-  },
-  {
-    name: "deals.receivables",
-    authority: "agent",
-    permission: "shared",
-    side_effect: "read",
-    description:
-      "Piutang dan utang mitra belum lunas yang dibatasi per peran, termasuk keandalan mitra bila pelelang bertanya; mitra hanya melihat utangnya sendiri.",
-    backend_endpoint: "GET /api/deals/receivables",
-  },
-  {
-    name: "deal.adjust",
-    authority: "agent",
-    permission: "shared",
-    side_effect: "write",
-    description:
-      "Ajukan koreksi timbang aktual, pembatalan, atau pencatatan pembayaran lewat backend; eksekusi uang, batal deal, dan koreksi timbang menunggu balasan YA manusia.",
-    backend_endpoint: "POST /api/deals/adjustments",
   },
   {
     name: "deals.settle",
@@ -229,23 +62,6 @@ export const TOOL_SPECS: ToolSpec[] = [
     backend_endpoint: "POST /api/deals/{id}/pay",
   },
   {
-    name: "mitra.invite",
-    authority: "agent",
-    permission: "pelelang",
-    side_effect: "external",
-    description:
-      "Tambah mitra baru dan kirim link undangan sekali pakai ke WhatsApp mitra (onboarding mitra).",
-    backend_endpoint: "POST /api/partners/invites",
-  },
-  {
-    name: "report.daily",
-    authority: "agent",
-    permission: "pelelang",
-    side_effect: "read",
-    description: "Ringkasan KPI harian.",
-    backend_endpoint: "GET /api/reports/daily",
-  },
-  {
     name: "report.closeDay",
     authority: "human",
     permission: "pelelang",
@@ -254,3 +70,82 @@ export const TOOL_SPECS: ToolSpec[] = [
     backend_endpoint: "POST /api/reports/daily/close",
   },
 ];
+
+/** Urutan katalog yang diterbitkan GET /agent/tools (stabil untuk konsumen). */
+const CATALOG_ORDER = [
+  "intake.parse",
+  "intake.confirm",
+  "supply.list",
+  "demand.list",
+  "demand.upsert",
+  "allocation.plan",
+  "allocation.list",
+  "allocation.approve",
+  "batch.downgrade",
+  "batch.rescue",
+  "offers.list",
+  "offers.send",
+  "offers.respond",
+  "offers.expire",
+  "offers.redistribute",
+  "request.quote",
+  "request.waitlist",
+  "decisions.list",
+  "action.request",
+  "deals.list",
+  "deals.receivables",
+  "deal.adjust",
+  "deals.settle",
+  "deals.cancel",
+  "deals.pay",
+  "mitra.invite",
+  "report.daily",
+  "report.closeDay",
+] as const;
+
+function specFromTool(tool: RegisteredTool): ToolSpec {
+  // Fail-closed saat start: tool produksi tanpa ringkasan katalog atau
+  // endpoint padanan berarti katalog akan berbohong, jadi jangan jalan.
+  if (!tool.summary || tool.backendEndpoint === undefined) {
+    throw new Error(`Tool ${tool.name} belum punya summary/backendEndpoint untuk katalog tool.`);
+  }
+  return {
+    name: tool.name,
+    authority: tool.authority,
+    permission: tool.permission,
+    side_effect: tool.sideEffect,
+    description: tool.summary,
+    backend_endpoint: tool.backendEndpoint,
+  };
+}
+
+/**
+ * Katalog 28 tool Avisa (22 tool agent + 6 keputusan manusia).
+ * Satu sumber kebenaran: entri agent diturunkan dari definisi tool di
+ * `tools/` (nama, permission, authority, side effect, ringkasan, endpoint
+ * ditulis sekali di sana), entri human di atas, urutan di CATALOG_ORDER.
+ * Ketidakcocokan apa pun menggagalkan start, bukan diam-diam diterbitkan.
+ */
+function buildToolSpecs(): ToolSpec[] {
+  const byName = new Map<string, ToolSpec>();
+  for (const spec of [...tools.map(specFromTool), ...HUMAN_TOOL_SPECS]) {
+    if (byName.has(spec.name)) {
+      throw new Error(`Katalog tool punya nama ganda: ${spec.name}.`);
+    }
+    byName.set(spec.name, spec);
+  }
+  const ordered = CATALOG_ORDER.map((name) => {
+    const spec = byName.get(name);
+    if (!spec) throw new Error(`Katalog tool kehilangan entri ${name}.`);
+    return spec;
+  });
+  if (ordered.length !== byName.size) {
+    const extra = [...byName.keys()].filter(
+      (name) => !(CATALOG_ORDER as readonly string[]).includes(name),
+    );
+    throw new Error(`Tool belum masuk urutan katalog: ${extra.join(", ")}.`);
+  }
+  return ordered;
+}
+
+export const TOOL_SPECS: ToolSpec[] = buildToolSpecs();

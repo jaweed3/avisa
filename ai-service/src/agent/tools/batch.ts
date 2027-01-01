@@ -1,9 +1,8 @@
 import { z } from "zod";
 import { callBackend } from "../backend-client";
-import { defineTool, type AnyTool } from "../registry";
+import { defineTool, type RegisteredTool } from "../registry";
 import { toolRequestOptions } from "./request-context";
 import { obj } from "./schema";
-import { ValidationError } from "../../shared/errors";
 
 const scanResponseSchema = z
   .object({
@@ -19,7 +18,7 @@ const scanResponseSchema = z
  * keputusan ke LPI. Alert bukan offer dan bukan deal: stok belum ditahan dan
  * keputusan YA/TIDAK tetap di LPI.
  */
-export const batchTools: AnyTool[] = [
+export const batchTools: RegisteredTool[] = [
   defineTool({
     name: "batch.rescue",
     description:
@@ -33,23 +32,19 @@ export const batchTools: AnyTool[] = [
       "menawarkan ke mitra atau mengunci deal.",
     input: z.object({}).strict(),
     parameters: obj({}, []),
+    summary:
+      "Pindai sisa batch kritis yang mau turun mutu, susun pilihan penyelamatan, dan antrekan pesan keputusan YA/TIDAK ke LPI; stok belum ditahan, belum ada offer atau deal.",
+    backendEndpoint: "POST /api/initiative/critical-batch/scan",
     permission: "pelelang",
     authority: "agent",
     sideEffect: "external",
     handler: async (_input, ctx) => {
-      const raw = await callBackend<unknown>("/api/initiative/critical-batch/scan", {
+      const data = await callBackend("/api/initiative/critical-batch/scan", {
         method: "POST",
         body: {},
         ...toolRequestOptions(ctx),
+        schema: scanResponseSchema,
       });
-      const parsed = scanResponseSchema.safeParse(raw);
-      if (!parsed.success) {
-        throw new ValidationError(
-          "Respons backend scan batch kritis tidak sah.",
-          "BACKEND_RESPONSE_INVALID",
-        );
-      }
-      const data = parsed.data;
       const counts =
         `${data.alerts.length} alert penyelamatan ` +
         `(${data.scanned} batch dipindai, ${data.skipped} dilewati)`;

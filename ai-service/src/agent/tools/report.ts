@@ -1,44 +1,47 @@
 import { z } from "zod";
 import { callBackend } from "../backend-client";
-import { defineTool, type AnyTool } from "../registry";
+import { defineTool, type RegisteredTool } from "../registry";
 import { toolRequestOptions } from "./request-context";
 import { obj } from "./schema";
 
-interface DailyReportResponse {
-  batches: number;
-  total_kg: number;
-  dealt_kg: number;
-  unallocated_kg: number;
-  total_value: number;
-  outstanding_receivable: number;
-  deals: number;
-  expired_offers: number;
-  rejected_offers: number;
-  absorption_rate_pct: number;
-  failed_batch_count: number;
-  failed_batches: Array<{
-    batch_id: string;
-    species: string;
-    grade: string;
-    kg: number;
-    unallocated_kg: number;
-    reason: string;
-  }>;
-}
+const dailyReportResponseSchema = z
+  .object({
+    total_kg: z.number(),
+    dealt_kg: z.number(),
+    total_value: z.number(),
+    outstanding_receivable: z.number(),
+    expired_offers: z.number(),
+    rejected_offers: z.number(),
+    absorption_rate_pct: z.number(),
+    failed_batches: z.array(
+      z
+        .object({
+          species: z.string(),
+          grade: z.string(),
+          kg: z.number(),
+          unallocated_kg: z.number(),
+          reason: z.string(),
+        })
+        .passthrough(),
+    ),
+  })
+  .passthrough();
 
-export const reportTools: AnyTool[] = [
+export const reportTools: RegisteredTool[] = [
   defineTool({
     name: "report.daily",
     description: "Laporan akhir hari: kg, nilai, piutang, penawaran gagal.",
     input: z.object({}).strict(),
     parameters: obj({}, []),
+    summary: "Ringkasan KPI harian.",
+    backendEndpoint: "GET /api/reports/daily",
     permission: "pelelang",
     sideEffect: "read",
     handler: async (_input, ctx) => {
-      const r = await callBackend<DailyReportResponse>(
-        "/api/reports/daily",
-        toolRequestOptions(ctx),
-      );
+      const r = await callBackend("/api/reports/daily", {
+        ...toolRequestOptions(ctx),
+        schema: dailyReportResponseSchema,
+      });
       const failed = r.failed_batches.length
         ? ` Batch gagal: ${r.failed_batches
             .map(

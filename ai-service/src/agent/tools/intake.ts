@@ -3,28 +3,26 @@ import { parseIntake } from "../../intake/service";
 import { ValidationError } from "../../shared/errors";
 import { batchInputSchema } from "../../shared/schemas";
 import { callBackend } from "../backend-client";
-import { defineTool, type AnyTool } from "../registry";
+import { defineTool, type RegisteredTool } from "../registry";
 import { toolRequestOptions } from "./request-context";
 import { obj } from "./schema";
 
-interface ConfirmBatchesResponse {
-  batches: Array<{
-    id: string;
-    species: string;
-    kg: number;
-    grade: string;
-    ice: string;
-    status: string;
-    ask_price_per_kg: number | null;
-  }>;
-}
+const confirmBatchesResponseSchema = z
+  .object({
+    batches: z.array(
+      z.object({ id: z.string(), species: z.string(), kg: z.number() }).passthrough(),
+    ),
+  })
+  .passthrough();
 
-export const intakeTools: AnyTool[] = [
+export const intakeTools: RegisteredTool[] = [
   defineTool({
     name: "intake.parse",
     description: "Parse teks pelelang jadi batch terstruktur untuk baca ulang, belum tersimpan.",
     input: z.object({ text: z.string().min(1).max(2000) }).strict(),
     parameters: obj({ text: { type: "string" } }, ["text"]),
+    summary: "Ubah teks/transkrip suara menjadi batch ikan terstruktur.",
+    backendEndpoint: null,
     permission: "pelelang",
     sideEffect: "read",
     handler: async (input) => {
@@ -73,6 +71,8 @@ export const intakeTools: AnyTool[] = [
       },
       ["batches", "readback_confirmed"],
     ),
+    summary: "Simpan batch terverifikasi ke database melalui backend.",
+    backendEndpoint: "POST /api/batches",
     permission: "pelelang",
     sideEffect: "write",
     handler: async (input, ctx) => {
@@ -84,7 +84,8 @@ export const intakeTools: AnyTool[] = [
           "READBACK_NOT_CONFIRMED",
         );
       }
-      const data = await callBackend<ConfirmBatchesResponse>("/api/batches", {
+      const data = await callBackend("/api/batches", {
+        schema: confirmBatchesResponseSchema,
         method: "POST",
         body: {
           batches: input.batches.map((batch) => ({

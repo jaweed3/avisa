@@ -1,28 +1,25 @@
 import { z } from "zod";
 import { callBackend } from "../backend-client";
-import { defineTool, type AnyTool } from "../registry";
+import { defineTool, type RegisteredTool } from "../registry";
 import { toolRequestOptions } from "./request-context";
 import { obj } from "./schema";
 
-interface PartnerInviteResponse {
-  partner: {
-    id: string;
-    name: string;
-    kind: string;
-    capacity_kg: number;
-    grades: string[];
-    base_price: number;
-  };
-  invite: {
-    id: string;
-    token: string;
-    url: string;
-    expires_at: string;
-    status: string;
-  };
-}
+const partnerInviteResponseSchema = z
+  .object({
+    partner: z
+      .object({
+        name: z.string(),
+        kind: z.string(),
+        capacity_kg: z.number(),
+        grades: z.array(z.string()),
+        base_price: z.number(),
+      })
+      .passthrough(),
+    invite: z.object({ url: z.string(), expires_at: z.string() }).passthrough(),
+  })
+  .passthrough();
 
-export const partnersTools: AnyTool[] = [
+export const partnersTools: RegisteredTool[] = [
   defineTool({
     name: "mitra.invite",
     description:
@@ -60,11 +57,15 @@ export const partnersTools: AnyTool[] = [
       },
       ["name", "phone", "kind", "capacity_kg", "grades", "base_price"],
     ),
+    summary:
+      "Tambah mitra baru dan kirim link undangan sekali pakai ke WhatsApp mitra (onboarding mitra).",
+    backendEndpoint: "POST /api/partners/invites",
     permission: "pelelang",
     authority: "agent",
     sideEffect: "external",
     handler: async (input, ctx) => {
-      const data = await callBackend<PartnerInviteResponse>("/api/partners/invites", {
+      const data = await callBackend("/api/partners/invites", {
+        schema: partnerInviteResponseSchema,
         ...toolRequestOptions(ctx),
         method: "POST",
         body: input,

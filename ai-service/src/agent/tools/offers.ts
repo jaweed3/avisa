@@ -1,36 +1,56 @@
 import { z } from "zod";
 import { ConflictError } from "../../shared/errors";
 import { callBackend } from "../backend-client";
-import { defineTool, type AnyTool } from "../registry";
+import { defineTool, type RegisteredTool } from "../registry";
 import { toolRequestOptions } from "./request-context";
 import { obj } from "./schema";
 
-interface OfferItem {
-  id: string;
-  partner_id: string;
-  allocation_id: string;
-  batch_id: string;
-  kg: number;
-  price_per_kg: number;
-  negotiated_price_per_kg: number | null;
-  negotiated_kg: number | null;
-  status: string;
-}
+const offerItemSchema = z
+  .object({
+    id: z.string(),
+    partner_id: z.string(),
+    batch_id: z.string(),
+    kg: z.number(),
+    price_per_kg: z.number(),
+    status: z.string(),
+  })
+  .passthrough();
 
-interface RedistributedOffer {
-  id: string;
-  partner_id: string;
-  partner_name: string;
-  kg: number;
-  price_per_kg: number;
-}
+type OfferItem = z.infer<typeof offerItemSchema>;
 
-interface OfferRespondResponse {
-  offer: { id: string; status: string };
-  deal: { kg: number; price_per_kg: number; receivable: number } | null;
-  next: string;
-  redistributed: RedistributedOffer | null;
-}
+const redistributedOfferSchema = z
+  .object({
+    id: z.string(),
+    partner_name: z.string(),
+    kg: z.number(),
+  })
+  .passthrough();
+
+const offersListResponseSchema = z.object({ items: z.array(offerItemSchema) }).passthrough();
+
+const offerRespondResponseSchema = z
+  .object({
+    offer: z.object({ id: z.string() }).passthrough(),
+    next: z.string(),
+  })
+  .passthrough();
+
+const offersExpireResponseSchema = z
+  .object({
+    items: z.array(
+      z
+        .object({
+          expired_offer_id: z.string(),
+          redistributed: redistributedOfferSchema.nullable(),
+        })
+        .passthrough(),
+    ),
+  })
+  .passthrough();
+
+const offersRedistributeResponseSchema = z
+  .object({ redistributed: redistributedOfferSchema.nullable() })
+  .passthrough();
 
 /**
  * Tandai offer aktif yang merupakan alihan: batch dan kilo sama dengan
@@ -56,21 +76,23 @@ function formatOffers(items: OfferItem[]): string {
 
 const optionalPositive = z.number().positive().max(1_000_000_000).optional();
 
-export const offersTools: AnyTool[] = [
+export const offersTools: RegisteredTool[] = [
   defineTool({
     name: "offers.list",
     description:
       "Daftar penawaran beserta id, mitra, kilo, harga, dan statusnya. Mitra hanya melihat penawarannya sendiri.",
     input: z.object({}).strict(),
     parameters: obj({}, []),
+    summary: "Daftar penawaran beserta status tanggapan mitra.",
+    backendEndpoint: "GET /api/offers",
     permission: "shared",
     authority: "agent",
     sideEffect: "read",
     handler: async (_input, ctx) => {
-      const data = await callBackend<{ items: OfferItem[] }>(
-        "/api/offers",
-        toolRequestOptions(ctx),
-      );
+      const data = await callBackend("/api/offers", {
+        ...toolRequestOptions(ctx),
+        schema: offersListResponseSchema,
+      });
       if (data.items.length === 0) return "Belum ada penawaran.";
       return formatOffers(data.items);
     },
@@ -80,6 +102,8 @@ export const offersTools: AnyTool[] = [
     description: "Kirim penawaran untuk alokasi yang sudah approved pelelang.",
     input: z.object({ allocationId: z.string().min(1).max(64) }).strict(),
     parameters: obj({ allocationId: { type: "string" } }, ["allocationId"]),
+    summary: "Kirim penawaran ke mitra (wajib alokasi sudah approved).",
+    backendEndpoint: "POST /api/allocations/{id}/offers/send",
     permission: "pelelang_approved",
     authority: "agent",
     sideEffect: "external",
@@ -88,9 +112,9 @@ export const offersTools: AnyTool[] = [
       if (!input.allocationId) {
         throw new ConflictError("Approval gate: alokasi belum di-approve pelelang.");
       }
-      const data = await callBackend<{ items: OfferItem[] }>(
+      const data = await callBackend(
         `/api/allocations/${encodeURIComponent(input.allocationId)}/offers/send`,
-        { method: "POST", ...toolRequestOptions(ctx) },
+        { method: "POST", ...toolRequestOptions(ctx), schema: offersListResponseSchema },
       );
       const offers = data.items
         .map(
@@ -124,23 +148,23 @@ export const offersTools: AnyTool[] = [
       },
       ["offerId", "action"],
     ),
+    summary: "Catat respons terima/tolak/nego mitra.",
+    backendEndpoint: "POST /api/offers/{id}/respond",
     permission: "partner_own_offer",
     authority: "agent",
     sideEffect: "write",
     handler: async (input, ctx) => {
-      const data = await callBackend<OfferRespondResponse>(
-        `/api/offers/${encodeURIComponent(input.offerId)}/respond`,
-        {
-          method: "POST",
-          body: {
-            action: input.action,
-            ...(input.pricePerKg !== undefined ? { price_per_kg: input.pricePerKg } : {}),
-            ...(input.kg !== undefined ? { kg: input.kg } : {}),
-            ...(input.note !== undefined ? { note: input.note } : {}),
-          },
-          ...toolRequestOptions(ctx),
+      const data = await callBackend(`/api/offers/${encodeURIComponent(input.offerId)}/respond`, {
+        schema: offerRespondResponseSchema,
+        method: "POST",
+        body: {
+          action: input.action,
+          ...(input.pricePerKg !== undefined ? { price_per_kg: input.pricePerKg } : {}),
+          ...(input.kg !== undefined ? { kg: input.kg } : {}),
+          ...(input.note !== undefined ? { note: input.note } : {}),
         },
-      );
+        ...toolRequestOptions(ctx),
+      });
       return `Offer ${data.offer.id}: ${data.next}`;
     },
   }),
@@ -150,13 +174,17 @@ export const offersTools: AnyTool[] = [
       "Tandai penawaran lewat deadline sebagai expired lalu redistribusi. Output selalu menyertakan penawaran aktif sesudahnya, termasuk alihan yang dibuat scheduler.",
     input: z.object({}).strict(),
     parameters: obj({}, []),
+    summary: "Tandai penawaran lewat batas waktu dan alihkan stok.",
+    backendEndpoint: "POST /api/offers/expire",
     permission: "pelelang",
     authority: "agent",
     sideEffect: "write",
     handler: async (_input, ctx) => {
-      const data = await callBackend<{
-        items: Array<{ expired_offer_id: string; redistributed: RedistributedOffer | null }>;
-      }>("/api/offers/expire", { method: "POST", ...toolRequestOptions(ctx) });
+      const data = await callBackend("/api/offers/expire", {
+        method: "POST",
+        ...toolRequestOptions(ctx),
+        schema: offersExpireResponseSchema,
+      });
       const expired =
         data.items.length === 0
           ? "Tidak ada penawaran kedaluwarsa baru (mungkin scheduler sudah memprosesnya)."
@@ -171,10 +199,10 @@ export const offersTools: AnyTool[] = [
               .join("; ");
       // Selalu sertakan offer aktif sesudah expire: kalau scheduler yang
       // expire duluan, agent tetap langsung melihat offer alihannya.
-      const active = await callBackend<{ items: OfferItem[] }>(
-        "/api/offers",
-        toolRequestOptions(ctx),
-      );
+      const active = await callBackend("/api/offers", {
+        ...toolRequestOptions(ctx),
+        schema: offersListResponseSchema,
+      });
       const sent = active.items.filter((offer) => offer.status === "sent");
       if (sent.length === 0) return `${expired} Tidak ada penawaran aktif.`;
       const dead = active.items.filter(
@@ -192,14 +220,20 @@ export const offersTools: AnyTool[] = [
     description: "Alihkan jatah penawaran ditolak/kedaluwarsa ke mitra berikutnya.",
     input: z.object({ offerId: z.string().min(1).max(64) }).strict(),
     parameters: obj({ offerId: { type: "string" } }, ["offerId"]),
+    summary: "Alihkan stok dari offer ditolak/kedaluwarsa ke mitra alternatif.",
+    backendEndpoint: "POST /api/offers/{id}/redistribute",
     permission: "pelelang_approved",
     authority: "agent",
     sideEffect: "external",
     idempotencyKey: (input) => `redistribute:${input.offerId}`,
     handler: async (input, ctx) => {
-      const data = await callBackend<{ redistributed: RedistributedOffer | null }>(
+      const data = await callBackend(
         `/api/offers/${encodeURIComponent(input.offerId)}/redistribute`,
-        { method: "POST", ...toolRequestOptions(ctx) },
+        {
+          method: "POST",
+          ...toolRequestOptions(ctx),
+          schema: offersRedistributeResponseSchema,
+        },
       );
       const next = data.redistributed;
       return next

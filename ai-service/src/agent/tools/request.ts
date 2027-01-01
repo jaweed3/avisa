@@ -1,43 +1,11 @@
 import { z } from "zod";
 import { callBackend } from "../backend-client";
-import { defineTool, type AnyTool } from "../registry";
+import { defineTool, type RegisteredTool } from "../registry";
 import { toolRequestOptions } from "./request-context";
-import { obj } from "./schema";
-import { ValidationError } from "../../shared/errors";
-
-// Model kadang mengirim angka sebagai string; terima bentuk itu, tetapi
-// boolean dan teks bebas tetap ditolak (tidak seperti z.coerce).
-const numericSchema = z.union([
-  z.number(),
-  z
-    .string()
-    .trim()
-    .regex(/^\d+(\.\d+)?$/)
-    .transform(Number),
-]);
-const kgSchema = numericSchema.pipe(z.number().positive().max(1_000_000));
-const pricePerKgSchema = numericSchema.pipe(
-  z
-    .number()
-    .int()
-    .positive()
-    .max(1_000_000_000)
-    .transform((value) => (value < 1000 ? value * 1000 : value)),
-);
+import { kgInputSchema, obj, pricePerKgInputSchema } from "./schema";
 
 const messageResponseSchema = z.object({ message: z.string().min(1) }).passthrough();
 const quoteResponseSchema = z.object({ request: messageResponseSchema }).passthrough();
-
-function backendMessage(data: unknown): string {
-  const parsed = messageResponseSchema.safeParse(data);
-  if (!parsed.success) {
-    throw new ValidationError(
-      "Respons backend tidak memuat pesan yang sah.",
-      "BACKEND_RESPONSE_INVALID",
-    );
-  }
-  return parsed.data.message;
-}
 
 /**
  * Permintaan ikan dari mitra: backend yang menghitung ketersediaan dan harga
@@ -46,7 +14,7 @@ function backendMessage(data: unknown): string {
  * dan ditahan backend, jadi status stok selalu mengikuti message backend.
  * Persetujuan deal tetap keputusan pelelang dan balasan AMBIL mitra.
  */
-export const requestTools: AnyTool[] = [
+export const requestTools: RegisteredTool[] = [
   defineTool({
     name: "request.quote",
     description:
@@ -60,9 +28,9 @@ export const requestTools: AnyTool[] = [
     input: z
       .object({
         species: z.string().trim().min(1).max(60),
-        kg: kgSchema,
+        kg: kgInputSchema,
         grade: z.enum(["A", "B"]).optional(),
-        proposed_price_per_kg: pricePerKgSchema.optional(),
+        proposed_price_per_kg: pricePerKgInputSchema.optional(),
       })
       .strict(),
     parameters: obj(
@@ -74,6 +42,9 @@ export const requestTools: AnyTool[] = [
       },
       ["species", "kg"],
     ),
+    summary:
+      "Penawaran (quote) untuk permintaan ikan mitra: ketersediaan, harga, dan alternatif dari domain, tanpa menahan stok atau menyetujui apa pun; mitra membalas AMBIL untuk menahan.",
+    backendEndpoint: "POST /api/partner-requests/quote",
     permission: "mitra",
     authority: "agent",
     sideEffect: "write",
@@ -81,7 +52,8 @@ export const requestTools: AnyTool[] = [
       `quote:${input.species.trim().toLowerCase()}:${input.kg}:${input.grade ?? "-"}:` +
       `${input.proposed_price_per_kg ?? "-"}`,
     handler: async (input, ctx) => {
-      const data = await callBackend<unknown>("/api/partner-requests/quote", {
+      const data = await callBackend("/api/partner-requests/quote", {
+        schema: quoteResponseSchema,
         method: "POST",
         body: {
           species: input.species.trim(),
@@ -93,16 +65,9 @@ export const requestTools: AnyTool[] = [
         },
         ...toolRequestOptions(ctx),
       });
-      const parsed = quoteResponseSchema.safeParse(data);
-      if (!parsed.success) {
-        throw new ValidationError(
-          "Respons backend tidak memuat pesan quote yang sah.",
-          "BACKEND_RESPONSE_INVALID",
-        );
-      }
       return (
         "Stok belum ditahan dan belum ada persetujuan apa pun. " +
-        `Pesan untuk mitra, pakai apa adanya: ${parsed.data.request.message}`
+        `Pesan untuk mitra, pakai apa adanya: ${data.request.message}`
       );
     },
   }),
@@ -124,10 +89,10 @@ export const requestTools: AnyTool[] = [
         .object({
           action: z.literal("join"),
           species: z.string().trim().min(1).max(60),
-          kg: kgSchema,
+          kg: kgInputSchema,
           grade: z.enum(["A", "B"]).optional(),
-          proposed_price_per_kg: pricePerKgSchema.optional(),
-          max_price_per_kg: pricePerKgSchema.optional(),
+          proposed_price_per_kg: pricePerKgInputSchema.optional(),
+          max_price_per_kg: pricePerKgInputSchema.optional(),
         })
         .strict()
         .refine(
@@ -155,6 +120,9 @@ export const requestTools: AnyTool[] = [
       },
       ["action"],
     ),
+    summary:
+      "Antrean tunggu mitra: catat antrean (join) hanya bila mitra menyetujui antre atau minta dikabari kalau ada lagi, koreksi antrean, atau batal antre (cancel); hanya mencatat antrean, tanpa menahan stok, menyetujui, atau membuat deal.",
+    backendEndpoint: "POST /api/partner-requests/waitlist",
     permission: "mitra",
     authority: "agent",
     sideEffect: "write",
@@ -165,7 +133,8 @@ export const requestTools: AnyTool[] = [
           `${input.grade ?? "-"}:${input.proposed_price_per_kg ?? "-"}:` +
           `${input.max_price_per_kg ?? "-"}`,
     handler: async (input, ctx) => {
-      const data = await callBackend<unknown>("/api/partner-requests/waitlist", {
+      const data = await callBackend("/api/partner-requests/waitlist", {
+        schema: messageResponseSchema,
         method: "POST",
         body:
           input.action === "cancel"
@@ -189,7 +158,7 @@ export const requestTools: AnyTool[] = [
       });
       return (
         "Status antrean dan stok mengikuti pesan backend ini, bukan deal yang sudah disetujui. " +
-        `Pesan untuk mitra, pakai apa adanya: ${backendMessage(data)}`
+        `Pesan untuk mitra, pakai apa adanya: ${data.message}`
       );
     },
   }),

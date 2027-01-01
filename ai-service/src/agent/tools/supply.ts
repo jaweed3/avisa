@@ -1,52 +1,78 @@
 import { z } from "zod";
 import { callBackend } from "../backend-client";
-import { defineTool, type AnyTool } from "../registry";
+import { defineTool, type RegisteredTool } from "../registry";
 import { toolRequestOptions } from "./request-context";
 import { obj } from "./schema";
 
-interface SupplyItem {
-  batch: {
-    id: string;
-    species: string;
-    kg: number;
-    grade: string;
-    ice: string;
-    ask_price_per_kg: number | null;
-  };
-  allocated_kg: number;
-  remaining_kg: number;
-  freshness_minutes_left: number;
-  urgency: string;
-}
+const supplyResponseSchema = z
+  .object({
+    items: z.array(
+      z
+        .object({
+          batch: z
+            .object({
+              id: z.string(),
+              species: z.string(),
+              kg: z.number(),
+              grade: z.string(),
+              ice: z.string(),
+              ask_price_per_kg: z.number().nullable(),
+            })
+            .passthrough(),
+          allocated_kg: z.number(),
+          remaining_kg: z.number(),
+          freshness_minutes_left: z.number(),
+          urgency: z.string(),
+        })
+        .passthrough(),
+    ),
+  })
+  .passthrough();
 
-interface DemandBoardRow {
-  demand: {
-    partner_id: string;
-    species: string | null;
-    grade: string;
-    kg_per_day: number;
-    max_price_per_kg: number;
-    active: boolean;
-  };
-  partner_name: string;
-  capacity_free_kg: number;
-  remaining_demand_kg: number;
-}
+const demandSchema = z
+  .object({
+    partner_id: z.string(),
+    species: z.string().nullable(),
+    grade: z.string(),
+    kg_per_day: z.number(),
+    max_price_per_kg: z.number(),
+    active: z.boolean(),
+  })
+  .passthrough();
 
-export const supplyTools: AnyTool[] = [
+const demandBoardResponseSchema = z
+  .object({
+    items: z.array(
+      z
+        .object({
+          demand: demandSchema,
+          partner_name: z.string(),
+          capacity_free_kg: z.number(),
+          remaining_demand_kg: z.number(),
+        })
+        .passthrough(),
+    ),
+  })
+  .passthrough();
+
+const demandUpsertResponseSchema = z.object({ demand: demandSchema }).passthrough();
+
+export const supplyTools: RegisteredTool[] = [
   defineTool({
     name: "supply.list",
     description:
       "Daftar batch yang masuk hari ini: id, jenis ikan, kg, grade, kondisi es, harga minta pengepul, sisa kg yang belum masuk rencana alokasi, dan sisa jam kesegarannya.",
     input: z.object({}).strict(),
     parameters: obj({}, []),
+    summary: "Daftar stok tangkapan hari ini beserta sisa kg yang belum dialokasikan.",
+    backendEndpoint: "GET /api/supply",
     permission: "pelelang",
     sideEffect: "read",
     handler: async (_input, ctx) => {
-      const data = await callBackend<{ items: SupplyItem[] }>(
-        "/api/supply",
-        toolRequestOptions(ctx),
-      );
+      const data = await callBackend("/api/supply", {
+        ...toolRequestOptions(ctx),
+        schema: supplyResponseSchema,
+      });
       if (data.items.length === 0) return "Belum ada supply masuk hari ini.";
       return data.items
         .map((item) => {
@@ -68,13 +94,15 @@ export const supplyTools: AnyTool[] = [
       "Kebutuhan harian tiap mitra: spesies yang dicari, grade, kg per hari, harga tertinggi yang mau dibayar, dan sisa yang masih bisa dipenuhi hari ini. Mitra hanya melihat kebutuhannya sendiri.",
     input: z.object({}).strict(),
     parameters: obj({}, []),
+    summary: "Daftar kebutuhan harian mitra dan sisa kapasitas.",
+    backendEndpoint: "GET /api/demands",
     permission: "shared",
     sideEffect: "read",
     handler: async (_input, ctx) => {
-      const data = await callBackend<{ items: DemandBoardRow[] }>(
-        "/api/demands",
-        toolRequestOptions(ctx),
-      );
+      const data = await callBackend("/api/demands", {
+        ...toolRequestOptions(ctx),
+        schema: demandBoardResponseSchema,
+      });
       if (data.items.length === 0) return "Belum ada kebutuhan mitra yang tercatat.";
       return data.items
         .map((row) => {
@@ -114,6 +142,8 @@ export const supplyTools: AnyTool[] = [
       },
       ["grade", "kg_per_day", "max_price_per_kg"],
     ),
+    summary: "Simpan kebutuhan harian mitra (mitra: miliknya sendiri).",
+    backendEndpoint: "POST /api/demands",
     permission: "shared",
     authority: "agent",
     sideEffect: "write",
@@ -121,16 +151,8 @@ export const supplyTools: AnyTool[] = [
       `demand:${demandOwner(input)}:${input.species ?? "semua"}:${input.grade}:` +
       `${input.kg_per_day}:${input.max_price_per_kg}:${input.active ?? true}`,
     handler: async (input, ctx) => {
-      const data = await callBackend<{
-        demand: {
-          partner_id: string;
-          species: string | null;
-          grade: string;
-          kg_per_day: number;
-          max_price_per_kg: number;
-          active: boolean;
-        };
-      }>("/api/demands", {
+      const data = await callBackend("/api/demands", {
+        schema: demandUpsertResponseSchema,
         method: "POST",
         body: {
           ...(input.partner_id !== undefined ? { partner_id: input.partner_id } : {}),
