@@ -19,6 +19,7 @@ Adapter chat memakai API OpenAI-compatible. Provider dipilih lewat `LLM_PROVIDER
 | `LLM_PROVIDER` | Env kunci | Base URL | Model default |
 |---|---|---|---|
 | `opencode-go` (default) | `OPENCODE_GO_API_KEY` | `https://opencode.ai/inference/go/openai/v1` | `hy4-flash` |
+| `nararouter` | `NARAROUTER_API_KEY` | `https://router.bynara.id/v1` | `mistral-medium-free` (cadangan `glm-5.3-flash-free`, `subq-savant-1.5`) |
 | `groq` | `GROQ_API_KEY` | `https://api.groq.com/openai/v1` | `openai/gpt-oss-20b` |
 | `openrouter` | `OPENROUTER_API_KEY` | `https://openrouter.ai/api/v1` | `google/gemini-2.0-flash-exp:free` |
 | `custom` | `LLM_API_KEY` + `LLM_BASE_URL` sendiri | bebas | `LLM_MODEL` |

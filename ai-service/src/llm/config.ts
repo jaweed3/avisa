@@ -1,6 +1,6 @@
 import { env, liveEnv, liveEnvFirst, liveEnvNumber } from "../config/env";
 
-export type LlmProvider = "opencode-go" | "groq" | "openrouter" | "custom";
+export type LlmProvider = "opencode-go" | "nararouter" | "groq" | "openrouter" | "custom";
 
 export interface LlmProviderPreset {
   label: string;
@@ -19,6 +19,14 @@ export const LLM_PRESETS: Record<LlmProvider, LlmProviderPreset> = {
     defaultModel: "hy4-flash",
     envKeys: ["OPENCODE_GO_API_KEY"],
     fallbackModels: ["glm-5.3-flash", "deepseek-v4.1-flash", "mimo-v2.6-flash"],
+  },
+  nararouter: {
+    label: "NaraRouter",
+    baseUrl: "https://router.bynara.id/v1",
+    defaultModel: "mistral-medium-free",
+    envKeys: ["NARAROUTER_API_KEY"],
+    // Model free-tier (tertutup kuota token gratis harian) sebagai cadangan.
+    fallbackModels: ["glm-5.3-flash-free", "subq-savant-1.5"],
   },
   groq: {
     label: "Groq",

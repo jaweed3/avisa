@@ -5,6 +5,7 @@
 for (const key of [
   "LLM_API_KEY",
   "OPENCODE_GO_API_KEY",
+  "NARAROUTER_API_KEY",
   "GROQ_API_KEY",
   "OPENROUTER_API_KEY",
   "STT_API_KEY",

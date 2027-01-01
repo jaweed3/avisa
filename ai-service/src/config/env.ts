@@ -17,12 +17,15 @@ const envSchema = z.object({
     ),
   /** Bila diisi, semua request selain /health wajib membawa header x-internal-key. */
   AI_SERVICE_KEY: z.string().default(""),
-  /** Provider chat: opencode-go (default) | groq | openrouter | custom. */
-  LLM_PROVIDER: z.enum(["opencode-go", "groq", "openrouter", "custom"]).default("opencode-go"),
+  /** Provider chat: opencode-go (default) | nararouter | groq | openrouter | custom. */
+  LLM_PROVIDER: z
+    .enum(["opencode-go", "nararouter", "groq", "openrouter", "custom"])
+    .default("opencode-go"),
   /** Kosong = pakai base URL preset provider; wajib diisi untuk provider custom. */
   LLM_BASE_URL: z.string().optional(),
   LLM_API_KEY: z.string().default(""),
   OPENCODE_GO_API_KEY: z.string().default(""),
+  NARAROUTER_API_KEY: z.string().default(""),
   GROQ_API_KEY: z.string().default(""),
   OPENROUTER_API_KEY: z.string().default(""),
   /** Kosong = model default preset (opencode-go: hy4-flash). */

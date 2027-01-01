@@ -197,6 +197,7 @@ describe("preset provider LLM bisa digonta-ganti", () => {
     "LLM_BASE_URL",
     "LLM_API_KEY",
     "OPENCODE_GO_API_KEY",
+    "NARAROUTER_API_KEY",
     "LLM_MODEL",
     "LLM_FALLBACK_MODELS",
   ];
@@ -226,6 +227,17 @@ describe("preset provider LLM bisa digonta-ganti", () => {
     expect(cfg.model).toBe("hy4-flash");
     expect(cfg.models).toContain("glm-5.3-flash");
     expect(cfg.models).toContain("deepseek-v4.1-flash");
+    expect(hasLlmKey()).toBe(true);
+  });
+
+  test("nararouter: baseUrl router.bynara.id, model free + cadangan, key dari NARAROUTER_API_KEY", () => {
+    setEnv({ LLM_PROVIDER: "nararouter", NARAROUTER_API_KEY: "sk-nry-test" });
+    const cfg = llmConfig();
+    expect(cfg.label).toBe("NaraRouter");
+    expect(cfg.baseUrl).toBe("https://router.bynara.id/v1");
+    expect(cfg.model).toBe("mistral-medium-free");
+    expect(cfg.models).toEqual(["mistral-medium-free", "glm-5.3-flash-free", "subq-savant-1.5"]);
+    expect(cfg.apiKey).toBe("sk-nry-test");
     expect(hasLlmKey()).toBe(true);
   });
 
