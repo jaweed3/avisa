@@ -11,6 +11,7 @@ import { findPartnerPhone } from "../../db/repo/partners";
 import type { Executor } from "../../db/types";
 import { PELELANG_ID, pelelangPhones, waMode } from "../../infra/whatsapp/mode";
 import { normalizePhone } from "../../infra/whatsapp/phone";
+import { formatWhatsAppText } from "../../shared/wa-format";
 import type { TextSender } from "../../infra/whatsapp/transport";
 
 const NO_PHONE_ERROR = "Nomor tujuan belum terdaftar.";
@@ -35,7 +36,8 @@ export async function enqueueNotification(
     partnerId: notification.partnerId,
     targetPhone: notification.targetPhone ?? null,
     channel: "whatsapp",
-    text: notification.text,
+    // Satu pintu keluar: markdown model/template dirapikan jadi format WhatsApp di sini.
+    text: formatWhatsAppText(notification.text),
     dedupeKey: notification.dedupeKey,
     status: waMode() === "baileys" ? "pending" : "simulated",
   });

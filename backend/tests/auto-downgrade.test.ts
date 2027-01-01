@@ -151,7 +151,9 @@ describe.skipIf(!dbUp)("kabar rencana alokasi siap di-approve ke pelelang", () =
 
     const kabar = await findOutboxByDedupeKey(getDb(), `allocation-planned:${plan.id}`);
     expect(kabar?.partnerId).toBe(PELELANG_ID);
-    expect(kabar?.text).toContain(plan.id);
+    // Pesan WhatsApp untuk manusia: kode pendek saja, bukan UUID penuh.
+    expect(kabar?.text).toContain(plan.id.slice(0, 8));
+    expect(kabar?.text).not.toContain(plan.id);
     expect(kabar?.text.toLowerCase()).toContain("approve");
     expect(kabar?.text).toContain("Resto Bahari");
   });
