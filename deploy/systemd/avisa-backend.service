@@ -1,0 +1,13 @@
+[Unit]
+Description=Avisa backend API (Elysia) + worker WhatsApp
+After=network-online.target mariadb.service
+
+[Service]
+Type=simple
+WorkingDirectory=/home/wedjaw/avisa/app/backend
+ExecStart=/home/wedjaw/.bun/bin/bun --env-file=/home/wedjaw/avisa/env/backend.env src/index.ts
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

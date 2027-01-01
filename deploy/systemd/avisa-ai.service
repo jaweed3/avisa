@@ -1,0 +1,13 @@
+[Unit]
+Description=Avisa ai-service (agent + LLM + STT)
+After=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/home/wedjaw/avisa/app/ai-service
+ExecStart=/home/wedjaw/.bun/bin/bun --env-file=/home/wedjaw/avisa/env/ai-service.env src/index.ts
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

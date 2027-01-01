@@ -1,0 +1,13 @@
+[Unit]
+Description=Avisa frontend statis (build Vite)
+After=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/home/wedjaw/avisa/app
+ExecStart=/home/wedjaw/.bun/bin/bun /home/wedjaw/avisa/app/deploy/serve-frontend.ts --dir /home/wedjaw/avisa/app/frontend/dist --port 3102 --host 127.0.0.1
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target
