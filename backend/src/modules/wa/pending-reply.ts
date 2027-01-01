@@ -212,7 +212,9 @@ export async function handlePendingReply(
         (row) =>
           row.kind === "offer.decide" ||
           row.kind === "request.decide" ||
-          row.kind === "batch.rescue",
+          row.kind === "batch.rescue" ||
+          row.kind === "deal.weigh" ||
+          row.kind === "deal.cancel.request",
       )
     ) {
       return {
@@ -235,7 +237,9 @@ export async function handlePendingReply(
     wantsNo &&
     chosen.kind !== "offer.decide" &&
     chosen.kind !== "request.decide" &&
-    chosen.kind !== "batch.rescue"
+    chosen.kind !== "batch.rescue" &&
+    chosen.kind !== "deal.weigh" &&
+    chosen.kind !== "deal.cancel.request"
   ) {
     const cancelled = await finishPending(
       chosen.id,
@@ -266,7 +270,10 @@ export async function handlePendingReply(
   if (
     chosen.kind === "offer.decide" ||
     chosen.kind === "request.decide" ||
-    chosen.kind === "batch.rescue"
+    chosen.kind === "batch.rescue" ||
+    chosen.kind === "deal.weigh" ||
+    chosen.kind === "deal.cancel.request" ||
+    chosen.kind === "deal.pay"
   ) {
     return { handled: true, action: "confirm", reply: outcome.message };
   }

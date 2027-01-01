@@ -47,8 +47,14 @@ export async function summarizePendingAction(
   if (kind === "deal.settle") {
     return `Selesaikan transaksi: timbang aktual ${formatKg(Number(payload.actual_kg))}, dibayar ${formatRupiah(Number(payload.paid_amount))}`;
   }
+  if (kind === "deal.weigh") {
+    return `Koreksi timbang ${payload.partner_name}: ${payload.species} grade ${payload.grade} dari ${formatKg(Number(payload.old_kg))} menjadi ${formatKg(Number(payload.actual_kg))}, subtotal ${formatRupiah(Number(payload.receivable))}`;
+  }
+  if (kind === "deal.cancel.request") {
+    return `Batalkan transaksi ${payload.partner_name}: ${payload.species} grade ${payload.grade} ${formatKg(Number(payload.kg))}, piutang ${formatRupiah(Number(payload.receivable))}`;
+  }
   if (kind === "deal.pay") {
-    return `Catat pelunasan ${formatRupiah(Number(payload.amount))}`;
+    return `Catat pembayaran ${payload.partner_name ?? "mitra"} ${formatRupiah(Number(payload.amount))}`;
   }
   if (kind === "deal.cancel") {
     const deal = await findDeal(db, String(payload.deal_id));

@@ -4,6 +4,7 @@ import { agentInitiativeEnabled, liveEnvNumber } from "../../config/env";
 import { getDb } from "../../db/client";
 import { findAllocation, findAllocationLines } from "../../db/repo/allocations";
 import { findBatch, findBatchesByIds } from "../../db/repo/batches";
+import { findDeal } from "../../db/repo/deals";
 import { logEvent } from "../../db/repo/events";
 import { findCriticalBatchAlert } from "../../db/repo/initiative";
 import { findOffer, findOffers } from "../../db/repo/offers";
@@ -29,6 +30,8 @@ export const DECISION_KINDS = [
   "request.decide",
   "batch.rescue",
   "allocation.approve",
+  "deal.weigh",
+  "deal.cancel.request",
 ] as const satisfies readonly PendingKind[];
 
 export type DecisionKind = (typeof DECISION_KINDS)[number];
@@ -43,6 +46,8 @@ export const DECISION_WAIT_MINUTES: Record<DecisionKind, number> = {
   "request.decide": 10,
   "batch.rescue": 10,
   "allocation.approve": 5,
+  "deal.weigh": 10,
+  "deal.cancel.request": 10,
 };
 export const DECISION_DIGEST_COOLDOWN_MINUTES = 30;
 
@@ -209,6 +214,28 @@ async function describeDecision(
       subtotal: alert.subtotal,
       heldKg: 0,
       atRiskKg: alert.freeKg,
+      freshnessMinutes: remainingMinutes(batch, now),
+    });
+  }
+
+  if (kind === "deal.weigh" || kind === "deal.cancel.request") {
+    const deal = await findDeal(exec, String(payload.deal_id));
+    if (!deal || deal.status === "cancelled") return null;
+    if (kind === "deal.cancel.request" && deal.status !== "locked") return null;
+    const batch = await findBatch(exec, deal.batchId);
+    if (!batch) return null;
+    const kg = kind === "deal.weigh" ? Number(payload.actual_kg) : Number(payload.kg);
+    return finishDecision({
+      ...base,
+      label: kind === "deal.weigh" ? "Koreksi timbang" : "Permintaan batal",
+      partnerName: String(payload.partner_name),
+      species: batch.species,
+      grade: batch.grade,
+      kg,
+      pricePerKg: deal.pricePerKg,
+      subtotal: Number(payload.receivable),
+      heldKg: deal.actualKg ?? deal.kg,
+      atRiskKg: deal.actualKg ?? deal.kg,
       freshnessMinutes: remainingMinutes(batch, now),
     });
   }

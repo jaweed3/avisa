@@ -1,6 +1,12 @@
 import type { AuthActor } from "../../lib/auth-guard";
 import { approveAllocation, downgradeBatch } from "../allocation/service";
-import { cancelDeal, payDealOutstanding, settleDeal } from "../deals/service";
+import {
+  cancelDeal,
+  decideCancelRequest,
+  decideWeighCorrection,
+  executePaymentPending,
+  settleDeal,
+} from "../deals/service";
 import { formatKg, formatRupiah } from "../offers/messages";
 import { decideEscalatedOffer } from "../offers/service";
 import { decideCriticalBatchAlert } from "../initiative/critical-batch";
@@ -106,11 +112,21 @@ export async function executePendingAction(
           `dibayar ${formatRupiah(deal.paidAmount)}, sisa piutang ${formatRupiah(deal.outstanding)}.`;
         break;
       }
+      case "deal.weigh": {
+        if (actor.role !== "pelelang")
+          throw new Error("Koreksi timbang hanya diputuskan pelelang.");
+        message = await decideWeighCorrection(p, opts.decision ?? "accept", now, ctx);
+        break;
+      }
+      case "deal.cancel.request": {
+        if (actor.role !== "pelelang")
+          throw new Error("Pembatalan deal hanya diputuskan pelelang.");
+        message = await decideCancelRequest(p, opts.decision ?? "accept", now, ctx);
+        break;
+      }
       case "deal.pay": {
-        const deal = await payDealOutstanding(String(p.deal_id), Number(p.amount), ctx);
-        message =
-          `Pelunasan ${formatRupiah(Number(p.amount))} dicatat; ` +
-          `sisa piutang ${formatRupiah(deal.outstanding)}.`;
+        if (actor.role !== "pelelang") throw new Error("Pembayaran hanya dicatat pelelang.");
+        message = await executePaymentPending(p, ctx);
         break;
       }
       case "deal.cancel": {
@@ -143,19 +159,23 @@ export async function executePendingAction(
     if (
       pending.kind === "offer.decide" ||
       pending.kind === "request.decide" ||
-      pending.kind === "batch.rescue"
+      pending.kind === "batch.rescue" ||
+      pending.kind === "deal.weigh" ||
+      pending.kind === "deal.cancel.request"
     ) {
       return {
         ok: false,
         message:
-          pending.kind === "request.decide"
-            ? "Maaf Pak/Bu, permintaan mitra itu sudah tidak menunggu keputusan lagi, " +
-              "jadi tidak saya jalankan. Kalau ada permintaan baru, saya kabari lagi ya."
-            : pending.kind === "batch.rescue"
-              ? "Maaf Pak/Bu, pilihan penyelamatan itu sudah tidak menunggu keputusan lagi, " +
-                "jadi tidak saya jalankan. Stoknya tidak saya tahan tanpa keputusan Bapak/Ibu."
-              : "Maaf Pak/Bu, usulan nego itu sudah tidak menunggu keputusan lagi, " +
-                "jadi tidak saya jalankan. Kalau ada usulan baru, saya kabari lagi ya.",
+          pending.kind === "deal.weigh" || pending.kind === "deal.cancel.request"
+            ? "Maaf Pak/Bu, keputusan transaksi itu sudah tidak menunggu keputusan lagi, jadi tidak saya jalankan. Catatannya tetap seperti semula."
+            : pending.kind === "request.decide"
+              ? "Maaf Pak/Bu, permintaan mitra itu sudah tidak menunggu keputusan lagi, " +
+                "jadi tidak saya jalankan. Kalau ada permintaan baru, saya kabari lagi ya."
+              : pending.kind === "batch.rescue"
+                ? "Maaf Pak/Bu, pilihan penyelamatan itu sudah tidak menunggu keputusan lagi, " +
+                  "jadi tidak saya jalankan. Stoknya tidak saya tahan tanpa keputusan Bapak/Ibu."
+                : "Maaf Pak/Bu, usulan nego itu sudah tidak menunggu keputusan lagi, " +
+                  "jadi tidak saya jalankan. Kalau ada usulan baru, saya kabari lagi ya.",
       };
     }
     return { ok: false, message: reason };

@@ -403,6 +403,63 @@ export async function cancelAllocationApprovePendings(
   );
 }
 
+export interface DealDecisionPendingInput {
+  actorId: string;
+  kind: "deal.weigh" | "deal.cancel.request" | "deal.pay";
+  payload: Record<string, unknown>;
+  summary: string;
+  expiresAt: Date;
+  now?: Date;
+}
+
+/**
+ * Pending keputusan deal. Payload identik dipakai ulang, payload baru untuk
+ * deal yang sama menggantikan yang lama supaya YA tidak mengeksekusi angka basi.
+ */
+export async function upsertDealDecisionPending(
+  exec: Executor,
+  input: DealDecisionPendingInput,
+): Promise<string> {
+  const now = input.now ?? new Date();
+  const dealId = payloadString(input.payload, "deal_id");
+  const partnerId = payloadString(input.payload, "partner_id");
+  const rows = await findPendingByKind(exec, input.kind, input.actorId);
+  const related = rows.filter((row) => {
+    if (dealId) return payloadString(row.payload, "deal_id") === dealId;
+    return partnerId !== null && payloadString(row.payload, "partner_id") === partnerId;
+  });
+  const identical = related.find(
+    (row) => JSON.stringify(row.payload) === JSON.stringify(input.payload),
+  );
+  for (const row of related) {
+    if (identical && row.id === identical.id) continue;
+    await exec
+      .update(waPendingActions)
+      .set({ status: "cancelled", result: "digantikan laporan terbaru", consumedAt: now })
+      .where(and(eq(waPendingActions.id, row.id), eq(waPendingActions.status, "pending")));
+  }
+  if (identical) {
+    await exec
+      .update(waPendingActions)
+      .set({ summary: input.summary, payload: input.payload, expiresAt: input.expiresAt })
+      .where(and(eq(waPendingActions.id, identical.id), eq(waPendingActions.status, "pending")));
+    return identical.id;
+  }
+  const id = newId();
+  await exec.insert(waPendingActions).values({
+    id,
+    actorId: input.actorId,
+    role: "pelelang",
+    kind: input.kind,
+    summary: input.summary,
+    payload: input.payload,
+    status: "pending",
+    expiresAt: input.expiresAt,
+    createdAt: now,
+  });
+  return id;
+}
+
 export interface WaTurn {
   direction: "in" | "out";
   text: string;

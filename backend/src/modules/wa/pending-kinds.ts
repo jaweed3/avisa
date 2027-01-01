@@ -8,6 +8,8 @@ export const PENDING_KINDS = [
   "offer.decide",
   "request.decide",
   "deal.settle",
+  "deal.weigh",
+  "deal.cancel.request",
   "deal.pay",
   "deal.cancel",
   "batch.downgrade",
@@ -54,7 +56,51 @@ export const pendingPayloadSchemas = {
   "deal.settle": z
     .object({ deal_id: idSchema, actual_kg: kgSchema, paid_amount: paidAmountSchema })
     .strict(),
-  "deal.pay": z.object({ deal_id: idSchema, amount: moneySchema }).strict(),
+  "deal.weigh": z
+    .object({
+      deal_id: idSchema,
+      partner_id: idSchema,
+      partner_name: z.string().min(1).max(120),
+      species: z.string().min(1).max(60),
+      grade: z.enum(["A", "B"]),
+      old_kg: kgSchema,
+      actual_kg: kgSchema,
+      price_per_kg: moneySchema,
+      receivable: moneySchema,
+      reporter_role: z.enum(["pelelang", "mitra"]),
+    })
+    .strict(),
+  "deal.cancel.request": z
+    .object({
+      deal_id: idSchema,
+      partner_id: idSchema,
+      partner_name: z.string().min(1).max(120),
+      species: z.string().min(1).max(60),
+      grade: z.enum(["A", "B"]),
+      kg: kgSchema,
+      price_per_kg: moneySchema,
+      receivable: moneySchema,
+      paid_amount: paidAmountSchema,
+      reporter_role: z.enum(["pelelang", "mitra"]),
+      reason: z.string().min(1).max(200).optional(),
+    })
+    .strict(),
+  "deal.pay": z
+    .object({
+      deal_id: idSchema.optional(),
+      partner_id: idSchema.optional(),
+      partner_name: z.string().min(1).max(120).optional(),
+      species: z.string().min(1).max(60).optional(),
+      amount: moneySchema,
+      allocations: z
+        .array(z.object({ deal_id: idSchema, amount: moneySchema }).strict())
+        .max(50)
+        .optional(),
+    })
+    .strict()
+    .refine((value) => Boolean(value.deal_id || value.partner_id), {
+      message: "deal_id atau partner_id wajib ada",
+    }),
   "deal.cancel": z
     .object({ deal_id: idSchema, reason: z.string().min(1).max(200).optional() })
     .strict(),
