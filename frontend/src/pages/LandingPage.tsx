@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState } from "react";
-import { GuardrailsSection } from "../components/landing/GuardrailsSection";
+import { ClosingCtaSection } from "../components/landing/ClosingCtaSection";
+import { FaqSection } from "../components/landing/FaqSection";
 import { HeroSection } from "../components/landing/HeroSection";
+import { HumanControlSection } from "../components/landing/HumanControlSection";
 import { LandingHeader } from "../components/landing/LandingHeader";
 import { LandingFooter, OceanBubbles } from "../components/landing/OceanDecor";
-import { PillarsSection } from "../components/landing/PillarsSection";
-import { ProblemComparisonSection } from "../components/landing/ProblemComparisonSection";
-import { RolesSection } from "../components/landing/RolesSection";
-import { ScopeFooterSection } from "../components/landing/ScopeFooterSection";
+import { PositionMatrixSection } from "../components/landing/PositionMatrixSection";
+import { ProblemSection } from "../components/landing/ProblemSection";
+import { RoleBenefitsSection } from "../components/landing/RoleBenefitsSection";
 import { SectionDots } from "../components/landing/SectionDots";
+import { WorkflowStepperSection } from "../components/landing/WorkflowStepperSection";
 import { SECTION_LINKS } from "../components/landing/landingData";
 import { gsap, useGSAP } from "../lib/gsap";
 import { useAuthStore } from "../stores/auth.store";
@@ -78,11 +80,11 @@ export function LandingPage() {
         gsap.utils.toArray<HTMLElement>('[data-anim="section-heading"]').forEach((heading) => {
           gsap.fromTo(
             heading,
-            { y: 22, opacity: 0 },
+            { y: 20, opacity: 0 },
             {
               y: 0,
               opacity: 1,
-              duration: 0.65,
+              duration: 0.6,
               ease: "power3.out",
               clearProps: "transform,opacity",
               scrollTrigger: { trigger: heading, start: "top 88%", once: true },
@@ -90,162 +92,107 @@ export function LandingPage() {
           );
         });
 
-        // Problem stats & cards
         gsap.fromTo(
-          '[data-anim="problem-stat"]',
+          '[data-anim="problem-card"]',
           { y: 22, opacity: 0 },
           {
             y: 0,
             opacity: 1,
-            duration: 0.58,
+            duration: 0.55,
             stagger: 0.1,
             ease: "power2.out",
             clearProps: "transform,opacity",
             scrollTrigger: { trigger: "#masalah", start: "top 84%", once: true },
           },
         );
-        gsap.utils.toArray<HTMLElement>('[data-anim="problem-card"]').forEach((card) => {
-          gsap.fromTo(
-            card,
-            { y: 20, opacity: 0 },
-            {
-              y: 0,
-              opacity: 1,
-              duration: 0.58,
-              ease: "power2.out",
-              clearProps: "transform,opacity",
-              scrollTrigger: { trigger: card, start: "top 88%", once: true },
-            },
-          );
-        });
 
-        // 4 Pillars staggered reveal
         gsap.fromTo(
-          '[data-anim="pillar-card"]',
-          { y: 28, opacity: 0 },
+          '[data-anim="stepper-wrap"]',
+          { y: 24, opacity: 0 },
           {
             y: 0,
             opacity: 1,
-            duration: 0.65,
-            stagger: 0.12,
+            duration: 0.62,
             ease: "power3.out",
             clearProps: "transform,opacity",
-            scrollTrigger: { trigger: "#alur", start: "top 82%", once: true },
+            scrollTrigger: { trigger: "#alur", start: "top 84%", once: true },
           },
         );
 
-        // Guardrails 3-column choreography + AI vs Human rows
         gsap.fromTo(
-          '[data-anim="guardrail-item"]',
-          { x: -24, opacity: 0 },
-          {
-            x: 0,
-            opacity: 1,
-            duration: 0.55,
-            stagger: 0.1,
-            ease: "power2.out",
-            clearProps: "transform,opacity",
-            scrollTrigger: { trigger: "#guardrail", start: "top 84%", once: true },
-          },
-        );
-        gsap.fromTo(
-          '[data-anim="guardrail-media"]',
-          { scale: 0.94, opacity: 0 },
-          {
-            scale: 1,
-            opacity: 1,
-            duration: 0.6,
-            ease: "power2.out",
-            clearProps: "transform,opacity",
-            scrollTrigger: { trigger: "#guardrail", start: "top 84%", once: true },
-          },
-        );
-        gsap.fromTo(
-          '[data-anim="guardrail-card"]',
-          { x: 24, opacity: 0 },
-          {
-            x: 0,
-            opacity: 1,
-            duration: 0.6,
-            ease: "power2.out",
-            clearProps: "transform,opacity",
-            scrollTrigger: { trigger: "#guardrail", start: "top 84%", once: true },
-          },
-        );
-        gsap.fromTo(
-          '[data-anim="ai-human-row"]',
-          { y: 16, opacity: 0 },
-          {
-            y: 0,
-            opacity: 1,
-            duration: 0.5,
-            stagger: 0.08,
-            ease: "power2.out",
-            clearProps: "transform,opacity",
-            scrollTrigger: { trigger: '[data-anim="ai-human-row"]', start: "top 88%", once: true },
-          },
-        );
-
-        // Role cards slide gently from opposite sides
-        gsap.fromTo(
-          '[data-anim="role-left"]',
-          { x: -22, opacity: 0 },
-          {
-            x: 0,
-            opacity: 1,
-            duration: 0.65,
-            ease: "power2.out",
-            clearProps: "transform,opacity",
-            scrollTrigger: { trigger: "#peran", start: "top 84%", once: true },
-          },
-        );
-        gsap.fromTo(
-          '[data-anim="role-right"]',
-          { x: 22, opacity: 0 },
-          {
-            x: 0,
-            opacity: 1,
-            duration: 0.65,
-            ease: "power2.out",
-            clearProps: "transform,opacity",
-            scrollTrigger: { trigger: "#peran", start: "top 84%", once: true },
-          },
-        );
-
-        // Impact & Scope cards stagger + closing CTA lift
-        gsap.fromTo(
-          '[data-anim="impact-card"]',
+          '[data-anim="control-card"]',
           { y: 22, opacity: 0 },
           {
             y: 0,
             opacity: 1,
             duration: 0.58,
-            stagger: 0.09,
+            stagger: 0.1,
             ease: "power2.out",
             clearProps: "transform,opacity",
-            scrollTrigger: { trigger: "#dampak", start: "top 85%", once: true },
+            scrollTrigger: { trigger: "#kendali", start: "top 84%", once: true },
           },
         );
+
         gsap.fromTo(
-          '[data-anim="scope-card"]',
-          { y: 24, opacity: 0 },
+          '[data-anim="trust-stat"]',
+          { y: 18, opacity: 0 },
+          {
+            y: 0,
+            opacity: 1,
+            duration: 0.52,
+            stagger: 0.08,
+            ease: "power2.out",
+            clearProps: "transform,opacity",
+            scrollTrigger: { trigger: '[data-anim="trust-stat"]', start: "top 90%", once: true },
+          },
+        );
+
+        gsap.fromTo(
+          '[data-anim="role-panel"]',
+          { y: 22, opacity: 0 },
           {
             y: 0,
             opacity: 1,
             duration: 0.6,
-            stagger: 0.1,
             ease: "power2.out",
             clearProps: "transform,opacity",
-            scrollTrigger: { trigger: "#cakupan", start: "top 88%", once: true },
+            scrollTrigger: { trigger: "#peran", start: "top 84%", once: true },
           },
         );
+
+        gsap.fromTo(
+          '[data-anim="matrix-box"]',
+          { y: 22, opacity: 0 },
+          {
+            y: 0,
+            opacity: 1,
+            duration: 0.6,
+            ease: "power2.out",
+            clearProps: "transform,opacity",
+            scrollTrigger: { trigger: "#posisi", start: "top 86%", once: true },
+          },
+        );
+
+        gsap.fromTo(
+          '[data-anim="faq-list"]',
+          { y: 20, opacity: 0 },
+          {
+            y: 0,
+            opacity: 1,
+            duration: 0.58,
+            ease: "power2.out",
+            clearProps: "transform,opacity",
+            scrollTrigger: { trigger: "#faq", start: "top 86%", once: true },
+          },
+        );
+
         gsap.fromTo(
           '[data-anim="closing-cta"]',
           { y: 24, opacity: 0 },
           {
             y: 0,
             opacity: 1,
-            duration: 0.68,
+            duration: 0.65,
             ease: "power3.out",
             clearProps: "transform,opacity",
             scrollTrigger: { trigger: '[data-anim="closing-cta"]', start: "top 90%", once: true },
@@ -288,11 +235,13 @@ export function LandingPage() {
 
       <main id="hero-ocean-edge" className="avisa-ocean-main relative overflow-hidden">
         <OceanBubbles />
-        <ProblemComparisonSection />
-        <PillarsSection />
-        <GuardrailsSection />
-        <RolesSection />
-        <ScopeFooterSection
+        <ProblemSection />
+        <WorkflowStepperSection />
+        <HumanControlSection />
+        <RoleBenefitsSection />
+        <PositionMatrixSection />
+        <FaqSection />
+        <ClosingCtaSection
           isAuthenticated={isAuthenticated}
           primaryCtaTo={primaryCtaTo}
           primaryCtaLabel={primaryCtaLabel}
