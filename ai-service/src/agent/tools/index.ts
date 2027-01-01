@@ -1,5 +1,6 @@
 import type { AnyTool } from "../registry";
 import { allocationTools } from "./allocation";
+import { batchTools } from "./batch";
 import { confirmTools } from "./confirm";
 import { dealsTools } from "./deals";
 import { intakeTools } from "./intake";
@@ -13,6 +14,7 @@ import { supplyTools } from "./supply";
 export const tools: AnyTool[] = [
   ...intakeTools,
   ...supplyTools,
+  ...batchTools,
   ...allocationTools,
   ...offersTools,
   ...requestTools,

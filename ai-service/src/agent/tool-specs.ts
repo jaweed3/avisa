@@ -13,7 +13,7 @@ export interface ToolSpec {
 }
 
 /**
- * Katalog 24 tool Avisa (18 tool agent + 6 keputusan manusia) beserta endpoint backend padanannya.
+ * Katalog 25 tool Avisa (19 tool agent + 6 keputusan manusia) beserta endpoint backend padanannya.
  * Implementasi eksekusi HTTP via backend-client.ts dipegang tim AI Service.
  */
 export const TOOL_SPECS: ToolSpec[] = [
@@ -89,6 +89,15 @@ export const TOOL_SPECS: ToolSpec[] = [
     description:
       "Turunkan grade batch yang mutunya jatuh lalu alihkan penawaran aktif ke pengolah.",
     backend_endpoint: "POST /api/batches/{id}/downgrade",
+  },
+  {
+    name: "batch.rescue",
+    authority: "agent",
+    permission: "pelelang",
+    side_effect: "write",
+    description:
+      "Pindai sisa batch kritis yang mau turun mutu, susun pilihan penyelamatan, dan antrekan pesan keputusan YA/TIDAK ke LPI; stok belum ditahan, belum ada offer atau deal.",
+    backend_endpoint: "POST /api/initiative/critical-batch/scan",
   },
   {
     name: "offers.list",

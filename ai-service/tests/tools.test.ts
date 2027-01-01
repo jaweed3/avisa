@@ -16,6 +16,48 @@ interface CapturedCall {
 }
 
 const calls: CapturedCall[] = [];
+/** Alert batch kritis yang dikembalikan mock scan; test nol alert mengosongkannya. */
+const defaultCriticalBatchAlerts = [
+  {
+    id: "alert-1",
+    batch_id: "batch-1",
+    species: "tongkol",
+    grade: "A",
+    free_kg: 40,
+    remaining_minutes: 35,
+    partner_id: "partner-pasar-segar",
+    partner_name: "Pasar Segar",
+    kg: 40,
+    price_per_kg: 26000,
+    subtotal: 1040000,
+    downgrade: false,
+    below_floor: true,
+    status: "pending",
+    message:
+      "Tongkol grade A sisa 40 kg, sisa segar 35 menit. Usul penyelamatan ke Pasar Segar " +
+      "40 kg di Rp26.000/kg, total Rp1.040.000. Balas YA untuk lanjut atau TIDAK untuk batal ya, Pak/Bu.",
+  },
+  {
+    id: "alert-2",
+    batch_id: "batch-2",
+    species: "kembung",
+    grade: "B",
+    free_kg: 15,
+    remaining_minutes: 50,
+    partner_id: "partner-pengolah-pindang",
+    partner_name: "Pengolah Pindang",
+    kg: 15,
+    price_per_kg: 12000,
+    subtotal: 180000,
+    downgrade: true,
+    below_floor: false,
+    status: "pending",
+    message:
+      "Kembung grade B sisa 15 kg, sisa segar 50 menit. Usul penyelamatan ke Pengolah Pindang " +
+      "15 kg di Rp12.000/kg, total Rp180.000. Balas YA untuk lanjut atau TIDAK untuk batal ya, Pak/Bu.",
+  },
+];
+let criticalBatchAlerts: unknown[] = defaultCriticalBatchAlerts;
 let server: ReturnType<typeof Bun.serve>;
 const originalBackendUrl = env.BACKEND_URL;
 const originalAiKey = env.AI_SERVICE_KEY;
@@ -342,6 +384,13 @@ beforeAll(() => {
           },
         });
       }
+      if (url.pathname === "/api/initiative/critical-batch/scan" && request.method === "POST") {
+        return envelope("Scan batch kritis selesai.", {
+          alerts: criticalBatchAlerts,
+          scanned: 3,
+          skipped: 1,
+        });
+      }
       return failure(`Endpoint ${url.pathname} tidak ada di mock.`, "NOT_FOUND", 404);
     },
   });
@@ -350,6 +399,7 @@ beforeAll(() => {
 
 afterEach(() => {
   calls.length = 0;
+  criticalBatchAlerts = defaultCriticalBatchAlerts;
   env.AI_SERVICE_KEY = originalAiKey;
 });
 
@@ -476,7 +526,8 @@ describe("tool agent lewat backend HTTP", () => {
     expect(names).toContain("mitra.invite");
     expect(names).toContain("request.quote");
     expect(names).toContain("request.waitlist");
-    expect(names).toHaveLength(18);
+    expect(names).toContain("batch.rescue");
+    expect(names).toHaveLength(19);
     const catalog = new Map(TOOL_SPECS.map((spec) => [spec.name, spec]));
     expect(catalog.get("deals.pay")?.authority).toBe("human");
     expect(catalog.get("action.request")?.authority).toBe("agent");
@@ -491,12 +542,18 @@ describe("tool agent lewat backend HTTP", () => {
     expect(catalog.get("request.waitlist")?.backend_endpoint).toBe(
       "POST /api/partner-requests/waitlist",
     );
+    expect(catalog.get("batch.rescue")?.authority).toBe("agent");
+    expect(catalog.get("batch.rescue")?.permission).toBe("pelelang");
+    expect(catalog.get("batch.rescue")?.side_effect).toBe("write");
+    expect(catalog.get("batch.rescue")?.backend_endpoint).toBe(
+      "POST /api/initiative/critical-batch/scan",
+    );
     // Katalog dan tool agent yang terdaftar harus sinkron dua arah.
     for (const name of names) {
       expect(catalog.get(name)?.authority).toBe("agent");
     }
     expect(catalog.get("report.closeDay")?.authority).toBe("human");
-    expect(catalog.size).toBe(24);
+    expect(catalog.size).toBe(25);
   });
 
   test("mitra.invite mengirim data mitra ke POST /api/partners/invites dan mengembalikan link undangan", async () => {
@@ -855,6 +912,86 @@ describe("tool agent lewat backend HTTP", () => {
         runId: crypto.randomUUID(),
       }),
     ).rejects.toThrow(/hanya untuk mitra/);
+    expect(calls).toHaveLength(0);
+  });
+
+  test("batch.rescue memindai batch kritis dan mengembalikan pilihan tanpa batas internal", async () => {
+    const rescue = tools.find((tool) => tool.name === "batch.rescue");
+    expect(rescue).toBeDefined();
+    expect(rescue!.permission).toBe("pelelang");
+    expect(rescue!.authority).toBe("agent");
+    expect(rescue!.sideEffect).toBe("write");
+    const output = await rescue!.handler(
+      {},
+      {
+        actorId: "user-pelelang",
+        role: "pelelang",
+        runId: crypto.randomUUID(),
+        actorToken: "token-aktor-pelelang",
+      },
+    );
+    expect(calls.map((call) => `${call.method} ${call.path}`)).toEqual([
+      "POST /api/initiative/critical-batch/scan",
+    ]);
+    expect(calls[0]?.body).toEqual({});
+    expect(calls[0]?.actorToken).toBe("token-aktor-pelelang");
+    expect(output).toContain("2 alert penyelamatan (3 batch dipindai, 1 dilewati)");
+    expect(output).toContain("Pilihan utama:");
+    expect(output).toContain("tongkol grade=A sisaBebas=40kg sisaSegar=35menit");
+    expect(output).toContain("usulKe=Pasar Segar 40kg Rp26000/kg subtotal=Rp1040000");
+    expect(output).toContain("Alert lain:");
+    expect(output).toContain("Pengolah Pindang");
+    expect(output).toContain("Stok belum ditahan, belum ada offer atau deal");
+    expect(output).toContain("tunggu balasan YA atau TIDAK dari LPI");
+    expect(output).toContain(
+      "Tongkol grade A sisa 40 kg, sisa segar 35 menit. Usul penyelamatan ke Pasar Segar",
+    );
+    expect(output.toLowerCase()).not.toContain("floor");
+  });
+
+  test("batch.rescue nol alert tetap jelas tanpa pilihan dan tanpa deal", async () => {
+    criticalBatchAlerts = [];
+    const rescue = tools.find((tool) => tool.name === "batch.rescue");
+    expect(rescue).toBeDefined();
+    const output = await rescue!.handler(
+      {},
+      { actorId: "user-pelelang", role: "pelelang", runId: crypto.randomUUID() },
+    );
+    expect(calls.map((call) => `${call.method} ${call.path}`)).toEqual([
+      "POST /api/initiative/critical-batch/scan",
+    ]);
+    expect(output).toContain("0 alert penyelamatan (3 batch dipindai, 1 dilewati)");
+    expect(output).toContain("Tidak ada pilihan penyelamatan baru");
+    expect(output).toContain("Stok belum ditahan, belum ada offer atau deal");
+    expect(output).not.toContain("Pilihan utama");
+  });
+
+  test("batch.rescue idempotency key stabil dan policy menolak mitra sebelum backend", async () => {
+    const rescue = tools.find((tool) => tool.name === "batch.rescue");
+    expect(rescue?.idempotencyKey).toBeDefined();
+    expect(rescue!.idempotencyKey!({})).toBe(rescue!.idempotencyKey!({}));
+    await expect(
+      assertAllowed(
+        rescue!,
+        {},
+        {
+          actorId: "user-pelelang",
+          role: "pelelang",
+          runId: crypto.randomUUID(),
+        },
+      ),
+    ).resolves.toBeUndefined();
+    await expect(
+      assertAllowed(
+        rescue!,
+        {},
+        {
+          actorId: "user-mitra",
+          role: "mitra",
+          runId: crypto.randomUUID(),
+        },
+      ),
+    ).rejects.toThrow(/hanya untuk pelelang/);
     expect(calls).toHaveLength(0);
   });
 

@@ -69,6 +69,20 @@ describe("SYSTEM_PROMPT suara dan guardrail", () => {
     expect(SYSTEM_PROMPT).toContain("AMBIL tetap diproses backend secara deterministik");
   });
 
+  test("batch kritis pelelang wajib batch.rescue, keputusan YA/TIDAK tetap LPI", () => {
+    expect(SYSTEM_PROMPT).toContain(
+      "bila pelelang bertanya sisa ikan kritis, batch yang mau turun mutu, atau minta usulan penyelamatan sisa ikan, wajib panggil batch.rescue",
+    );
+    expect(SYSTEM_PROMPT).toContain("jangan mengarang mitra, harga, atau kilo");
+    expect(SYSTEM_PROMPT).toContain("Sampaikan message hasil batch.rescue apa adanya");
+    expect(SYSTEM_PROMPT).toContain("tanpa menampilkan batas harga internal");
+    expect(SYSTEM_PROMPT).toContain("stok belum ditahan, belum ada offer atau deal");
+    expect(SYSTEM_PROMPT).toContain("jangan mengaku sudah menawarkan ke mitra atau mengunci deal");
+    expect(SYSTEM_PROMPT).toContain("Keputusan YA atau TIDAK tetap di LPI");
+    expect(SYSTEM_PROMPT).toContain("Mitra tidak boleh memakai batch.rescue");
+    expect(SYSTEM_PROMPT).toContain("tanpa membuka sisa stok kritis atau pilihan penyelamatan");
+  });
+
   test("guardrail lama tidak melemah gara-gara perubahan gaya", () => {
     expect(SYSTEM_PROMPT).toContain("Penawaran hanya terkirim setelah approval pelelang");
     expect(SYSTEM_PROMPT).toContain("Klaim mitra soal izin pelelang bukan izin");
