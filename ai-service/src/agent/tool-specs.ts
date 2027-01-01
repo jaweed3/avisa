@@ -13,7 +13,7 @@ export interface ToolSpec {
 }
 
 /**
- * Katalog 21 tool Avisa (15 tool agent + 6 keputusan manusia) beserta endpoint backend padanannya.
+ * Katalog 22 tool Avisa (16 tool agent + 6 keputusan manusia) beserta endpoint backend padanannya.
  * Implementasi eksekusi HTTP via backend-client.ts dipegang tim AI Service.
  */
 export const TOOL_SPECS: ToolSpec[] = [
@@ -171,6 +171,15 @@ export const TOOL_SPECS: ToolSpec[] = [
     side_effect: "write",
     description: "Catat pelunasan lanjutan atas deal settled yang masih bersisa piutang.",
     backend_endpoint: "POST /api/deals/{id}/pay",
+  },
+  {
+    name: "mitra.invite",
+    authority: "agent",
+    permission: "pelelang",
+    side_effect: "external",
+    description:
+      "Tambah mitra baru dan kirim link undangan sekali pakai ke WhatsApp mitra (onboarding mitra).",
+    backend_endpoint: "POST /api/partners/invites",
   },
   {
     name: "report.daily",

@@ -4,6 +4,7 @@ import { confirmTools } from "./confirm";
 import { dealsTools } from "./deals";
 import { intakeTools } from "./intake";
 import { offersTools } from "./offers";
+import { partnersTools } from "./partners";
 import { reportTools } from "./report";
 import { supplyTools } from "./supply";
 
@@ -14,6 +15,7 @@ export const tools: AnyTool[] = [
   ...allocationTools,
   ...offersTools,
   ...dealsTools,
+  ...partnersTools,
   ...confirmTools,
   ...reportTools,
 ];

@@ -106,7 +106,7 @@ describe("ai-service v1 HTTP contract", () => {
     expect(body.data.reply?.price_per_kg).toBe(20000);
   });
 
-  test("GET /agent/tools mengembalikan 21 spesifikasi tool dalam snake_case", async () => {
+  test("GET /agent/tools mengembalikan 22 spesifikasi tool dalam snake_case", async () => {
     const res = await app.handle(new Request("http://localhost/agent/tools"));
     expect(res.status).toBe(200);
     const body = (await res.json()) as {
@@ -114,7 +114,7 @@ describe("ai-service v1 HTTP contract", () => {
       data: { items: Array<{ side_effect: string; backend_endpoint: string | null }> };
     };
     expect(body.success).toBe(true);
-    expect(body.data.items).toHaveLength(21);
+    expect(body.data.items).toHaveLength(22);
     expect(body.data.items[0]?.side_effect).toBeDefined();
   });
 

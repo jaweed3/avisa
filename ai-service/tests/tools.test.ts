@@ -262,6 +262,27 @@ beforeAll(() => {
           ],
         });
       }
+      if (url.pathname === "/api/partners/invites" && request.method === "POST") {
+        return envelope("Mitra ditambahkan dan link undangan dikirim ke WhatsApp mitra.", {
+          partner: {
+            id: "partner-baru-1",
+            name: "Resto Undangan",
+            kind: "resto",
+            capacity_kg: 60,
+            grades: ["A"],
+            base_price: 30000,
+            yesterday_price: 30000,
+            tengkulak_price: 30000,
+          },
+          invite: {
+            id: "invite-1",
+            token: "token-undangan-1",
+            url: "https://avisa.wedjaw.my.id/invite/token-undangan-1",
+            expires_at: "2027-01-08T01:00:00.000Z",
+            status: "valid",
+          },
+        });
+      }
       return failure(`Endpoint ${url.pathname} tidak ada di mock.`, "NOT_FOUND", 404);
     },
   });
@@ -393,12 +414,49 @@ describe("tool agent lewat backend HTTP", () => {
     expect(names).toContain("demand.upsert");
     expect(names).toContain("action.request");
     expect(names).toContain("offers.respond");
-    expect(names).toHaveLength(15);
+    expect(names).toContain("mitra.invite");
+    expect(names).toHaveLength(16);
     const catalog = new Map(TOOL_SPECS.map((spec) => [spec.name, spec]));
     expect(catalog.get("deals.pay")?.authority).toBe("human");
     expect(catalog.get("action.request")?.authority).toBe("agent");
+    expect(catalog.get("mitra.invite")?.authority).toBe("agent");
+    expect(catalog.get("mitra.invite")?.backend_endpoint).toBe("POST /api/partners/invites");
     expect(catalog.get("report.closeDay")?.authority).toBe("human");
-    expect(catalog.size).toBe(21);
+    expect(catalog.size).toBe(22);
+  });
+
+  test("mitra.invite mengirim data mitra ke POST /api/partners/invites dan mengembalikan link undangan", async () => {
+    const inviteTool = tools.find((tool) => tool.name === "mitra.invite");
+    expect(inviteTool).toBeDefined();
+    const output = await inviteTool!.handler(
+      {
+        name: "Resto Undangan",
+        phone: "081234567890",
+        kind: "resto",
+        capacity_kg: 60,
+        grades: "A",
+        base_price: 30000,
+      },
+      {
+        actorId: "user-1",
+        role: "pelelang",
+        runId: crypto.randomUUID(),
+      },
+    );
+
+    expect(calls.map((call) => `${call.method} ${call.path}`)).toEqual([
+      "POST /api/partners/invites",
+    ]);
+    expect(calls[0]?.body).toMatchObject({
+      name: "Resto Undangan",
+      phone: "081234567890",
+      kind: "resto",
+      capacity_kg: 60,
+      grades: "A",
+      base_price: 30000,
+    });
+    expect(output).toContain("https://avisa.wedjaw.my.id/invite/token-undangan-1");
+    expect(output).toContain("Resto Undangan");
   });
 
   test("allocation.list mengembalikan id, status, dan baris rencana alokasi", async () => {
@@ -515,6 +573,9 @@ describe("tool agent lewat backend HTTP", () => {
     // Guardrail kebijakan peran diperiksa sebelum tool menyentuh backend.
     await expect(assertAllowed(listOffers!, {}, ctx)).resolves.toBeUndefined();
     await expect(assertAllowed(supplyList!, {}, ctx)).rejects.toThrow(/hanya untuk pelelang/);
+    const inviteTool = tools.find((tool) => tool.name === "mitra.invite");
+    expect(inviteTool).toBeDefined();
+    await expect(assertAllowed(inviteTool!, {}, ctx)).rejects.toThrow(/hanya untuk pelelang/);
 
     const output = await listOffers!.handler({}, ctx);
     expect(output).toContain("offer-1");
