@@ -57,6 +57,20 @@ const DDL = [
     INDEX idx_waitlist_partner_status (partner_id, status),
     INDEX idx_waitlist_expires (expires_at)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+  `CREATE TABLE IF NOT EXISTS critical_batch_alerts (
+    id VARCHAR(36) PRIMARY KEY, batch_id VARCHAR(36) NOT NULL,
+    signature VARCHAR(500) NOT NULL, partner_id VARCHAR(36) NOT NULL,
+    waitlist_id VARCHAR(36) NULL, free_kg DOUBLE NOT NULL, kg DOUBLE NOT NULL,
+    price_per_kg INT NOT NULL, subtotal INT NOT NULL,
+    downgrade TINYINT(1) NOT NULL DEFAULT 0, below_floor TINYINT(1) NOT NULL DEFAULT 0,
+    remaining_minutes INT NOT NULL, status VARCHAR(20) NOT NULL DEFAULT 'pending',
+    pending_id VARCHAR(36) NULL, offer_id VARCHAR(36) NULL,
+    expires_at DATETIME NOT NULL, decided_at DATETIME NULL,
+    created_at DATETIME NOT NULL, updated_at DATETIME NOT NULL,
+    INDEX idx_critical_alert_batch (batch_id, created_at),
+    INDEX idx_critical_alert_status (status, expires_at),
+    INDEX idx_critical_alert_signature (signature)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
   `CREATE TABLE IF NOT EXISTS allocations (
     id VARCHAR(36) PRIMARY KEY, status VARCHAR(20) NOT NULL DEFAULT 'draft',
     created_at DATETIME NOT NULL, approved_at DATETIME NULL

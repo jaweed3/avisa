@@ -161,6 +161,44 @@ export const partnerWaitlist = mysqlTable(
   ],
 );
 
+/**
+ * Peringatan inisiatif batch kritis: pilihan penyelamatan yang menunggu
+ * keputusan pelelang. Alert tidak menahan stok; YA pelelang baru menerbitkan
+ * penawaran ke mitra pilihan, TIDAK menutup kondisi yang sama tanpa spam.
+ */
+export const criticalBatchAlerts = mysqlTable(
+  "critical_batch_alerts",
+  {
+    id: id(),
+    batchId: varchar("batch_id", { length: 36 }).notNull(),
+    /** Tanda kondisi persis: batch, sisa kg, mitra, kg, harga, turun grade. */
+    signature: varchar("signature", { length: 500 }).notNull(),
+    partnerId: varchar("partner_id", { length: 36 }).notNull(),
+    waitlistId: varchar("waitlist_id", { length: 36 }),
+    freeKg: double("free_kg").notNull(),
+    kg: double("kg").notNull(),
+    pricePerKg: int("price_per_kg").notNull(),
+    subtotal: int("subtotal").notNull(),
+    downgrade: boolean("downgrade").notNull().default(false),
+    belowFloor: boolean("below_floor").notNull().default(false),
+    remainingMinutes: int("remaining_minutes").notNull(),
+    status: varchar("status", { length: 20 }).notNull().default("pending"),
+    pendingId: varchar("pending_id", { length: 36 }),
+    offerId: varchar("offer_id", { length: 36 }),
+    expiresAt: datetime("expires_at").notNull(),
+    decidedAt: datetime("decided_at"),
+    createdAt: createdAt(),
+    updatedAt: datetime("updated_at")
+      .notNull()
+      .$defaultFn(() => new Date()),
+  },
+  (table) => [
+    index("idx_critical_alert_batch").on(table.batchId, table.createdAt),
+    index("idx_critical_alert_status").on(table.status, table.expiresAt),
+    index("idx_critical_alert_signature").on(table.signature),
+  ],
+);
+
 export const allocations = mysqlTable("allocations", {
   id: id(),
   status: varchar("status", { length: 20 }).notNull().default("draft"),

@@ -11,6 +11,7 @@ export const PENDING_KINDS = [
   "deal.pay",
   "deal.cancel",
   "batch.downgrade",
+  "batch.rescue",
   "report.closeDay",
 ] as const;
 
@@ -58,6 +59,23 @@ export const pendingPayloadSchemas = {
     .object({ deal_id: idSchema, reason: z.string().min(1).max(200).optional() })
     .strict(),
   "batch.downgrade": z.object({ batch_id: idSchema }).strict(),
+  // Keputusan pelelang atas pilihan penyelamatan batch kritis dari trigger
+  // inisiatif deterministik. YA menerbitkan penawaran, TIDAK menutup alert.
+  "batch.rescue": z
+    .object({
+      alert_id: idSchema,
+      batch_id: idSchema,
+      partner_id: idSchema,
+      partner_name: z.string().min(1).max(120),
+      species: z.string().min(1).max(60),
+      grade: z.enum(["A", "B"]),
+      kg: kgSchema,
+      price_per_kg: moneySchema,
+      subtotal: moneySchema,
+      downgrade: z.boolean(),
+      below_floor: z.boolean(),
+    })
+    .strict(),
   "report.closeDay": z.object({}).strict(),
 } as const;
 

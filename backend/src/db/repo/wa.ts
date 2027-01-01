@@ -305,6 +305,100 @@ export async function cancelRequestDecidePendings(
   }
 }
 
+export interface RescuePendingInput {
+  actorId: string;
+  alertId: string;
+  batchId: string;
+  partnerId: string;
+  partnerName: string;
+  species: string;
+  grade: string;
+  kg: number;
+  pricePerKg: number;
+  subtotal: number;
+  downgrade: boolean;
+  belowFloor: boolean;
+  summary: string;
+  expiresAt: Date;
+  now?: Date;
+}
+
+function pendingAlertId(payload: unknown): string | null {
+  if (!payload || typeof payload !== "object") return null;
+  const value = (payload as Record<string, unknown>).alert_id;
+  return typeof value === "string" ? value : null;
+}
+
+/** Pending keputusan penyelamatan batch kritis, dibuat trigger deterministik. */
+export async function upsertRescuePending(
+  exec: Executor,
+  input: RescuePendingInput,
+): Promise<string> {
+  const now = input.now ?? new Date();
+  const payload = {
+    alert_id: input.alertId,
+    batch_id: input.batchId,
+    partner_id: input.partnerId,
+    partner_name: input.partnerName,
+    species: input.species,
+    grade: input.grade,
+    kg: input.kg,
+    price_per_kg: input.pricePerKg,
+    subtotal: input.subtotal,
+    downgrade: input.downgrade,
+    below_floor: input.belowFloor,
+  };
+  const rows = await exec
+    .select()
+    .from(waPendingActions)
+    .where(
+      and(
+        eq(waPendingActions.actorId, input.actorId),
+        eq(waPendingActions.kind, "batch.rescue"),
+        eq(waPendingActions.status, "pending"),
+      ),
+    );
+  const same = rows.find((row) => pendingAlertId(row.payload) === input.alertId);
+  if (same) {
+    await exec
+      .update(waPendingActions)
+      .set({ summary: input.summary, payload, expiresAt: input.expiresAt })
+      .where(eq(waPendingActions.id, same.id));
+    return same.id;
+  }
+  const id = newId();
+  await exec.insert(waPendingActions).values({
+    id,
+    actorId: input.actorId,
+    role: "pelelang",
+    kind: "batch.rescue",
+    summary: input.summary,
+    payload,
+    status: "pending",
+    expiresAt: input.expiresAt,
+    createdAt: now,
+  });
+  return id;
+}
+
+export async function cancelRescuePendings(
+  exec: Executor,
+  alertId: string,
+  now: Date = new Date(),
+): Promise<void> {
+  const rows = await exec
+    .select()
+    .from(waPendingActions)
+    .where(and(eq(waPendingActions.kind, "batch.rescue"), eq(waPendingActions.status, "pending")));
+  for (const row of rows) {
+    if (pendingAlertId(row.payload) !== alertId) continue;
+    await exec
+      .update(waPendingActions)
+      .set({ status: "cancelled", result: "alert batch kritis sudah ditutup", consumedAt: now })
+      .where(eq(waPendingActions.id, row.id));
+  }
+}
+
 export interface WaTurn {
   direction: "in" | "out";
   text: string;

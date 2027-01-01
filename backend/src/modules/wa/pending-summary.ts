@@ -53,6 +53,14 @@ export async function summarizePendingAction(
     const extra = deal ? ` (${deal.kg} kg ${deal.partnerId})` : "";
     return `Batalkan deal ${payload.deal_id}${extra}${payload.reason ? ` — alasan: ${payload.reason}` : ""}`;
   }
+  if (kind === "batch.rescue") {
+    return (
+      `Selamatkan ${payload.species} grade ${payload.grade} ${formatKg(Number(payload.kg))} ` +
+      `ke ${payload.partner_name} di ${formatRupiah(Number(payload.price_per_kg))}/kg, ` +
+      `subtotal ${formatRupiah(Number(payload.subtotal))}` +
+      (payload.downgrade ? ", termasuk turun grade ke B" : "")
+    );
+  }
   if (kind === "batch.downgrade") {
     const batch = await findBatch(db, String(payload.batch_id));
     const extra = batch ? ` (${batch.species} ${batch.kg} kg grade ${batch.grade})` : "";

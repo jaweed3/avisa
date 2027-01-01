@@ -15,6 +15,7 @@ import {
   expirePartnerWaitlist,
   matchPartnerWaitlist,
 } from "../modules/requests/service";
+import { scanCriticalBatches } from "../modules/initiative/critical-batch";
 import { flushOutbox } from "../modules/notifications/service";
 import { enqueueNotification } from "../modules/notifications/service";
 import type { TextSender } from "../infra/whatsapp/transport";
@@ -32,6 +33,8 @@ export interface SchedulerOptions {
   dealHoldTimeoutMinutes?: number;
   /** Retensi jejak agent (hari); 0 = tidak dibersihkan. */
   traceRetentionDays?: number;
+  /** Kill switch trigger batch kritis; default ikut env AGENT_INITIATIVE. */
+  initiativeEnabled?: boolean;
   intervalMs?: number;
   /** Waktu acuan; default sekarang. Dipakai test supaya deterministik. */
   now?: Date;
@@ -52,6 +55,8 @@ export interface SchedulerTickResult {
   /** Reservasi lewat batas waktu tapi sudah ada pembayaran: butuh keputusan pelelang. */
   holdsNeedingDecision: number;
   tracePurged: number;
+  /** Alert batch kritis baru yang dikirim ke pelelang pada putaran ini. */
+  criticalAlerts: number;
   sent: number;
   failed: number;
 }
@@ -104,6 +109,12 @@ export async function runSchedulerTick(
       : { enabled: options.autoDowngradeEnabled }),
   });
 
+  // Inisiatif batch kritis: deteksi deterministik, LPI yang memutuskan.
+  const critical = await scanCriticalBatches({
+    now,
+    ...(options.initiativeEnabled === undefined ? {} : { enabled: options.initiativeEnabled }),
+  });
+
   const due = await findOffersDueSoon(db, now, reminderWindowMs(options.reminderMinutes));
   for (const offer of due) {
     const batch = await findBatch(db, offer.batchId);
@@ -144,6 +155,7 @@ export async function runSchedulerTick(
     holdReleased: holds.released.length,
     holdsNeedingDecision: holds.needsDecision.length,
     tracePurged,
+    criticalAlerts: critical.alerts.length,
     ...flush,
   };
 }

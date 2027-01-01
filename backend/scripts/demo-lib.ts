@@ -47,7 +47,7 @@ export async function resetDemoData(): Promise<void> {
     partnerRequestLines,
     partnerRequests,
     partnerWaitlist,
-  partnerWaitlist,
+    partnerWaitlist,
     waPendingActions,
   ];
   for (const table of tables) await db.delete(table);

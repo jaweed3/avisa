@@ -75,6 +75,14 @@ const envSchema = z.object({
   DEAL_OVERDUE_DAYS: z.coerce.number().int().positive().default(1),
   /** Deteksi mutu jatuh otomatis oleh scheduler (grade A -> B saat kesegaran habis). */
   AUTO_DOWNGRADE_ENABLED: booleanFlag(true),
+  /** Kill switch inisiatif agent; 0 mematikan trigger tanpa mematikan scheduler. */
+  AGENT_INITIATIVE: booleanFlag(true),
+  /** Ambang sisa kesegaran batch kritis (menit). */
+  CRITICAL_BATCH_THRESHOLD_MINUTES: z.coerce.number().int().positive().default(60),
+  /** Cooldown peringatan batch kritis per batch (menit). */
+  CRITICAL_BATCH_COOLDOWN_MINUTES: z.coerce.number().int().nonnegative().default(30),
+  /** Batas alert inisiatif batch kritis per hari operasional. */
+  CRITICAL_BATCH_DAILY_MAX: z.coerce.number().int().nonnegative().default(20),
 });
 
 export type AppEnv = z.output<typeof envSchema>;

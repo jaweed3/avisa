@@ -19,6 +19,7 @@ export const DOMAIN_TABLES = [
   "partner_request_lines",
   "partner_waitlist",
   "partner_requests",
+  "critical_batch_alerts",
   "deals",
   "offers",
   "allocation_lines",

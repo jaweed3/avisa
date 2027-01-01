@@ -5,6 +5,7 @@ import { cancelDeal, payDealOutstanding, settleDeal } from "../deals/service";
 import { enqueueNotification } from "../notifications/service";
 import { formatKg, formatRupiah, negoDecisionRejectedMessage } from "../offers/messages";
 import { decideEscalatedOffer } from "../offers/service";
+import { decideCriticalBatchAlert } from "../initiative/critical-batch";
 import { decidePartnerRequest } from "../requests/service";
 import { closeDay } from "../reporting/service";
 import { finishPending, type PendingActionRecord } from "./pending-store";
@@ -85,6 +86,23 @@ export async function executePendingAction(
               "Mitranya sudah saya kabari dengan sopan.";
         break;
       }
+      case "batch.rescue": {
+        if (actor.role !== "pelelang") {
+          throw new Error("Keputusan penyelamatan batch hanya bisa diambil pelelang.");
+        }
+        const decision = opts.decision ?? "accept";
+        const outcome = await decideCriticalBatchAlert(String(p.alert_id), decision, now, ctx);
+        message =
+          outcome.status === "approved"
+            ? `Siap Pak/Bu, pilihan penyelamatannya saya jalankan. ${p.species} ` +
+              `${formatKg(outcome.kg)} di ${formatRupiah(outcome.pricePerKg)}/kg sudah saya ` +
+              `tawarkan ke ${outcome.partnerName}, subtotalnya *${formatRupiah(outcome.subtotal)}*. ` +
+              "Deal baru terkunci kalau mitranya menerima, nanti saya kabari lagi ya."
+            : `Baik Pak/Bu, pilihan penyelamatan ${p.species} ${formatKg(outcome.kg)} ` +
+              "tidak jadi dijalankan. Stoknya tidak saya tahan dan tidak saya tawarkan, " +
+              "kondisi yang sama tidak akan saya ingatkan berulang.";
+        break;
+      }
       case "deal.settle": {
         const deal = await settleDeal(
           String(p.deal_id),
@@ -125,15 +143,22 @@ export async function executePendingAction(
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
     await finishPending(pending.id, { status: "failed", result: reason }, now);
-    if (pending.kind === "offer.decide" || pending.kind === "request.decide") {
+    if (
+      pending.kind === "offer.decide" ||
+      pending.kind === "request.decide" ||
+      pending.kind === "batch.rescue"
+    ) {
       return {
         ok: false,
         message:
           pending.kind === "request.decide"
             ? "Maaf Pak/Bu, permintaan mitra itu sudah tidak menunggu keputusan lagi, " +
               "jadi tidak saya jalankan. Kalau ada permintaan baru, saya kabari lagi ya."
-            : "Maaf Pak/Bu, usulan nego itu sudah tidak menunggu keputusan lagi, " +
-              "jadi tidak saya jalankan. Kalau ada usulan baru, saya kabari lagi ya.",
+            : pending.kind === "batch.rescue"
+              ? "Maaf Pak/Bu, pilihan penyelamatan itu sudah tidak menunggu keputusan lagi, " +
+                "jadi tidak saya jalankan. Stoknya tidak saya tahan tanpa keputusan Bapak/Ibu."
+              : "Maaf Pak/Bu, usulan nego itu sudah tidak menunggu keputusan lagi, " +
+                "jadi tidak saya jalankan. Kalau ada usulan baru, saya kabari lagi ya.",
       };
     }
     return { ok: false, message: reason };
