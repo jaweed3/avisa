@@ -408,9 +408,9 @@ export function LandingFooter() {
             alt="Logo Avisa"
             className="h-6 w-auto shrink-0 object-contain"
           />
-          <span>AVISA — Koordinasi alokasi harian TPI &amp; mitra lokal</span>
+          <span>AVISA — AI Agent Alokasi &amp; Distribusi TPI</span>
         </div>
-        <div>© 2027 Avisa</div>
+        <div>Distribute · Communicate · Lock Deal · Adapt</div>
       </div>
     </footer>
   );

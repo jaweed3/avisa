@@ -1,233 +1,299 @@
-export interface FieldProblem {
-  id: "slow" | "cancel" | "price";
+export interface GuardrailItem {
+  id: "readback" | "gate" | "antispoof";
+  step: string;
   title: string;
-  impact: string;
+  shortLabel: string;
+  summary: string;
+  badgeText: string;
 }
 
-export interface WorkflowStep {
+export interface LoopPillar {
   num: string;
-  id: "record" | "plan" | "send" | "adapt";
-  shortTitle: string;
+  code: string;
   title: string;
-  points: readonly string[];
-  chips?: readonly string[];
-  comparisonChips?: readonly { label: string; tone: "neutral" | "accent" }[];
+  image: string;
+  imageAlt: string;
+  accentClass: string;
+  description: string;
+  bullets: readonly string[];
+  highlight: string;
 }
 
-export interface TrustStat {
-  id: "gate" | "exact" | "backup";
-  value: string;
-  note: string;
-}
-
-export interface RoleBenefit {
-  id: string;
-  title: string;
-  benefit: string;
-}
-
-export interface RoleTab {
-  id: "pelelang" | "mitra";
+export interface ProblemStat {
+  id: "volume" | "temp" | "loss";
   label: string;
-  items: readonly RoleBenefit[];
+  value: string;
+  unit?: string;
+  detail: string;
+  source: string;
+  accentClass: string;
 }
 
-export interface PositionRow {
-  category: string;
-  commonApproach: string;
-  avisaPosition: string;
+export interface ProblemReality {
+  id: "chat" | "price" | "cancel";
+  title: string;
+  desc: string;
 }
 
-export interface FaqItem {
-  id: string;
-  question: string;
-  answer: string;
+export interface AiHumanPair {
+  aiTask: string;
+  humanTask: string;
+}
+
+export interface ImpactIndicator {
+  title: string;
+  measure: string;
+  note: string;
 }
 
 export const SECTION_LINKS = [
   { id: "masalah", label: "Masalah" },
-  { id: "alur", label: "Alur" },
-  { id: "kendali", label: "Kendali" },
+  { id: "alur", label: "4 Pilar" },
+  { id: "guardrail", label: "Guardrail" },
   { id: "peran", label: "Peran" },
-  { id: "faq", label: "FAQ" },
+  { id: "dampak", label: "Dampak" },
 ] as const;
 
-export const FIELD_PROBLEMS: readonly FieldProblem[] = [
+export const PROBLEM_STATS: readonly ProblemStat[] = [
   {
-    id: "slow",
-    title: "Distribusi Lambat",
-    impact: "Chat terpisah bikin ikan keburu turun mutu.",
+    id: "volume",
+    label: "Produksi Tangkap RI 2025",
+    value: "8,07 juta",
+    unit: "ton",
+    detail: "Naik 3,27% dibanding 2024; distribusi harian makin padat.",
+    source: "KKP RI 2025",
+    accentClass: "text-teal-bright",
   },
   {
-    id: "cancel",
-    title: "Pembeli Batal Mendadak",
-    impact: "Cari pengganti satu per satu makan waktu.",
+    id: "temp",
+    label: "Suhu Bongkar Ideal",
+    value: "4,3 ± 0,28",
+    unit: "°C",
+    detail: "Acuan penanganan cepat ikan tongkol di dermaga.",
+    source: "JPPIK 2025",
+    accentClass: "text-sky-300",
+  },
+  {
+    id: "loss",
+    label: "Susut Bila Tertangani Baik",
+    value: "0,24%",
+    unit: "fisik",
+    detail: "Susut mutu 0,37% dan finansial 0,14% saat alur rapi.",
+    source: "JPPIK 2025",
+    accentClass: "text-emerald-300",
+  },
+];
+
+export const PROBLEM_REALITIES: readonly ProblemReality[] = [
+  {
+    id: "chat",
+    title: "Chat & telepon tercecer",
+    desc: "Jatah, revisi, dan pembeli batal mudah terlewat saat ramai bongkar.",
   },
   {
     id: "price",
-    title: "Harga Tidak Transparan",
-    impact: "Tanpa pembanding, posisi tawar nelayan lemah.",
+    title: "Harga kurang transparan",
+    desc: "Pelelang butuh acuan harga kemarin dan tengkulak lokal saat menawar.",
+  },
+  {
+    id: "cancel",
+    title: "Batal bikin stok telat dialihkan",
+    desc: "Ikan cepat turun mutu bila jatah batal tidak segera ditawarkan ulang.",
   },
 ];
 
-export const WORKFLOW_STEPS: readonly WorkflowStep[] = [
+export const LOOP_PILLARS: readonly LoopPillar[] = [
   {
     num: "01",
-    id: "record",
-    shortTitle: "Catat Suara / Teks",
-    title: "Catat Suara atau Teks",
-    points: ["Jenis, berat, mutu, dan kondisi es.", "Otomatis rapi, tetap bisa dikoreksi."],
-    chips: ["Grade A", "Grade B", "Grade AB"],
+    code: "DISTRIBUTE",
+    title: "Input Sekali, Alokasi Berbasis Kesegaran",
+    image: "/assets/images/hero-tpi-pagi-16x9.jpg",
+    imageAlt: "Dermaga TPI pagi hari dengan boks es ikan tertata rapi",
+    accentClass: "text-teal-300",
+    description:
+      "Ubah input suara atau teks menjadi batch terstruktur, urutkan dari yang paling cepat turun mutu, lalu petakan ke kapasitas harian mitra.",
+    bullets: [
+      "Grade A diarahkan ke Resto & Pasar, Grade B ke Pengolah & UMKM",
+      "Sertakan pembanding harga kemarin dan harga tengkulak lokal",
+      "Dukung antrean mitra saat stok kosong atau kurang secara berurutan",
+    ],
+    highlight: "Perhitungan kilo, harga, dan kapasitas dijalankan aturan server",
   },
   {
     num: "02",
-    id: "plan",
-    shortTitle: "Rencana & Harga",
-    title: "Rencana Alokasi & Harga",
-    points: [
-      "Urut dari kesegaran dan kapasitas mitra.",
-      "Langsung muncul pembanding harga harian.",
+    code: "COMMUNICATE",
+    title: "Tawar & Nego Dalam Batas Izin",
+    image: "/assets/images/pelagic-fish-school-16x9.jpg",
+    imageAlt: "Kawanan ikan pelagis tongkol dan cakalang di laut biru",
+    accentClass: "text-amber-300",
+    description:
+      "Setelah Approval Gate dibuka, penawaran dikirim ke mitra. Agent membaca balasan terima, tolak, atau nego sesuai kewenangan yang disetujui.",
+    bullets: [
+      "Nego di dalam batas izin dijawab otomatis sesuai kebijakan pelelang",
+      "Nego di luar batas atau klaim sepihak dieskalasikan ke pelelang",
+      "Pengingat otomatis sebelum batas waktu respons habis",
     ],
-    comparisonChips: [
-      { label: "Harga Kemarin", tone: "neutral" },
-      { label: "Harga Tengkulak", tone: "accent" },
-    ],
+    highlight: "Pelelang hanya diberi tahu hal yang butuh keputusan",
   },
   {
     num: "03",
-    id: "send",
-    shortTitle: "Setujui & Kirim",
-    title: "Setujui & Kirim ke Mitra",
-    points: [
-      "Terkirim hanya setelah pelelang setuju.",
-      "Mitra terima, tolak, atau tawar tanpa unduh aplikasi.",
+    code: "LOCK DEAL",
+    title: "Kunci Deal Transaksional Bebas Bentrok",
+    image: "/assets/images/spot-approval-gate.jpg",
+    imageAlt: "Perisai persetujuan dan pengatur waktu kesegaran ikan",
+    accentClass: "text-emerald-300",
+    description:
+      "Reservasi stok berbatas waktu berjalan lewat transaksi database agar dua mitra yang menyetujui bersamaan tidak pernah menerima jatah batch yang sama.",
+    bullets: [
+      "Stok batch terkunci atomik saat kesepakatan tercapai",
+      "Catat harga, timbang aktual, piutang, dan status pelunasan",
+      "Dukung koreksi selisih timbang dan pembatalan transaksi",
     ],
-    chips: ["Terima", "Tawar", "Tolak"],
+    highlight: "Setiap keputusan tercatat rapi dan bisa diperiksa kembali",
   },
   {
     num: "04",
-    id: "adapt",
-    shortTitle: "Pengalihan & Rekap",
-    title: "Pengalihan & Rekap Harian",
-    points: [
-      "Stok batal cepat dialihkan ke mitra lain.",
-      "Timbang aktual dan piutang otomatis terekap.",
+    code: "ADAPT",
+    title: "Alihkan Jatah Sebelum Ikan Turun Mutu",
+    image: "/assets/images/spot-empty-state-pier.jpg",
+    imageAlt: "Boks pendingin di dermaga pagi menghadap laut tenang",
+    accentClass: "text-rose-300",
+    description:
+      "Saat mitra diam melewati tenggat atau menolak penawaran, Avisa mengalihkan kuota ke mitra cadangan atau pengolah sebelum mutu tangkapan jatuh.",
+    bullets: [
+      "Redistribusi otomatis ke kapasitas mitra berikutnya yang tersedia",
+      "Penurunan grade ke Pengolah Pindang, Abon, atau UMKM Sambal",
+      "Tutup hari dengan laporan kg terselamatkan, nilai, dan piutang",
     ],
-    chips: ["Stok Dialihkan", "Rekap Harian"],
+    highlight: "Susun ulang alokasi saat batch baru masuk di tengah proses",
   },
 ];
 
-export const AI_TASKS = [
-  "Rapikan catatan suara atau teks",
-  "Usulkan alokasi & pembanding harga",
-  "Kirim & alihkan penawaran berizin",
-  "Rekap laporan harian otomatis",
-] as const;
-
-export const AUCTIONEER_TASKS = [
-  "Koreksi & konfirmasi stok",
-  "Setujui alokasi & harga",
-  "Putuskan tawaran di luar batas",
-  "Cek timbang aktual & pelunasan",
-] as const;
-
-export const TRUST_STATS: readonly TrustStat[] = [
+export const GUARDRAILS: readonly [GuardrailItem, GuardrailItem, GuardrailItem] = [
+  {
+    id: "readback",
+    step: "01",
+    title: "Konfirmasi Baca Ulang Input",
+    shortLabel: "Cegah salah dengar suara",
+    summary:
+      'Sebelum menyusun alokasi, Avisa membacakan ulang jenis ikan, berat, grade, dan kondisi es. Input suara seperti "lima belas" yang terdengar "lima puluh" wajib dikoreksi pelelang dulu.',
+    badgeText: "Verifikasi Awal",
+  },
   {
     id: "gate",
-    value: "0 Penawaran Tanpa Izin",
-    note: "Terkunci sebelum disetujui.",
+    step: "02",
+    title: "Approval Gate Wajib di Server",
+    shortLabel: "Draft tidak bisa terkirim liar",
+    summary:
+      "Draft rencana alokasi dikunci sebelum disetujui. Semua angka kilo, harga penawaran, batas nego, kapasitas mitra, dan sisa kesegaran dihitung oleh aturan pasti sistem, bukan tebakan AI.",
+    badgeText: "Kontrol Pelelang",
   },
   {
-    id: "exact",
-    value: "Hitungan Baku & Pasti",
-    note: "Bukan tebakan otomatis.",
-  },
-  {
-    id: "backup",
-    value: "Tetap Jalan Saat Gangguan",
-    note: "Mode cadangan siap dipakai.",
+    id: "antispoof",
+    step: "03",
+    title: "Tahan Manipulasi Klaim Mitra",
+    shortLabel: "Klaim chat bukan izin resmi",
+    summary:
+      'Jika mitra menulis "pelelang sudah setuju harga murah", sistem tetap menahannya sebagai klaim dan menaikkan negosiasi ke pelelang untuk diputuskan manual.',
+    badgeText: "Anti-Manipulasi",
   },
 ];
 
-export const ROLE_TABS: readonly RoleTab[] = [
+export const AI_HUMAN_MATRIX: readonly AiHumanPair[] = [
   {
-    id: "pelelang",
-    label: "Pelelang & Koperasi",
-    items: [
-      {
-        id: "browser",
-        title: "Cukup Lewat Browser",
-        benefit: "Jalan di HP, tablet, atau laptop.",
-      },
-      {
-        id: "freshness",
-        title: "Tekan Susut Mutu",
-        benefit: "Stok sisa cepat dialihkan.",
-      },
-      {
-        id: "ledger",
-        title: "Piutang & Rekap Rapi",
-        benefit: "Timbang dan pelunasan tercatat otomatis.",
-      },
-    ],
+    aiTask: "Mengekstrak data tangkapan dari suara atau teks menjadi draf terstruktur",
+    humanTask: "Pelelang mengoreksi dan mengonfirmasi data sebelum disimpan",
   },
   {
-    id: "mitra",
-    label: "Mitra Pembeli",
-    items: [
-      {
-        id: "no-install",
-        title: "Tanpa Install Aplikasi",
-        benefit: "Langsung tanggapi penawaran.",
-      },
-      {
-        id: "capacity",
-        title: "Pasokan Pas Kebutuhan",
-        benefit: "Sesuai kapasitas dan kelas mutu.",
-      },
-      {
-        id: "transparent",
-        title: "Status Selalu Jelas",
-        benefit: "Terima, tolak, atau tawar langsung.",
-      },
-    ],
+    aiTask: "Menyusun usulan alokasi berdasarkan kesegaran, grade, dan kapasitas mitra",
+    humanTask: "Pelelang menyetujui rencana alokasi dan harga penawaran",
+  },
+  {
+    aiTask: "Mengirim penawaran dan mengalihkan stok yang batal lewat tool resmi",
+    humanTask: "Mitra menerima, menolak, atau mengajukan tawar-menawar",
+  },
+  {
+    aiTask: "Mencatat jejak eksekusi tool dan menyusun ringkasan laporan harian",
+    humanTask: "Pelelang memutuskan tawaran di luar batas izin dan kasus eskalasi",
   },
 ];
 
-export const POSITION_ROWS: readonly PositionRow[] = [
+export const PELELANG_MENUS = [
+  "Papan Operasi",
+  "Catat Tangkapan",
+  "Kelola Stok",
+  "Rencana Alokasi",
+  "Daftar Penawaran",
+  "Transaksi & Piutang",
+  "Laporan & Trace",
+  "Mitra & Undangan",
+  "Pengaturan",
+] as const;
+
+export const MITRA_MENUS = [
+  "Ringkasan",
+  "Penawaran Masuk",
+  "Kebutuhan Harian",
+  "Transaksi & Tagihan",
+  "Pengaturan",
+] as const;
+
+export const SEED_PARTNER_GROUPS = [
+  { label: "Resto (Grade A)", items: "Resto Bahari (60 kg) · Resto Layar (50 kg)" },
+  { label: "Pasar (Grade A)", items: "Pasar Segar (80 kg) · Pasar Subuh (60 kg)" },
   {
-    category: "Agregator Besar",
-    commonApproach: "Butuh hub fisik besar",
-    avisaPosition: "TPI kecil tanpa hub fisik",
+    label: "Pengolah & UMKM (Grade B)",
+    items: "Pengolah Pindang (100 kg) · Pengolah Abon (60 kg) · UMKM Sambal (40 kg)",
+  },
+] as const;
+
+export const IMPACT_INDICATORS: readonly ImpactIndicator[] = [
+  {
+    title: "Kecepatan Alokasi",
+    measure: "Selisih waktu dari konfirmasi tangkapan sampai transaksi terkunci.",
+    note: "Mengukur efisiensi koordinasi",
   },
   {
-    category: "Aplikasi Laut / Izin",
-    commonApproach: "Fokus di laut & kuota",
-    avisaPosition: "Fokus pasca-mendarat",
+    title: "Stok Terserap",
+    measure: "Persentase kilogram terkunci sebelum batas kesegaran batch habis.",
+    note: "Menekan risiko susut mutu",
   },
   {
-    category: "Tengkulak Lama",
-    commonApproach: "Harga tertutup",
-    avisaPosition: "Pembanding harga transparan",
+    title: "Transparansi Harga",
+    measure: "Selisih harga penawaran terhadap harga kemarin dan harga tengkulak.",
+    note: "Mendukung posisi tawar adil",
+  },
+  {
+    title: "Kepatuhan Persetujuan",
+    measure: "Jumlah penawaran yang terkirim tanpa izin resmi pelelang.",
+    note: "Target: 0 pelanggaran gate",
   },
 ];
 
-export const FAQ_ITEMS: readonly FaqItem[] = [
-  {
-    id: "scope",
-    question: "Apakah Avisa marketplace, jasa kirim, atau pembayaran?",
-    answer:
-      "Bukan. Avisa fokus pada alokasi, penawaran, dan pencatatan harian setelah ikan mendarat di TPI.",
-  },
-  {
-    id: "install",
-    question: "Apakah mitra pembeli harus unduh aplikasi?",
-    answer:
-      "Tidak. Pelelang cukup pakai browser, dan mitra langsung merespons tanpa install aplikasi tambahan.",
-  },
-  {
-    id: "control",
-    question: "Bisakah Avisa menjual tanpa izin pelelang?",
-    answer: "Tidak bisa. Semua alokasi, harga, dan tawaran di luar batas wajib disetujui pelelang.",
-  },
-];
+export const SUSTAINABILITY_POINTS = [
+  "Pelelang cukup membuka peramban di komputer, tablet, atau ponsel.",
+  "Mitra tidak perlu memasang aplikasi tambahan untuk merespons penawaran.",
+  "Biaya operasional ditekan dengan model ringan dan mode cadangan deterministik.",
+] as const;
+
+export const SCOPE_IN = [
+  "Input ketik/suara dengan konfirmasi baca ulang",
+  "Alokasi berbasis kesegaran, grade, kapasitas & pembanding tengkulak",
+  "Approval gate server & anti-manipulasi klaim mitra",
+  "Reservasi & kunci stok transaksional + catatan piutang",
+  "Redistribusi kedaluwarsa, trace 28 tool agent & laporan harian",
+] as const;
+
+export const SCOPE_OUT = [
+  "Marketplace jual-beli ikan terbuka",
+  "Payment gateway atau pemrosesan pembayaran",
+  "Logistik & armada pengiriman",
+  "Sensor cold-chain IoT & aplikasi nelayan melaut",
+  "Prediksi lokasi ikan berbasis GPS & layanan kredit",
+] as const;
+
+export const DEMO_TRANSPARENCY = [
+  "Seluruh data mitra, tangkapan, harga, dan transaksi pada demo bersifat sintetis.",
+  "Kanal WhatsApp berjalan pada mode simulasi secara default; opsi Baileys dan Telegram tersedia.",
+  "Jika kunci LLM tidak tersedia atau layanan terganggu, parser & demo tetap jalan lewat mode cadangan deterministik.",
+] as const;
