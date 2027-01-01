@@ -16,7 +16,7 @@ Keputusan terkunci: **tiga komponen, satu bahasa (TypeScript), satu repo, satu d
 - **Backend**: Elysia, Zod, Drizzle ORM (MySQL), Better Auth (email+password, cookie session, role `pelelang`/`mitra`), oxlint, prettier, `tsc --noEmit`
 - **AI Service**: Elysia, Zod, adapter OpenAI-compatible yang provider-nya bisa digonta-ganti lewat env (`LLM_PROVIDER`: opencode-go default / groq / openrouter / custom, plus `LLM_FALLBACK_MODELS`), STT lokal TinyASR in-process WASM (model INT4 ID/MS via `bun run fetch:tinyasr` + ffmpeg; fallback Groq Whisper opsional lewat `STT_PROVIDER=groq`), oxlint, prettier, `tsc --noEmit` — tanpa DB
 - **Frontend**: React 19, Vite, React Router, Zustand, Axios, Tailwind CSS
-- **Database**: MySQL/MariaDB; migrasi lewat DDL idempoten di `backend/src/db/migrate.ts` (`CREATE TABLE IF NOT EXISTS` + `ALTER` toleran kolom/index yang sudah ada), `schema/` dan `migrate.ts` diubah bersamaan
+- **Database**: MySQL/MariaDB; migrasi lewat DDL idempoten di `backend/src/db/migrate.ts` (`CREATE TABLE IF NOT EXISTS` + `ALTER` toleran kolom/index yang sudah ada + check/unique constraint aman yang dicek lewat `information_schema`), `schema/` dan `migrate.ts` diubah bersamaan. FK menyeluruh dan unique parsial pending/antrean aktif sengaja belum dipaksakan karena payload pending generik dan status aktif tidak terwakili unique biasa MariaDB tanpa generated column.
 
 ## Struktur codebase
 
@@ -29,19 +29,23 @@ backend/
     modules/                use case + aturan domain, pemilik transaksi
       allocation/           allocate.ts & freshness.ts (murni), service.ts
       offers/               state.ts (state machine), service.ts, redistribute.ts, outcome.ts, reply.ts, inbound.ts, messages.ts, code.ts
-      deals/                service.ts (reservasi stok, settle)
+      deals/                service.ts facade; reserve, lifecycle, receivables, reminders,
+                            adjustment-resolve/request/decide (timbang, batal, bayar)
       demand/               demand.ts (murni), service.ts
       partners/             service.ts, capacity.ts (kapasitas harian lintas alokasi)
       reporting/            service.ts
       notifications/        service.ts (outbox transaksional, flush + retry)
-      requests/             quote, tahanan, keputusan, antrean tunggu mitra
-      initiative/           trigger batch kritis deterministik
-      wa/                   inbound, onboarding, pending keputusan manusia
+      requests/             availability, quote, hold-active/decide/cancel, waitlist
+      initiative/           critical-options/scan/decide, facade critical-batch.ts
+      wa/                   inbound, onboarding, pending-store/reply/execute,
+                            pending-decision-describe/digest
       agent-log/            service.ts (baca/simpan run dan trace agent)
-    db/                     client, migrate, seed, schema (core, auth, agent, messaging), repo/ satu file per agregat, mappers
+    db/                     client, migrate, seed, schema (core, auth, agent, messaging),
+                            repo/ satu file per agregat (wa-accounts/pendings/history), mappers
     infra/                  ai-client.ts (HTTP ke ai-service), whatsapp/ (mode, phone, transport, baileys/)
     workers/                scheduler.ts (kedaluwarsa, pengingat, flush outbox), whatsapp.ts
-    shared/                 schemas (Zod), status, errors (AppError + kode), agent, id
+    shared/                 schemas (Zod), status, errors (AppError + kode), agent, id,
+                            money.ts (satu aturan subtotal per line deal)
   scripts/                  migrate, seed, wa-*, demo.ts + scenarios.ts + demo-lib.ts
   tests/                    domain murni + test lawan database (skip kalau DB mati)
 ai-service/
@@ -50,14 +54,18 @@ ai-service/
     routes/                 health.routes.ts, intake.routes.ts, reply.routes.ts, agent.routes.ts
     http/                   audio.ts (batas/mime audio), internal-key.ts (x-internal-key)
     intake/                 parse.ts (murni, fallback deterministik), service.ts
-    reply/                  parse.ts (paham balasan mitra, tahan klaim izin), code.ts
+    reply/                  parse.ts facade; deterministic.ts (parser/normalisasi),
+                            policy.ts (klaim izin + kewajaran harga), code.ts
     llm/                    client.ts (adapter OpenAI-compatible: rantai model cadangan, retry 429, timeout),
                             config.ts (preset provider + llmConfig), types.ts,
                             stt/ (tinyasr.ts WASM lokal in-process, groq.ts fallback, glossary.ts,
                             normalize.ts, ports.ts, index.ts)
-    agent/                  loop.ts, tool-call.ts, feedback.ts, final-answer.ts, prompt.ts, limits.ts,
-                            types.ts, policy.ts, registry.ts, trace.ts, tool-specs.ts,
-                            backend-client.ts (HTTP ke backend), tools/ satu file per domain
+    agent/                  loop.ts, tool-call.ts, feedback.ts, final-answer.ts,
+                            prompt.ts + prompt-sections.ts (prompt per peran/bagian),
+                            limits.ts, types.ts, policy.ts (fail-closed), registry.ts
+                            (RegisteredTool tanpa any, seleksi tool per peran/konteks),
+                            trace.ts, tool-specs.ts (katalog diturunkan dari definisi tool),
+                            backend-client.ts (HTTP tervalidasi + timeout), tools/ per domain
     config/env.ts, lib/response.ts, shared/ (schemas, errors, agent)
   tests/                    loop, tools lewat backend tiruan, kontrak HTTP
 frontend/
@@ -104,7 +112,7 @@ Larangan: `offers → allocation/service` (siklus), `infra → modules` (balik a
 - **Orkestrasi agent ada di `ai-service`.** `POST /api/agent/run` di backend memvalidasi role, meneruskan cookie session Better Auth ke `POST /agent/run` milik ai-service, lalu menyimpan run + trace ke `agent_runs`/`agent_trace` dalam satu transaksi. ai-service sendiri tidak punya DB; trace-nya in-memory dan dikembalikan ke backend di response.
 - **Tool agent memanggil endpoint backend sebagai aktor pemilik cookie.** Tidak ada jalur auth baru: guardrail role, approval gate, dan kepemilikan offer ditegakkan di backend seperti request biasa. `ai-service` hanya menolak lebih awal (role untuk tool pelelang; `approvedByPelelang` hanya untuk run pelelang).
 - **Error domain backend dipetakan ke `AppError` di ai-service** (`400` Validation, `401` Unauthorized, `403` Forbidden, `404` NotFound, `409` Conflict, `429` RateLimit). Loop agent memperlakukan penolakan guardrail sebagai umpan balik untuk model ("perbaiki cara memanggil tool"), bukan crash.
-- **Disiplin rencana di loop agent**: aksi `write`/`external` di luar daftar tugas yang tertunda ditolak dan dikembalikan ke model sebagai umpan balik; tool `read` tetap bebas dipanggil untuk melihat state. Panggilan dengan `idempotencyKey` yang sama dalam satu run memakai hasil sebelumnya (handler tidak jalan dua kali).
+- **Disiplin rencana di loop agent**: hanya tool agent yang diizinkan untuk peran pemanggil dikirim ke model; bila rencana tugas menyebut tool, `write`/`external` di luar rencana tidak dikirim dan tetap ditolak loop bila dipanggil, tool `read` tetap bebas untuk melihat state. Tugas yang menyebut tool peran lain atau tool manusia ditolak di muka. Panggilan dengan `idempotencyKey` yang sama dalam satu run memakai hasil sebelumnya (handler tidak jalan dua kali). Katalog 28 tool diturunkan dari definisi tool agent plus entri human-only eksplisit, bukan daftar duplikat.
 - **Timeout LLM**: satu panggilan chat dibatasi `LLM_TIMEOUT_MS` (default 60000) lewat `AbortSignal.timeout`, jadi provider yang menggantung tidak menghentikan run selamanya.
 - **Pre-check approval gate**: untuk tool `pelelang_approved` yang menyebut `allocationId`, ai-service menanyakan status alokasi ke backend lebih dulu dan menolak `409 APPROVAL_GATE_LOCKED` sebelum aksi; backend tetap penjaga akhir.
 - **Fallback deterministik di ai-service**: intake parse dan balasan mitra tidak pernah bergantung pada LLM hidup; kalau LLM mati/kuota habis, parser regex yang menjawab.
@@ -128,8 +136,12 @@ Larangan: `offers → allocation/service` (siklus), `infra → modules` (balik a
   penawaran yang dipakai.
 - Kapasitas mitra per hari (Asia/Jakarta): draft alokasi hari ini, offer `sent`/`negotiating`, dan
   deal `locked`/`settled` hari ini mengikat; offer `rejected`/`expired` dan deal `cancelled`
-  membebaskan. `planAllocation`, `approveAllocation`, dan redistribusi mengunci baris `partners`
-  sebagai mutex, lalu approve mengecek ulang sisa kapasitas sebelum offer diterbitkan.
+  membebaskan. Sisa kapasitas dan sisa demand hanya dihitung `partners/capacity.ts`
+  (`freeCapacityKg`, `remainingDemandKg`). Plan, approve, manual, quote/hold, match antrean,
+  redistribusi, scan/keputusan batch kritis, serta ubah/hapus batch mengunci baris `partners`
+  sebagai mutex sebelum membaca availability atau mengubah stok. Scan batch kritis juga
+  mengurangi kapasitas tentatif antar alert dalam scan yang sama. Subtotal multi-line adalah
+  jumlah subtotal tiap line (`shared/money.ts`), sama dengan total piutang deal-nya.
 - Baris outbox ditulis di transaksi yang sama dengan perubahan state. `dedupe_key` unik bikin
   pengiriman ulang idempoten. `WA_MODE=simulated` berhenti di tabel berstatus `simulated`;
   `WA_MODE=baileys` membuat baris `pending` yang diklaim dispatcher (`FOR UPDATE SKIP LOCKED`),
