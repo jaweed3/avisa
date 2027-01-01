@@ -1,6 +1,6 @@
 import { ConflictError, ForbiddenError } from "../shared/errors";
 import { callBackend } from "./backend-client";
-import type { AnyTool, ToolContext } from "./registry";
+import type { AnyTool, Permission, ToolContext } from "./registry";
 
 interface AllocationSummary {
   id: string;
@@ -18,16 +18,16 @@ export async function assertAllowed(
   input: Record<string, unknown>,
   ctx: ToolContext,
 ): Promise<void> {
-  if (
-    (tool.permission === "pelelang" || tool.permission === "pelelang_approved") &&
-    ctx.role === "mitra"
-  ) {
-    throw new ForbiddenError(`Tool ${tool.name} hanya untuk pelelang.`);
-  }
-  // Tool khusus mitra (request.quote, request.waitlist) fail-closed: hanya role mitra yang
-  // lolos, backend tetap penjaga akhir dengan role mitra di endpoint-nya.
-  if (tool.permission === "mitra" && ctx.role !== "mitra") {
-    throw new ForbiddenError(`Tool ${tool.name} hanya untuk mitra.`);
+  const allowedRoles: Record<Permission, Array<ToolContext["role"]>> = {
+    public: ["pelelang", "mitra", "agent"],
+    pelelang: ["pelelang"],
+    pelelang_approved: ["pelelang"],
+    partner_own_offer: ["pelelang", "mitra"],
+    mitra: ["mitra"],
+    shared: ["pelelang", "mitra"],
+  };
+  if (!allowedRoles[tool.permission].includes(ctx.role)) {
+    throw new ForbiddenError(`Tool ${tool.name} tidak tersedia untuk peran ${ctx.role}.`);
   }
   // Pre-check approval gate: kalau input menyebut allocationId, cek status alokasi
   // dulu. Backend tetap penjaga akhir (409 APPROVAL_GATE_LOCKED).

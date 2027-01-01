@@ -18,6 +18,23 @@ interface BackendEnvelope<T> {
   errors?: FieldError[];
 }
 
+const BACKEND_TIMEOUT_MS = 15_000;
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function parseEnvelope<T>(value: unknown): BackendEnvelope<T> | null {
+  if (!isRecord(value) || typeof value.success !== "boolean") return null;
+  return {
+    success: value.success,
+    message: typeof value.message === "string" ? value.message : "",
+    ...(typeof value.code === "string" ? { code: value.code } : {}),
+    ...("data" in value ? { data: value.data as T } : {}),
+    ...(Array.isArray(value.errors) ? { errors: value.errors as FieldError[] } : {}),
+  };
+}
+
 export interface BackendRequestOptions {
   method?: "GET" | "POST" | "PATCH";
   body?: unknown;
@@ -66,9 +83,14 @@ export async function callBackend<T>(
     response = await fetch(`${env.BACKEND_URL}${path}`, {
       method: options.method ?? "GET",
       headers,
+      signal: AbortSignal.timeout(BACKEND_TIMEOUT_MS),
       ...(options.body !== undefined ? { body: JSON.stringify(options.body) } : {}),
     });
-  } catch {
+  } catch (error) {
+    console.warn(
+      `callBackend ${path} gagal:`,
+      error instanceof Error ? error.message : String(error),
+    );
     throw new AppError(
       `Backend tidak dapat dihubungi di ${env.BACKEND_URL}.`,
       503,
@@ -78,7 +100,7 @@ export async function callBackend<T>(
 
   let envelope: BackendEnvelope<T> | null = null;
   try {
-    envelope = (await response.json()) as BackendEnvelope<T>;
+    envelope = parseEnvelope<T>(await response.json());
   } catch {
     envelope = null;
   }

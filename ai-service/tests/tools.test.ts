@@ -555,7 +555,7 @@ describe("tool agent lewat backend HTTP", () => {
     );
     expect(catalog.get("batch.rescue")?.authority).toBe("agent");
     expect(catalog.get("batch.rescue")?.permission).toBe("pelelang");
-    expect(catalog.get("batch.rescue")?.side_effect).toBe("write");
+    expect(catalog.get("batch.rescue")?.side_effect).toBe("external");
     expect(catalog.get("batch.rescue")?.backend_endpoint).toBe(
       "POST /api/initiative/critical-batch/scan",
     );
@@ -564,8 +564,11 @@ describe("tool agent lewat backend HTTP", () => {
     expect(catalog.get("decisions.list")?.side_effect).toBe("read");
     expect(catalog.get("decisions.list")?.backend_endpoint).toBe("GET /api/decisions/pending");
     // Katalog dan tool agent yang terdaftar harus sinkron dua arah.
-    for (const name of names) {
-      expect(catalog.get(name)?.authority).toBe("agent");
+    for (const tool of tools) {
+      const spec = catalog.get(tool.name);
+      expect(spec?.authority).toBe("agent");
+      expect(spec?.permission).toBe(tool.permission);
+      expect(spec?.side_effect).toBe(tool.sideEffect);
     }
     expect(catalog.get("report.closeDay")?.authority).toBe("human");
     expect(catalog.size).toBe(26);
@@ -718,10 +721,10 @@ describe("tool agent lewat backend HTTP", () => {
 
     // Guardrail kebijakan peran diperiksa sebelum tool menyentuh backend.
     await expect(assertAllowed(listOffers!, {}, ctx)).resolves.toBeUndefined();
-    await expect(assertAllowed(supplyList!, {}, ctx)).rejects.toThrow(/hanya untuk pelelang/);
+    await expect(assertAllowed(supplyList!, {}, ctx)).rejects.toThrow(/tidak tersedia untuk peran/);
     const inviteTool = tools.find((tool) => tool.name === "mitra.invite");
     expect(inviteTool).toBeDefined();
-    await expect(assertAllowed(inviteTool!, {}, ctx)).rejects.toThrow(/hanya untuk pelelang/);
+    await expect(assertAllowed(inviteTool!, {}, ctx)).rejects.toThrow(/tidak tersedia untuk peran/);
 
     const output = await listOffers!.handler({}, ctx);
     expect(output).toContain("offer-1");
@@ -770,11 +773,6 @@ describe("tool agent lewat backend HTTP", () => {
       proposed_price_per_kg: 25000,
     });
     expect(calls[0]?.actorToken).toBe("token-aktor-mitra");
-    expect(output).toContain("requestId=req-1");
-    expect(output).toContain("diminta=20kg bisaDipenuhi=15kg");
-    expect(output).toContain("harga=Rp28000/kg subtotal=Rp420000");
-    expect(output).toContain("diBawahBatas=ya");
-    expect(output).toContain("kembung grade=B 10kg Rp18000/kg");
     expect(output).toContain("Stok belum ditahan");
     expect(output).toContain(
       "Tongkol grade A bisa 15 kg di Rp28.000/kg, total Rp420.000. " +
@@ -790,7 +788,7 @@ describe("tool agent lewat backend HTTP", () => {
       { actorId: "user-mitra", role: "mitra", runId: crypto.randomUUID() },
     );
     expect(calls[0]?.body).toEqual({ species: "tongkol", kg: 20 });
-    expect(output).toContain("diBawahBatas=tidak");
+    expect(output).not.toContain("diBawahBatas");
   });
 
   test("policy request.quote: mitra lolos, pelelang dan agent ditolak sebelum backend", async () => {
@@ -810,14 +808,14 @@ describe("tool agent lewat backend HTTP", () => {
         role: "pelelang",
         runId: crypto.randomUUID(),
       }),
-    ).rejects.toThrow(/hanya untuk mitra/);
+    ).rejects.toThrow(/tidak tersedia untuk peran/);
     await expect(
       assertAllowed(quote!, input, {
         actorId: "agent-1",
         role: "agent",
         runId: crypto.randomUUID(),
       }),
-    ).rejects.toThrow(/hanya untuk mitra/);
+    ).rejects.toThrow(/tidak tersedia untuk peran/);
     expect(calls).toHaveLength(0);
   });
 
@@ -856,10 +854,7 @@ describe("tool agent lewat backend HTTP", () => {
       max_price_per_kg: 28000,
     });
     expect(calls[0]?.actorToken).toBe("token-aktor-mitra");
-    expect(output).toContain("waitlistId=wait-1 status=waiting");
-    expect(output).toContain("diminta=20kg sisaAntre=20kg");
-    expect(output).toContain("hargaUsulan=Rp25000/kg plafonMaksimal=Rp28000/kg");
-    expect(output).toContain("tidak menahan stok, tidak menyetujui apa pun, dan bukan deal");
+    expect(output).toContain("bukan deal yang sudah disetujui");
     expect(output).toContain(
       "Siap, antrean tongkol 20 kg sudah tercatat. Nanti saya kabari kalau ada lagi ya, Pak/Bu.",
     );
@@ -876,7 +871,7 @@ describe("tool agent lewat backend HTTP", () => {
       "POST /api/partner-requests/waitlist",
     ]);
     expect(calls[0]?.body).toEqual({ action: "cancel" });
-    expect(output).not.toContain("waitlistId=");
+    expect(output).not.toContain("wait-1");
     expect(output).toContain("Baik, antreannya sudah saya batalkan ya, Pak/Bu.");
   });
 
@@ -919,15 +914,44 @@ describe("tool agent lewat backend HTTP", () => {
         role: "pelelang",
         runId: crypto.randomUUID(),
       }),
-    ).rejects.toThrow(/hanya untuk mitra/);
+    ).rejects.toThrow(/tidak tersedia untuk peran/);
     await expect(
       assertAllowed(waitlist!, input, {
         actorId: "agent-1",
         role: "agent",
         runId: crypto.randomUUID(),
       }),
-    ).rejects.toThrow(/hanya untuk mitra/);
+    ).rejects.toThrow(/tidak tersedia untuk peran/);
     expect(calls).toHaveLength(0);
+  });
+
+  test("validasi tool baru fail-closed dan role agent ditolak policy", async () => {
+    const quote = tools.find((tool) => tool.name === "request.quote");
+    const waitlist = tools.find((tool) => tool.name === "request.waitlist");
+    const decisions = tools.find((tool) => tool.name === "decisions.list");
+    expect(quote!.input.safeParse({ species: "  ", kg: true }).success).toBe(false);
+    expect(waitlist!.input.safeParse({ action: "join" }).success).toBe(false);
+    expect(waitlist!.input.safeParse({ action: "cancel", kg: 20 }).success).toBe(false);
+    expect(
+      waitlist!.input.safeParse({
+        action: "join",
+        species: "tongkol",
+        kg: 20,
+        proposed_price_per_kg: 30000,
+        max_price_per_kg: 28000,
+      }).success,
+    ).toBe(false);
+    await expect(
+      assertAllowed(
+        decisions!,
+        {},
+        {
+          actorId: "agent-1",
+          role: "agent",
+          runId: crypto.randomUUID(),
+        },
+      ),
+    ).rejects.toThrow(/tidak tersedia untuk peran agent/);
   });
 
   test("batch.rescue memindai batch kritis dan mengembalikan pilihan tanpa batas internal", async () => {
@@ -935,7 +959,7 @@ describe("tool agent lewat backend HTTP", () => {
     expect(rescue).toBeDefined();
     expect(rescue!.permission).toBe("pelelang");
     expect(rescue!.authority).toBe("agent");
-    expect(rescue!.sideEffect).toBe("write");
+    expect(rescue!.sideEffect).toBe("external");
     const output = await rescue!.handler(
       {},
       {
@@ -951,11 +975,6 @@ describe("tool agent lewat backend HTTP", () => {
     expect(calls[0]?.body).toEqual({});
     expect(calls[0]?.actorToken).toBe("token-aktor-pelelang");
     expect(output).toContain("2 alert penyelamatan (3 batch dipindai, 1 dilewati)");
-    expect(output).toContain("Pilihan utama:");
-    expect(output).toContain("tongkol grade=A sisaBebas=40kg sisaSegar=35menit");
-    expect(output).toContain("usulKe=Pasar Segar 40kg Rp26000/kg subtotal=Rp1040000");
-    expect(output).toContain("Alert lain:");
-    expect(output).toContain("Pengolah Pindang");
     expect(output).toContain("Stok belum ditahan, belum ada offer atau deal");
     expect(output).toContain("tunggu balasan YA atau TIDAK dari LPI");
     expect(output).toContain(
@@ -981,10 +1000,9 @@ describe("tool agent lewat backend HTTP", () => {
     expect(output).not.toContain("Pilihan utama");
   });
 
-  test("batch.rescue idempotency key stabil dan policy menolak mitra sebelum backend", async () => {
+  test("batch.rescue tanpa idempotency basi dan policy menolak mitra sebelum backend", async () => {
     const rescue = tools.find((tool) => tool.name === "batch.rescue");
-    expect(rescue?.idempotencyKey).toBeDefined();
-    expect(rescue!.idempotencyKey!({})).toBe(rescue!.idempotencyKey!({}));
+    expect(rescue?.idempotencyKey).toBeUndefined();
     await expect(
       assertAllowed(
         rescue!,
@@ -1006,7 +1024,7 @@ describe("tool agent lewat backend HTTP", () => {
           runId: crypto.randomUUID(),
         },
       ),
-    ).rejects.toThrow(/hanya untuk pelelang/);
+    ).rejects.toThrow(/tidak tersedia untuk peran/);
     expect(calls).toHaveLength(0);
   });
 

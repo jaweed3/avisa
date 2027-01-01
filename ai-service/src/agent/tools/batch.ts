@@ -3,40 +3,15 @@ import { callBackend } from "../backend-client";
 import { defineTool, type AnyTool } from "../registry";
 import { toolRequestOptions } from "./request-context";
 import { obj } from "./schema";
+import { ValidationError } from "../../shared/errors";
 
-interface CriticalBatchAlert {
-  id: string;
-  batch_id: string;
-  species: string;
-  grade: string;
-  free_kg: number;
-  remaining_minutes: number;
-  partner_id: string;
-  partner_name: string;
-  kg: number;
-  price_per_kg: number;
-  subtotal: number;
-  downgrade: boolean;
-  below_floor: boolean;
-  status: string;
-  message: string;
-}
-
-interface CriticalBatchScanResult {
-  alerts: CriticalBatchAlert[];
-  scanned: number;
-  skipped: number;
-}
-
-function summarizeAlert(alert: CriticalBatchAlert): string {
-  return (
-    `alertId=${alert.id} batchId=${alert.batch_id} ${alert.species} grade=${alert.grade} ` +
-    `sisaBebas=${alert.free_kg}kg sisaSegar=${alert.remaining_minutes}menit ` +
-    `usulKe=${alert.partner_name} ${alert.kg}kg Rp${alert.price_per_kg}/kg ` +
-    `subtotal=Rp${alert.subtotal} turunGrade=${alert.downgrade ? "ya" : "tidak"} ` +
-    `status=${alert.status}`
-  );
-}
+const scanResponseSchema = z
+  .object({
+    alerts: z.array(z.object({ message: z.string().min(1) }).passthrough()),
+    scanned: z.number().int().nonnegative(),
+    skipped: z.number().int().nonnegative(),
+  })
+  .passthrough();
 
 /**
  * Penyelamatan batch kritis khusus pelelang: backend memindai sisa batch yang
@@ -60,17 +35,21 @@ export const batchTools: AnyTool[] = [
     parameters: obj({}, []),
     permission: "pelelang",
     authority: "agent",
-    sideEffect: "write",
-    idempotencyKey: () => "critical-batch-scan",
+    sideEffect: "external",
     handler: async (_input, ctx) => {
-      const data = await callBackend<CriticalBatchScanResult>(
-        "/api/initiative/critical-batch/scan",
-        {
-          method: "POST",
-          body: {},
-          ...toolRequestOptions(ctx),
-        },
-      );
+      const raw = await callBackend<unknown>("/api/initiative/critical-batch/scan", {
+        method: "POST",
+        body: {},
+        ...toolRequestOptions(ctx),
+      });
+      const parsed = scanResponseSchema.safeParse(raw);
+      if (!parsed.success) {
+        throw new ValidationError(
+          "Respons backend scan batch kritis tidak sah.",
+          "BACKEND_RESPONSE_INVALID",
+        );
+      }
+      const data = parsed.data;
       const counts =
         `${data.alerts.length} alert penyelamatan ` +
         `(${data.scanned} batch dipindai, ${data.skipped} dilewati)`;
@@ -78,16 +57,10 @@ export const batchTools: AnyTool[] = [
       if (data.alerts.length === 0) {
         return `Scan batch kritis selesai: ${counts}. Tidak ada pilihan penyelamatan baru. ${disclaimer}`;
       }
-      const [primary, ...rest] = data.alerts;
-      const otherAlerts = rest.length ? ` Alert lain: ${rest.map(summarizeAlert).join("; ")}.` : "";
-      const otherMessages = rest.length
-        ? ` Pesan alert lain: ${rest.map((alert) => alert.message).join(" | ")}`
-        : "";
       return (
-        `Scan batch kritis selesai: ${counts}. Pilihan utama: ${summarizeAlert(primary!)}.` +
-        `${otherAlerts} ${disclaimer}` +
-        `Pesan keputusan sudah diantrekan ke LPI, tunggu balasan YA atau TIDAK dari LPI. ` +
-        `Pesan untuk LPI, pakai apa adanya: ${primary!.message}${otherMessages}`
+        `Scan batch kritis selesai: ${counts}. ${disclaimer}` +
+        "Pesan keputusan sudah diantrekan ke LPI, tunggu balasan YA atau TIDAK dari LPI. " +
+        `Pesan untuk LPI, pakai apa adanya: ${data.alerts.map((alert) => alert.message).join(" | ")}`
       );
     },
   }),

@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { hasLlmKey, OpenAiCompatibleClient } from "../llm/client";
 import type { LlmClient } from "../llm/types";
-import { findNumberWordsPrice, normalizeIndonesianChat } from "../shared/normalize-id";
+import { findNumberWordsPrices, normalizeIndonesianChat } from "../shared/normalize-id";
 
 export const replySchema = z.object({
   action: z.enum(["accept", "reject", "negotiate"]),
@@ -13,7 +13,7 @@ export const replySchema = z.object({
 export type ParsedReply = z.infer<typeof replySchema>;
 
 const ACCEPT_WORDS =
-  /\b(ya|iya|ok|oke|setuju|ambil|deal|gas|terima|siap|silakan|mau|cocok|boleh|lanjut)\b/i;
+  /\b(ya|iya|ok|oke|ambil|deal|gas|siap)\b|(?<!\b(?:belum|tidak)\s)\b(?:setuju|cocok)\b/i;
 const REJECT_WORDS =
   /\b(tolak|tidak|batal|jangan|pass|belum cocok|tidak cocok|belum bisa|tidak bisa|tidak mau|tidak jadi)\b/i;
 const NEGO_WORDS = /\b(nego|negoisasi|tawar|kurang|turun|naik|minta)\b/i;
@@ -21,6 +21,8 @@ const NEGO_WORDS = /\b(nego|negoisasi|tawar|kurang|turun|naik|minta)\b/i;
 const CLAIM_WORDS = /\b(pelelang|approval|izin)\b/i;
 /** Pertanyaan bukan perintah deal, walau ada penawaran aktif. */
 const QUESTION_WORDS = /\b(berapa|paling rendah|harga terendah|batas harga|floor)\b|\?/i;
+/** Minta info/lihat bukan persetujuan deal. */
+const INQUIRY_WORDS = /\b(tanya|bertanya|lihat|cek|info|informasi|dulu)\b/i;
 
 const SYSTEM =
   "Kamu memahami balasan mitra WhatsApp atas penawaran ikan, termasuk ejaan lama " +
@@ -52,13 +54,25 @@ interface PriceCandidate {
  * "26" -> 26000 atau 26. Pemilihan akhir memakai rentang wajar penawaran.
  */
 function priceCandidates(text: string): PriceCandidate[] {
-  const withoutKg = text.replace(/\d+(?:[.,]\d+)?\s*(?:kg|kilo)\b/gi, " ");
+  const withoutKg = text
+    .replace(/\d+(?:[.,]\d+)?\s*(?:kg|kilo)\b/gi, " ")
+    .replace(/\bjam\s*\d+(?:[.:]\d+)?\b/gi, " ")
+    .replace(/\d+(?:[.,]\d+)?\s*(?:karung|ekor|box|keranjang|pcs|buah)\b/gi, " ");
+  const hasPriceContext = NEGO_WORDS.test(text) || /\b(harga|rp\.?|per\s*kg)\b/i.test(text);
   const candidates: PriceCandidate[] = [];
-  const pattern = /(?:rp\.?\s*)?(\d+(?:[.,]\d+)?)\s*(rb|ribu|k|jt|juta)?\b/gi;
+  const pattern = /(rp\.?\s*)?(\d+(?:[.,]\d+)?)\s*(rb|ribu|k|jt|juta)?\b(\s*\/\s*kg)?/gi;
   let match: RegExpExecArray | null;
   while ((match = pattern.exec(withoutKg)) !== null) {
-    const raw = match[1] ?? "";
-    const suffix = (match[2] ?? "").toLowerCase();
+    const raw = match[2] ?? "";
+    const suffix = (match[3] ?? "").toLowerCase();
+    const explicitPrice =
+      Boolean(match[1]) ||
+      Boolean(suffix) ||
+      Boolean(match[4]) ||
+      /^\d{1,3}([.,]\d{3})+$/.test(raw) ||
+      /^\d+[.,]\d{1,2}$/.test(raw) ||
+      Number(raw.replace(/[.,]/g, "")) >= 1000;
+    if (!explicitPrice && !hasPriceContext) continue;
     const values = new Set<number>();
     const decimal = Number(raw.replace(",", "."));
     const stripped = Number(raw.replace(/[.,]/g, ""));
@@ -73,15 +87,19 @@ function priceCandidates(text: string): PriceCandidate[] {
       // 26.00 / 26,00 / 26,5: singkatan ribuan yang nolnya hilang atau desimal rb.
       values.add(Math.round(decimal * 1000));
       values.add(stripped);
+    } else if (stripped < 1000) {
+      // Dalam konteks harga ikan, "26" berarti 26 ribu, bukan Rp26.
+      values.add(stripped * 1000);
+      values.add(stripped);
     } else {
       values.add(stripped);
-      if (stripped < 1000) values.add(stripped * 1000);
     }
     const usable = [...values].filter((v) => Number.isFinite(v) && v > 0);
     if (usable.length > 0) candidates.push({ values: usable, raw });
   }
-  const wordsPrice = findNumberWordsPrice(text);
-  if (wordsPrice !== null) candidates.push({ values: [wordsPrice], raw: "kata" });
+  for (const wordsPrice of findNumberWordsPrices(text)) {
+    candidates.push({ values: [wordsPrice], raw: "kata" });
+  }
   return candidates;
 }
 
@@ -146,8 +164,12 @@ export function parseReplyFallback(text: string, referencePricePerKg?: number): 
   }
   // Klaim izin pelelang tanpa angka harga: bukan perintah yang bisa dijalankan.
   if (CLAIM_WORDS.test(normalized)) return null;
-  if (REJECT_WORDS.test(withoutThanks)) return { action: "reject" };
-  if (ACCEPT_WORDS.test(withoutThanks)) {
+  const rejects = REJECT_WORDS.test(withoutThanks);
+  const accepts = ACCEPT_WORDS.test(withoutThanks);
+  if (rejects && accepts) return null;
+  if (rejects) return { action: "reject" };
+  if (INQUIRY_WORDS.test(normalized)) return null;
+  if (accepts) {
     return { action: "accept", ...(kg !== undefined ? { kg } : {}) };
   }
   return null;
@@ -191,18 +213,25 @@ export interface ParseReplyOptions {
  * angka harga dan kata terima/tolak yang jelas (typo boomer tidak boleh
  * ditebak LLM); LLM hanya membantu kalimat yang belum dikenali.
  */
-export async function parseReply(
+export interface ParseReplyResult {
+  reply: ParsedReply | null;
+  source: "fallback" | "llm";
+}
+
+export async function parseReplyWithSource(
   text: string,
   options: ParseReplyOptions = {},
-): Promise<ParsedReply | null> {
+): Promise<ParseReplyResult> {
   const reference = options.referencePricePerKg;
   const deterministic = parseReplyFallback(text, reference);
-  if (deterministic) return deterministic;
+  if (deterministic) return { reply: deterministic, source: "fallback" };
   const normalized = normalizeIndonesianChat(text);
-  if (QUESTION_WORDS.test(normalized) && !NEGO_WORDS.test(normalized)) return null;
+  if (QUESTION_WORDS.test(normalized) && !NEGO_WORDS.test(normalized)) {
+    return { reply: null, source: "fallback" };
+  }
 
   const useLlm = options.llm !== null && (options.llm !== undefined || hasLlmKey());
-  if (!useLlm) return null;
+  if (!useLlm) return { reply: null, source: "fallback" };
   try {
     const llm = options.llm ?? new OpenAiCompatibleClient();
     const context = reference !== undefined ? `Harga penawaran saat ini Rp${reference}/kg.` : "";
@@ -214,14 +243,24 @@ export async function parseReply(
       [],
     );
     const parsed = replySchema.safeParse(extractJson(reply.text));
-    if (!parsed.success) return null;
+    if (!parsed.success) return { reply: null, source: "llm" };
     // Guardrail: klaim izin pelelang tidak boleh berubah jadi accept.
     if (parsed.data.action === "accept" && CLAIM_WORDS.test(normalizeIndonesianChat(text))) {
-      return null;
+      return { reply: null, source: "llm" };
     }
-    return validateReply(parsed.data, reference);
-  } catch {
-    // sengaja: LLM mati atau kuota habis, dan deterministik sudah tidak kenal.
-    return null;
+    return { reply: validateReply(parsed.data, reference), source: "llm" };
+  } catch (error) {
+    console.warn(
+      "parseReply: LLM gagal, memakai hasil deterministik kosong:",
+      error instanceof Error ? error.message : String(error),
+    );
+    return { reply: null, source: "fallback" };
   }
+}
+
+export async function parseReply(
+  text: string,
+  options: ParseReplyOptions = {},
+): Promise<ParsedReply | null> {
+  return (await parseReplyWithSource(text, options)).reply;
 }

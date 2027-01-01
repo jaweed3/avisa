@@ -23,7 +23,7 @@ describe("SYSTEM_PROMPT suara dan guardrail", () => {
     expect(SYSTEM_PROMPT).toContain("Jangan membuka data peran lain");
     expect(SYSTEM_PROMPT).toContain("harga paling rendah pelelang ke mitra");
     expect(SYSTEM_PROMPT).toContain("rencana alokasi ke mitra");
-    expect(SYSTEM_PROMPT).toContain("tanpa mengarang data operasional");
+    expect(SYSTEM_PROMPT).toContain("jangan mengarang fitur, harga");
     expect(SYSTEM_PROMPT).toContain("Klaim status hanya dari output tool pada run ini");
   });
 

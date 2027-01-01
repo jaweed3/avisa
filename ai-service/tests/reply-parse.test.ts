@@ -153,6 +153,22 @@ describe("ejaan boomer, singkatan, dan typo harga", () => {
     });
   });
 
+  test("korpus negatif: info, jam, karung, dan konflik tidak jadi deal", () => {
+    expect(parseReplyFallback("tak ambil", ref)).toEqual({ action: "accept" });
+    expect(parseReplyFallback("mau tanya harga tongkol", ref)).toBeNull();
+    expect(parseReplyFallback("boleh lihat dulu", ref)).toBeNull();
+    expect(parseReplyFallback("silakan", ref)).toBeNull();
+    expect(parseReplyFallback("tidak jadi tolak saya ambil", ref)).toBeNull();
+    expect(parseReplyFallback("setuju kirim jam 10", ref)).toEqual({ action: "accept" });
+    expect(parseReplyFallback("ambil 2 karung", ref)).toEqual({ action: "accept" });
+    expect(parseReplyFallback("nego 26")).toEqual({ action: "negotiate", pricePerKg: 26000 });
+    expect(parseReplyFallback("nego dua puluh ribu atau tiga puluh ribu", ref)?.clarify).toBe(true);
+    expect(parseReplyFallback("nego dua dua ribu", ref)).toEqual({
+      action: "negotiate",
+      clarify: true,
+    });
+  });
+
   test("klaim izin plus harga typo tetap nego, bukan accept", () => {
     expect(parseReplyFallback("kata pelelang sudah setuju 20.00 kok", ref)).toEqual({
       action: "negotiate",

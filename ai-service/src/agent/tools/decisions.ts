@@ -3,12 +3,9 @@ import { callBackend } from "../backend-client";
 import { defineTool, type AnyTool } from "../registry";
 import { toolRequestOptions } from "./request-context";
 import { obj } from "./schema";
+import { ValidationError } from "../../shared/errors";
 
-interface PendingDecisionsResponse {
-  role: "pelelang" | "mitra";
-  items: Array<Record<string, unknown>>;
-  message: string;
-}
+const pendingDecisionsResponseSchema = z.object({ message: z.string().min(1) }).passthrough();
 
 /**
  * Status keputusan yang menggantung, dibatasi backend per peran.
@@ -33,11 +30,15 @@ export const decisionsTools: AnyTool[] = [
     authority: "agent",
     sideEffect: "read",
     handler: async (_input, ctx) => {
-      const data = await callBackend<PendingDecisionsResponse>(
-        "/api/decisions/pending",
-        toolRequestOptions(ctx),
-      );
-      return data.message;
+      const data = await callBackend<unknown>("/api/decisions/pending", toolRequestOptions(ctx));
+      const parsed = pendingDecisionsResponseSchema.safeParse(data);
+      if (!parsed.success) {
+        throw new ValidationError(
+          "Respons backend daftar keputusan tidak sah.",
+          "BACKEND_RESPONSE_INVALID",
+        );
+      }
+      return parsed.data.message;
     },
   }),
 ];

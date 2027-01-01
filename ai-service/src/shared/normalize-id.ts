@@ -11,7 +11,6 @@ const PHRASES: Array<[RegExp, string]> = [
   [/\bmboten\s+purun\b/g, "tidak mau"],
   [/\bboten\s+purun\b/g, "tidak mau"],
   [/\bora\s+gelem\b/g, "tidak mau"],
-  [/\bterima\s+kasih\b/g, "terima kasih"],
 ];
 
 const WORDS: Record<string, string> = {
@@ -20,7 +19,6 @@ const WORDS: Record<string, string> = {
   sdh: "sudah",
   blm: "belum",
   tdk: "tidak",
-  tak: "tidak",
   ndak: "tidak",
   ndhak: "tidak",
   nggak: "tidak",
@@ -53,7 +51,11 @@ const WORDS: Record<string, string> = {
 
 /** Ejaan lama orde lama: dj->j, tj->c, oe->u, ch->kh. */
 function oldSpelling(word: string): string {
-  return word.replace(/dj/g, "j").replace(/tj/g, "c").replace(/oe/g, "u").replace(/ch/g, "kh");
+  return word
+    .replace(/dj/g, "j")
+    .replace(/tj/g, "c")
+    .replace(/oe/g, "u")
+    .replace(/(?<!^)ch/g, "kh");
 }
 
 export function normalizeIndonesianChat(text: string): string {
@@ -94,36 +96,54 @@ export function parseIndonesianNumberWords(text: string): number | null {
   let total = 0;
   let current = 0;
   let seen = false;
+  let previous = "";
+  let lastScale = Number.POSITIVE_INFINITY;
   for (let i = 0; i < words.length; i += 1) {
     const word = words[i] ?? "";
     if (word in UNITS) {
+      if (previous === "unit" || previous === "teen") return null;
       current += UNITS[word] ?? 0;
+      previous = "unit";
       seen = true;
     } else if (word === "sepuluh") {
+      if (previous) return null;
       current += 10;
+      previous = "teen";
       seen = true;
     } else if (word === "sebelas") {
+      if (previous) return null;
       current += 11;
+      previous = "teen";
       seen = true;
     } else if (word === "belas") {
       // "enam belas": satuan sebelumnya jadi belasan.
       if (current === 0 || current > 9) return null;
       current += 10;
+      previous = "teen";
       seen = true;
     } else if (word === "puluh") {
-      if (current === 0) return null;
+      if (current === 0 || previous !== "unit") return null;
       current *= 10;
+      previous = "tens";
       seen = true;
     } else if (word === "ratus" || word === "seratus") {
+      if (previous === "hundreds" || (word === "seratus" && previous)) return null;
       current = (current === 0 ? 1 : current) * 100;
+      previous = "hundreds";
       seen = true;
     } else if (word === "ribu" || word === "seribu") {
+      if (lastScale <= 1000 || (word === "seribu" && previous)) return null;
       total += (current === 0 ? 1 : current) * 1000;
       current = 0;
+      previous = "";
+      lastScale = 1000;
       seen = true;
     } else if (word === "juta" || word === "sejuta") {
+      if (lastScale <= 1_000_000 || (word === "sejuta" && previous)) return null;
       total += (current === 0 ? 1 : current) * 1_000_000;
       current = 0;
+      previous = "";
+      lastScale = 1_000_000;
       seen = true;
     } else if (word === "setengah") {
       current += 0.5;
@@ -135,8 +155,8 @@ export function parseIndonesianNumberWords(text: string): number | null {
   return seen ? total + current : null;
 }
 
-/** Cari rangkaian angka kata terpanjang yang mengandung ribu/juta di dalam teks. */
-export function findNumberWordsPrice(text: string): number | null {
+/** Cari semua rangkaian angka kata yang mengandung ribu/juta di dalam teks. */
+export function findNumberWordsPrices(text: string): number[] {
   const words = normalizeIndonesianChat(text).split(" ").filter(Boolean);
   const numberWords = new Set([
     ...Object.keys(UNITS),
@@ -152,22 +172,26 @@ export function findNumberWordsPrice(text: string): number | null {
     "sejuta",
     "setengah",
   ]);
-  let best: number | null = null;
-  for (let start = 0; start < words.length; start += 1) {
+  const values: number[] = [];
+  for (let start = 0; start < words.length;) {
     const first = words[start] ?? "";
-    // "ribu" sendirian sesudah angka digit ("26 ribu") bukan harga kata kedua.
-    if (!numberWords.has(first) || first === "ribu" || first === "juta") continue;
-    for (let end = words.length; end > start; end -= 1) {
-      const slice = words.slice(start, end);
-      if (!slice.some((w) => w === "ribu" || w === "seribu" || w === "juta" || w === "sejuta")) {
-        continue;
-      }
-      const value = parseIndonesianNumberWords(slice.join(" "));
-      if (value !== null && value > 0) {
-        if (best === null || value > best) best = value;
-        break;
-      }
+    if (!numberWords.has(first) || first === "ribu" || first === "juta") {
+      start += 1;
+      continue;
     }
+    let end = start;
+    while (end < words.length && numberWords.has(words[end] ?? "")) end += 1;
+    const slice = words.slice(start, end);
+    if (slice.some((w) => w === "ribu" || w === "seribu" || w === "juta" || w === "sejuta")) {
+      const value = parseIndonesianNumberWords(slice.join(" "));
+      if (value !== null && value > 0) values.push(value);
+    }
+    start = end;
   }
-  return best;
+  return values;
+}
+
+/** Harga kata pertama, untuk pemanggil lama yang hanya butuh satu nilai. */
+export function findNumberWordsPrice(text: string): number | null {
+  return findNumberWordsPrices(text)[0] ?? null;
 }

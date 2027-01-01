@@ -3,59 +3,48 @@ import { callBackend } from "../backend-client";
 import { defineTool, type AnyTool } from "../registry";
 import { toolRequestOptions } from "./request-context";
 import { obj } from "./schema";
+import { ValidationError } from "../../shared/errors";
 
-interface QuoteAlternative {
-  species: string;
-  grade: string;
-  kg: number;
-  price_per_kg: number;
-  subtotal: number;
-}
+// Model kadang mengirim angka sebagai string; terima bentuk itu, tetapi
+// boolean dan teks bebas tetap ditolak (tidak seperti z.coerce).
+const numericSchema = z.union([
+  z.number(),
+  z
+    .string()
+    .trim()
+    .regex(/^\d+(\.\d+)?$/)
+    .transform(Number),
+]);
+const kgSchema = numericSchema.pipe(z.number().positive().max(1_000_000));
+const pricePerKgSchema = numericSchema.pipe(
+  z
+    .number()
+    .int()
+    .positive()
+    .max(1_000_000_000)
+    .transform((value) => (value < 1000 ? value * 1000 : value)),
+);
 
-interface PartnerRequestQuote {
-  id: string;
-  status: string;
-  species: string;
-  grade: string;
-  requested_kg: number;
-  fulfilled_kg: number;
-  price_per_kg: number | null;
-  subtotal: number | null;
-  quote_expires_at: string | null;
-  hold_minutes: number | null;
-  below_floor: boolean;
-  alternatives: QuoteAlternative[];
-  message: string;
-}
+const messageResponseSchema = z.object({ message: z.string().min(1) }).passthrough();
+const quoteResponseSchema = z.object({ request: messageResponseSchema }).passthrough();
 
-function rupiah(value: number | null): string {
-  return value === null ? "belum ada" : `Rp${value}`;
-}
-
-interface PartnerWaitlist {
-  id: string;
-  status: string;
-  species: string;
-  grade: string | null;
-  requested_kg: number;
-  remaining_kg: number;
-  proposed_price_per_kg: number | null;
-  max_price_per_kg: number | null;
-  expires_at: string | null;
-  message: string;
-}
-
-interface PartnerWaitlistResult {
-  waitlist: PartnerWaitlist | null;
-  message: string;
+function backendMessage(data: unknown): string {
+  const parsed = messageResponseSchema.safeParse(data);
+  if (!parsed.success) {
+    throw new ValidationError(
+      "Respons backend tidak memuat pesan yang sah.",
+      "BACKEND_RESPONSE_INVALID",
+    );
+  }
+  return parsed.data.message;
 }
 
 /**
  * Permintaan ikan dari mitra: backend yang menghitung ketersediaan dan harga
  * penawaran (quote) serta mencatat antrean tunggu (waitlist) bila mitra
- * menyetujui antre. Kedua tool tidak menahan stok dan tidak menyetujui apa
- * pun; penahanan baru terjadi bila mitra membalas AMBIL dan backend
- * memprosesnya secara deterministik di luar agent.
+ * menyetujui antre. Quote tidak menahan stok. Antrean bisa langsung cocok
+ * dan ditahan backend, jadi status stok selalu mengikuti message backend.
+ * Persetujuan deal tetap keputusan pelelang dan balasan AMBIL mitra.
  */
 export const requestTools: AnyTool[] = [
   defineTool({
@@ -70,10 +59,10 @@ export const requestTools: AnyTool[] = [
       "mitra membalas AMBIL untuk menahan sesuai penawaran itu.",
     input: z
       .object({
-        species: z.string().min(1).max(60),
-        kg: z.coerce.number().positive().max(1_000_000),
+        species: z.string().trim().min(1).max(60),
+        kg: kgSchema,
         grade: z.enum(["A", "B"]).optional(),
-        proposed_price_per_kg: z.coerce.number().int().positive().max(1_000_000_000).optional(),
+        proposed_price_per_kg: pricePerKgSchema.optional(),
       })
       .strict(),
     parameters: obj(
@@ -89,45 +78,31 @@ export const requestTools: AnyTool[] = [
     authority: "agent",
     sideEffect: "write",
     idempotencyKey: (input) =>
-      `quote:${input.species}:${input.kg}:${input.grade ?? "-"}:` +
+      `quote:${input.species.trim().toLowerCase()}:${input.kg}:${input.grade ?? "-"}:` +
       `${input.proposed_price_per_kg ?? "-"}`,
     handler: async (input, ctx) => {
-      const data = await callBackend<{ request: PartnerRequestQuote }>(
-        "/api/partner-requests/quote",
-        {
-          method: "POST",
-          body: {
-            species: input.species,
-            kg: input.kg,
-            ...(input.grade !== undefined ? { grade: input.grade } : {}),
-            ...(input.proposed_price_per_kg !== undefined
-              ? { proposed_price_per_kg: input.proposed_price_per_kg }
-              : {}),
-          },
-          ...toolRequestOptions(ctx),
+      const data = await callBackend<unknown>("/api/partner-requests/quote", {
+        method: "POST",
+        body: {
+          species: input.species.trim(),
+          kg: input.kg,
+          ...(input.grade !== undefined ? { grade: input.grade } : {}),
+          ...(input.proposed_price_per_kg !== undefined
+            ? { proposed_price_per_kg: input.proposed_price_per_kg }
+            : {}),
         },
-      );
-      const r = data.request;
-      const alternatives =
-        r.alternatives.length === 0
-          ? "tidak ada"
-          : r.alternatives
-              .map(
-                (alt) =>
-                  `${alt.species} grade=${alt.grade} ${alt.kg}kg ` +
-                  `${rupiah(alt.price_per_kg)}/kg subtotal=${rupiah(alt.subtotal)}`,
-              )
-              .join(", ");
+        ...toolRequestOptions(ctx),
+      });
+      const parsed = quoteResponseSchema.safeParse(data);
+      if (!parsed.success) {
+        throw new ValidationError(
+          "Respons backend tidak memuat pesan quote yang sah.",
+          "BACKEND_RESPONSE_INVALID",
+        );
+      }
       return (
-        `Quote permintaan requestId=${r.id} status=${r.status} ${r.species} grade=${r.grade} ` +
-        `diminta=${r.requested_kg}kg bisaDipenuhi=${r.fulfilled_kg}kg ` +
-        `harga=${rupiah(r.price_per_kg)}/kg subtotal=${rupiah(r.subtotal)} ` +
-        `berlakuSampai=${r.quote_expires_at ?? "tidak disebut"} ` +
-        `masaTahan=${r.hold_minutes === null ? "tidak disebut" : `${r.hold_minutes}menit`} ` +
-        `diBawahBatas=${r.below_floor ? "ya" : "tidak"}. ` +
-        `Alternatif: ${alternatives}. ` +
-        `Stok belum ditahan dan belum ada persetujuan apa pun. ` +
-        `Pesan untuk mitra, pakai apa adanya: ${r.message}`
+        "Stok belum ditahan dan belum ada persetujuan apa pun. " +
+        `Pesan untuk mitra, pakai apa adanya: ${parsed.data.request.message}`
       );
     },
   }),
@@ -141,20 +116,34 @@ export const requestTools: AnyTool[] = [
       "jenis ikan, kg, dan grade yang disebut mitra atau yang jelas dari permintaan terakhirnya. " +
       "proposed_price_per_kg adalah harga usulan mitra persis seperti yang ia sebut, sedangkan " +
       "max_price_per_kg adalah plafon harga maksimal yang mitra sanggupi; keduanya jangan " +
-      "tertukar, dan jangan jadikan harga usulan sebagai plafon atau sebaliknya. Tool ini hanya " +
-      "mencatat antrean: tidak menahan stok, tidak menyetujui apa pun, dan tidak membuat deal, " +
-      "jadi jangan menjanjikan stok atau harga akan tersedia. Jawaban akhir memakai message dari " +
-      "hasil tool apa adanya.",
-    input: z
-      .object({
-        action: z.enum(["join", "cancel"]),
-        species: z.string().min(1).max(60).optional(),
-        kg: z.coerce.number().positive().max(1_000_000).optional(),
-        grade: z.enum(["A", "B"]).optional(),
-        proposed_price_per_kg: z.coerce.number().int().positive().max(1_000_000_000).optional(),
-        max_price_per_kg: z.coerce.number().int().positive().max(1_000_000_000).optional(),
-      })
-      .strict(),
+      "tertukar, dan jangan jadikan harga usulan sebagai plafon atau sebaliknya. Antrean bisa " +
+      "langsung cocok dan ditahan backend atau tetap menunggu; jangan menyimpulkan sendiri. " +
+      "Tool ini tidak menyetujui deal. Jawaban akhir memakai message dari hasil tool apa adanya.",
+    input: z.discriminatedUnion("action", [
+      z
+        .object({
+          action: z.literal("join"),
+          species: z.string().trim().min(1).max(60),
+          kg: kgSchema,
+          grade: z.enum(["A", "B"]).optional(),
+          proposed_price_per_kg: pricePerKgSchema.optional(),
+          max_price_per_kg: pricePerKgSchema.optional(),
+        })
+        .strict()
+        .refine(
+          (input) =>
+            input.proposed_price_per_kg === undefined ||
+            input.max_price_per_kg === undefined ||
+            input.proposed_price_per_kg <= input.max_price_per_kg,
+          { message: "Harga usulan tidak boleh melebihi plafon maksimal." },
+        ),
+      z
+        .object({
+          action: z.literal("cancel"),
+          species: z.string().trim().min(1).max(60).optional(),
+        })
+        .strict(),
+    ]),
     parameters: obj(
       {
         action: { type: "string", enum: ["join", "cancel"] },
@@ -170,43 +159,37 @@ export const requestTools: AnyTool[] = [
     authority: "agent",
     sideEffect: "write",
     idempotencyKey: (input) =>
-      `waitlist:${input.action}:${input.species?.trim().toLowerCase() ?? "-"}:` +
-      `${input.kg ?? "-"}:${input.grade ?? "-"}:` +
-      `${input.proposed_price_per_kg ?? "-"}:${input.max_price_per_kg ?? "-"}`,
+      input.action === "cancel"
+        ? `waitlist:cancel:${input.species?.trim().toLowerCase() ?? "-"}`
+        : `waitlist:join:${input.species.trim().toLowerCase()}:${input.kg}:` +
+          `${input.grade ?? "-"}:${input.proposed_price_per_kg ?? "-"}:` +
+          `${input.max_price_per_kg ?? "-"}`,
     handler: async (input, ctx) => {
-      const data = await callBackend<PartnerWaitlistResult>("/api/partner-requests/waitlist", {
+      const data = await callBackend<unknown>("/api/partner-requests/waitlist", {
         method: "POST",
-        body: {
-          action: input.action,
-          ...(input.species !== undefined ? { species: input.species } : {}),
-          ...(input.kg !== undefined ? { kg: input.kg } : {}),
-          ...(input.grade !== undefined ? { grade: input.grade } : {}),
-          ...(input.proposed_price_per_kg !== undefined
-            ? { proposed_price_per_kg: input.proposed_price_per_kg }
-            : {}),
-          ...(input.max_price_per_kg !== undefined
-            ? { max_price_per_kg: input.max_price_per_kg }
-            : {}),
-        },
+        body:
+          input.action === "cancel"
+            ? {
+                action: "cancel",
+                ...(input.species !== undefined ? { species: input.species.trim() } : {}),
+              }
+            : {
+                action: "join",
+                species: input.species.trim(),
+                kg: input.kg,
+                ...(input.grade !== undefined ? { grade: input.grade } : {}),
+                ...(input.proposed_price_per_kg !== undefined
+                  ? { proposed_price_per_kg: input.proposed_price_per_kg }
+                  : {}),
+                ...(input.max_price_per_kg !== undefined
+                  ? { max_price_per_kg: input.max_price_per_kg }
+                  : {}),
+              },
         ...toolRequestOptions(ctx),
       });
-      const disclaimer =
-        "Antrean ini tidak menahan stok, tidak menyetujui apa pun, dan bukan deal. ";
-      if (data.waitlist === null) {
-        return `${disclaimer}Pesan untuk mitra, pakai apa adanya: ${data.message}`;
-      }
-      const w = data.waitlist;
-      const waitlistMessage =
-        w.message && w.message !== data.message ? `Pesan antrean: ${w.message} ` : "";
       return (
-        `Antrean mitra waitlistId=${w.id} status=${w.status} ${w.species} ` +
-        `grade=${w.grade ?? "tidak disebut"} diminta=${w.requested_kg}kg ` +
-        `sisaAntre=${w.remaining_kg}kg hargaUsulan=${rupiah(w.proposed_price_per_kg)}/kg ` +
-        `plafonMaksimal=${rupiah(w.max_price_per_kg)}/kg ` +
-        `berlakuSampai=${w.expires_at ?? "tidak disebut"}. ` +
-        disclaimer +
-        waitlistMessage +
-        `Pesan untuk mitra, pakai apa adanya: ${data.message}`
+        "Status antrean dan stok mengikuti pesan backend ini, bukan deal yang sudah disetujui. " +
+        `Pesan untuk mitra, pakai apa adanya: ${backendMessage(data)}`
       );
     },
   }),

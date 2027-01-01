@@ -1,6 +1,8 @@
 import type { Permission } from "./registry";
 
-export type ToolAuthority = "agent" | "human";
+import type { ToolAuthority } from "./registry";
+
+export type { ToolAuthority };
 
 export interface ToolSpec {
   name: string;
@@ -94,7 +96,7 @@ export const TOOL_SPECS: ToolSpec[] = [
     name: "batch.rescue",
     authority: "agent",
     permission: "pelelang",
-    side_effect: "write",
+    side_effect: "external",
     description:
       "Pindai sisa batch kritis yang mau turun mutu, susun pilihan penyelamatan, dan antrekan pesan keputusan YA/TIDAK ke LPI; stok belum ditahan, belum ada offer atau deal.",
     backend_endpoint: "POST /api/initiative/critical-batch/scan",
@@ -135,7 +137,7 @@ export const TOOL_SPECS: ToolSpec[] = [
     name: "offers.redistribute",
     authority: "agent",
     permission: "pelelang_approved",
-    side_effect: "write",
+    side_effect: "external",
     description: "Alihkan stok dari offer ditolak/kedaluwarsa ke mitra alternatif.",
     backend_endpoint: "POST /api/offers/{id}/redistribute",
   },

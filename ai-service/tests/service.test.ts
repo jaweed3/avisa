@@ -132,7 +132,7 @@ describe("ai-service v1 HTTP contract", () => {
     expect(waitlist?.backend_endpoint).toBe("POST /api/partner-requests/waitlist");
     const rescue = body.data.items.find((item) => item.name === "batch.rescue");
     expect(rescue?.permission).toBe("pelelang");
-    expect(rescue?.side_effect).toBe("write");
+    expect(rescue?.side_effect).toBe("external");
     expect(rescue?.backend_endpoint).toBe("POST /api/initiative/critical-batch/scan");
     const decisions = body.data.items.find((item) => item.name === "decisions.list");
     expect(decisions?.permission).toBe("shared");
