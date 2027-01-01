@@ -18,7 +18,8 @@ describe("bahasa pesan WhatsApp", () => {
       pricePerKg: 32000,
       deadlineAt: new Date("2026-12-30T00:45:00.000Z"),
     });
-    expect(text).toContain("Halo, ini Avisa.");
+    expect(text).not.toContain("Halo, ini Avisa.");
+    expect(text).toStartWith("Ada tongkol grade A 10 kg");
     expect(text).toContain("tongkol grade A 10 kg");
     expect(text).toContain("Rp32.000/kg");
     expect(text).toContain("balas YA");

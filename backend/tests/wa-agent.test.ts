@@ -246,7 +246,9 @@ describe.skipIf(!dbUp)("router pesan WhatsApp masuk", () => {
     expect(result.status).toBe("handled");
     expect(result.action).toBe("help");
     expect(calls).toHaveLength(0);
-    const reply = (await outboxRows()).find((row) => row.text.includes("Halo, ini Avisa"));
+    const reply = (await outboxRows()).find((row) =>
+      row.text.includes("Bapak/Ibu bisa menulis seperti biasa saja"),
+    );
     expect(reply).toBeDefined();
   });
 

@@ -47,7 +47,7 @@ describe("formatWhatsAppText", () => {
 
   test("teks template yang sudah rapi tidak berubah", () => {
     const template =
-      "Halo, ini Avisa. Ada tongkol grade A 20 kg yang kami tawarkan ke Bapak/Ibu di Rp30.000/kg.\n\n" +
+      "Ada tongkol grade A 20 kg yang kami tawarkan ke Bapak/Ibu di Rp30.000/kg.\n\n" +
       "Kalau cocok, balas YA. Kode penawarannya #ed6ef1.";
     expect(formatWhatsAppText(template)).toBe(template);
   });

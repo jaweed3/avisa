@@ -5,7 +5,7 @@ import { WA_HISTORY_LIMIT, WA_REPLY_MAX_CHARS } from "../../shared/limits";
 export const HELP_COMMANDS = new Set(["bantuan", "help", "menu", "start", "/help", "info"]);
 
 export const HELP_REPLY =
-  "Halo, ini Avisa. Bapak/Ibu bisa menulis seperti biasa saja, misalnya:\n\n" +
+  "Bapak/Ibu bisa menulis seperti biasa saja, misalnya:\n\n" +
   '• "laporan hari ini" atau "cek stok" untuk pelelang\n' +
   '• "penawaran saya", "ya saya ambil", atau "nego 28000" untuk mitra\n' +
   '• "batalkan" atau "bantuan"\n\n' +

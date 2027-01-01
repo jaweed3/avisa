@@ -26,7 +26,7 @@ export function dealCancelledPartnerMessage(
   reason?: string,
 ): string {
   return (
-    `Halo, ini Avisa. Transaksi ${deal.kg} kg di Rp${deal.pricePerKg}/kg dibatalkan` +
+    `Maaf Pak/Bu, transaksi ${deal.kg} kg di Rp${deal.pricePerKg}/kg dibatalkan` +
     `${reason ? ` (${reason})` : ""}. Stok dilepas ke alokasi berikutnya.`
   );
 }

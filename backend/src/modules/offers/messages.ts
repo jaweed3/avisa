@@ -59,8 +59,8 @@ export function offerMessage(input: OfferMessageInput): string {
     ? `${input.species}${input.grade ? ` grade ${input.grade}` : ""} ${formatKg(input.kg)}`
     : formatKg(input.kg);
   const opening = input.redistributed
-    ? `Halo, ini Avisa. Ada jatah ${fish} yang belum diambil mitra sebelumnya, kami tawarkan ke Bapak/Ibu di ${formatRupiah(input.pricePerKg)}/kg.`
-    : `Halo, ini Avisa. Ada ${fish} yang kami tawarkan ke Bapak/Ibu di ${formatRupiah(input.pricePerKg)}/kg.`;
+    ? `Ada jatah ${fish} yang belum diambil mitra sebelumnya, kami tawarkan ke Bapak/Ibu di ${formatRupiah(input.pricePerKg)}/kg.`
+    : `Ada ${fish} yang kami tawarkan ke Bapak/Ibu di ${formatRupiah(input.pricePerKg)}/kg.`;
   return (
     `${opening}\n\n${replyHint}\n\n` +
     `Mohon kabari sebelum ${formatDeadline(input.deadlineAt)} ya, supaya ikannya tidak menunggu terlalu lama.`
