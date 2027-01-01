@@ -2,17 +2,8 @@ import { ArrowRight, Link2, LogOut } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router";
 import { AlertBanner } from "../components/ui/AlertBanner";
+import { extractInviteToken } from "../lib/navigation";
 import { useAuthStore } from "../stores/auth.store";
-
-/** Ambil token undangan dari tempelan link penuh (`.../invite/<token>`) atau token polos. */
-function extractInviteToken(raw: string): string | null {
-  const value = raw.trim();
-  if (!value) return null;
-  const match = value.match(/\/invite\/([A-Za-z0-9_-]+)/);
-  if (match?.[1]) return match[1];
-  if (/^[A-Za-z0-9_-]{16,}$/.test(value)) return value;
-  return null;
-}
 
 /**
  * Halaman `/onboarding`: akun sudah login (biasanya lewat Google) tetapi belum

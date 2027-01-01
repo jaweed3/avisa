@@ -66,22 +66,36 @@ export function maskEmail(email: string): string {
   return `${local.slice(0, 1)}***@${domain}`;
 }
 
-/**
- * LPI menambah mitra: buat mitra baru (atau pakai yang sudah ada dengan nomor WA sama),
- * terbitkan token undangan sekali pakai, lalu kirim link lewat WhatsApp mitra.
- */
-export async function createPartnerInvite(
-  actor: AuthActor,
-  input: CreatePartnerInviteInput,
-): Promise<PartnerInviteResult> {
-  const db = getDb();
-  const phone = normalizePhone(input.phone);
+const INVITE_TTL_MS = INVITE_TTL_DAYS * 24 * 60 * 60 * 1000;
+
+/** Pesan WhatsApp berisi link undangan sekali pakai untuk mitra. */
+function inviteMessage(partnerName: string, url: string): string {
+  return (
+    `Halo ${partnerName}, ini Avisa. Kamu diundang bergabung sebagai mitra. ` +
+    `Buka link ini untuk verifikasi akun (sekali pakai, berlaku ${INVITE_TTL_DAYS} hari): ${url}`
+  );
+}
+
+/** Nomor WhatsApp tervalidasi (setelah normalisasi); gagal -> 400 VALIDATION_ERROR field `phone`. */
+function requireValidPhone(raw: string): string {
+  const phone = normalizePhone(raw);
   if (phone.length < 8) {
     throw new ValidationError("Nomor WhatsApp tidak valid.", "VALIDATION_ERROR", [
       { field: "phone", message: "Nomor WhatsApp tidak valid." },
     ]);
   }
+  return phone;
+}
 
+/**
+ * Pakai mitra yang sudah ada bila nomor WA sama (data lamanya tidak ditimpa),
+ * atau buat mitra baru dengan harga kemarin/tengkulak default = harga dasar.
+ */
+async function ensurePartnerForInvite(
+  input: CreatePartnerInviteInput,
+  phone: string,
+): Promise<Partner> {
+  const db = getDb();
   let partnerId = await findPartnerIdByPhone(db, phone);
   if (!partnerId) {
     partnerId = newId();
@@ -97,17 +111,30 @@ export async function createPartnerInvite(
       phone,
     });
   }
-
   const partner = await findPartner(db, partnerId);
   if (!partner) {
     throw new NotFoundError("Mitra tidak ditemukan setelah dibuat.", "PARTNER_NOT_FOUND");
   }
+  return partner;
+}
+
+/**
+ * LPI menambah mitra: buat mitra baru (atau pakai yang sudah ada dengan nomor WA sama),
+ * terbitkan token undangan sekali pakai, lalu kirim link lewat WhatsApp mitra.
+ */
+export async function createPartnerInvite(
+  actor: AuthActor,
+  input: CreatePartnerInviteInput,
+): Promise<PartnerInviteResult> {
+  const db = getDb();
+  const phone = requireValidPhone(input.phone);
+  const partner = await ensurePartnerForInvite(input, phone);
 
   const token = randomBytes(32).toString("base64url");
-  const expiresAt = new Date(Date.now() + INVITE_TTL_DAYS * 24 * 60 * 60 * 1000);
+  const expiresAt = new Date(Date.now() + INVITE_TTL_MS);
   const invite = await insertInvite(db, {
     token,
-    partnerId,
+    partnerId: partner.id,
     email: input.email ? input.email.trim().toLowerCase() : null,
     createdBy: actor.userId,
     expiresAt,
@@ -115,10 +142,8 @@ export async function createPartnerInvite(
   const url = inviteUrl(token);
 
   await enqueueNotification(db, {
-    partnerId,
-    text:
-      `Halo ${partner.name}, ini Avisa. Kamu diundang bergabung sebagai mitra. ` +
-      `Buka link ini untuk verifikasi akun (sekali pakai, berlaku ${INVITE_TTL_DAYS} hari): ${url}`,
+    partnerId: partner.id,
+    text: inviteMessage(partner.name, url),
     dedupeKey: `invite:${invite.id}`,
   });
 

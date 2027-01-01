@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { Navigate, useNavigate } from "react-router";
-import { landingPathFor } from "./LoginPage";
+import { landingPathFor } from "../lib/navigation";
 import { useAuthStore } from "../stores/auth.store";
 
 /**
