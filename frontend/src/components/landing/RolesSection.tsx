@@ -1,5 +1,5 @@
 import { LayoutDashboard, Smartphone } from "lucide-react";
-import { PELELANG_MENUS, SEED_PARTNER_GROUPS } from "./landingData";
+import { MITRA_MENUS, PELELANG_MENUS, SEED_PARTNER_GROUPS } from "./landingData";
 
 export function RolesSection() {
   return (
@@ -12,6 +12,10 @@ export function RolesSection() {
           <h2 className="mt-3 text-2xl font-extrabold tracking-[-0.02em] text-white sm:text-4xl">
             Papan Desktop Pelelang &amp; Portal Mobile Mitra
           </h2>
+          <p className="mx-auto mt-2.5 max-w-2xl text-sm leading-relaxed text-ocean-100/90">
+            Akses dipisah dengan autentikasi berbasis role di server agar mitra tidak dapat
+            menjalankan aksi pelelang.
+          </p>
         </div>
 
         <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
@@ -27,10 +31,10 @@ export function RolesSection() {
               Pelelang / Koperasi TPI
             </h3>
             <p className="mt-2 text-xs leading-relaxed text-ocean-100/90 sm:text-sm">
-              Enam modul terintegrasi dengan autentikasi berbasis role di server untuk mengawal
-              seluruh siklus tangkapan harian.
+              Sembilan modul operasional, komersial, dan sistem untuk mengawal seluruh siklus
+              tangkapan harian dari dermaga hingga laporan tutup hari.
             </p>
-            <div className="mt-4 grid grid-cols-2 gap-2">
+            <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
               {PELELANG_MENUS.map((menu) => (
                 <div
                   key={menu}
@@ -54,9 +58,19 @@ export function RolesSection() {
               Mitra Pembeli (Resto · Pasar · Pengolah)
             </h3>
             <p className="mt-2 text-xs leading-relaxed text-ocean-100/90 sm:text-sm">
-              Kelola penawaran masuk, kebutuhan harian, riwayat transaksi, dan pengaturan WhatsApp
-              dari sidebar terpadu di desktop maupun drawer mobile.
+              Lima modul mandiri untuk menanggapi penawaran, mengatur kebutuhan harian, memantau
+              tagihan, dan mengelola tautan kanal pesan.
             </p>
+            <div className="mt-4 flex flex-wrap gap-2">
+              {MITRA_MENUS.map((menu) => (
+                <span
+                  key={menu}
+                  className="rounded-xl border border-teal-bright/25 bg-ocean-900/60 px-3 py-1.5 text-xs font-semibold text-ocean-50"
+                >
+                  {menu}
+                </span>
+              ))}
+            </div>
             <div className="mt-4 space-y-2">
               {SEED_PARTNER_GROUPS.map((group) => (
                 <div

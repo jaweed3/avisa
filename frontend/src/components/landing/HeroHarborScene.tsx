@@ -311,7 +311,7 @@ export function HeroMetricsStrip() {
           </span>
           <div>
             <strong className="block text-sm leading-tight text-white">
-              14 Tool Agent Terukur
+              28 Tool Agent Terukur
             </strong>
             <span className="text-xs text-ocean-100">
               Goal, thinking &amp; tool call tersimpan di trace

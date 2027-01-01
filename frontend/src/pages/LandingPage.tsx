@@ -4,10 +4,10 @@ import { HeroSection } from "../components/landing/HeroSection";
 import { LandingHeader } from "../components/landing/LandingHeader";
 import { LandingFooter, OceanBubbles } from "../components/landing/OceanDecor";
 import { PillarsSection } from "../components/landing/PillarsSection";
+import { ProblemComparisonSection } from "../components/landing/ProblemComparisonSection";
 import { RolesSection } from "../components/landing/RolesSection";
 import { ScopeFooterSection } from "../components/landing/ScopeFooterSection";
 import { SectionDots } from "../components/landing/SectionDots";
-import { SimulatorSection } from "../components/landing/SimulatorSection";
 import { SECTION_LINKS } from "../components/landing/landingData";
 import { gsap, useGSAP } from "../lib/gsap";
 import { useAuthStore } from "../stores/auth.store";
@@ -32,7 +32,7 @@ export function LandingPage() {
           if (entry.isIntersecting) setActiveSection(entry.target.id);
         }
       },
-      { threshold: 0.38 },
+      { rootMargin: "-25% 0px -55% 0px", threshold: 0 },
     );
     secIds.forEach((id) => {
       const node = document.getElementById(id);
@@ -90,7 +90,63 @@ export function LandingPage() {
           );
         });
 
-        // Guardrails 3-column choreography
+        // Problem stats & cards
+        gsap.fromTo(
+          '[data-anim="problem-stat"]',
+          { y: 22, opacity: 0 },
+          {
+            y: 0,
+            opacity: 1,
+            duration: 0.58,
+            stagger: 0.1,
+            ease: "power2.out",
+            clearProps: "transform,opacity",
+            scrollTrigger: { trigger: "#masalah", start: "top 84%", once: true },
+          },
+        );
+        gsap.utils.toArray<HTMLElement>('[data-anim="problem-card"]').forEach((card) => {
+          gsap.fromTo(
+            card,
+            { y: 20, opacity: 0 },
+            {
+              y: 0,
+              opacity: 1,
+              duration: 0.58,
+              ease: "power2.out",
+              clearProps: "transform,opacity",
+              scrollTrigger: { trigger: card, start: "top 88%", once: true },
+            },
+          );
+        });
+        gsap.fromTo(
+          '[data-anim="compare-box"]',
+          { y: 24, opacity: 0 },
+          {
+            y: 0,
+            opacity: 1,
+            duration: 0.65,
+            ease: "power3.out",
+            clearProps: "transform,opacity",
+            scrollTrigger: { trigger: '[data-anim="compare-box"]', start: "top 88%", once: true },
+          },
+        );
+
+        // 4 Pillars staggered reveal
+        gsap.fromTo(
+          '[data-anim="pillar-card"]',
+          { y: 28, opacity: 0 },
+          {
+            y: 0,
+            opacity: 1,
+            duration: 0.65,
+            stagger: 0.12,
+            ease: "power3.out",
+            clearProps: "transform,opacity",
+            scrollTrigger: { trigger: "#alur", start: "top 82%", once: true },
+          },
+        );
+
+        // Guardrails 3-column choreography + AI vs Human rows
         gsap.fromTo(
           '[data-anim="guardrail-item"]',
           { x: -24, opacity: 0 },
@@ -128,34 +184,17 @@ export function LandingPage() {
             scrollTrigger: { trigger: "#guardrail", start: "top 84%", once: true },
           },
         );
-
-        // 4 Pillars staggered reveal
         gsap.fromTo(
-          '[data-anim="pillar-card"]',
-          { y: 28, opacity: 0 },
+          '[data-anim="ai-human-row"]',
+          { y: 16, opacity: 0 },
           {
             y: 0,
             opacity: 1,
-            duration: 0.65,
-            stagger: 0.12,
-            ease: "power3.out",
+            duration: 0.5,
+            stagger: 0.08,
+            ease: "power2.out",
             clearProps: "transform,opacity",
-            scrollTrigger: { trigger: "#alur", start: "top 82%", once: true },
-          },
-        );
-
-        // Interactive simulator reveal
-        gsap.fromTo(
-          '[data-anim="sim-box"]',
-          { y: 26, scale: 0.97, opacity: 0 },
-          {
-            y: 0,
-            scale: 1,
-            opacity: 1,
-            duration: 0.7,
-            ease: "power3.out",
-            clearProps: "transform,opacity",
-            scrollTrigger: { trigger: "#simulator", start: "top 84%", once: true },
+            scrollTrigger: { trigger: '[data-anim="ai-human-row"]', start: "top 88%", once: true },
           },
         );
 
@@ -185,7 +224,20 @@ export function LandingPage() {
           },
         );
 
-        // Scope cards stagger + closing CTA lift
+        // Impact & Scope cards stagger + closing CTA lift
+        gsap.fromTo(
+          '[data-anim="impact-card"]',
+          { y: 22, opacity: 0 },
+          {
+            y: 0,
+            opacity: 1,
+            duration: 0.58,
+            stagger: 0.09,
+            ease: "power2.out",
+            clearProps: "transform,opacity",
+            scrollTrigger: { trigger: "#dampak", start: "top 85%", once: true },
+          },
+        );
         gsap.fromTo(
           '[data-anim="scope-card"]',
           { y: 24, opacity: 0 },
@@ -196,7 +248,7 @@ export function LandingPage() {
             stagger: 0.1,
             ease: "power2.out",
             clearProps: "transform,opacity",
-            scrollTrigger: { trigger: "#cakupan", start: "top 86%", once: true },
+            scrollTrigger: { trigger: "#cakupan", start: "top 88%", once: true },
           },
         );
         gsap.fromTo(
@@ -248,9 +300,9 @@ export function LandingPage() {
 
       <main className="avisa-ocean-main relative overflow-hidden">
         <OceanBubbles />
-        <GuardrailsSection />
+        <ProblemComparisonSection />
         <PillarsSection />
-        <SimulatorSection primaryCtaTo={primaryCtaTo} />
+        <GuardrailsSection />
         <RolesSection />
         <ScopeFooterSection
           isAuthenticated={isAuthenticated}

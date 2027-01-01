@@ -12,6 +12,10 @@ export function PillarsSection() {
           <h2 className="mt-3 text-2xl font-extrabold tracking-[-0.02em] text-white sm:text-4xl">
             Empat Pilar Alur Avisa di Dermaga
           </h2>
+          <p className="mx-auto mt-2.5 max-w-2xl text-sm leading-relaxed text-ocean-100/90">
+            Setiap tangkapan melewati empat tahap terukur dari pencatatan hingga adaptasi stok
+            sebelum mutu turun.
+          </p>
         </div>
 
         <div className="grid grid-cols-1 gap-6 md:grid-cols-2">

@@ -1,6 +1,7 @@
+import { Bot, UserCheck } from "lucide-react";
 import { useRef, useState } from "react";
 import { gsap, useGSAP } from "../../lib/gsap";
-import { GUARDRAILS, type GuardrailItem } from "./landingData";
+import { AI_HUMAN_MATRIX, GUARDRAILS, type GuardrailItem } from "./landingData";
 
 export function GuardrailsSection() {
   const [activeGuardrail, setActiveGuardrail] = useState<GuardrailItem["id"]>("gate");
@@ -32,7 +33,7 @@ export function GuardrailsSection() {
           </h2>
           <p className="mx-auto mt-2.5 max-w-2xl text-sm text-ocean-100/90">
             Board web menampilkan state nyata, Approval Gate, dan jejak keputusan agent. Chat hanya
-            pintu masuk—aturan bisnis tetap dijaga kode server.
+            pintu masuk, aturan bisnis tetap dijaga kode server.
           </p>
         </div>
 
@@ -97,6 +98,63 @@ export function GuardrailsSection() {
                 {currentGuardrail.serverRule}
               </div>
             </div>
+          </div>
+        </div>
+
+        {/* AI vs Human-in-the-loop Responsibility Matrix */}
+        <div className="avisa-glass-card mt-8 overflow-hidden rounded-3xl">
+          <div className="border-b border-ocean-200/20 px-5 py-4 sm:px-6">
+            <h3 className="text-lg font-extrabold tracking-[-0.02em] text-white sm:text-xl">
+              Pembagian Peran Agen AI dan Manusia (Human-in-the-loop)
+            </h3>
+            <p className="mt-1 text-xs text-ocean-100/85">
+              Agen mempercepat koordinasi lewat 28 tool resmi; AI tidak mengakses basis data secara
+              langsung dan keputusan akhir tetap di tangan manusia.
+            </p>
+          </div>
+
+          <div className="hidden grid-cols-2 border-b border-ocean-200/15 bg-ocean-900/55 text-[11px] font-extrabold uppercase tracking-wider md:grid">
+            <div className="flex items-center gap-2 px-6 py-3 text-teal-bright">
+              <Bot className="h-4 w-4" />
+              Agen AI
+            </div>
+            <div className="flex items-center gap-2 border-l border-ocean-200/15 px-6 py-3 text-emerald-300">
+              <UserCheck className="h-4 w-4" />
+              Manusia (Kendali Akhir)
+            </div>
+          </div>
+
+          <div className="divide-y divide-ocean-200/15">
+            {AI_HUMAN_MATRIX.map((row) => (
+              <div
+                key={row.aiTask}
+                data-anim="ai-human-row"
+                className="grid grid-cols-1 gap-3 px-5 py-4 md:grid-cols-2 md:gap-0 md:p-0"
+              >
+                <div className="flex items-start gap-2.5 md:px-6 md:py-4">
+                  <Bot className="mt-0.5 h-4 w-4 shrink-0 text-teal-bright md:hidden" />
+                  <div>
+                    <span className="mb-0.5 block text-[10px] font-bold uppercase tracking-wider text-teal-bright md:hidden">
+                      Agen AI
+                    </span>
+                    <p className="text-xs leading-relaxed text-ocean-50/95 sm:text-sm">
+                      {row.aiTask}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-start gap-2.5 md:border-l md:border-ocean-200/15 md:px-6 md:py-4">
+                  <UserCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-300 md:hidden" />
+                  <div>
+                    <span className="mb-0.5 block text-[10px] font-bold uppercase tracking-wider text-emerald-300 md:hidden">
+                      Manusia
+                    </span>
+                    <p className="text-xs leading-relaxed text-emerald-100/95 sm:text-sm">
+                      {row.humanTask}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            ))}
           </div>
         </div>
       </div>

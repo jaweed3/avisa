@@ -1,4 +1,4 @@
-import { ArrowRight, Menu, ShieldCheck, X } from "lucide-react";
+import { ArrowRight, Menu, X } from "lucide-react";
 import { useState } from "react";
 import { BrandLogo } from "../ui/BrandLogo";
 import { WaterTransitionLink } from "../ui/WaterTransitionLink";
@@ -62,19 +62,6 @@ export function LandingHeader({
         </nav>
 
         <div className="flex items-center gap-2">
-          <a
-            href="#simulator"
-            className={`hidden items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-bold transition lg:inline-flex ${
-              isOverOcean
-                ? "border-ocean-200/25 bg-white/10 text-white hover:bg-white/20"
-                : "border-ocean-200/70 bg-white/65 text-ocean-600 hover:bg-white/90"
-            }`}
-          >
-            <ShieldCheck
-              className={`h-3.5 w-3.5 ${isOverOcean ? "text-teal-bright" : "text-lagoon-teal"}`}
-            />
-            Uji Simulasi
-          </a>
           <WaterTransitionLink
             to={primaryCtaTo}
             className="inline-flex items-center gap-1.5 rounded-full bg-lagoon-teal px-4 py-2 text-xs font-extrabold text-white shadow-sm transition hover:bg-teal-bright hover:text-ocean-900"

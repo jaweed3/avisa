@@ -200,8 +200,8 @@ export function HeroSection({ isAuthenticated, primaryCtaTo, primaryCtaLabel }: 
               data-hero-intro
               className="mt-4 max-w-lg text-sm font-medium leading-relaxed text-ocean-700 sm:text-base"
             >
-              <strong>Avisa</strong> adalah AI agent alokasi tangkapan TPI—membantu catat batch,
-              susun penawaran, nego, hingga kunci deal dengan kendali penuh pelelang.
+              <strong>Avisa</strong> adalah AI agent alokasi tangkapan TPI untuk membantu catat
+              batch, susun penawaran, negosiasi, hingga kunci deal dengan kendali penuh pelelang.
             </p>
             <div data-hero-intro className="mt-6 flex flex-wrap items-center gap-3">
               <WaterTransitionLink
@@ -216,10 +216,10 @@ export function HeroSection({ isAuthenticated, primaryCtaTo, primaryCtaLabel }: 
                 <ArrowRight className="h-4 w-4" />
               </WaterTransitionLink>
               <a
-                href="#simulator"
+                href="#masalah"
                 className="inline-flex items-center gap-2 rounded-full border border-lagoon-teal/40 bg-white/90 px-5 py-3 text-xs font-extrabold text-ocean-600 shadow-sm transition hover:bg-white sm:text-sm"
               >
-                <span>Coba Simulasi Guardrail</span>
+                <span>Lihat Data Masalah</span>
                 <ArrowDown className="h-4 w-4 text-lagoon-teal" />
               </a>
             </div>
