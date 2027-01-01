@@ -7,7 +7,7 @@ import {
   autoDowngradeStaleBatches,
   AUTO_APPROVE_MINUTES_DEFAULT,
 } from "../modules/allocation/service";
-import { releaseExpiredDealHolds } from "../modules/deals/service";
+import { releaseExpiredDealHolds, sendPaymentReminders } from "../modules/deals/service";
 import { reminderMessage } from "../modules/offers/messages";
 import { expireOffers } from "../modules/offers/service";
 import {
@@ -66,6 +66,8 @@ export interface SchedulerTickResult {
   pendingDecisionDigests: number;
   /** Keputusan yang sudah melewati ambang tunggu saat ringkasan diperiksa. */
   pendingDecisionsOverdue: number;
+  /** Mitra yang dikirimi pengingat pembayaran lewat tempo pada putaran ini. */
+  paymentReminders: number;
   sent: number;
   failed: number;
 }
@@ -188,6 +190,16 @@ export async function runSchedulerTick(
       }),
   );
 
+  const paymentReminders = await runStep(
+    "payment-reminders",
+    { sent: 0, partners: 0, totalOutstanding: 0, reason: "none" as const },
+    () =>
+      sendPaymentReminders({
+        now,
+        ...(options.initiativeEnabled === undefined ? {} : { enabled: options.initiativeEnabled }),
+      }),
+  );
+
   const due = await runStep(
     "offer-reminders",
     [] as Awaited<ReturnType<typeof findOffersDueSoon>>,
@@ -240,6 +252,7 @@ export async function runSchedulerTick(
     criticalAlerts: critical.alerts.length,
     pendingDecisionDigests: digest.sent ? 1 : 0,
     pendingDecisionsOverdue: digest.overdue,
+    paymentReminders: paymentReminders.sent,
     ...flush,
   };
 }

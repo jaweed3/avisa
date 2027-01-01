@@ -3,10 +3,22 @@ import { getDb } from "../db/client";
 import { findBatchesByIds } from "../db/repo/batches";
 import { auditContext } from "../lib/audit";
 import { requireRole } from "../lib/auth-guard";
-import { httpCancelDealSchema, httpPayDealSchema, httpSettleSchema } from "../lib/http-schemas";
+import {
+  httpCancelDealSchema,
+  httpDealAdjustmentSchema,
+  httpPayDealSchema,
+  httpSettleSchema,
+} from "../lib/http-schemas";
 import { ok } from "../lib/response";
 import { serializeCancelledDeal, serializeDeal, serializeSettledDeal } from "../lib/serializers";
-import { cancelDeal, listDeals, payDealOutstanding, settleDeal } from "../modules/deals/service";
+import {
+  cancelDeal,
+  listDeals,
+  listReceivables,
+  payDealOutstanding,
+  requestDealAdjustment,
+  settleDeal,
+} from "../modules/deals/service";
 
 export const dealsRoutes = new Elysia()
   .get("/deals", async ({ request }) => {
@@ -19,6 +31,26 @@ export const dealsRoutes = new Elysia()
     return ok("Daftar transaksi berhasil dimuat.", {
       items: items.map((deal) => serializeDeal(deal, batchById.get(deal.batchId))),
     });
+  })
+  .get("/deals/receivables", async ({ request, query }) => {
+    const actor = await requireRole(request.headers, ["pelelang", "mitra"]);
+    const partnerName =
+      typeof query.partner_name === "string" && query.partner_name.trim()
+        ? query.partner_name.trim()
+        : undefined;
+    const result = await listReceivables(actor, partnerName);
+    return ok(result.message, result);
+  })
+  .post("/deals/adjustments", async ({ request, body }) => {
+    const actor = await requireRole(request.headers, ["pelelang", "mitra"]);
+    const input = httpDealAdjustmentSchema.parse(body);
+    const result = await requestDealAdjustment(
+      actor,
+      input,
+      new Date(),
+      auditContext(request, actor),
+    );
+    return ok(result.message, result);
   })
   .post("/deals/:id/settle", async ({ request, params, body }) => {
     const actor = await requireRole(request.headers, ["pelelang"]);

@@ -63,8 +63,14 @@ describe.skipIf(!dbUp)("deal: konfirmasi ke pelelang, piutang, dan batas waktu r
     const settled = await settleDeal(deal.id, 9.4, Math.round(9.4 * deal.pricePerKg));
     expect(settled.outstanding).toBe(0);
 
-    const keMitra = await findOutboxByDedupeKey(getDb(), `deal-settled:${deal.id}`);
-    const kePelelang = await findOutboxByDedupeKey(getDb(), `deal-settled-pelelang:${deal.id}`);
+    const keMitra = await findOutboxByDedupeKey(
+      getDb(),
+      `deal-weigh:${deal.id}:9.4:${settled.receivable}`,
+    );
+    const kePelelang = await findOutboxByDedupeKey(
+      getDb(),
+      `deal-weigh-pelelang:${deal.id}:9.4:${settled.receivable}`,
+    );
     expect(keMitra?.partnerId).toBe(deal.partnerId);
     expect(kePelelang?.partnerId).toBe(PELELANG_ID);
 
@@ -102,8 +108,11 @@ describe.skipIf(!dbUp)("deal: konfirmasi ke pelelang, piutang, dan batas waktu r
     const view = (await listDeals()).find((row) => row.id === deal.id);
     expect(view?.paymentStatus).toBe("outstanding");
     expect(view?.outstanding).toBe(settled.outstanding);
-    const kePelelang = await findOutboxByDedupeKey(getDb(), `deal-settled-pelelang:${deal.id}`);
-    expect(kePelelang?.text.toLowerCase()).toContain("menunggak");
+    const kePelelang = await findOutboxByDedupeKey(
+      getDb(),
+      `deal-weigh-pelelang:${deal.id}:10:${settled.receivable}`,
+    );
+    expect(kePelelang?.text.toLowerCase()).toContain("sisa piutangnya");
   });
 
   test("deal tua yang belum dibayar tercatat menunggak", async () => {

@@ -37,6 +37,8 @@ const MITRA_ALLOWED = new Set([
   "GET /api/offers",
   "POST /api/offers/{id}/respond",
   "GET /api/deals",
+  "GET /api/deals/receivables",
+  "POST /api/deals/adjustments",
   "POST /api/partner-requests/quote",
   "POST /api/partner-requests/waitlist",
   "GET /api/decisions/pending",

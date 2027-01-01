@@ -74,14 +74,19 @@ describe.skipIf(!dbUp)("kapabilitas agent: adapt, batal, turun grade, laporan", 
         headers: { cookie: pelelangCookie },
       }),
     );
-    expect(again.status).toBe(409);
-    expect(((await again.json()) as { code: string }).code).toBe("DEAL_ALREADY_SETTLED");
+    expect(again.status).toBe(200);
+    expect(((await again.json()) as { data: { deal: { status: string } } }).data.deal.status).toBe(
+      "cancelled",
+    );
   });
 
-  test("deal yang sudah ada pembayaran tidak bisa dibatalkan lewat cancel", async () => {
+  test("deal berbayar yang dibatalkan mencatat refund, bukan menghapus uang diam-diam", async () => {
     const { deal } = await lockedDeal();
     await getDb().update(deals).set({ paidAmount: 50000 }).where(eq(deals.id, deal.id));
-    await expect(cancelDeal(deal.id)).rejects.toThrow("pembayaran");
+    const cancelled = await cancelDeal(deal.id);
+    expect(cancelled.refundDue).toBe(50000);
+    expect(cancelled.receivable).toBe(0);
+    expect((await cancelDeal(deal.id)).alreadyApplied).toBe(true);
   });
 
   test("turun grade: batch A jadi B, penawaran aktif expired, dialihkan ke pengolah", async () => {

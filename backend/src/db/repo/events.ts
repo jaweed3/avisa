@@ -1,4 +1,4 @@
-import { and, count, gte, eq, lt } from "drizzle-orm";
+import { and, count, gte, eq, inArray, lt } from "drizzle-orm";
 import type { AuditContext } from "../../shared/agent";
 import { newId } from "../../shared/id";
 import { events } from "../schema";
@@ -20,6 +20,28 @@ export async function logEvent(
     actorId: ctx?.actorId ?? null,
     runId: ctx?.runId ?? null,
   });
+}
+
+export interface EventRecord {
+  type: string;
+  entityId: string;
+  createdAt: Date;
+  payload: unknown;
+}
+
+/** Event untuk sekumpulan entitas, mis. riwayat koreksi timbang deal satu mitra. */
+export async function findEventsByEntityIds(
+  exec: Executor,
+  entityIds: string[],
+): Promise<EventRecord[]> {
+  if (entityIds.length === 0) return [];
+  const rows = await exec.select().from(events).where(inArray(events.entityId, entityIds));
+  return rows.map((row) => ({
+    type: row.type,
+    entityId: row.entityId,
+    createdAt: row.createdAt,
+    payload: row.payload,
+  }));
 }
 
 /** Jumlah event satu tipe sejak waktu tertentu (mis. auto-approve hari ini). */

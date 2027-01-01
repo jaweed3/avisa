@@ -137,7 +137,7 @@ describe.skipIf(!dbUp)("error domain punya makna HTTP", () => {
     expect(settled.receivable).toBe(Math.round(27 * deal.pricePerKg));
     expect(settled.outstanding).toBe(settled.receivable - 300000);
 
-    await expect(settleDeal(deal.id, 27, 0)).rejects.toBeInstanceOf(ConflictError);
+    expect((await settleDeal(deal.id, 27, 0)).alreadyApplied).toBe(true);
     await expect(settleDeal("deal-tidak-ada", 27, 0)).rejects.toBeInstanceOf(NotFoundError);
   });
 });

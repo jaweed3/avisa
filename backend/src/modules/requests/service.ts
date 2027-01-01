@@ -12,6 +12,7 @@ export {
   type RequestAlternative,
 } from "./availability";
 export {
+  cancelPartnerRequest,
   holdActivePartnerRequest,
   type DecidePartnerRequestResult,
   type HoldPartnerRequestResult,

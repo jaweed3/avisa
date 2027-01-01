@@ -252,6 +252,18 @@ export const httpPayDealSchema = z
   })
   .strict();
 
+export const httpDealAdjustmentSchema = z
+  .object({
+    action: z.enum(["weigh", "cancel", "pay"]),
+    deal_id: z.string().min(1).max(64).optional(),
+    species: z.string().min(1).max(60).optional(),
+    actual_kg: z.number().positive().max(MAX_KG).optional(),
+    amount: z.number().int().positive().max(MAX_MONEY).optional(),
+    partner_name: z.string().min(1).max(120).optional(),
+    reason: z.string().min(1).max(200).optional(),
+  })
+  .strict();
+
 export const httpCancelDealSchema = z
   .object({
     reason: z.preprocess(nullToUndefined, z.string().min(1).max(200).optional()),

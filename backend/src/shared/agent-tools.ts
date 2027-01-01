@@ -13,6 +13,8 @@ export const AGENT_TOOL_NAMES = [
   "offers.expire",
   "offers.redistribute",
   "deals.list",
+  "deals.receivables",
+  "deal.adjust",
   "action.request",
   "report.daily",
   "request.quote",

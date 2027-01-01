@@ -23,7 +23,7 @@ describe("katalog tool backend", () => {
         .map((entry) => entry.name)
         .sort(),
     ).toEqual([...HUMAN_ONLY_TOOLS].sort());
-    expect(AGENT_TOOL_NAMES).toHaveLength(20);
+    expect(AGENT_TOOL_NAMES).toHaveLength(22);
     expect(HUMAN_ONLY_TOOLS).toHaveLength(6);
   });
 });

@@ -73,6 +73,8 @@ const envSchema = z.object({
   DEAL_HOLD_TIMEOUT_MINUTES: z.coerce.number().int().nonnegative().default(120),
   /** Umur piutang (hari) sebelum deal dianggap menunggak. */
   DEAL_OVERDUE_DAYS: z.coerce.number().int().positive().default(1),
+  /** Cooldown pengingat pembayaran lewat tempo per mitra (hari). */
+  PAYMENT_REMINDER_COOLDOWN_DAYS: z.coerce.number().int().positive().default(3),
   /** Deteksi mutu jatuh otomatis oleh scheduler (grade A -> B saat kesegaran habis). */
   AUTO_DOWNGRADE_ENABLED: booleanFlag(true),
   /** Kill switch inisiatif agent; 0 mematikan trigger tanpa mematikan scheduler. */

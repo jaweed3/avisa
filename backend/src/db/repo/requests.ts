@@ -114,6 +114,31 @@ export async function findActivePartnerRequest(
   return active ?? null;
 }
 
+/** Semua quote/hold aktif milik mitra, terbaru dulu. */
+export async function findActivePartnerRequests(
+  exec: Executor,
+  partnerId: string,
+  now: Date,
+): Promise<PartnerRequestRecord[]> {
+  const rows = await exec
+    .select()
+    .from(partnerRequests)
+    .where(
+      and(
+        eq(partnerRequests.partnerId, partnerId),
+        inArray(partnerRequests.status, ["quoted", "hold"]),
+      ),
+    )
+    .orderBy(desc(partnerRequests.createdAt));
+  return rows
+    .map(toRequest)
+    .filter((row) =>
+      row.status === "hold"
+        ? row.holdExpiresAt !== null && row.holdExpiresAt > now
+        : row.quoteExpiresAt > now,
+    );
+}
+
 export async function replaceRequestLines(
   exec: Executor,
   requestId: string,
