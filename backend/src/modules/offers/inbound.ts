@@ -7,6 +7,8 @@ import {
   markInboundIgnored,
 } from "../../db/repo/inbound";
 import { findOffers } from "../../db/repo/offers";
+import { findPartnerPhone } from "../../db/repo/partners";
+import { isPelelangPhone } from "../../infra/whatsapp/mode";
 import type { Executor } from "../../db/types";
 import { parsePartnerReply, type ParsedPartnerReply } from "../../infra/ai-client";
 import { enqueueNotification } from "../notifications/service";
@@ -18,7 +20,7 @@ import { MAX_INBOUND_TEXT_CHARS } from "../../shared/limits";
 import type { RespondInput } from "../../shared/schemas";
 import { extractOfferCode, offerCode } from "./code";
 import { HELP_TEXT } from "./messages";
-import { offerOutcomeMessage } from "./outcome";
+import { humanOfferErrorMessage, offerOutcomeMessage, PRICE_CLARIFY_MESSAGE } from "./outcome";
 import { respondOffer } from "./service";
 
 export interface InboundMessageInput {
@@ -132,12 +134,17 @@ export async function tryOfferReply(
   if (!offer) {
     const reason = `Ada ${active.length} penawaran aktif; sebutkan kode penawaran (#xxxxxx).`;
     await markInboundIgnored(db, inboundId, reason, "offer_reply");
+    const list = active
+      .map(
+        (o) => `• #${offerCode(o.id)} ${o.kg} kg di Rp${o.pricePerKg.toLocaleString("id-ID")}/kg`,
+      )
+      .join("\n");
     await replyToPartner(
       db,
       partnerId,
       inboundId,
-      `Halo, saat ini ada ${active.length} penawaran aktif untuk Bapak/Ibu. ` +
-        `Supaya tidak tertukar, sebutkan kode penawarannya ya, misalnya #${offerCode(active[0]?.id ?? "")}. ${HELP_TEXT}`,
+      `Halo Pak/Bu, saat ini ada ${active.length} penawaran aktif:\n\n${list}\n\n` +
+        `Supaya tidak tertukar, sebutkan kodenya ya waktu membalas. ${HELP_TEXT}`,
     );
     return { status: "ignored", inboundId, partnerId, reason };
   }
@@ -146,6 +153,15 @@ export async function tryOfferReply(
     const parser = deps.replyParser ?? parsePartnerReply;
     const parsed: ParsedPartnerReply | null = await parser(text, offer.pricePerKg);
     if (!parsed) return null;
+    if (parsed.clarify) {
+      await markInboundHandled(db, inboundId, {
+        partnerId,
+        offerId: offer.id,
+        action: "clarify",
+      });
+      await replyToPartner(db, partnerId, inboundId, PRICE_CLARIFY_MESSAGE);
+      return { status: "handled", inboundId, partnerId, offerId: offer.id, action: "clarify" };
+    }
 
     const respondInput: RespondInput = {
       action: parsed.action,
@@ -162,12 +178,16 @@ export async function tryOfferReply(
     // Balasan inbound hanya untuk hasil yang belum punya notifikasi mitra,
     // supaya konfirmasi yang sama tidak terkirim dua kali.
     if (outcome.status !== "accepted") {
-      await replyToPartner(
-        db,
-        partnerId,
-        inboundId,
-        `${offerOutcomeMessage(outcome)} (Kode penawaran #${offerCode(offer.id)})`,
-      );
+      // Permintaan keputusan nego hanya ke pelelang. Bila nomor mitra sama
+      // dengan nomor pelelang, ack mitra tidak dikirim lagi supaya satu HP
+      // tidak menerima dua pesan untuk keputusan yang sama; pesan pelelang
+      // sudah memuat usulan harga dan status belum disetujui.
+      const partnerPhone = await findPartnerPhone(db, partnerId);
+      const sameAsPelelang =
+        outcome.status === "negotiating" && partnerPhone !== null && isPelelangPhone(partnerPhone);
+      if (!sameAsPelelang) {
+        await replyToPartner(db, partnerId, inboundId, offerOutcomeMessage(outcome));
+      }
     }
     return {
       status: "handled",
@@ -181,12 +201,7 @@ export async function tryOfferReply(
     await markInboundFailed(db, inboundId, reason);
     if (error instanceof AppError) {
       // Domain menolak (mis. sudah ada deal, atau nego butuh approval): beri tahu mitra, jangan diam.
-      await replyToPartner(
-        db,
-        partnerId,
-        inboundId,
-        `Maaf, penawaran #${offerCode(offer.id)} belum bisa kami proses: ${reason}`,
-      );
+      await replyToPartner(db, partnerId, inboundId, humanOfferErrorMessage(error));
     }
     return { status: "failed", inboundId, partnerId, offerId: offer.id, reason };
   }

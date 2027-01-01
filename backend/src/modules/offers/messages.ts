@@ -1,5 +1,3 @@
-import { offerCode } from "./code";
-
 /**
  * Semua kalimat WhatsApp untuk mitra dirangkai di sini.
  * Nadanya seperti petugas TPI yang sopan dan jelas, bukan log sistem:
@@ -65,8 +63,7 @@ export function offerMessage(input: OfferMessageInput): string {
     : `Halo, ini Avisa. Ada ${fish} yang kami tawarkan ke Bapak/Ibu di ${formatRupiah(input.pricePerKg)}/kg.`;
   return (
     `${opening}\n\n${replyHint}\n\n` +
-    `Mohon kabari sebelum ${formatDeadline(input.deadlineAt)} ya, supaya ikannya tidak menunggu terlalu lama. ` +
-    `Kode penawarannya #${offerCode(input.offerId)}.`
+    `Mohon kabari sebelum ${formatDeadline(input.deadlineAt)} ya, supaya ikannya tidak menunggu terlalu lama.`
   );
 }
 
@@ -76,8 +73,7 @@ export function reminderMessage(input: OfferMessageInput): string {
     : formatKg(input.kg);
   return (
     `Halo, mengingatkan penawaran ${fish} di ${formatRupiah(input.pricePerKg)}/kg tadi. ` +
-    `Kami tunggu kabarnya sebelum ${formatDeadline(input.deadlineAt)} ya. ${replyHint} ` +
-    `Kode penawarannya #${offerCode(input.offerId)}.`
+    `Kami tunggu kabarnya sebelum ${formatDeadline(input.deadlineAt)} ya. ${replyHint}`
   );
 }
 
@@ -97,10 +93,11 @@ export function escalationMessage(input: {
   floor: number;
 }): string {
   return (
-    `Ada usulan harga yang perlu keputusan Bapak/Ibu pelelang. ${input.partnerName} ` +
-    `mengusulkan ${formatRupiah(input.pricePerKg)}/kg untuk ${formatKg(input.kg)} ` +
-    `(kode #${offerCode(input.offerId)}), di bawah batas izin ${formatRupiah(input.floor)}/kg. ` +
-    "Belum kami setujui, menunggu keputusan Bapak/Ibu."
+    `Untuk Bapak/Ibu pelelang: ${input.partnerName} mengusulkan ` +
+    `*${formatRupiah(input.pricePerKg)}/kg* untuk ${formatKg(input.kg)}. ` +
+    `Harga ini di bawah kisaran yang biasa saya setujui sendiri ` +
+    `(paling rendah ${formatRupiah(input.floor)}/kg), jadi belum saya jawab setuju. ` +
+    "Bapak/Ibu berkenan menyetujui usulan ini, atau saya sampaikan belum bisa?"
   );
 }
 
@@ -113,7 +110,7 @@ export function dealLockedMessage(input: {
   dealId: string;
 }): string {
   return (
-    `Deal terkunci: ${input.partnerName} mengambil ${formatKg(input.kg)} di ` +
+    `Kabar baik, ${input.partnerName} mengambil ${formatKg(input.kg)} di ` +
     `${formatRupiah(input.pricePerKg)}/kg, piutang ${formatRupiah(input.receivable)}. ` +
     "Stok sudah direservasi untuk mitra ini dan tidak ditawarkan ke mitra lain. " +
     "Menunggu pengambilan dan pembayaran."

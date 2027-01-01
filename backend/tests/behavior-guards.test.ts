@@ -52,18 +52,21 @@ describe.skipIf(!dbUp)("batas transaksi dan idempotensi", () => {
   test("approve: offer dan outbox ditulis sekali, approve kedua ditolak", async () => {
     const plan = await plannedBatch();
     // Rencana draft sudah mengabari pelelang sekali; approve menambah satu baris per offer.
-    const sebelum = await getDb().select().from(outbox);
     const first = await approveAllocation(plan.id);
     expect(first.offers.length).toBeGreaterThan(0);
     // Satu baris outbox per offer: gate approve yang mengirim, bukan panggilan terpisah.
-    expect(await getDb().select().from(outbox)).toHaveLength(sebelum.length + first.offers.length);
+    // (Intro onboarding mitra bernomor, bila ada, baris terpisah di luar hitungan offer.)
+    const sesudah = await getDb().select().from(outbox);
+    expect(sesudah.filter((r) => r.dedupeKey.startsWith("offer:"))).toHaveLength(
+      first.offers.length,
+    );
 
     await expect(approveAllocation(plan.id)).rejects.toBeInstanceOf(ConflictError);
     // Idempoten: kirim ulang alokasi approved mengembalikan offer yang sama, bukan dobel.
     const again = await sendOffers(plan.id);
     expect(again.map((o) => o.id).sort()).toEqual(first.offers.map((o) => o.id).sort());
     expect(await getDb().select().from(offers)).toHaveLength(first.offers.length);
-    expect(await getDb().select().from(outbox)).toHaveLength(sebelum.length + first.offers.length);
+    expect(await getDb().select().from(outbox)).toHaveLength(sesudah.length);
   });
 
   test("accept dengan harga lain ditolak, wajib lewat negotiate", async () => {
@@ -273,7 +276,7 @@ describe.skipIf(!dbUp)("harga nego yang dieskalasi", () => {
     expect(approved.deal.pricePerKg).toBe(20000);
     expect(approved.deal.kg).toBe(6);
     expect(approved.deal.receivable).toBe(Math.round(6 * 20000));
-    expect(offerOutcomeMessage(approved)).toContain("Sudah disetujui pelelang");
+    expect(offerOutcomeMessage(approved)).toContain("disetujui pelelang");
   });
 
   test("nego ulang saat negotiating memperbarui harga yang dipakai approval", async () => {

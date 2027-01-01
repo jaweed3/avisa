@@ -121,9 +121,9 @@ describe.skipIf(!dbUp)("inbound WhatsApp mitra", () => {
     const rows = await getDb().select().from(outbox);
     const escalate = rows.find((r) => r.dedupeKey.startsWith("escalate:"));
     expect(escalate?.partnerId).toBe(PELELANG_ID);
-    expect(escalate?.text).toContain("perlu keputusan Bapak/Ibu pelelang");
+    expect(escalate?.text).toContain("Untuk Bapak/Ibu pelelang");
     const reply = rows.find((r) => r.dedupeKey.startsWith("reply:"));
-    expect(reply?.text).toContain("perlu persetujuan pelelang");
+    expect(reply?.text).toContain("belum bisa saya setujui sendiri");
     expect(reply?.text).not.toContain("26.775");
   });
 

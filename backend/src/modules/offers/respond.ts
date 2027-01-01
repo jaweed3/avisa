@@ -9,9 +9,9 @@ import {
   markOfferNegotiating,
   setOfferStatus,
 } from "../../db/repo/offers";
-import { findPartner } from "../../db/repo/partners";
+import { findPartner, findPartnerPhone } from "../../db/repo/partners";
 import { enqueueNotification } from "../notifications/service";
-import { PELELANG_ID } from "../../infra/whatsapp/mode";
+import { isPelelangPhone, PELELANG_ID } from "../../infra/whatsapp/mode";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../../shared/errors";
 import type { RespondInput } from "../../shared/schemas";
 import { negoFloor } from "../allocation/allocate";
@@ -43,6 +43,10 @@ async function acceptOffer(
     // Deal terkunci juga dikabari ke pelelang: dia yang mengurus pengambilan
     // dan pembayaran, jadi butuh tahu stok sudah direservasi dan piutangnya.
     const partner = await findPartner(tx, offer.partnerId);
+    // Nomor mitra sama dengan nomor pelelang: konfirmasi deal cukup satu,
+    // jangan kirim salinan pelelang ke HP yang sama.
+    const partnerPhone = await findPartnerPhone(tx, offer.partnerId);
+    if (partnerPhone && isPelelangPhone(partnerPhone)) return created;
     await enqueueNotification(tx, {
       partnerId: PELELANG_ID,
       text: dealLockedMessage({

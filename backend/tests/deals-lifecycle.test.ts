@@ -55,7 +55,7 @@ describe.skipIf(!dbUp)("deal: konfirmasi ke pelelang, piutang, dan batas waktu r
     expect(keMitra?.partnerId).toBe(deal.partnerId);
     expect(kePelelang?.partnerId).toBe(PELELANG_ID);
     expect(kePelelang?.text).toContain(String(deal.kg));
-    expect(kePelelang?.text.toLowerCase()).toContain("terkunci");
+    expect(kePelelang?.text.toLowerCase()).toContain("mengambil");
   });
 
   test("settle mengabari mitra dan pelelang, listDeals menandai lunas", async () => {
