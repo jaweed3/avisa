@@ -20,7 +20,8 @@ async function resetDomain() {
 describe("proteksi autentikasi route (envelope v1)", () => {
   const app = createApp();
 
-  test("GET /api/health tetap publik dengan envelope snake_case", async () => {
+  // Health 503 saat DB mati adalah perilaku benar; test ini butuh DB hidup.
+  test.skipIf(!dbUp)("GET /api/health tetap publik dengan envelope snake_case", async () => {
     const res = await app.handle(new Request("http://localhost/api/health"));
     expect(res.status).toBe(200);
     const body = (await res.json()) as {
