@@ -25,7 +25,7 @@ export const aiServiceSpec: ServiceSpec = {
   title: "Avisa AI Service API",
   version: "1.0.0",
   description:
-    "Kontrak target v1 (envelope + snake_case) untuk layanan AI terpisah Avisa (LLM, STT lokal TinyASR in-process WASM dengan fallback Groq Whisper opsional, parser fallback deterministik, dan orkestrasi 26 tool agen: 20 tool agent + 6 keputusan manusia). Tanpa akses langsung ke database MySQL.",
+    "Kontrak target v1 (envelope + snake_case) untuk layanan AI terpisah Avisa (LLM, STT lokal TinyASR in-process WASM dengan fallback Groq Whisper opsional, parser fallback deterministik, dan orkestrasi 28 tool agen: 22 tool agent + 6 keputusan manusia). Tanpa akses langsung ke database MySQL.",
   serverUrl: "http://localhost:3001",
   serverDescription: "AI Service lokal (Bun + Elysia)",
   collectionName: "Avisa AI Service API v1",
@@ -376,7 +376,7 @@ export const aiServiceSpec: ServiceSpec = {
       summary:
         "Katalog 26 spesifikasi tool, permission, dan endpoint backend padanan",
       description:
-        "Mengembalikan katalog resmi 26 tool (20 tool agent + 6 tool keputusan manusia seperti `allocation.approve`, `deals.pay`, `report.closeDay`) beserta aturan `permission` (`shared` = kedua peran, backend membatasi data mitra) dan endpoint HTTP backend yang akan dipanggil. Aksi manusia disiapkan lewat `action.request` lalu dikonfirmasi manusia dengan balasan YA.",
+        "Mengembalikan katalog resmi 28 tool (22 tool agent + 6 tool keputusan manusia seperti `allocation.approve`, `deals.pay`, `report.closeDay`) beserta aturan `permission` (`shared` = kedua peran, backend membatasi data mitra) dan endpoint HTTP backend yang akan dipanggil. Aksi manusia disiapkan lewat `action.request` lalu dikonfirmasi manusia dengan balasan YA.",
       tags: ["04-agent"],
       headers: [{ name: "x-internal-key", value: "{{internalKey}}" }],
       assertions: [
@@ -564,6 +564,22 @@ export const aiServiceSpec: ServiceSpec = {
                 side_effect: "read",
                 description: "Daftar transaksi terkunci dan piutang.",
                 backend_endpoint: "GET /api/deals",
+              },
+              {
+                name: "deals.receivables",
+                permission: "shared",
+                authority: "agent",
+                side_effect: "read",
+                description: "Piutang per deal milik mitra atau daftar penunggak untuk pelelang.",
+                backend_endpoint: "GET /api/deals/receivables",
+              },
+              {
+                name: "deal.adjust",
+                permission: "shared",
+                authority: "agent",
+                side_effect: "write",
+                description: "Siapkan koreksi timbang, batal, atau pembayaran menunggu YA pelelang.",
+                backend_endpoint: "POST /api/deals/adjustments",
               },
               {
                 name: "deals.settle",

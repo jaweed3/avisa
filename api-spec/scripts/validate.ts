@@ -201,7 +201,7 @@ function validateService(serviceName: "backend" | "ai-service", expectedCount: n
   );
 }
 
-validateService("backend", 54);
+validateService("backend", 56);
 validateService("ai-service", 7);
 
 if (errors.length > 0) {

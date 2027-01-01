@@ -19,14 +19,14 @@ api-spec/
 │   ├── response-envelope.md           # Kesepakatan envelope, snake_case, tipe data & peta migrasi
 │   ├── error-codes.md                 # Katalog HTTP status code & error code BE + AI Service
 │   ├── auth-and-guardrails.md         # Better Auth cookie, matriks role, 3 guardrail proposal §D.3
-│   ├── proposal-traceability.md       # Keterlacakan Fitur 1–5, Gambar 1–2, 26 tool, §F, Lampiran I.1–I.6
+│   ├── proposal-traceability.md       # Keterlacakan Fitur 1–5, Gambar 1–2, 28 tool, §F, Lampiran I.1–I.6
 │   └── service-boundary.md            # Batas BE (:3000) <-> AI Service (:3001) & alur fallback
 ├── backend/
-│   ├── README.md                      # Panduan kontrak Backend (54 operasi unik)
+│   ├── README.md                      # Panduan kontrak Backend (56 operasi unik)
 │   ├── openapi.yaml                   # OpenAPI 3.1.0 lengkap (schemas + examples)
 │   └── bruno/                         # Koleksi Bruno OpenCollection siap pakai
 ├── ai-service/
-│   ├── README.md                      # Panduan kontrak AI Service (7 endpoint + 26 tool specs)
+│   ├── README.md                      # Panduan kontrak AI Service (7 endpoint + 28 tool specs)
 │   ├── openapi.yaml                   # OpenAPI 3.1.0 lengkap (schemas + examples)
 │   └── bruno/                         # Koleksi Bruno OpenCollection terpisah untuk tim AI
 └── scripts/

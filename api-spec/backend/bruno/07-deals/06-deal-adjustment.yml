@@ -1,0 +1,149 @@
+info:
+  name: "Siapkan Koreksi Timbang, Batal, atau Pembayaran"
+  type: http
+  seq: 6
+  tags:
+    - 07-deals
+http:
+  method: POST
+  url: "{{baseUrl}}/api/deals/adjustments"
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "action": "weigh",
+        "species": "tongkol",
+        "actual_kg": 27
+      }
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+examples:
+  - name: 200 Pending Keputusan Pelelang
+    description: Laporan dibaca ulang dan menunggu YA pelelang.
+    request:
+      url: "{{baseUrl}}/api/deals/adjustments"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "action": "weigh",
+            "species": "tongkol",
+            "actual_kg": 27
+          }
+    response:
+      status: 200
+      statusText: OK
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": true,
+            "message": "Siap Pak/Bu, saya tanyakan dulu ke pelelangnya.",
+            "data": {
+              "status": "pending",
+              "message": "Siap Pak/Bu, saya tanyakan dulu ke pelelangnya."
+            }
+          }
+  - name: 400 Validation Error
+    description: Payload/parameter tidak lolos validasi skema.
+    request:
+      url: "{{baseUrl}}/api/deals/adjustments"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "action": "weigh",
+            "species": "tongkol",
+            "actual_kg": 27
+          }
+    response:
+      status: 400
+      statusText: Bad Request
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Validasi gagal pada input yang dikirim.",
+            "code": "VALIDATION_ERROR",
+            "errors": [
+              {
+                "field": "actual_kg",
+                "message": "Kilo timbang harus lebih dari nol."
+              }
+            ]
+          }
+  - name: 401 Unauthorized
+    description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+    request:
+      url: "{{baseUrl}}/api/deals/adjustments"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "action": "weigh",
+            "species": "tongkol",
+            "actual_kg": 27
+          }
+    response:
+      status: 401
+      statusText: Unauthorized
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Silakan login terlebih dahulu.",
+            "code": "UNAUTHENTICATED"
+          }
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: 200
+    - expression: res.body.data.status
+      operator: eq
+      value: pending
+docs: |-
+  ## Siapkan Koreksi Timbang, Batal, atau Pembayaran
+  
+  - **Endpoint:** `POST /api/deals/adjustments`
+  - **Status Kontrak:** `SYNC_REQUIRED`
+  - **Autentikasi / Akses:** Cookie Session / Actor Token (`pelelang | mitra scoped`)
+  - **Referensi Proposal:** Extend pain point #5 & Tool `deal.adjust`
+  
+  `action` adalah `weigh`, `cancel`, atau `pay`. Koreksi timbang, batal deal terkunci, dan pembayaran belum dieksekusi sebelum pelelang membalas YA. Batal penawaran atau permintaan belum deal milik mitra boleh langsung dibatalkan dan stoknya dicarikan ke antrean berikutnya.
+  
+  ### Daftar Kode Response
+  | HTTP | Kode (`code`) | Keterangan |
+  |---|---|---|
+  | `200` | — | Laporan dibaca ulang dan menunggu YA pelelang. |
+  | `400` | `VALIDATION_ERROR` | Payload/parameter tidak lolos validasi skema. |
+  | `401` | `UNAUTHENTICATED` | Cookie session Better Auth tidak ada atau sudah kedaluwarsa. |

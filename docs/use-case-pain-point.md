@@ -3,8 +3,9 @@
 Status: disetujui Fatih 1 Januari 2027. Prioritas 1, permintaan ikan mitra
 sampai deal terkunci, prioritas 2, antrean tunggu mitra yang dicarikan,
 prioritas 3, selamatkan sisa ikan sebelum nilainya jatuh lewat trigger batch
-kritis, dan prioritas 4, kejar jawaban dan keputusan yang menggantung,
-diimplementasikan. Prioritas 5 belum dibangun.
+kritis, prioritas 4, kejar jawaban dan keputusan yang menggantung, dan
+prioritas 5, tutup loop timbang, batal, dan utang tanpa sungkan,
+diimplementasikan. Extend berikutnya belum dibangun.
 
 Prinsipnya sederhana: Avisa bukan chatbot yang bisa menjawab pertanyaan.
 Avisa berguna kalau satu chat pendek berubah menjadi pekerjaan yang beres,
@@ -283,8 +284,12 @@ dari sistem sehingga hubungan personal tidak ikut tegang.
 Bukti berhasil: selisih timbang yang tercatat, piutang lewat tempo,
 pembayaran sebagian yang tidak tertukar, dan sengketa angka yang berkurang.
 
-Prioritas: kelima. Backend settle dan batal sebagian sudah ada, jalur chat
-dan skenario agent-nya yang perlu dituntaskan.
+Prioritas: kelima, selesai. Laporan timbang dan batal deal terkunci dibaca
+ulang lalu menunggu YA pelelang, pembayaran dicatat pelelang sesudah
+konfirmasi, piutang dibatasi per mitra, dan pengingat lewat tempo berjalan
+deterministik dengan cooldown. Ambang lewat tempo `DEAL_OVERDUE_DAYS`
+default 1 hari, cooldown pengingat `PAYMENT_REMINDER_COOLDOWN_DAYS` default
+3 hari, dan `AGENT_INITIATIVE=0` mematikan pengingat inisiatif ini.
 
 ## Extend berikutnya, sesudah lima di atas beres
 

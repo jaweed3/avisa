@@ -2075,6 +2075,111 @@ paths:
                   description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
                   value:
                     *value
+  /api/deals/receivables:
+    get:
+      operationId: get_api_deals_receivables
+      summary: "Piutang Mitra dan Penunggak [SYNC_REQUIRED]"
+      description: "Mitra hanya melihat piutang miliknya. Pelelang melihat daftar penunggak urut lewat tempo dan nominal, atau detail satu mitra lewat query `partner_name` termasuk catatan batal, koreksi timbang, dan keterlambatan tanpa skor.\n\n- **Status Kontrak:** `SYNC_REQUIRED`\n- **Autentikasi / Akses:** Cookie Session / Actor Token (`pelelang | mitra scoped`)\n- **Referensi Proposal:** Extend pain point #5 & Tool `deals.receivables`"
+      tags:
+        - 07-deals
+      responses:
+        "200":
+          description: Sisa utang mitra.
+          content:
+            application/json:
+              examples:
+                200_ok:
+                  summary: 200 OK
+                  description: Sisa utang mitra.
+                  value:
+                    success: true
+                    message: "Siap Pak/Bu, sisa utang Bapak/Ibu totalnya *Rp756.000*."
+                    data:
+                      message: "Siap Pak/Bu, sisa utang Bapak/Ibu totalnya *Rp756.000*."
+                      total_outstanding: 756000
+                      items:
+                        - partner_name: Pasar Segar
+                          species: tongkol
+                          grade: A
+                          kg: 30
+                          actual_kg: 27
+                          price_per_kg: 28000
+                          receivable: 756000
+                          paid_amount: 0
+                          outstanding: 756000
+                          overdue_days: 0
+                          created_at: 2027-01-01T03:00:00.000Z
+                      partners:
+                        - partner_name: Pasar Segar
+                          total_outstanding: 756000
+                          overdue_amount: 0
+                          overdue_days: 0
+                          open_deals: 1
+        "401":
+          description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+          content:
+            application/json:
+              examples:
+                401_unauthorized:
+                  summary: 401 Unauthorized
+                  description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+                  value:
+                    *value
+  /api/deals/adjustments:
+    post:
+      operationId: post_api_deals_adjustments
+      summary: "Siapkan Koreksi Timbang, Batal, atau Pembayaran [SYNC_REQUIRED]"
+      description: "`action` adalah `weigh`, `cancel`, atau `pay`. Koreksi timbang, batal deal terkunci, dan pembayaran belum dieksekusi sebelum pelelang membalas YA. Batal penawaran atau permintaan belum deal milik mitra boleh langsung dibatalkan dan stoknya dicarikan ke antrean berikutnya.\n\n- **Status Kontrak:** `SYNC_REQUIRED`\n- **Autentikasi / Akses:** Cookie Session / Actor Token (`pelelang | mitra scoped`)\n- **Referensi Proposal:** Extend pain point #5 & Tool `deal.adjust`"
+      tags:
+        - 07-deals
+      responses:
+        "200":
+          description: Laporan dibaca ulang dan menunggu YA pelelang.
+          content:
+            application/json:
+              examples:
+                200_pending_keputusan_pelelang:
+                  summary: 200 Pending Keputusan Pelelang
+                  description: Laporan dibaca ulang dan menunggu YA pelelang.
+                  value:
+                    success: true
+                    message: "Siap Pak/Bu, saya tanyakan dulu ke pelelangnya."
+                    data:
+                      status: pending
+                      message: "Siap Pak/Bu, saya tanyakan dulu ke pelelangnya."
+        "400":
+          description: Payload/parameter tidak lolos validasi skema.
+          content:
+            application/json:
+              examples:
+                400_validation_error:
+                  summary: 400 Validation Error
+                  description: Payload/parameter tidak lolos validasi skema.
+                  value:
+                    success: false
+                    message: Validasi gagal pada input yang dikirim.
+                    code: VALIDATION_ERROR
+                    errors:
+                      - field: actual_kg
+                        message: Kilo timbang harus lebih dari nol.
+        "401":
+          description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+          content:
+            application/json:
+              examples:
+                401_unauthorized:
+                  summary: 401 Unauthorized
+                  description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+                  value:
+                    *value
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example:
+              action: weigh
+              species: tongkol
+              actual_kg: 27
   "/api/deals/{id}/settle":
     post:
       operationId: post_api_deals_id_settle

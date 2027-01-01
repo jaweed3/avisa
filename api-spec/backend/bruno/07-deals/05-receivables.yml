@@ -1,0 +1,103 @@
+info:
+  name: Piutang Mitra dan Penunggak
+  type: http
+  seq: 5
+  tags:
+    - 07-deals
+http:
+  method: GET
+  url: "{{baseUrl}}/api/deals/receivables"
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+examples:
+  - name: 200 OK
+    description: Sisa utang mitra.
+    request:
+      url: "{{baseUrl}}/api/deals/receivables"
+      method: GET
+    response:
+      status: 200
+      statusText: OK
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": true,
+            "message": "Siap Pak/Bu, sisa utang Bapak/Ibu totalnya *Rp756.000*.",
+            "data": {
+              "message": "Siap Pak/Bu, sisa utang Bapak/Ibu totalnya *Rp756.000*.",
+              "total_outstanding": 756000,
+              "items": [
+                {
+                  "partner_name": "Pasar Segar",
+                  "species": "tongkol",
+                  "grade": "A",
+                  "kg": 30,
+                  "actual_kg": 27,
+                  "price_per_kg": 28000,
+                  "receivable": 756000,
+                  "paid_amount": 0,
+                  "outstanding": 756000,
+                  "overdue_days": 0,
+                  "created_at": "2027-01-01T03:00:00.000Z"
+                }
+              ],
+              "partners": [
+                {
+                  "partner_name": "Pasar Segar",
+                  "total_outstanding": 756000,
+                  "overdue_amount": 0,
+                  "overdue_days": 0,
+                  "open_deals": 1
+                }
+              ]
+            }
+          }
+  - name: 401 Unauthorized
+    description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+    request:
+      url: "{{baseUrl}}/api/deals/receivables"
+      method: GET
+    response:
+      status: 401
+      statusText: Unauthorized
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Silakan login terlebih dahulu.",
+            "code": "UNAUTHENTICATED"
+          }
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: 200
+    - expression: res.body.success
+      operator: eq
+      value: true
+docs: |-
+  ## Piutang Mitra dan Penunggak
+  
+  - **Endpoint:** `GET /api/deals/receivables`
+  - **Status Kontrak:** `SYNC_REQUIRED`
+  - **Autentikasi / Akses:** Cookie Session / Actor Token (`pelelang | mitra scoped`)
+  - **Referensi Proposal:** Extend pain point #5 & Tool `deals.receivables`
+  
+  Mitra hanya melihat piutang miliknya. Pelelang melihat daftar penunggak urut lewat tempo dan nominal, atau detail satu mitra lewat query `partner_name` termasuk catatan batal, koreksi timbang, dan keterlambatan tanpa skor.
+  
+  ### Daftar Kode Response
+  | HTTP | Kode (`code`) | Keterangan |
+  |---|---|---|
+  | `200` | — | Sisa utang mitra. |
+  | `401` | `UNAUTHENTICATED` | Cookie session Better Auth tidak ada atau sudah kedaluwarsa. |
