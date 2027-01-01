@@ -12,31 +12,47 @@ import {
 import { ValidationError } from "../shared/errors";
 import { MAX_KG, MAX_MONEY } from "../shared/limits";
 
+const speciesSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(60)
+  .refine((value) => /[a-zA-Z]/.test(value), { message: "species harus memuat nama ikan" });
+
 const quoteSchema = z
   .object({
-    species: z.string().trim().min(1).max(60),
+    species: speciesSchema,
     kg: z.number().positive().max(MAX_KG),
     grade: z.enum(["A", "B"]).optional(),
     proposed_price_per_kg: z.number().int().positive().max(MAX_MONEY).optional(),
   })
   .strict();
 
-const waitlistSchema = z
-  .object({
-    action: z.enum(["join", "cancel"]),
-    species: z.string().trim().min(1).max(60).optional(),
-    kg: z.number().positive().max(MAX_KG).optional(),
-    grade: z.enum(["A", "B"]).optional(),
-    proposed_price_per_kg: z.number().int().positive().max(MAX_MONEY).optional(),
-    max_price_per_kg: z.number().int().positive().max(MAX_MONEY).optional(),
-  })
-  .strict()
-  .refine(
-    (value) => value.action === "cancel" || (value.species !== undefined && value.kg !== undefined),
-    {
-      message: "species dan kg wajib untuk join antrean",
-    },
-  );
+const waitlistSchema = z.discriminatedUnion("action", [
+  z
+    .object({
+      action: z.literal("join"),
+      species: speciesSchema,
+      kg: z.number().positive().max(MAX_KG),
+      grade: z.enum(["A", "B"]).optional(),
+      proposed_price_per_kg: z.number().int().positive().max(MAX_MONEY).optional(),
+      max_price_per_kg: z.number().int().positive().max(MAX_MONEY).optional(),
+    })
+    .strict()
+    .refine(
+      (value) =>
+        value.proposed_price_per_kg === undefined ||
+        value.max_price_per_kg === undefined ||
+        value.proposed_price_per_kg <= value.max_price_per_kg,
+      { message: "proposed_price_per_kg tidak boleh melebihi max_price_per_kg" },
+    ),
+  z
+    .object({
+      action: z.literal("cancel"),
+      species: speciesSchema.optional(),
+    })
+    .strict(),
+]);
 
 export const requestsRoutes = new Elysia()
   .post("/partner-requests/waitlist", async ({ request, body }) => {
@@ -59,8 +75,8 @@ export const requestsRoutes = new Elysia()
         : await joinPartnerWaitlist(
             actor.partnerId!,
             {
-              species: parsed.data.species!,
-              kg: parsed.data.kg!,
+              species: parsed.data.species,
+              kg: parsed.data.kg,
               grade: parsed.data.grade,
               proposedPricePerKg: parsed.data.proposed_price_per_kg,
               maxPricePerKg: parsed.data.max_price_per_kg,

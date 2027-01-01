@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { getDb, pingDb } from "../src/db/client";
 import { sumCommittedKgByBatch } from "../src/db/repo/allocations";
 import { setPartnerPhone } from "../src/db/repo/partners";
-import { outbox, partnerRequests, waPendingActions } from "../src/db/schema";
+import { batches, outbox, partnerRequests, waPendingActions } from "../src/db/schema";
 import { confirmBatches } from "../src/modules/allocation/service";
 import { listDeals } from "../src/modules/deals/service";
 import {
@@ -210,5 +210,27 @@ describe.skipIf(!dbUp)("permintaan ikan mitra", () => {
     expect(await listDeals()).toHaveLength(0);
     const requote = await quotePartnerRequest(OTHER, { species: "tongkol", kg: 30, grade: "A" });
     expect(requote.request.fulfilledKg).toBe(30);
+  });
+
+  test("quote ulang tidak mengembalikan angka lama sesudah stok tertahan mitra lain", async () => {
+    await confirmBatches([{ species: "tongkol", kg: 30, grade: "A", ice: "aman" }]);
+    const first = await quotePartnerRequest(PARTNER, { species: "tongkol", kg: 30, grade: "A" });
+    expect(first.request.fulfilledKg).toBe(30);
+    await quotePartnerRequest(OTHER, { species: "tongkol", kg: 30, grade: "A" });
+    await holdActivePartnerRequest(OTHER);
+    const again = await quotePartnerRequest(PARTNER, { species: "tongkol", kg: 30, grade: "A" });
+    expect(again.request.fulfilledKg).toBe(0);
+    expect(again.message).toContain("sedang kosong");
+    expect(again.message).not.toContain("balas *AMBIL*");
+  });
+
+  test("batch kemarin yang masih segar tetap bisa di-quote sesudah tengah malam", async () => {
+    const [batch] = await confirmBatches([{ species: "tongkol", kg: 30, grade: "A", ice: "aman" }]);
+    await getDb()
+      .update(batches)
+      .set({ landedAt: new Date(Date.now() - 2 * 60 * 60_000) })
+      .where(eq(batches.id, batch!.id));
+    const quote = await quotePartnerRequest(PARTNER, { species: "tongkol", kg: 10, grade: "A" });
+    expect(quote.request.fulfilledKg).toBe(10);
   });
 });

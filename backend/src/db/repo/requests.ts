@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gt, inArray, lt, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, inArray, lt, sql } from "drizzle-orm";
 import { partnerRequestLines, partnerRequests, partnerWaitlist } from "../schema";
 import type { Executor } from "../types";
 
@@ -362,6 +362,48 @@ export async function findExpiredWaitlistPartialOffers(
       and(
         eq(partnerRequests.status, "quoted"),
         eq(partnerRequests.source, "waitlist_partial"),
+        lt(partnerRequests.quoteExpiresAt, now),
+      ),
+    )
+    .orderBy(asc(partnerRequests.createdAt), asc(partnerRequests.id));
+  return rows.map(toRequest);
+}
+
+/** Quote direct yang baru dibuat dan masih berlaku, untuk balasan ANTRI. */
+export async function findRecentDirectQuotes(
+  exec: Executor,
+  partnerId: string,
+  since: Date,
+  now: Date,
+): Promise<PartnerRequestRecord[]> {
+  const rows = await exec
+    .select()
+    .from(partnerRequests)
+    .where(
+      and(
+        eq(partnerRequests.partnerId, partnerId),
+        eq(partnerRequests.status, "quoted"),
+        eq(partnerRequests.source, "direct"),
+        gte(partnerRequests.createdAt, since),
+        gt(partnerRequests.quoteExpiresAt, now),
+      ),
+    )
+    .orderBy(desc(partnerRequests.createdAt), desc(partnerRequests.id));
+  return rows.map(toRequest);
+}
+
+/** Quote direct lewat masa berlaku, untuk ditutup scheduler. */
+export async function findExpiredDirectQuotes(
+  exec: Executor,
+  now: Date,
+): Promise<PartnerRequestRecord[]> {
+  const rows = await exec
+    .select()
+    .from(partnerRequests)
+    .where(
+      and(
+        eq(partnerRequests.status, "quoted"),
+        eq(partnerRequests.source, "direct"),
         lt(partnerRequests.quoteExpiresAt, now),
       ),
     )

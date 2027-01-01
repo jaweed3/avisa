@@ -291,4 +291,10 @@ describe.skipIf(!dbUp)("antrean tunggu mitra", () => {
     expect(news?.text).toContain("sudah berakhir");
     expect(news?.text).not.toContain("**");
   });
+
+  test("typo spesies saat stok kosong tetap masuk antrean dengan nama baku", async () => {
+    const joined = await joinPartnerWaitlist(FIRST, { species: "tongklo", kg: 20, grade: "A" });
+    expect(joined.waitlist?.species).toBe("tongkol");
+    expect(joined.waitlist?.status).toBe("waiting");
+  });
 });
