@@ -1,0 +1,143 @@
+info:
+  name: Pindai Batch Kritis
+  type: http
+  seq: 13
+  tags:
+    - 08-reports-agent
+http:
+  method: POST
+  url: "{{baseUrl}}/api/initiative/critical-batch/scan"
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: "{}"
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+examples:
+  - name: 200 OK
+    description: Satu alert batch kritis menunggu keputusan pelelang.
+    request:
+      url: "{{baseUrl}}/api/initiative/critical-batch/scan"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: "{}"
+    response:
+      status: 200
+      statusText: OK
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": true,
+            "message": "Pemeriksaan batch kritis selesai.",
+            "data": {
+              "alerts": [
+                {
+                  "id": "0a21c390-1c1a-47a1-94da-b7e8aa123099",
+                  "batch_id": "1a21c390-1c1a-47a1-94da-b7e8aa123099",
+                  "species": "tongkol",
+                  "grade": "A",
+                  "free_kg": 25,
+                  "remaining_minutes": 45,
+                  "partner_id": "partner-resto-bahari",
+                  "partner_name": "Resto Bahari",
+                  "kg": 25,
+                  "price_per_kg": 30000,
+                  "subtotal": 750000,
+                  "downgrade": false,
+                  "below_floor": false,
+                  "backup_partner_name": "Pasar Segar",
+                  "status": "pending",
+                  "message": "Untuk Bapak/Ibu pelelang: sisa tongkol grade A 25 kg belum teralokasi."
+                }
+              ],
+              "scanned": 1,
+              "skipped": 0
+            }
+          }
+  - name: 401 Unauthorized
+    description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+    request:
+      url: "{{baseUrl}}/api/initiative/critical-batch/scan"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: "{}"
+    response:
+      status: 401
+      statusText: Unauthorized
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Silakan login terlebih dahulu.",
+            "code": "UNAUTHENTICATED"
+          }
+  - name: 403 Forbidden (Role)
+    description: "Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1)."
+    request:
+      url: "{{baseUrl}}/api/initiative/critical-batch/scan"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: "{}"
+    response:
+      status: 403
+      statusText: Forbidden
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Akses ditolak: endpoint ini khusus pelelang.",
+            "code": "FORBIDDEN_ROLE"
+          }
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: 200
+    - expression: res.body.success
+      operator: eq
+      value: true
+docs: |-
+  ## Pindai Batch Kritis
+  
+  - **Endpoint:** `POST /api/initiative/critical-batch/scan`
+  - **Status Kontrak:** `SYNC_REQUIRED`
+  - **Autentikasi / Akses:** Cookie Session / Actor Token (`pelelang`)
+  - **Referensi Proposal:** Extend pain point #3 & Tool `batch.rescue`
+  
+  Khusus pelelang. Trigger deterministik yang sama dengan scheduler: sisa kesegaran di bawah 60 menit, stok belum terikat, pilihan dari antrean, kebutuhan, dan kapasitas mitra. Alert mengantrekan satu pesan keputusan ke pelelang, stok belum ditahan, belum ada offer atau deal sebelum pelelang membalas YA. Turun grade dan harga di bawah kisaran agent disebut sebagai keputusan pelelang.
+  
+  ### Daftar Kode Response
+  | HTTP | Kode (`code`) | Keterangan |
+  |---|---|---|
+  | `200` | — | Satu alert batch kritis menunggu keputusan pelelang. |
+  | `401` | `UNAUTHENTICATED` | Cookie session Better Auth tidak ada atau sudah kedaluwarsa. |
+  | `403` | `FORBIDDEN_ROLE` | Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1). |

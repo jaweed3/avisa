@@ -3766,6 +3766,72 @@ paths:
               species: tongkol
               kg: 30
               grade: A
+  /api/initiative/critical-batch/scan:
+    post:
+      operationId: post_api_initiative_critical_batch_scan
+      summary: "Pindai Batch Kritis [SYNC_REQUIRED]"
+      description: "Khusus pelelang. Trigger deterministik yang sama dengan scheduler: sisa kesegaran di bawah 60 menit, stok belum terikat, pilihan dari antrean, kebutuhan, dan kapasitas mitra. Alert mengantrekan satu pesan keputusan ke pelelang, stok belum ditahan, belum ada offer atau deal sebelum pelelang membalas YA. Turun grade dan harga di bawah kisaran agent disebut sebagai keputusan pelelang.\n\n- **Status Kontrak:** `SYNC_REQUIRED`\n- **Autentikasi / Akses:** Cookie Session / Actor Token (`pelelang`)\n- **Referensi Proposal:** Extend pain point #3 & Tool `batch.rescue`"
+      tags:
+        - 08-reports-agent
+      responses:
+        "200":
+          description: Satu alert batch kritis menunggu keputusan pelelang.
+          content:
+            application/json:
+              examples:
+                200_ok:
+                  summary: 200 OK
+                  description: Satu alert batch kritis menunggu keputusan pelelang.
+                  value:
+                    success: true
+                    message: Pemeriksaan batch kritis selesai.
+                    data:
+                      alerts:
+                        - id: 0a21c390-1c1a-47a1-94da-b7e8aa123099
+                          batch_id: 1a21c390-1c1a-47a1-94da-b7e8aa123099
+                          species: tongkol
+                          grade: A
+                          free_kg: 25
+                          remaining_minutes: 45
+                          partner_id: partner-resto-bahari
+                          partner_name: Resto Bahari
+                          kg: 25
+                          price_per_kg: 30000
+                          subtotal: 750000
+                          downgrade: false
+                          below_floor: false
+                          backup_partner_name: Pasar Segar
+                          status: pending
+                          message: "Untuk Bapak/Ibu pelelang: sisa tongkol grade A 25 kg belum teralokasi."
+                      scanned: 1
+                      skipped: 0
+        "401":
+          description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+          content:
+            application/json:
+              examples:
+                401_unauthorized:
+                  summary: 401 Unauthorized
+                  description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+                  value:
+                    *value
+        "403":
+          description: "Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1)."
+          content:
+            application/json:
+              examples:
+                403_forbidden_role:
+                  summary: 403 Forbidden (Role)
+                  description: "Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1)."
+                  value:
+                    success: false
+                    message: "Akses ditolak: endpoint ini khusus pelelang."
+                    code: FORBIDDEN_ROLE
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example: {}
   "/api/partners/{id}":
     patch:
       operationId: patch_api_partners_id

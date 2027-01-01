@@ -76,6 +76,10 @@ AGENT_DAILY_MAX_RUNS=200
 AGENT_TRACE_RETENTION_DAYS=30
 ALLOCATION_AUTO_APPROVE_MINUTES=0   # default mati; isi menit untuk mengaktifkan aturan cadangan
 AUTO_DOWNGRADE_ENABLED=1             # deteksi mutu jatuh otomatis (grade A -> B saat kesegaran habis)
+AGENT_INITIATIVE=1                   # trigger batch kritis; 0 mematikan inisiatif tanpa mematikan scheduler
+CRITICAL_BATCH_THRESHOLD_MINUTES=60  # ambang sisa kesegaran batch kritis
+CRITICAL_BATCH_COOLDOWN_MINUTES=30   # cooldown alert per batch
+CRITICAL_BATCH_DAILY_MAX=20          # batas alert batch kritis per hari operasional
 DEAL_HOLD_TIMEOUT_MINUTES=120        # batas waktu reservasi deal terkunci; 0 = tanpa batas waktu
 DEAL_OVERDUE_DAYS=1                  # umur piutang sebelum dianggap menunggak
 NODE_ENV=production                  # aktifkan pemeriksaan fail-closed

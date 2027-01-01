@@ -454,6 +454,15 @@ export const aiServiceSpec: ServiceSpec = {
                 backend_endpoint: "POST /api/partner-requests/waitlist",
               },
               {
+                name: "batch.rescue",
+                permission: "pelelang",
+                authority: "agent",
+                side_effect: "write",
+                description:
+                  "Pindai sisa batch kritis dan susun pilihan penyelamatan untuk keputusan pelelang; stok belum ditahan.",
+                backend_endpoint: "POST /api/initiative/critical-batch/scan",
+              },
+              {
                 name: "allocation.plan",
                 permission: "pelelang",
                 authority: "agent",

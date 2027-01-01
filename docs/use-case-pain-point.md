@@ -1,8 +1,9 @@
 # Avisa dari Pain Point Pengguna
 
 Status: disetujui Fatih 1 Januari 2027. Prioritas 1, permintaan ikan mitra
-sampai deal terkunci, dan prioritas 2, antrean tunggu mitra yang dicarikan,
-diimplementasikan. Prioritas 3 sampai 5 belum dibangun.
+sampai deal terkunci, prioritas 2, antrean tunggu mitra yang dicarikan, dan
+prioritas 3, selamatkan sisa ikan sebelum nilainya jatuh lewat trigger batch
+kritis, diimplementasikan. Prioritas 4 sampai 5 belum dibangun.
 
 Prinsipnya sederhana: Avisa bukan chatbot yang bisa menjawab pertanyaan.
 Avisa berguna kalau satu chat pendek berubah menjadi pekerjaan yang beres,
@@ -192,6 +193,12 @@ Bukti berhasil: kilo terselamatkan sebelum grade turun, nilai yang tidak
 hilang, dan batch gagal yang alasannya jelas.
 
 Prioritas: ketiga. Ini inisiatif agent yang paling terasa nilainya.
+
+Status implementasi 1 Januari 2027: trigger deterministik di scheduler dengan
+ambang sisa segar 60 menit, cooldown 30 menit per batch, batas 20 alert per
+hari, kill switch `AGENT_INITIATIVE=0`. Alert tidak menahan stok. LPI membalas
+YA untuk menerbitkan penawaran ke mitra pilihan, TIDAK menutup kondisi yang
+sama tanpa spam, diam tidak pernah jadi izin.
 
 ### 4. Kejar jawaban dan keputusan yang menggantung
 
