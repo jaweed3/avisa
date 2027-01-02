@@ -9,7 +9,7 @@ import { startScheduler } from "./scheduler";
 export async function startWhatsAppWorker(): Promise<{ stop(): Promise<void> }> {
   const baseUrl = wahaBaseUrl();
   const session = wahaSession();
-  const reachable = await fetch(`${baseUrl}/health`, { signal: AbortSignal.timeout(2_000) })
+  const reachable = await fetch(`${baseUrl}/ping`, { signal: AbortSignal.timeout(2_000) })
     .then((res) => res.ok)
     .catch(() => false);
   if (!reachable) {

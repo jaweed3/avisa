@@ -81,7 +81,7 @@ dengan volume persisten `avisa-waha-sessions:/app/.sessions`, webhook masuk ke
      lalu jalankan `docker compose up -d waha`.
 2. **Sesi persisten:** tersimpan di volume Docker `avisa-waha-sessions`; upgrade/recreate container
    tidak perlu scan QR ulang.
-3. **Cek status:** `docker compose ps` dan `curl -fsS http://127.0.0.1:3008/health`.
+3. **Cek status:** `docker compose ps` dan `curl -fsS http://127.0.0.1:3008/ping`.
 4. **Nomor pelelang hidup di database (`wa_accounts`, role pelelang), bukan env.**
    `WA_PELELANG_PHONE` hanya benih bootstrap awal. Tambah/hapus nomor LPI tanpa edit env dan tanpa
    restart: API `GET/POST/DELETE /api/wa/pelelang-phones` (role pelelang) atau
