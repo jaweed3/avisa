@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowRight } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { useRef } from "react";
 import { gsap, useGSAP } from "../../lib/gsap";
 import { WaterTransitionLink } from "../ui/WaterTransitionLink";
@@ -195,20 +195,9 @@ export function HeroSection({ isAuthenticated, primaryCtaTo, primaryCtaLabel }: 
                 to={primaryCtaTo}
                 className="inline-flex items-center gap-2 rounded-full bg-ocean-600 px-6 py-3 text-xs font-extrabold text-white shadow-md transition hover:bg-ocean-700 sm:text-sm"
               >
-                <span>
-                  {isAuthenticated
-                    ? `Buka ${primaryCtaLabel}`
-                    : "Masuk ke Papan Operasi / Portal Mitra"}
-                </span>
+                <span>{isAuthenticated ? `Buka ${primaryCtaLabel}` : "Mulai"}</span>
                 <ArrowRight className="h-4 w-4" />
               </WaterTransitionLink>
-              <a
-                href="#masalah"
-                className="inline-flex items-center gap-2 rounded-full border border-lagoon-teal/40 bg-white/90 px-5 py-3 text-xs font-extrabold text-ocean-600 shadow-sm transition hover:bg-white sm:text-sm"
-              >
-                <span>Lihat Data Masalah</span>
-                <ArrowDown className="h-4 w-4 text-lagoon-teal" />
-              </a>
             </div>
           </div>
         </div>
