@@ -202,6 +202,12 @@ export function HeroSection({ isAuthenticated, primaryCtaTo, primaryCtaLabel }: 
           </div>
         </div>
       </div>
+
+      {/* Empty 1cm ocean extension below harbor waves joining seamlessly into #1063a6 */}
+      <div
+        aria-hidden="true"
+        className="relative z-10 -mt-px h-[39px] w-full shrink-0 bg-[#1063a6]"
+      />
     </section>
   );
 }
