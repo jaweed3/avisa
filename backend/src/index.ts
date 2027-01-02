@@ -20,8 +20,8 @@ if (env.AUTO_MIGRATE) {
   await ensurePelelangPhonesSeeded(getDb());
 }
 
-const app = createApp().listen(env.PORT);
-console.log(`Avisa API jalan di http://localhost:${app.server?.port}`);
+const app = createApp().listen({ hostname: env.HOST, port: env.PORT });
+console.log(`Avisa API jalan di http://${env.HOST}:${app.server?.port}`);
 
 if (env.SCHEDULER) {
   if (waMode() === "baileys") {

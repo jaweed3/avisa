@@ -34,6 +34,13 @@ describe("proteksi autentikasi route (envelope v1)", () => {
     expect(typeof body.data.llm).toBe("boolean");
   });
 
+  test("respons API membawa header keamanan", async () => {
+    const res = await app.handle(new Request("http://localhost/api/partners"));
+    expect(res.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(res.headers.get("x-frame-options")).toBe("DENY");
+    expect(res.headers.get("content-security-policy")).toContain("frame-ancestors 'none'");
+  });
+
   test("endpoint operasional menolak akses tanpa session cookie (401 UNAUTHENTICATED)", async () => {
     const endpoints = [
       "/api/partners",
