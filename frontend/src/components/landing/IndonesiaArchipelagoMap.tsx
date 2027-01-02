@@ -122,10 +122,8 @@ export function IndonesiaArchipelagoMap({
     >
       {/* Top Nautical Telemetry Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-ocean-200/15 bg-ocean-900/35 px-4 py-3.5 sm:px-6">
-        <div className="flex items-center gap-2.5">
-          <span className="flex h-8 w-8 items-center justify-center rounded-xl border border-teal-bright/35 bg-teal-bright/15 text-teal-bright">
-            <Compass className="h-4 w-4" strokeWidth={2} />
-          </span>
+        <div className="flex items-center gap-3">
+          <Compass className="h-6 w-6 shrink-0 text-teal-bright" strokeWidth={1.75} />
           <div>
             <p className="text-xs font-extrabold uppercase tracking-wider text-teal-bright">
               Peta Pendaratan &amp; Distribusi Nusantara

@@ -195,15 +195,12 @@ export function ProductFeatureShowcase() {
                   }`}
                 >
                   <div className="flex items-start gap-3.5">
-                    <span
-                      className={`mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border transition-colors ${
-                        isActive
-                          ? item.badgeClass
-                          : "border-ocean-200/20 bg-ocean-800/75 text-ocean-200 group-hover:text-white"
+                    <Icon
+                      className={`mt-0.5 h-6 w-6 shrink-0 transition-colors ${
+                        isActive ? item.accentClass : "text-ocean-200/80 group-hover:text-white"
                       }`}
-                    >
-                      <Icon className="h-4 w-4" strokeWidth={2} />
-                    </span>
+                      strokeWidth={1.75}
+                    />
 
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2">

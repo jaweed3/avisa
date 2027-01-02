@@ -105,9 +105,7 @@ export function ProblemComparisonSection() {
                   }`}
                 >
                   <div className="flex items-start justify-between gap-3">
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-ocean-200/20 bg-ocean-900/55 text-teal-bright">
-                      <Icon className="h-4 w-4" strokeWidth={2} />
-                    </span>
+                    <Icon className="h-7 w-7 shrink-0 text-teal-bright" strokeWidth={1.75} />
                     <a
                       href={citation.url}
                       target="_blank"
@@ -170,9 +168,7 @@ export function ProblemComparisonSection() {
                   }`}
                 >
                   <div className="flex items-start gap-3">
-                    <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-amber-300/30 bg-amber-400/10 text-amber-300">
-                      <Icon className="h-4 w-4" strokeWidth={2} />
-                    </span>
+                    <Icon className="mt-0.5 h-6 w-6 shrink-0 text-amber-300" strokeWidth={1.75} />
                     <div>
                       <p className="text-sm font-extrabold text-white">{item.title}</p>
                       <p className="mt-1 text-xs leading-relaxed text-ocean-100/85">{item.desc}</p>

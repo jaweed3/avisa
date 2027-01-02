@@ -30,10 +30,8 @@ export function ProductClosingSection({
             return (
               <div key={item.id} data-anim="readiness-card">
                 <article className="avisa-glass-card h-full rounded-2xl p-5">
-                  <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-teal-bright/30 bg-teal-bright/15 text-teal-bright">
-                    <Icon className="h-4 w-4" strokeWidth={2} />
-                  </span>
-                  <h3 className="mt-3.5 text-base font-extrabold tracking-[-0.015em] text-white">
+                  <Icon className="h-7 w-7 text-teal-bright" strokeWidth={1.75} />
+                  <h3 className="mt-3 text-base font-extrabold tracking-[-0.015em] text-white">
                     {item.title}
                   </h3>
                   <p className="mt-1.5 text-xs leading-relaxed text-ocean-100/90">{item.desc}</p>
