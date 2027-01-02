@@ -1,0 +1,17 @@
+.git
+.github
+**/.env
+**/.env.*
+**/node_modules
+**/dist
+**/.wa-auth
+**/.wa-auth-*
+**/tests
+**/scenarios
+api-spec
+docs
+*.md
+*.log
+.codebase-memory
+coverage
+*.tsbuildinfo

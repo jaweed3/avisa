@@ -96,7 +96,7 @@ export async function createManualAllocation(
       used,
       lineRows.map((l) => ({ partnerId: l.partnerId, kg: l.kg })),
     );
-    // Mode baileys: mitra yang nomor WhatsApp-nya belum siap ditolak sejak awal,
+    // Mode waha: mitra yang nomor WhatsApp-nya belum siap ditolak sejak awal,
     // bukan baru ketahuan saat approve.
     await assertPartnersWaReady(
       tx,

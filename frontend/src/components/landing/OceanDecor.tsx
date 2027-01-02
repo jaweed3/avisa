@@ -1,4 +1,6 @@
 import { useState, type CSSProperties } from "react";
+import { WaterTransitionLink } from "../ui/WaterTransitionLink";
+import { PUBLIC_NAV_LINKS } from "./landingData";
 
 interface BubbleSpec {
   left: string;
@@ -343,7 +345,42 @@ function SeabedKelpAndReef() {
   );
 }
 
-export function OceanBubbles() {
+export function SeabedHorizonEdge() {
+  return (
+    <svg
+      className="pointer-events-none absolute inset-x-0 bottom-0 h-24 w-full opacity-65"
+      viewBox="0 0 1440 120"
+      fill="none"
+      preserveAspectRatio="none"
+      aria-hidden="true"
+    >
+      <path d="M0 120 L0 70 Q20 40 35 72 Q52 30 68 78 Q88 50 105 90 L130 120 Z" fill="#07315E" />
+      <path d="M110 120 Q125 65 142 88 Q158 55 175 92 L195 120 Z" fill="#0B4A82" opacity="0.7" />
+      <path
+        d="M1260 120 Q1278 60 1295 85 Q1315 35 1335 78 Q1360 45 1385 75 Q1410 38 1440 70 L1440 120 Z"
+        fill="#07315E"
+      />
+      <path
+        d="M1160 120 Q1180 75 1198 95 Q1215 65 1235 100 L1255 120 Z"
+        fill="#0D9B9E"
+        opacity="0.35"
+      />
+      <path
+        d="M0 108 C360 88 720 118 1080 96 C1260 86 1380 100 1440 94 L1440 120 L0 120 Z"
+        fill="#03142B"
+      />
+    </svg>
+  );
+}
+
+interface OceanBubblesProps {
+  compact?: boolean;
+}
+
+export function OceanBubbles({ compact = false }: OceanBubblesProps) {
+  const activeBubbles = compact ? BUBBLES.slice(0, 26) : BUBBLES;
+  const activeFish = compact ? OCEAN_FISH.slice(0, 3) : OCEAN_FISH;
+
   return (
     <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
       {/* Subtle sunlit diagonal water rays entering from top surface */}
@@ -369,7 +406,7 @@ export function OceanBubbles() {
       </svg>
 
       {/* Rising bubbles across full height */}
-      {BUBBLES.map((bubble, idx) => (
+      {activeBubbles.map((bubble, idx) => (
         <span
           key={idx}
           className="avisa-bubble"
@@ -388,12 +425,12 @@ export function OceanBubbles() {
       ))}
 
       {/* Interactive swimming pelagic fish across ocean depth */}
-      {OCEAN_FISH.map((fish) => (
+      {activeFish.map((fish) => (
         <InteractiveFish key={fish.id} fish={fish} />
       ))}
 
       {/* Swaying kelp & reef silhouettes anchored on ocean floor */}
-      <SeabedKelpAndReef />
+      {!compact && <SeabedKelpAndReef />}
     </div>
   );
 }
@@ -401,16 +438,36 @@ export function OceanBubbles() {
 export function LandingFooter() {
   return (
     <footer className="border-t border-ocean-200/15 bg-[#03142B] py-5 text-xs text-ocean-200/80">
-      <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-2 px-4 sm:flex-row sm:px-6 lg:px-8">
-        <div className="flex items-center gap-2.5 font-bold text-ocean-50">
+      <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-3 px-4 sm:flex-row sm:px-6 lg:px-8">
+        <WaterTransitionLink
+          to="/"
+          enableFlood
+          className="flex items-center gap-2.5 font-bold text-ocean-50"
+        >
           <img
             src="/assets/logos/png/logo-avisa-dark-bg.png"
             alt="Logo Avisa"
             className="h-6 w-auto shrink-0 object-contain"
           />
           <span>AVISA — AI Agent Alokasi &amp; Distribusi TPI</span>
+        </WaterTransitionLink>
+
+        <nav className="flex items-center gap-5" aria-label="Navigasi footer">
+          {PUBLIC_NAV_LINKS.map((item) => (
+            <WaterTransitionLink
+              key={item.to}
+              to={item.to}
+              enableFlood
+              className="font-semibold text-ocean-100/85 transition-colors hover:text-teal-bright"
+            >
+              {item.label}
+            </WaterTransitionLink>
+          ))}
+        </nav>
+
+        <div className="hidden text-ocean-200/70 lg:block">
+          Distribute · Communicate · Lock Deal · Adapt
         </div>
-        <div>Distribute · Communicate · Lock Deal · Adapt</div>
       </div>
     </footer>
   );

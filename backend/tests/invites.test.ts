@@ -10,7 +10,7 @@ import { resolveWaActor } from "../src/modules/wa/identity";
 import { enqueueNotification, flushOutbox } from "../src/modules/notifications/service";
 import type { TextSender } from "../src/infra/whatsapp/transport";
 import { newId } from "../src/shared/id";
-import { loginCookie } from "./helpers/auth";
+import { TEST_AUTH_PASSWORD, loginCookie } from "./helpers/auth";
 import { resetTestDb } from "./helpers/db";
 
 const dbUp = await pingDb();
@@ -21,7 +21,7 @@ const TEST_EMAIL_DOMAIN = "invitetest.local";
 async function createFreshAccount(email: string, name: string): Promise<string> {
   const db = getDb();
   const ctx = await getAuth().$context;
-  const hashed = await ctx.password.hash("demo1234");
+  const hashed = await ctx.password.hash(TEST_AUTH_PASSWORD);
   const id = newId();
   const now = new Date();
   await db.insert(user).values({
@@ -316,7 +316,7 @@ describe.skipIf(!dbUp)("multi-nomor pelelang end-to-end", () => {
   });
 
   test("notifikasi pelelang broadcast ke semua nomor; balasan ber-targetPhone ke satu nomor saja", async () => {
-    process.env.WA_MODE = "baileys";
+    process.env.WA_MODE = "waha";
     const db = getDb();
     await enqueueNotification(db, {
       partnerId: PELELANG_ID,

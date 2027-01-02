@@ -1,0 +1,125 @@
+info:
+  name: Webhook Pesan Masuk WAHA (GOWS)
+  type: http
+  seq: 7
+  tags:
+    - 08-reports-agent
+http:
+  method: POST
+  url: "{{baseUrl}}/api/wa/webhook"
+  headers:
+    - name: X-Webhook-Hmac
+      value: "<hmac-sha512-hex>"
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "event": "message",
+        "session": "default",
+        "payload": {
+          "id": "waha-msg-001",
+          "from": "6281234567890@c.us",
+          "fromMe": false,
+          "body": "ya saya ambil"
+        }
+      }
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+examples:
+  - name: 200 OK (Webhook Diproses)
+    description: Pesan WAHA masuk berhasil diteruskan ke pipeline domain.
+    request:
+      url: "{{baseUrl}}/api/wa/webhook"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "event": "message",
+            "session": "default",
+            "payload": {
+              "id": "waha-msg-001",
+              "from": "6281234567890@c.us",
+              "fromMe": false,
+              "body": "ya saya ambil"
+            }
+          }
+    response:
+      status: 200
+      statusText: OK
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": true,
+            "message": "Webhook WAHA diproses.",
+            "data": {
+              "status": "handled"
+            }
+          }
+  - name: 401 Signature Tidak Valid
+    description: Header X-Webhook-Hmac kosong atau tidak cocok dengan WAHA_WEBHOOK_SECRET.
+    request:
+      url: "{{baseUrl}}/api/wa/webhook"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "event": "message",
+            "session": "default",
+            "payload": {
+              "id": "waha-msg-001",
+              "from": "6281234567890@c.us",
+              "fromMe": false,
+              "body": "ya saya ambil"
+            }
+          }
+    response:
+      status: 401
+      statusText: Unauthorized
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Signature webhook WAHA tidak valid.",
+            "code": "INVALID_WEBHOOK_SIGNATURE"
+          }
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: 200
+docs: |-
+  ## Webhook Pesan Masuk WAHA (GOWS)
+  
+  - **Endpoint:** `POST /api/wa/webhook`
+  - **Status Kontrak:** `SYNC_REQUIRED`
+  - **Autentikasi / Akses:** HMAC-SHA512 (`X-Webhook-Hmac`)
+  - **Referensi Proposal:** Integrasi WhatsApp via WAHA GOWS
+  
+  Endpoint internal untuk menerima webhook WAHA (`WHATSAPP_HOOK_URL`). Diverifikasi dengan HMAC-SHA512 (`X-Webhook-Hmac`) memakai `WAHA_WEBHOOK_SECRET` terhadap raw body; tidak memakai cookie session Better Auth. Event non-`message`, `fromMe: true`, grup `@g.us`, dan `status@broadcast` diabaikan cleanly.
+  
+  ### Daftar Kode Response
+  | HTTP | Kode (`code`) | Keterangan |
+  |---|---|---|
+  | `200` | — | Pesan WAHA masuk berhasil diteruskan ke pipeline domain. |
+  | `401` | `INVALID_WEBHOOK_SIGNATURE` | Header X-Webhook-Hmac kosong atau tidak cocok dengan WAHA_WEBHOOK_SECRET. |

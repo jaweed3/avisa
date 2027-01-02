@@ -1,7 +1,6 @@
 import { ArrowLeft } from "lucide-react";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Suspense, lazy, useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
-import { DemoAccountPicker } from "../components/auth/DemoAccountPicker";
 import { LoginBackdrop } from "../components/auth/LoginBackdrop";
 import { LoginBrandPanel } from "../components/auth/LoginBrandPanel";
 import { AlertBanner } from "../components/ui/AlertBanner";
@@ -11,6 +10,15 @@ import { gsap, useGSAP } from "../lib/gsap";
 import { landingPathFor, safeRedirect } from "../lib/navigation";
 import { useAuthStore } from "../stores/auth.store";
 import { useBoardStore } from "../stores/board.store";
+
+const DEV_DEMO_PICKER_ENABLED = import.meta.env.VITE_APP_ENV === "dev" || import.meta.env.DEV;
+const DemoAccountPicker = DEV_DEMO_PICKER_ENABLED
+  ? lazy(() =>
+      import("../components/auth/DemoAccountPicker").then((mod) => ({
+        default: mod.DemoAccountPicker,
+      })),
+    )
+  : null;
 
 export function LoginPage() {
   const [email, setEmail] = useState(IS_DEV ? "pelelang@avisa.demo" : "");
@@ -23,6 +31,7 @@ export function LoginPage() {
   const redirectTo = safeRedirect(searchParams.get("redirect"));
   const googleEnabled = health?.google_oauth === true;
   const pageRef = useRef<HTMLDivElement>(null);
+  const passwordInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (health === null) void loadHealth();
@@ -85,11 +94,10 @@ export function LoginPage() {
     await performSignIn(email, password);
   };
 
-  const handleQuickLogin = (pickedEmail: string, pickedPassword: string) => {
+  const handleSelectEmail = (pickedEmail: string) => {
     setEmail(pickedEmail);
-    setPassword(pickedPassword);
     clearError();
-    void performSignIn(pickedEmail, pickedPassword);
+    passwordInputRef.current?.focus();
   };
 
   return (
@@ -143,7 +151,11 @@ export function LoginPage() {
             </div>
           )}
 
-          {IS_DEV && <DemoAccountPicker disabled={submitting} onQuickLogin={handleQuickLogin} />}
+          {DemoAccountPicker && (
+            <Suspense fallback={null}>
+              <DemoAccountPicker disabled={submitting} onSelectEmail={handleSelectEmail} />
+            </Suspense>
+          )}
 
           {googleEnabled && (
             <div className="mt-6">
@@ -194,6 +206,7 @@ export function LoginPage() {
                 Kata Sandi
               </label>
               <input
+                ref={passwordInputRef}
                 id="password"
                 type="password"
                 required

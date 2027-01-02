@@ -26,7 +26,7 @@ export async function dispatchOffers(
   const existing = await findOffers(exec, { allocationId });
   if (existing.length > 0) return existing;
   const items = await findAllocationLines(exec, allocationId);
-  // Mode baileys: mitra tanpa nomor WhatsApp siap tidak boleh diberi offer "sent" yang
+  // Mode waha: mitra tanpa nomor WhatsApp siap tidak boleh diberi offer "sent" yang
   // pesannya gagal permanen diam-diam — gagalkan eksplisit sebelum baris offer dibuat.
   await assertPartnersWaReady(
     exec,

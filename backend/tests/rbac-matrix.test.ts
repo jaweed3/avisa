@@ -55,8 +55,13 @@ const MITRA_ONLY = new Set([
   "POST /api/partner-requests/waitlist",
 ]);
 
-/** Operasi publik tanpa sesi: health, protokol auth, panduan maskot, dan detail undangan mitra. */
-const PUBLIC_PATHS = new Set(["/api/health", "/api/invites/{token}", "/api/guide/ask"]);
+/** Operasi publik tanpa sesi: health, protokol auth, webhook WAHA (HMAC), panduan maskot, dan detail undangan mitra. */
+const PUBLIC_PATHS = new Set([
+  "/api/health",
+  "/api/invites/{token}",
+  "/api/guide/ask",
+  "/api/wa/webhook",
+]);
 
 function isPublic(path: string): boolean {
   return PUBLIC_PATHS.has(path) || path.startsWith("/api/auth/");

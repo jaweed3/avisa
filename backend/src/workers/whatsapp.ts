@@ -1,30 +1,24 @@
-import { isKnownWaNumber } from "../modules/wa/identity";
-import { handleWhatsAppMessage } from "../modules/wa/inbound";
+import { wahaBaseUrl, wahaSession } from "../infra/whatsapp/waha/config";
+import { createWahaSender } from "../infra/whatsapp/waha/sender";
 import { startScheduler } from "./scheduler";
-import { createBaileysSender } from "../infra/whatsapp/baileys/sender";
-import { connectWhatsApp } from "../infra/whatsapp/baileys/socket";
 
 /**
- * Nyalakan koneksi WhatsApp (Baileys) + scheduler proses latar.
- * Pesan masuk (mitra maupun pelelang) diproses lewat handleWhatsAppMessage:
- * balasan penawaran deterministik dulu, sisanya agent; outbox dikirim scheduler.
+ * Nyalakan pengirim keluar WhatsApp via WAHA (engine GOWS) + scheduler proses latar.
+ * Pesan masuk tiba lewat webhook HTTP POST /api/wa/webhook.
  */
 export async function startWhatsAppWorker(): Promise<{ stop(): Promise<void> }> {
-  const sock = await connectWhatsApp({
-    isRegisteredNumber: isKnownWaNumber,
-    onMessage: async (message) => {
-      const result = await handleWhatsAppMessage(message);
-      console.log(
-        `WA masuk dari ${message.fromPhone} (${message.waMessageId}): ${result.status}` +
-          (result.reason ? ` - ${result.reason}` : ""),
-      );
-    },
-  });
-  const scheduler = startScheduler({ sender: createBaileysSender(sock) });
+  const baseUrl = wahaBaseUrl();
+  const session = wahaSession();
+  const reachable = await fetch(`${baseUrl}/health`, { signal: AbortSignal.timeout(2_000) })
+    .then((res) => res.ok)
+    .catch(() => false);
+  if (!reachable) {
+    console.warn(`WAHA belum terjangkau di ${baseUrl} (session=${session}); retry lewat outbox.`);
+  }
+  const scheduler = startScheduler({ sender: createWahaSender() });
   return {
     stop: async () => {
       scheduler.stop();
-      await sock.end(undefined);
     },
   };
 }

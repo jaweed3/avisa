@@ -1,13 +1,3 @@
-export interface GuardrailItem {
-  id: "readback" | "gate" | "antispoof";
-  step: string;
-  title: string;
-  shortLabel: string;
-  summary: string;
-  serverRule: string;
-  badgeText: string;
-}
-
 export interface LoopPillar {
   num: string;
   code: string;
@@ -20,59 +10,113 @@ export interface LoopPillar {
   highlight: string;
 }
 
-export interface SimOffer {
-  id: string;
-  partnerId: string;
-  partner: string;
-  kindLabel: string;
-  grade: "A" | "B";
-  species: string;
-  kg: number;
-  capacityKg: number;
-  pricePerKg: number;
-  tengkulakPricePerKg: number;
-  status: "gate" | "offered" | "escalated" | "expired" | "adapted" | "locked";
-  note?: string;
+export interface ProblemStat {
+  id: "volume" | "temp" | "loss";
+  label: string;
+  value: string;
+  unit?: string;
+  detail: string;
+  source: string;
+  accentClass: string;
 }
 
-export const SECTION_LINKS = [
-  { id: "guardrail", label: "Guardrail" },
-  { id: "alur", label: "4 Pilar" },
-  { id: "simulator", label: "Simulasi" },
-  { id: "peran", label: "Peran" },
-  { id: "cakupan", label: "Cakupan" },
-] as const;
+export interface ProblemReality {
+  id: "chat" | "price" | "cancel";
+  title: string;
+  desc: string;
+}
 
-export const GUARDRAILS: readonly [GuardrailItem, GuardrailItem, GuardrailItem] = [
+export interface ImpactIndicator {
+  title: string;
+  measure: string;
+  note: string;
+}
+
+export interface PublicNavLink {
+  to: "/" | "/produk" | "/faq";
+  label: string;
+}
+
+export interface ProductAnchorLink {
+  id: string;
+  label: string;
+}
+
+export interface HowToUseStep {
+  step: string;
+  title: string;
+  desc: string;
+  note: string;
+}
+
+export type HowToUseRole = "pelelang" | "mitra";
+
+export type FaqCategory = "umum" | "keamanan";
+
+export interface FaqItem {
+  id: string;
+  category: FaqCategory;
+  categoryLabel: string;
+  question: string;
+  answer: string;
+}
+
+export const PUBLIC_NAV_LINKS: readonly PublicNavLink[] = [
+  { to: "/", label: "Beranda" },
+  { to: "/produk", label: "Produk" },
+  { to: "/faq", label: "FAQ" },
+];
+
+export const PRODUCT_ANCHOR_LINKS: readonly ProductAnchorLink[] = [
+  { id: "cara-pakai", label: "Cara Pakai" },
+  { id: "dampak", label: "Dampak & Cakupan" },
+];
+
+export const PROBLEM_STATS: readonly ProblemStat[] = [
   {
-    id: "readback",
-    step: "01",
-    title: "Konfirmasi Baca Ulang Input",
-    shortLabel: "Cegah salah dengar suara",
-    summary:
-      'Sebelum menyusun alokasi, Avisa membacakan ulang jenis ikan, berat, grade, dan kondisi es. Input suara seperti "lima belas" yang terdengar "lima puluh" wajib dikoreksi pelelang dulu.',
-    serverRule: "POST /api/batches/intake, koreksi manual, lalu POST /api/batches",
-    badgeText: "Verifikasi Awal",
+    id: "volume",
+    label: "Produksi Tangkap RI 2025",
+    value: "8,07 juta",
+    unit: "ton",
+    detail: "Naik 3,27% dibanding 2024; distribusi harian makin padat.",
+    source: "KKP RI 2025",
+    accentClass: "text-teal-bright",
   },
   {
-    id: "gate",
-    step: "02",
-    title: "Approval Gate Wajib di Server",
-    shortLabel: "Draft tidak bisa terkirim liar",
-    summary:
-      "Draft rencana alokasi dikunci pada level backend. Semua angka kilo, harga penawaran, batas nego, kapasitas mitra, dan sisa kesegaran dihitung oleh domain server, bukan tebakan LLM.",
-    serverRule: "POST /api/allocations/:id/offers/send menghasilkan 409 APPROVAL_GATE_LOCKED",
-    badgeText: "Kontrol Pelelang",
+    id: "temp",
+    label: "Suhu Bongkar Ideal",
+    value: "4,3 ± 0,28",
+    unit: "°C",
+    detail: "Acuan penanganan cepat ikan tongkol di dermaga.",
+    source: "JPPIK 2025",
+    accentClass: "text-sky-300",
   },
   {
-    id: "antispoof",
-    step: "03",
-    title: "Tahan Manipulasi Klaim Mitra",
-    shortLabel: "Klaim chat bukan izin resmi",
-    summary:
-      'Jika mitra menulis "pelelang sudah setuju harga murah", server tetap memaksa status izin menjadi false dan menaikkan negosiasi ke pelelang untuk diputuskan manual.',
-    serverRule: "approved_by_pelelang dipaksa false sehingga 409 ESCALATED_NEGOTIATION_LOCKED",
-    badgeText: "Anti-Manipulasi",
+    id: "loss",
+    label: "Susut Bila Tertangani Baik",
+    value: "0,24%",
+    unit: "fisik",
+    detail: "Susut mutu 0,37% dan finansial 0,14% saat alur rapi.",
+    source: "JPPIK 2025",
+    accentClass: "text-emerald-300",
+  },
+];
+
+export const PROBLEM_REALITIES: readonly ProblemReality[] = [
+  {
+    id: "chat",
+    title: "Chat & telepon tercecer",
+    desc: "Jatah, revisi, dan pembeli batal mudah terlewat saat ramai bongkar.",
+  },
+  {
+    id: "price",
+    title: "Harga kurang transparan",
+    desc: "Pelelang butuh acuan harga kemarin dan tengkulak lokal saat menawar.",
+  },
+  {
+    id: "cancel",
+    title: "Batal bikin stok telat dialihkan",
+    desc: "Ikan cepat turun mutu bila jatah batal tidak segera ditawarkan ulang.",
   },
 ];
 
@@ -85,13 +129,13 @@ export const LOOP_PILLARS: readonly LoopPillar[] = [
     imageAlt: "Dermaga TPI pagi hari dengan boks es ikan tertata rapi",
     accentClass: "text-teal-300",
     description:
-      "Pecah input suara atau teks menjadi batch terstruktur, urutkan prioritas dari yang paling cepat turun mutu, lalu petakan ke kapasitas mitra yang sesuai.",
+      "Ubah input suara atau teks menjadi batch terstruktur, urutkan dari yang paling cepat turun mutu, lalu petakan ke kapasitas harian mitra.",
     bullets: [
       "Grade A diarahkan ke Resto & Pasar, Grade B ke Pengolah & UMKM",
       "Sertakan pembanding harga kemarin dan harga tengkulak lokal",
-      "Hormati batch yang sudah terikat langganan atau utang",
+      "Dukung antrean mitra saat stok kosong atau kurang secara berurutan",
     ],
-    highlight: "Domain backend menghitung kilo, harga & kapasitas",
+    highlight: "Perhitungan kilo, harga, dan kapasitas dijalankan aturan server",
   },
   {
     num: "02",
@@ -101,7 +145,7 @@ export const LOOP_PILLARS: readonly LoopPillar[] = [
     imageAlt: "Kawanan ikan pelagis tongkol dan cakalang di laut biru",
     accentClass: "text-amber-300",
     description:
-      "Begitu Approval Gate dibuka, penawaran dikirim serentak ke mitra. Agent memahami balasan terima, tolak, atau nego harga maupun jumlah kilo.",
+      "Setelah Approval Gate dibuka, penawaran dikirim ke mitra. Agent membaca balasan terima, tolak, atau nego sesuai kewenangan yang disetujui.",
     bullets: [
       "Nego di dalam batas izin dijawab otomatis sesuai kebijakan pelelang",
       "Nego di luar batas atau klaim sepihak dieskalasikan ke pelelang",
@@ -117,13 +161,13 @@ export const LOOP_PILLARS: readonly LoopPillar[] = [
     imageAlt: "Perisai persetujuan dan pengatur waktu kesegaran ikan",
     accentClass: "text-emerald-300",
     description:
-      "Reservasi stok berbatas waktu dilakukan lewat transaksi database agar dua mitra yang menyetujui bersamaan tidak pernah mendapat jatah batch yang sama.",
+      "Reservasi stok berbatas waktu berjalan lewat transaksi database agar dua mitra yang menyetujui bersamaan tidak pernah menerima jatah batch yang sama.",
     bullets: [
-      "Stok batch terkunci atomik saat deal disepakati",
-      "Catat harga, berat final, status bayar, dan piutang per mitra",
-      "Dukung koreksi selisih timbang dan pembatalan deal",
+      "Stok batch terkunci atomik saat kesepakatan tercapai",
+      "Catat harga, timbang aktual, piutang, dan status pelunasan",
+      "Dukung koreksi selisih timbang dan pembatalan transaksi",
     ],
-    highlight: "Jejak keputusan tercatat di agent_runs & agent_trace",
+    highlight: "Setiap keputusan tercatat rapi dan bisa diperiksa kembali",
   },
   {
     num: "04",
@@ -135,86 +179,41 @@ export const LOOP_PILLARS: readonly LoopPillar[] = [
     description:
       "Saat mitra diam melewati tenggat atau menolak penawaran, Avisa mengalihkan kuota ke mitra cadangan atau pengolah sebelum mutu tangkapan jatuh.",
     bullets: [
-      "Redistribusi otomatis ke kapasitas mitra berikutnya yang masih kosong",
+      "Redistribusi otomatis ke kapasitas mitra berikutnya yang tersedia",
       "Penurunan grade ke Pengolah Pindang, Abon, atau UMKM Sambal",
       "Tutup hari dengan laporan kg terselamatkan, nilai, dan piutang",
     ],
-    highlight: "Susun ulang alokasi saat batch baru datang di tengah proses",
+    highlight: "Susun ulang alokasi saat batch baru masuk di tengah proses",
   },
 ];
 
-// Data seed asli dari backend/src/db/seed.ts untuk skenario tunggal 120 kg Tongkol A + 45 kg Cakalang B
-export const INITIAL_SIM_OFFERS: readonly SimOffer[] = [
+export const IMPACT_INDICATORS: readonly ImpactIndicator[] = [
   {
-    id: "sim-bahari",
-    partnerId: "partner-resto-bahari",
-    partner: "Resto Bahari",
-    kindLabel: "Resto · Grade A",
-    grade: "A",
-    species: "Tongkol",
-    kg: 60,
-    capacityKg: 60,
-    pricePerKg: 32000,
-    tengkulakPricePerKg: 26000,
-    status: "gate",
+    title: "Kecepatan Alokasi",
+    measure: "Selisih waktu dari konfirmasi tangkapan sampai transaksi terkunci.",
+    note: "Mengukur efisiensi koordinasi",
   },
   {
-    id: "sim-layar",
-    partnerId: "partner-resto-layar",
-    partner: "Resto Layar",
-    kindLabel: "Resto · Grade A",
-    grade: "A",
-    species: "Tongkol",
-    kg: 50,
-    capacityKg: 50,
-    pricePerKg: 30000,
-    tengkulakPricePerKg: 26000,
-    status: "gate",
+    title: "Stok Terserap",
+    measure: "Persentase kilogram terkunci sebelum batas kesegaran batch habis.",
+    note: "Menekan risiko susut mutu",
   },
   {
-    id: "sim-segar",
-    partnerId: "partner-pasar-segar",
-    partner: "Pasar Segar",
-    kindLabel: "Pasar · Grade A",
-    grade: "A",
-    species: "Tongkol",
-    kg: 10,
-    capacityKg: 80,
-    pricePerKg: 29000,
-    tengkulakPricePerKg: 25500,
-    status: "gate",
+    title: "Transparansi Harga",
+    measure: "Selisih harga penawaran terhadap harga kemarin dan harga tengkulak.",
+    note: "Mendukung posisi tawar adil",
   },
   {
-    id: "sim-pindang",
-    partnerId: "partner-pengolah-pindang",
-    partner: "Pengolah Pindang",
-    kindLabel: "Pengolah · Grade B",
-    grade: "B",
-    species: "Cakalang",
-    kg: 45,
-    capacityKg: 100,
-    pricePerKg: 12000,
-    tengkulakPricePerKg: 9000,
-    status: "gate",
+    title: "Kepatuhan Persetujuan",
+    measure: "Jumlah penawaran yang terkirim tanpa izin resmi pelelang.",
+    note: "Target: 0 pelanggaran gate",
   },
 ];
 
-export const PELELANG_MENUS = [
-  "Papan Operasi",
-  "Catat Tangkapan",
-  "Rencana Alokasi",
-  "Daftar Penawaran",
-  "Transaksi & Piutang",
-  "Laporan & Trace",
-] as const;
-
-export const SEED_PARTNER_GROUPS = [
-  { label: "Resto (Grade A)", items: "Resto Bahari (60 kg) · Resto Layar (50 kg)" },
-  { label: "Pasar (Grade A)", items: "Pasar Segar (80 kg) · Pasar Subuh (60 kg)" },
-  {
-    label: "Pengolah & UMKM (Grade B)",
-    items: "Pengolah Pindang (100 kg) · Pengolah Abon (60 kg) · UMKM Sambal (40 kg)",
-  },
+export const SUSTAINABILITY_POINTS = [
+  "Pelelang cukup membuka peramban di komputer, tablet, atau ponsel.",
+  "Mitra tidak perlu memasang aplikasi tambahan untuk merespons penawaran.",
+  "Biaya operasional ditekan dengan model ringan dan mode cadangan deterministik.",
 ] as const;
 
 export const SCOPE_IN = [
@@ -234,7 +233,141 @@ export const SCOPE_OUT = [
 ] as const;
 
 export const DEMO_TRANSPARENCY = [
-  "Seluruh data mitra, harga, dan batch pada demo bersifat sintetis.",
-  "Kanal WhatsApp berjalan pada mode simulasi secara default (opsi Baileys tersedia).",
-  "Jika LLM_API_KEY kosong, parser & demo tetap jalan lewat fallback deterministik.",
+  "Seluruh data mitra, tangkapan, harga, dan transaksi pada demo bersifat sintetis.",
+  "Kanal WhatsApp berjalan pada mode simulasi secara default; opsi Baileys dan Telegram tersedia.",
+  "Jika kunci LLM tidak tersedia atau layanan terganggu, parser & demo tetap jalan lewat mode cadangan deterministik.",
 ] as const;
+
+export const HOW_TO_USE_STEPS: Record<HowToUseRole, readonly HowToUseStep[]> = {
+  pelelang: [
+    {
+      step: "01",
+      title: "Masuk ke Papan Operasi",
+      desc: "Buka halaman masuk lewat peramban desktop atau ponsel, lalu pantau ringkasan kesegaran batch, kapasitas mitra, dan penawaran aktif hari ini.",
+      note: "Halaman: Papan Operasi",
+    },
+    {
+      step: "02",
+      title: "Catat Tangkapan & Baca Ulang",
+      desc: "Ketik atau rekam suara hasil bongkar pagi. Periksa hasil baca ulang jenis ikan, kilo, grade, dan kondisi es sebelum disimpan sebagai stok.",
+      note: "Halaman: Catat Tangkapan",
+    },
+    {
+      step: "03",
+      title: "Tinjau & Buka Approval Gate",
+      desc: "Periksa usulan alokasi per mitra beserta pembanding harga kemarin dan tengkulak. Sesuaikan bila perlu, lalu setujui rencana agar penawaran terkirim.",
+      note: "Halaman: Rencana Alokasi",
+    },
+    {
+      step: "04",
+      title: "Awasi Penawaran & Eskalasi",
+      desc: "Terima, tolak, dan nego dalam batas izin diproses otomatis. Tawaran di luar batas atau klaim sepihak masuk ke pelelang untuk diputuskan manual.",
+      note: "Halaman: Daftar Penawaran",
+    },
+    {
+      step: "05",
+      title: "Kunci Deal & Tutup Hari",
+      desc: "Catat timbang aktual, piutang, dan status pelunasan. Di akhir hari, periksa laporan kg terselamatkan, nilai total, dan jejak keputusan agent.",
+      note: "Halaman: Transaksi & Laporan",
+    },
+  ],
+  mitra: [
+    {
+      step: "01",
+      title: "Aktifkan Akun & Tautan Kanal",
+      desc: "Buka tautan undangan dari pelelang untuk masuk ke Portal Mitra. Atur tautan kanal WhatsApp atau Telegram di pengaturan bila ingin menerima notifikasi pesan.",
+      note: "Halaman: Undangan & Pengaturan",
+    },
+    {
+      step: "02",
+      title: "Isi Kebutuhan Harian",
+      desc: "Tetapkan jenis ikan, grade, kapasitas harian, dan plafon harga maksimum supaya alokasi yang masuk sesuai kebutuhan operasional Anda.",
+      note: "Halaman: Kebutuhan Harian",
+    },
+    {
+      step: "03",
+      title: "Cek Penawaran Masuk",
+      desc: "Setiap penawaran menampilkan berat, harga, grade, serta sisa batas waktu respons agar Anda bisa memutuskan sebelum mutu tangkapan turun.",
+      note: "Halaman: Penawaran Masuk",
+    },
+    {
+      step: "04",
+      title: "Terima, Tolak, atau Nego",
+      desc: "Pilih langsung lewat Portal Mitra atau balas pesan sesuai format. Bila stok kosong, permintaan Anda masuk antrean hari yang sama secara berurutan.",
+      note: "Respons dalam batas waktu",
+    },
+    {
+      step: "05",
+      title: "Ambil Ikan & Pantau Tagihan",
+      desc: "Setelah kesepakatan terkunci, lihat tiket pengambilan, realisasi timbang aktual, dan status pelunasan di satu tempat.",
+      note: "Halaman: Transaksi & Tagihan",
+    },
+  ],
+};
+
+export const FAQ_ITEMS: readonly FaqItem[] = [
+  {
+    id: "what-is-avisa",
+    category: "umum",
+    categoryLabel: "Umum",
+    question: "Apa itu Avisa dan siapa yang memakainya?",
+    answer:
+      "Avisa adalah AI agent berbasis web untuk membantu pelelang atau koperasi TPI mengalokasikan tangkapan pagi ke mitra pembeli (resto, pasar, pengolah, dan UMKM). Avisa menghubungkan pencatatan batch, penawaran, negosiasi, penguncian deal, hingga adaptasi stok saat terjadi penolakan atau keterlambatan.",
+  },
+  {
+    id: "not-marketplace",
+    category: "umum",
+    categoryLabel: "Umum",
+    question: "Apakah Avisa merupakan marketplace atau memproses pembayaran?",
+    answer:
+      "Bukan. Cakupan Avisa dikunci pada alokasi, komunikasi penawaran, penguncian stok transaksional, catatan piutang, dan adaptasi stok. Marketplace terbuka, payment gateway, armada logistik, sensor cold-chain IoT, aplikasi nelayan melaut, prediksi lokasi GPS, dan layanan kredit tidak termasuk.",
+  },
+  {
+    id: "install-app",
+    category: "umum",
+    categoryLabel: "Umum",
+    question: "Apakah pelelang atau mitra wajib memasang aplikasi tambahan?",
+    answer:
+      "Tidak. Pelelang cukup membuka papan operasi lewat peramban di komputer, tablet, atau ponsel. Mitra juga bisa merespons penawaran dari Portal Mitra berbasis web atau lewat kanal pesan yang ditautkan.",
+  },
+  {
+    id: "voice-readback",
+    category: "keamanan",
+    categoryLabel: "Alur & Keamanan",
+    question: "Bagaimana Avisa mencegah salah dengar dari input suara?",
+    answer:
+      "Setiap input suara atau teks selalu dibacakan ulang terlebih dahulu (jenis ikan, berat, grade, dan kondisi es). Pelelang wajib memeriksa dan mengoreksi jika ada kekeliruan sebelum batch disimpan dan dipakai untuk menyusun rencana alokasi.",
+  },
+  {
+    id: "approval-gate",
+    category: "keamanan",
+    categoryLabel: "Alur & Keamanan",
+    question: "Apakah AI bisa mengirim penawaran atau mengubah harga tanpa izin?",
+    answer:
+      "Tidak. Draft rencana alokasi dikunci oleh Approval Gate di server sampai disetujui pelelang. Semua perhitungan kilo, harga penawaran, batas nego, kapasitas mitra, dan sisa kesegaran dijalankan oleh aturan pasti di server, bukan tebakan AI.",
+  },
+  {
+    id: "anti-spoof",
+    category: "keamanan",
+    categoryLabel: "Alur & Keamanan",
+    question: "Bagaimana bila mitra mengklaim pelelang sudah setuju harga murah di chat?",
+    answer:
+      "Sistem menahan klaim sepihak tersebut dan tidak menganggapnya izin resmi. Negosiasi di luar batas kewenangan otomatis dinaikkan ke pelelang untuk diputuskan secara manual.",
+  },
+  {
+    id: "race-condition",
+    category: "keamanan",
+    categoryLabel: "Alur & Keamanan",
+    question: "Apa yang terjadi jika dua mitra menerima jatah batch yang sama bersamaan?",
+    answer:
+      "Reservasi dan penguncian stok dijalankan lewat transaksi database berbatas waktu. Dengan cara ini, satu jatah batch tidak pernah diberikan kepada dua mitra sekaligus.",
+  },
+  {
+    id: "partner-timeout",
+    category: "keamanan",
+    categoryLabel: "Alur & Keamanan",
+    question: "Bagaimana jika mitra diam melewati batas waktu atau membatalkan?",
+    answer:
+      "Kuota otomatis dialihkan ke mitra cadangan yang kapasitasnya tersedia, atau diturunkan grade-nya ke pengolah sebelum mutu ikan turun. Semua perubahan dan alasan tercatat di laporan tutup hari.",
+  },
+];

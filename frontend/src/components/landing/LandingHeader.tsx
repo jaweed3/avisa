@@ -1,23 +1,26 @@
-import { ArrowRight, Menu, ShieldCheck, X } from "lucide-react";
+import { ArrowRight, Menu, X } from "lucide-react";
 import { useState } from "react";
+import { useLocation } from "react-router";
 import { BrandLogo } from "../ui/BrandLogo";
-import { WaterTransitionLink } from "../ui/WaterTransitionLink";
-import { SECTION_LINKS } from "./landingData";
+import { WaterTransitionLink, WaterTransitionNavLink } from "../ui/WaterTransitionLink";
+import { PUBLIC_NAV_LINKS } from "./landingData";
 
 interface LandingHeaderProps {
-  activeSection: string;
   isOverOcean: boolean;
   primaryCtaTo: string;
   primaryCtaLabel: string;
 }
 
-export function LandingHeader({
-  activeSection,
-  isOverOcean,
-  primaryCtaTo,
-  primaryCtaLabel,
-}: LandingHeaderProps) {
+export function LandingHeader({ isOverOcean, primaryCtaTo, primaryCtaLabel }: LandingHeaderProps) {
+  const { pathname } = useLocation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const handleLogoClick = () => {
+    setMobileMenuOpen(false);
+    if (pathname === "/") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  };
 
   return (
     <header
@@ -28,53 +31,54 @@ export function LandingHeader({
       }`}
     >
       <div className="mx-auto flex h-full max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-        <a href="#hero" className="group shrink-0">
+        <WaterTransitionLink
+          to="/"
+          enableFlood
+          onClick={handleLogoClick}
+          className="group shrink-0"
+        >
           <BrandLogo
             variant={isOverOcean ? "white" : "primary"}
             size="md"
             subtitle="TPI Allocation Agent"
           />
-        </a>
+        </WaterTransitionLink>
 
         <nav
           className={`hidden items-center gap-1 rounded-full border p-1 shadow-sm backdrop-blur-sm transition-colors md:flex ${
             isOverOcean ? "border-ocean-200/20 bg-ocean-800/55" : "border-ocean-200/65 bg-white/60"
           }`}
-          aria-label="Navigasi landing page"
+          aria-label="Navigasi utama"
         >
-          {SECTION_LINKS.map((item) => (
-            <a
-              key={item.id}
-              href={`#${item.id}`}
-              className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
-                activeSection === item.id
-                  ? isOverOcean
-                    ? "bg-lagoon-teal text-white"
-                    : "bg-ocean-600 text-white"
-                  : isOverOcean
-                    ? "text-ocean-100 hover:bg-white/10 hover:text-white"
-                    : "text-ocean-600 hover:bg-ocean-100/70"
-              }`}
+          {PUBLIC_NAV_LINKS.map((item) => (
+            <WaterTransitionNavLink
+              key={item.to}
+              to={item.to}
+              end={item.to === "/"}
+              enableFlood
+              onClick={() => {
+                if (pathname === item.to) {
+                  window.scrollTo({ top: 0, behavior: "smooth" });
+                }
+              }}
+              className={({ isActive }) =>
+                `rounded-full px-4 py-1.5 text-xs font-bold transition ${
+                  isActive
+                    ? isOverOcean
+                      ? "bg-lagoon-teal text-white"
+                      : "bg-ocean-600 text-white"
+                    : isOverOcean
+                      ? "text-ocean-100 hover:bg-white/10 hover:text-white"
+                      : "text-ocean-600 hover:bg-ocean-100/70"
+                }`
+              }
             >
               {item.label}
-            </a>
+            </WaterTransitionNavLink>
           ))}
         </nav>
 
         <div className="flex items-center gap-2">
-          <a
-            href="#simulator"
-            className={`hidden items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-bold transition lg:inline-flex ${
-              isOverOcean
-                ? "border-ocean-200/25 bg-white/10 text-white hover:bg-white/20"
-                : "border-ocean-200/70 bg-white/65 text-ocean-600 hover:bg-white/90"
-            }`}
-          >
-            <ShieldCheck
-              className={`h-3.5 w-3.5 ${isOverOcean ? "text-teal-bright" : "text-lagoon-teal"}`}
-            />
-            Uji Simulasi
-          </a>
           <WaterTransitionLink
             to={primaryCtaTo}
             className="inline-flex items-center gap-1.5 rounded-full bg-lagoon-teal px-4 py-2 text-xs font-extrabold text-white shadow-sm transition hover:bg-teal-bright hover:text-ocean-900"
@@ -89,6 +93,7 @@ export function LandingHeader({
               isOverOcean ? "text-white hover:bg-white/10" : "text-ocean-600 hover:bg-ocean-100/80"
             }`}
             aria-label="Buka menu navigasi"
+            aria-expanded={mobileMenuOpen}
           >
             {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>
@@ -99,26 +104,39 @@ export function LandingHeader({
         <div
           className={`border-t px-4 py-3 shadow-lg backdrop-blur-md md:hidden ${
             isOverOcean
-              ? "border-ocean-200/15 bg-ocean-900/85"
-              : "border-ocean-200/60 bg-ocean-50/90"
+              ? "border-ocean-200/15 bg-ocean-900/90"
+              : "border-ocean-200/60 bg-ocean-50/95"
           }`}
         >
-          <div className="grid grid-cols-2 gap-2">
-            {SECTION_LINKS.map((item) => (
-              <a
-                key={item.id}
-                href={`#${item.id}`}
-                onClick={() => setMobileMenuOpen(false)}
-                className={`rounded-xl border px-3 py-2 text-center text-xs font-bold transition ${
-                  isOverOcean
-                    ? "border-ocean-200/20 bg-ocean-800/75 text-ocean-50"
-                    : "border-ocean-200 bg-white/85 text-ocean-600"
-                }`}
+          <nav className="grid grid-cols-3 gap-2" aria-label="Navigasi seluler">
+            {PUBLIC_NAV_LINKS.map((item) => (
+              <WaterTransitionNavLink
+                key={item.to}
+                to={item.to}
+                end={item.to === "/"}
+                enableFlood
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  if (pathname === item.to) {
+                    window.scrollTo({ top: 0, behavior: "smooth" });
+                  }
+                }}
+                className={({ isActive }) =>
+                  `rounded-xl border px-3 py-2 text-center text-xs font-bold transition ${
+                    isActive
+                      ? isOverOcean
+                        ? "border-teal-bright bg-lagoon-teal text-white"
+                        : "border-ocean-600 bg-ocean-600 text-white"
+                      : isOverOcean
+                        ? "border-ocean-200/20 bg-ocean-800/75 text-ocean-50"
+                        : "border-ocean-200 bg-white/85 text-ocean-600"
+                  }`
+                }
               >
                 {item.label}
-              </a>
+              </WaterTransitionNavLink>
             ))}
-          </div>
+          </nav>
         </div>
       )}
 

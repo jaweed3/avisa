@@ -1,8 +1,8 @@
-import { ArrowDown, ArrowRight } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { useRef } from "react";
 import { gsap, useGSAP } from "../../lib/gsap";
 import { WaterTransitionLink } from "../ui/WaterTransitionLink";
-import { HeroHarborArtwork, HeroMetricsStrip } from "./HeroHarborScene";
+import { HeroHarborArtwork } from "./HeroHarborScene";
 
 interface HeroSectionProps {
   isAuthenticated: boolean;
@@ -33,19 +33,6 @@ export function HeroSection({ isAuthenticated, primaryCtaTo, primaryCtaLabel }: 
             duration: 0.72,
             stagger: 0.09,
             ease: "power3.out",
-            clearProps: "transform,opacity",
-          },
-        );
-        gsap.fromTo(
-          "[data-hero-metric]",
-          { y: 18, opacity: 0 },
-          {
-            y: 0,
-            opacity: 1,
-            duration: 0.6,
-            delay: 0.25,
-            stagger: 0.08,
-            ease: "power2.out",
             clearProps: "transform,opacity",
           },
         );
@@ -200,34 +187,27 @@ export function HeroSection({ isAuthenticated, primaryCtaTo, primaryCtaLabel }: 
               data-hero-intro
               className="mt-4 max-w-lg text-sm font-medium leading-relaxed text-ocean-700 sm:text-base"
             >
-              <strong>Avisa</strong> adalah AI agent alokasi tangkapan TPI—membantu catat batch,
-              susun penawaran, nego, hingga kunci deal dengan kendali penuh pelelang.
+              <strong>Avisa</strong> adalah AI agent alokasi tangkapan TPI untuk membantu catat
+              batch, susun penawaran, negosiasi, hingga kunci deal dengan kendali penuh pelelang.
             </p>
             <div data-hero-intro className="mt-6 flex flex-wrap items-center gap-3">
               <WaterTransitionLink
                 to={primaryCtaTo}
                 className="inline-flex items-center gap-2 rounded-full bg-ocean-600 px-6 py-3 text-xs font-extrabold text-white shadow-md transition hover:bg-ocean-700 sm:text-sm"
               >
-                <span>
-                  {isAuthenticated
-                    ? `Buka ${primaryCtaLabel}`
-                    : "Masuk ke Papan Operasi / Portal Mitra"}
-                </span>
+                <span>{isAuthenticated ? `Buka ${primaryCtaLabel}` : "Mulai"}</span>
                 <ArrowRight className="h-4 w-4" />
               </WaterTransitionLink>
-              <a
-                href="#simulator"
-                className="inline-flex items-center gap-2 rounded-full border border-lagoon-teal/40 bg-white/90 px-5 py-3 text-xs font-extrabold text-ocean-600 shadow-sm transition hover:bg-white sm:text-sm"
-              >
-                <span>Coba Simulasi Guardrail</span>
-                <ArrowDown className="h-4 w-4 text-lagoon-teal" />
-              </a>
             </div>
           </div>
         </div>
       </div>
 
-      <HeroMetricsStrip />
+      {/* Empty 1cm ocean extension below harbor waves joining seamlessly into #1063a6 */}
+      <div
+        aria-hidden="true"
+        className="relative z-10 -mt-px h-[39px] w-full shrink-0 bg-[#1063a6]"
+      />
     </section>
   );
 }

@@ -106,6 +106,7 @@ function validateService(serviceName: "backend" | "ai-service", expectedCount: n
     brunoOps.add(opKey);
 
     const isNativeAuth = normPath.startsWith("/api/auth/");
+    const isExternalWebhook = normPath === "/api/wa/webhook";
     const isBinaryProxy = normPath === "/api/batches/photos/{date}/{filename}";
     const isDisabledSignup = normPath === "/api/auth/sign-up/email";
 
@@ -136,7 +137,7 @@ function validateService(serviceName: "backend" | "ai-service", expectedCount: n
     if (parsed.http?.body?.type === "json" && parsed.http.body.data) {
       try {
         const reqJson = JSON.parse(parsed.http.body.data) as unknown;
-        if (!isNativeAuth) checkSnakeCaseKeys(reqJson, `${rel}:request`);
+        if (!isNativeAuth && !isExternalWebhook) checkSnakeCaseKeys(reqJson, `${rel}:request`);
       } catch (e) {
         fail(`${rel}: invalid request JSON (${String(e)})`);
       }
@@ -201,7 +202,7 @@ function validateService(serviceName: "backend" | "ai-service", expectedCount: n
   );
 }
 
-validateService("backend", 56);
+validateService("backend", 57);
 validateService("ai-service", 7);
 
 if (errors.length > 0) {

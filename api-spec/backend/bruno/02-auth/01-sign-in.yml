@@ -16,8 +16,8 @@ http:
     type: json
     data: |-
       {
-        "email": "pelelang@avisa.demo",
-        "password": "demo1234"
+        "email": "{{demoEmail}}",
+        "password": "{{demoPassword}}"
       }
 settings:
   encodeUrl: true
@@ -38,7 +38,7 @@ examples:
         data: |-
           {
             "email": "pelelang@avisa.demo",
-            "password": "demo1234"
+            "password": "<SEED_TPI_PASSWORD>"
           }
     response:
       status: 200
@@ -77,7 +77,7 @@ examples:
         data: |-
           {
             "email": "bahari@avisa.demo",
-            "password": "demo1234"
+            "password": "<DEMO_MITRA_PASSWORD>"
           }
     response:
       status: 200
@@ -115,8 +115,8 @@ examples:
         type: json
         data: |-
           {
-            "email": "pelelang@avisa.demo",
-            "password": "demo1234"
+            "email": "{{demoEmail}}",
+            "password": "{{demoPassword}}"
           }
     response:
       status: 401
@@ -143,8 +143,8 @@ examples:
         type: json
         data: |-
           {
-            "email": "pelelang@avisa.demo",
-            "password": "demo1234"
+            "email": "{{demoEmail}}",
+            "password": "{{demoPassword}}"
           }
     response:
       status: 403
@@ -177,7 +177,7 @@ docs: |-
   
   Mengikuti kontrak native **Better Auth** (bukan envelope `{ success, data }`).
   
-  Body diisi default akun demo pelelang (`pelelang@avisa.demo` / `demo1234`) agar **bebas langsung diedit** untuk mencoba akun lain (`bahari@avisa.demo`, `layar@avisa.demo`, `segar@avisa.demo`, `subuh@avisa.demo`, `pindang@avisa.demo`, `abon@avisa.demo`, `sambal@avisa.demo`).
+  Body memakai variabel Bruno `{{demoEmail}}` / `{{demoPassword}}` (isi sesuai `SEED_TPI_*` atau `DEMO_MITRA_PASSWORD` di `backend/.env`). Akun mitra demo yang tersedia bila `db:seed:demo` dijalankan: `bahari@avisa.demo`, `layar@avisa.demo`, `segar@avisa.demo`, `subuh@avisa.demo`, `pindang@avisa.demo`, `abon@avisa.demo`, `sambal@avisa.demo`.
   
   **Penting:** Header `Origin: {{origin}}` wajib dikirim agar lolos proteksi CSRF Better Auth (`403 MISSING_OR_NULL_ORIGIN`).
   

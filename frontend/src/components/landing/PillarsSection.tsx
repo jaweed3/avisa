@@ -3,15 +3,16 @@ import { LOOP_PILLARS } from "./landingData";
 
 export function PillarsSection() {
   return (
-    <section id="alur" className="relative z-10 py-16 sm:py-20">
+    <section id="alur" className="relative z-10 pb-14 pt-10 sm:pb-16 sm:pt-12">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div data-anim="section-heading" className="mb-10 text-center">
-          <span className="inline-block rounded-full border border-ocean-200/30 bg-ocean-900/75 px-4 py-1 text-xs font-extrabold uppercase tracking-wider text-ocean-100">
-            Loop Operasional Terkunci
-          </span>
-          <h2 className="mt-3 text-2xl font-extrabold tracking-[-0.02em] text-white sm:text-4xl">
+          <h2 className="text-2xl font-extrabold tracking-[-0.02em] text-white sm:text-4xl">
             Empat Pilar Alur Avisa di Dermaga
           </h2>
+          <p className="mx-auto mt-2.5 max-w-2xl text-sm leading-relaxed text-ocean-100/90">
+            Setiap tangkapan melewati empat tahap terukur dari pencatatan hingga adaptasi stok
+            sebelum mutu turun.
+          </p>
         </div>
 
         <div className="grid grid-cols-1 gap-6 md:grid-cols-2">

@@ -38,7 +38,6 @@ import type {
 } from "../types/api";
 
 const SESSION_KEY = "avisa_mock_user";
-const DEMO_PASS = ["demo", "1234"].join("");
 const MOCK_DELAY_MS = 120;
 
 const isoFromOffset = (offsetMinutes: number): string =>
@@ -445,13 +444,8 @@ export const mockAdapter: AxiosAdapter = async (config) => {
       .toLowerCase();
     const password = String(body.password ?? "");
     const match = (usersRaw as AuthUser[]).find((u) => u.email.toLowerCase() === email);
-    if (!match || password !== DEMO_PASS) {
-      throwMockError(
-        config,
-        401,
-        "INVALID_CREDENTIALS",
-        "Email atau kata sandi salah. Mode mock memakai kata sandi demo1234.",
-      );
+    if (!match || password.length < 8) {
+      throwMockError(config, 401, "INVALID_CREDENTIALS", "Email atau kata sandi salah.");
     }
     writeMockUser(match);
     return makeResponse(config, 200, { user: match });

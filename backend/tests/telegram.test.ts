@@ -372,8 +372,8 @@ describe.skipIf(!dbUp)("adapter Telegram", () => {
     expect(reply?.targetChatId).toBe(String(LPI_CHAT));
   });
 
-  test("mitra Telegram-only siap menerima penawaran di mode baileys", async () => {
-    process.env.WA_MODE = "baileys";
+  test("mitra Telegram-only siap menerima penawaran di mode waha", async () => {
+    process.env.WA_MODE = "waha";
     // Tanpa Telegram dan tanpa nomor WhatsApp: belum siap.
     expect((await unreadyPartnerIds(getDb())).has(PARTNER)).toBe(true);
     await expect(assertPartnersWaReady(getDb(), [PARTNER])).rejects.toThrow(

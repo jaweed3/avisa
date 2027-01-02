@@ -4,15 +4,6 @@ import { env } from "../config/env";
 import { getDb, type Db } from "../db/client";
 import * as authSchema from "../db/schema/auth";
 
-/** Daftar email Google (lowercase) yang otomatis mendapat role pelelang saat akun dibuat. */
-function lpiEmails(): Set<string> {
-  return new Set(
-    env.LPI_GOOGLE_EMAILS.split(",")
-      .map((email) => email.trim().toLowerCase())
-      .filter((email) => email.length > 0),
-  );
-}
-
 /** Login Google aktif hanya bila client id & secret terisi. */
 export function googleOAuthEnabled(): boolean {
   return env.GOOGLE_CLIENT_ID.trim().length > 0 && env.GOOGLE_CLIENT_SECRET.trim().length > 0;
@@ -45,14 +36,14 @@ function createAuth(db: Db) {
         trustedProviders: ["google"],
       },
     },
-    // Email LPI (LPI_GOOGLE_EMAILS) otomatis jadi pelelang; sisanya default mitra.
+    // Email akun TPI (SEED_TPI_EMAIL) otomatis jadi pelelang; email Google lain default mitra.
     databaseHooks: {
       user: {
         create: {
           before: async (user) => {
-            const email = typeof user.email === "string" ? user.email.toLowerCase() : "";
-            if (lpiEmails().has(email)) {
-              return { data: { ...user, role: "pelelang" } };
+            const email = typeof user.email === "string" ? user.email.trim().toLowerCase() : "";
+            if (env.SEED_TPI_EMAIL && email === env.SEED_TPI_EMAIL) {
+              return { data: { ...user, role: "pelelang", partnerId: null } };
             }
             return undefined;
           },

@@ -16,8 +16,8 @@ http:
     type: json
     data: |-
       {
-        "email": "bahari@avisa.demo",
-        "password": "demo1234"
+        "email": "{{demoMitraEmail}}",
+        "password": "{{demoPassword}}"
       }
 settings:
   encodeUrl: true
@@ -37,8 +37,8 @@ examples:
         type: json
         data: |-
           {
-            "email": "bahari@avisa.demo",
-            "password": "demo1234"
+            "email": "{{demoMitraEmail}}",
+            "password": "{{demoPassword}}"
           }
     response:
       status: 200
@@ -76,8 +76,8 @@ examples:
         type: json
         data: |-
           {
-            "email": "bahari@avisa.demo",
-            "password": "demo1234"
+            "email": "{{demoMitraEmail}}",
+            "password": "{{demoPassword}}"
           }
     response:
       status: 403
@@ -108,7 +108,7 @@ docs: |-
   - **Autentikasi / Akses:** Publik (wajib header `Origin` bila Bruno mengirim cookie lama)
   - **Referensi Proposal:** §D.1 Autentikasi Better Auth
   
-  Preset terpisah untuk mencoba sisi **mitra**. Ganti `email` di tab Body ke mitra lain bila perlu: `bahari@avisa.demo`, `layar@avisa.demo`, `segar@avisa.demo`, `subuh@avisa.demo`, `pindang@avisa.demo`, `abon@avisa.demo`, atau `sambal@avisa.demo` (password demo: `demo1234`).
+  Preset terpisah untuk mencoba sisi **mitra**. Ganti `email` di tab Body ke mitra lain bila perlu: `bahari@avisa.demo`, `layar@avisa.demo`, `segar@avisa.demo`, `subuh@avisa.demo`, `pindang@avisa.demo`, `abon@avisa.demo`, atau `sambal@avisa.demo` (sandi diatur lewat `DEMO_MITRA_PASSWORD` di `backend/.env`).
   
   ### Daftar Kode Response
   | HTTP | Kode (`code`) | Keterangan |

@@ -1,13 +1,16 @@
+# Stack produksi Avisa (image dari GHCR + MySQL + RustFS + WAHA GOWS).
+# Di server produksi: salin `.env.prod.example` menjadi `.env`, isi rahasia, lalu:
+#   docker compose pull && docker compose up -d
+
 services:
   mysql:
     image: mysql:8.4
+    restart: unless-stopped
     environment:
-      MYSQL_DATABASE: avisa
-      MYSQL_USER: avisa
-      MYSQL_PASSWORD: avisa_dev
-      MYSQL_ROOT_PASSWORD: root_dev
-    ports:
-      - "3306:3306"
+      MYSQL_DATABASE: ${DB_NAME:?isi DB_NAME di .env}
+      MYSQL_USER: ${DB_USER:?isi DB_USER di .env}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?isi DB_PASSWORD di .env}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?isi MYSQL_ROOT_PASSWORD di .env}
     volumes:
       - avisa-mysql:/var/lib/mysql
     healthcheck:
@@ -18,17 +21,15 @@ services:
 
   rustfs:
     image: rustfs/rustfs:latest
+    restart: unless-stopped
     environment:
       RUSTFS_ADDRESS: ":9000"
       RUSTFS_CONSOLE_ADDRESS: ":9001"
-      RUSTFS_CONSOLE_ENABLE: "true"
+      RUSTFS_CONSOLE_ENABLE: ${RUSTFS_CONSOLE_ENABLE:-false}
       RUSTFS_VOLUMES: /data
-      RUSTFS_ACCESS_KEY: ${RUSTFS_ACCESS_KEY:-avisa_dev}
-      RUSTFS_SECRET_KEY: ${RUSTFS_SECRET_KEY:-avisa_dev}
+      RUSTFS_ACCESS_KEY: ${S3_ACCESS_KEY_ID:?isi S3_ACCESS_KEY_ID di .env}
+      RUSTFS_SECRET_KEY: ${S3_SECRET_ACCESS_KEY:?isi S3_SECRET_ACCESS_KEY di .env}
       RUSTFS_OBS_LOGGER_LEVEL: info
-    ports:
-      - "9000:9000"
-      - "9001:9001"
     volumes:
       - avisa-rustfs:/data
     healthcheck:
@@ -44,6 +45,186 @@ services:
       retries: 10
       start_period: 15s
 
+  waha:
+    image: devlikeapro/waha:gows
+    restart: unless-stopped
+    environment:
+      WHATSAPP_DEFAULT_ENGINE: GOWS
+      WHATSAPP_START_SESSION: ${WAHA_SESSION:-default}
+      WHATSAPP_RESTART_ALL_SESSIONS: "true"
+      WAHA_API_KEY_EXCLUDE_PATH: health
+      WAHA_API_KEY: ${WAHA_API_KEY:?isi WAHA_API_KEY di .env}
+      # Set true sementara saat pairing QR awal, lalu ubah kembali ke false.
+      WAHA_DASHBOARD_ENABLED: ${WAHA_DASHBOARD_ENABLED:-false}
+      WAHA_DASHBOARD_USERNAME: ${WAHA_DASHBOARD_USERNAME:-admin}
+      WAHA_DASHBOARD_PASSWORD: ${WAHA_DASHBOARD_PASSWORD:-}
+      WHATSAPP_SWAGGER_ENABLED: "false"
+      WHATSAPP_HOOK_URL: http://backend:3000/api/wa/webhook
+      WHATSAPP_HOOK_EVENTS: message
+      WHATSAPP_HOOK_HMAC_KEY: ${WAHA_WEBHOOK_SECRET:?isi WAHA_WEBHOOK_SECRET di .env}
+      WHATSAPP_HOOK_RETRIES_POLICY: exponential
+      WHATSAPP_HOOK_RETRIES_DELAY_SECONDS: "2"
+      WHATSAPP_HOOK_RETRIES_ATTEMPTS: "3"
+    ports:
+      - "127.0.0.1:${WAHA_PORT:-3008}:3000"
+    volumes:
+      - avisa-waha-sessions:/app/.sessions
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "sh",
+          "-c",
+          "curl -fsS http://127.0.0.1:3000/health || wget -qO- http://127.0.0.1:3000/health || exit 1",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  ai-service:
+    image: ${IMAGE_REGISTRY:-ghcr.io/jaweed3}/avisa-ai-service:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      HOST: "0.0.0.0"
+      PORT: "3001"
+      BACKEND_URL: http://backend:3000
+      BACKEND_TIMEOUT_MS: ${BACKEND_TIMEOUT_MS:-15000}
+      CORS_ORIGINS: http://backend:3000
+      AI_SERVICE_KEY: ${AI_SERVICE_KEY:?isi AI_SERVICE_KEY di .env}
+      LLM_PROVIDER: ${LLM_PROVIDER:-opencode-go}
+      LLM_BASE_URL: ${LLM_BASE_URL:-}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      OPENCODE_GO_API_KEY: ${OPENCODE_GO_API_KEY:-}
+      NARAROUTER_API_KEY: ${NARAROUTER_API_KEY:-}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-hy4-flash}
+      LLM_FALLBACK_MODELS: ${LLM_FALLBACK_MODELS:-glm-5.3-flash,deepseek-v4.1-flash,mimo-v2.6-flash}
+      LLM_TIMEOUT_MS: ${LLM_TIMEOUT_MS:-60000}
+      AGENT_MAX_TOOL_CALLS: ${AGENT_MAX_TOOL_CALLS:-24}
+      AGENT_MAX_TOKENS_PER_RUN: ${AGENT_MAX_TOKENS_PER_RUN:-50000}
+      STT_PROVIDER: ${STT_PROVIDER:-tinyasr}
+      TINYASR_MODEL_DIR: ${TINYASR_MODEL_DIR:-/app/models/tinyasr}
+      TINYASR_MODEL_FILE: ${TINYASR_MODEL_FILE:-}
+      TINYASR_LANG: ${TINYASR_LANG:-id}
+      TINYASR_BEAM: ${TINYASR_BEAM:-4}
+      TINYASR_CONTEXT: ${TINYASR_CONTEXT:-}
+      STT_BASE_URL: ${STT_BASE_URL:-https://api.groq.com/openai/v1}
+      STT_API_KEY: ${STT_API_KEY:-}
+      STT_MODEL: ${STT_MODEL:-whisper-large-v3-turbo}
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "bun",
+          "-e",
+          "fetch('http://127.0.0.1:3001/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+  backend:
+    image: ${IMAGE_REGISTRY:-ghcr.io/jaweed3}/avisa-backend:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+      rustfs:
+        condition: service_healthy
+      ai-service:
+        condition: service_healthy
+      waha:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      HOST: "0.0.0.0"
+      PORT: "3000"
+      DB_HOST: mysql
+      DB_PORT: "3306"
+      DB_NAME: ${DB_NAME:?isi DB_NAME di .env}
+      DB_USER: ${DB_USER:?isi DB_USER di .env}
+      DB_PASSWORD: ${DB_PASSWORD:?isi DB_PASSWORD di .env}
+      DB_ALLOW_PUBLIC_KEY_RETRIEVAL: ${DB_ALLOW_PUBLIC_KEY_RETRIEVAL:-0}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?isi BETTER_AUTH_SECRET di .env}
+      BETTER_AUTH_URL: ${BETTER_AUTH_URL:?isi BETTER_AUTH_URL di .env}
+      PUBLIC_APP_URL: ${PUBLIC_APP_URL:?isi PUBLIC_APP_URL di .env}
+      CORS_ORIGINS: ${CORS_ORIGINS:?isi CORS_ORIGINS di .env}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      AUTO_MIGRATE: ${AUTO_MIGRATE:-1}
+      SEED_TPI_NAME: ${SEED_TPI_NAME:-Pelelang TPI}
+      SEED_TPI_EMAIL: ${SEED_TPI_EMAIL:-}
+      SEED_TPI_PASSWORD: ${SEED_TPI_PASSWORD:-}
+      DEMO_SEED_AUTH: "0"
+      DEMO_MITRA_PASSWORD: ""
+      AI_SERVICE_URL: http://ai-service:3001
+      AI_SERVICE_KEY: ${AI_SERVICE_KEY:?isi AI_SERVICE_KEY di .env}
+      S3_ENDPOINT: http://rustfs:9000
+      S3_REGION: ${S3_REGION:-us-east-1}
+      S3_BUCKET: ${S3_BUCKET:-avisa}
+      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:?isi S3_ACCESS_KEY_ID di .env}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:?isi S3_SECRET_ACCESS_KEY di .env}
+      S3_VIRTUAL_HOSTED_STYLE: ${S3_VIRTUAL_HOSTED_STYLE:-0}
+      S3_PUBLIC_URL: ${S3_PUBLIC_URL:-}
+      WA_MODE: ${WA_MODE:-waha}
+      WAHA_BASE_URL: http://waha:3000
+      WAHA_SESSION: ${WAHA_SESSION:-default}
+      WAHA_API_KEY: ${WAHA_API_KEY:?isi WAHA_API_KEY di .env}
+      WAHA_WEBHOOK_SECRET: ${WAHA_WEBHOOK_SECRET:?isi WAHA_WEBHOOK_SECRET di .env}
+      WA_PELELANG_PHONE: ${WA_PELELANG_PHONE:-}
+      WA_SEND_INTERVAL_MS: ${WA_SEND_INTERVAL_MS:-1500}
+      WA_REMINDER_MINUTES: ${WA_REMINDER_MINUTES:-15}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_ENABLED: ${TELEGRAM_ENABLED:-1}
+      SCHEDULER: ${SCHEDULER:-1}
+      SCHEDULER_INTERVAL_MS: ${SCHEDULER_INTERVAL_MS:-15000}
+      AGENT_ENABLED: ${AGENT_ENABLED:-1}
+      AGENT_DAILY_MAX_RUNS: ${AGENT_DAILY_MAX_RUNS:-200}
+      AGENT_TRACE_RETENTION_DAYS: ${AGENT_TRACE_RETENTION_DAYS:-30}
+      AGENT_INITIATIVE: ${AGENT_INITIATIVE:-1}
+      AUTO_DOWNGRADE_ENABLED: ${AUTO_DOWNGRADE_ENABLED:-1}
+      ALLOCATION_AUTO_APPROVE_MINUTES: ${ALLOCATION_AUTO_APPROVE_MINUTES:-0}
+      DEAL_HOLD_TIMEOUT_MINUTES: ${DEAL_HOLD_TIMEOUT_MINUTES:-120}
+      DEAL_OVERDUE_DAYS: ${DEAL_OVERDUE_DAYS:-1}
+      PAYMENT_REMINDER_COOLDOWN_DAYS: ${PAYMENT_REMINDER_COOLDOWN_DAYS:-3}
+    ports:
+      - "127.0.0.1:${BACKEND_PORT:-3000}:3000"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "bun",
+          "-e",
+          "fetch('http://127.0.0.1:3000/api/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 25s
+
+  frontend:
+    image: ${IMAGE_REGISTRY:-ghcr.io/jaweed3}/avisa-frontend:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:-3102}:3102"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "bun",
+          "-e",
+          "fetch('http://127.0.0.1:3102/').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
 volumes:
   avisa-mysql:
   avisa-rustfs:
+  avisa-waha-sessions:
