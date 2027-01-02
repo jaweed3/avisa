@@ -1,13 +1,40 @@
+import type { HotspotRegionId } from "./indonesiaMapPaths";
+
+export type CitationId = "kkp2025" | "jppik2025" | "brin" | "jpisi2025";
+
+export interface CitationRef {
+  id: CitationId;
+  label: string;
+  fullTitle: string;
+  url: string;
+}
+
+export interface ArchipelagoHotspot {
+  id: HotspotRegionId;
+  regionName: string;
+  shortLabel: string;
+  tag: string;
+  metric: string;
+  headline: string;
+  problemSolved: string;
+  citationIds: readonly CitationId[];
+  accent: "teal" | "amber" | "sky" | "emerald";
+  labelOffset: { dx: number; dy: number; anchor: "start" | "end" };
+}
+
 export interface LoopPillar {
   num: string;
   code: string;
   title: string;
-  image: string;
-  imageAlt: string;
+  depthLabel: string;
+  zoneLabel: string;
   accentClass: string;
-  description: string;
-  bullets: readonly string[];
-  highlight: string;
+  accentHex: string;
+  badgeClass: string;
+  summary: string;
+  chips: readonly string[];
+  telemetryTitle: string;
+  telemetryDetail: string;
 }
 
 export interface ProblemStat {
@@ -16,7 +43,8 @@ export interface ProblemStat {
   value: string;
   unit?: string;
   detail: string;
-  source: string;
+  citationId: CitationId;
+  regionId: HotspotRegionId;
   accentClass: string;
 }
 
@@ -24,6 +52,9 @@ export interface ProblemReality {
   id: "chat" | "price" | "cancel";
   title: string;
   desc: string;
+  regionId: HotspotRegionId;
+  regionLabel: string;
+  citationId: CitationId;
 }
 
 export interface ImpactIndicator {
@@ -72,6 +103,91 @@ export const PRODUCT_ANCHOR_LINKS: readonly ProductAnchorLink[] = [
   { id: "dampak", label: "Dampak & Cakupan" },
 ];
 
+export const CITATIONS: Record<CitationId, CitationRef> = {
+  kkp2025: {
+    id: "kkp2025",
+    label: "KKP RI 2025",
+    fullTitle:
+      "KKP RI — Data Insight Produksi Ikan Tangkap (8,07 juta ton, naik 3,27% dibanding 2024)",
+    url: "https://portaldata.kkp.go.id/datainsight/produksi-ikan-tangkap",
+  },
+  jppik2025: {
+    id: "jppik2025",
+    label: "JPPIK 2025",
+    fullTitle:
+      "JPPIK (2025) — Analisis Susut Hasil Tangkapan Ikan Tongkol di Perairan Teluk Semangka, Lampung",
+    url: "https://jppik.id/index.php/jppik/article/view/679",
+  },
+  brin: {
+    id: "brin",
+    label: "BRIN",
+    fullTitle: "BRIN — Penyebab dan Dampak Ekologis dari Susut Hasil Produksi Ikan di Indonesia",
+    url: "https://penerbit.brin.go.id/press/catalog/download/908/886/20253?inline=1",
+  },
+  jpisi2025: {
+    id: "jpisi2025",
+    label: "JPISI 2025",
+    fullTitle:
+      "JPISI (2025) — Peran Modal Sosial dalam Tindakan Interaksi Nelayan dengan Tengkulak",
+    url: "https://jurnal.line.or.id/index.php/jpisi/article/view/177",
+  },
+};
+
+export const ARCHIPELAGO_HOTSPOTS: readonly ArchipelagoHotspot[] = [
+  {
+    id: "lampung",
+    regionName: "Teluk Semangka, Lampung",
+    shortLabel: "Lampung",
+    tag: "Studi Lapangan Tongkol",
+    metric: "4,3 ± 0,28 °C · 0,24% susut fisik",
+    headline: "Penanganan cepat di dermaga menekan susut mutu 0,37% dan finansial 0,14%",
+    problemSolved:
+      "Avisa mengurutkan batch dari yang paling cepat turun mutu agar tangkapan segera teralokasi sebelum suhu naik.",
+    citationIds: ["jppik2025"],
+    accent: "teal",
+    labelOffset: { dx: -16, dy: 26, anchor: "end" },
+  },
+  {
+    id: "jateng",
+    regionName: "Pantura, Jawa Tengah",
+    shortLabel: "Jawa Tengah",
+    tag: "Kontributor #1 Nasional",
+    metric: "657.113 ton tangkap / tahun",
+    headline: "Bongkar harian paling padat membuat chat & telepon mudah tercecer",
+    problemSolved:
+      "Input suara atau teks sekali langsung memetakan jatah, revisi, dan antrean mitra secara terstruktur.",
+    citationIds: ["kkp2025"],
+    accent: "amber",
+    labelOffset: { dx: -14, dy: -32, anchor: "end" },
+  },
+  {
+    id: "jatim",
+    regionName: "Pesisir Jawa Timur",
+    shortLabel: "Jawa Timur",
+    tag: "Kontributor #2 Nasional",
+    metric: "548.487 ton tangkap / tahun",
+    headline: "Pembeli batal membuat stok telat dialihkan dan rentan susut pascapanen",
+    problemSolved:
+      "Begitu mitra diam atau batal, Avisa otomatis memindahkan jatah ke mitra cadangan atau UMKM pengolah.",
+    citationIds: ["kkp2025", "brin"],
+    accent: "sky",
+    labelOffset: { dx: 14, dy: 28, anchor: "start" },
+  },
+  {
+    id: "sulsel",
+    regionName: "Pesisir Sulawesi Selatan",
+    shortLabel: "Sulawesi Selatan",
+    tag: "Kontributor #3 Nasional",
+    metric: "545.340 ton tangkap / tahun",
+    headline: "Informasi harga terbatas memperkuat ketergantungan pada tengkulak lokal",
+    problemSolved:
+      "Setiap usulan penawaran menampilkan pembanding harga kemarin dan harga tengkulak lokal secara transparan.",
+    citationIds: ["kkp2025", "jpisi2025"],
+    accent: "emerald",
+    labelOffset: { dx: 28, dy: 6, anchor: "start" },
+  },
+];
+
 export const PROBLEM_STATS: readonly ProblemStat[] = [
   {
     id: "volume",
@@ -79,7 +195,8 @@ export const PROBLEM_STATS: readonly ProblemStat[] = [
     value: "8,07 juta",
     unit: "ton",
     detail: "Naik 3,27% dibanding 2024; distribusi harian makin padat.",
-    source: "KKP RI 2025",
+    citationId: "kkp2025",
+    regionId: "jateng",
     accentClass: "text-teal-bright",
   },
   {
@@ -87,8 +204,9 @@ export const PROBLEM_STATS: readonly ProblemStat[] = [
     label: "Suhu Bongkar Ideal",
     value: "4,3 ± 0,28",
     unit: "°C",
-    detail: "Acuan penanganan cepat ikan tongkol di dermaga.",
-    source: "JPPIK 2025",
+    detail: "Acuan penanganan cepat ikan tongkol di dermaga Lampung.",
+    citationId: "jppik2025",
+    regionId: "lampung",
     accentClass: "text-sky-300",
   },
   {
@@ -97,7 +215,8 @@ export const PROBLEM_STATS: readonly ProblemStat[] = [
     value: "0,24%",
     unit: "fisik",
     detail: "Susut mutu 0,37% dan finansial 0,14% saat alur rapi.",
-    source: "JPPIK 2025",
+    citationId: "jppik2025",
+    regionId: "lampung",
     accentClass: "text-emerald-300",
   },
 ];
@@ -107,16 +226,25 @@ export const PROBLEM_REALITIES: readonly ProblemReality[] = [
     id: "chat",
     title: "Chat & telepon tercecer",
     desc: "Jatah, revisi, dan pembeli batal mudah terlewat saat ramai bongkar.",
+    regionId: "jateng",
+    regionLabel: "Jawa Tengah",
+    citationId: "kkp2025",
   },
   {
     id: "price",
     title: "Harga kurang transparan",
     desc: "Pelelang butuh acuan harga kemarin dan tengkulak lokal saat menawar.",
+    regionId: "sulsel",
+    regionLabel: "Sulawesi Selatan",
+    citationId: "jpisi2025",
   },
   {
     id: "cancel",
     title: "Batal bikin stok telat dialihkan",
     desc: "Ikan cepat turun mutu bila jatah batal tidak segera ditawarkan ulang.",
+    regionId: "jatim",
+    regionLabel: "Jawa Timur",
+    citationId: "brin",
   },
 ];
 
@@ -125,65 +253,77 @@ export const LOOP_PILLARS: readonly LoopPillar[] = [
     num: "01",
     code: "DISTRIBUTE",
     title: "Input Sekali, Alokasi Berbasis Kesegaran",
-    image: "/assets/images/hero-tpi-pagi-16x9.jpg",
-    imageAlt: "Dermaga TPI pagi hari dengan boks es ikan tertata rapi",
+    depthLabel: "-15m",
+    zoneLabel: "Zona Dermaga",
     accentClass: "text-teal-300",
-    description:
-      "Ubah input suara atau teks menjadi batch terstruktur, urutkan dari yang paling cepat turun mutu, lalu petakan ke kapasitas harian mitra.",
-    bullets: [
-      "Grade A diarahkan ke Resto & Pasar, Grade B ke Pengolah & UMKM",
-      "Sertakan pembanding harga kemarin dan harga tengkulak lokal",
-      "Dukung antrean mitra saat stok kosong atau kurang secara berurutan",
+    accentHex: "#16B8B3",
+    badgeClass: "bg-teal-bright/15 text-teal-200 border-teal-bright/40",
+    summary:
+      "Input suara atau teks langsung jadi batch terstruktur, diurutkan dari ikan yang paling cepat turun mutu.",
+    chips: [
+      "Grade A ke Resto & Pasar, Grade B ke UMKM",
+      "Pembanding harga kemarin & tengkulak",
+      "Antrean mitra & hitungan aturan server",
     ],
-    highlight: "Perhitungan kilo, harga, dan kapasitas dijalankan aturan server",
+    telemetryTitle: "Prioritas Kesegaran Aktif",
+    telemetryDetail: "Tongkol 120 kg · Grade A · 4 jam segar",
   },
   {
     num: "02",
     code: "COMMUNICATE",
     title: "Tawar & Nego Dalam Batas Izin",
-    image: "/assets/images/pelagic-fish-school-16x9.jpg",
-    imageAlt: "Kawanan ikan pelagis tongkol dan cakalang di laut biru",
+    depthLabel: "-40m",
+    zoneLabel: "Zona Terumbu",
     accentClass: "text-amber-300",
-    description:
-      "Setelah Approval Gate dibuka, penawaran dikirim ke mitra. Agent membaca balasan terima, tolak, atau nego sesuai kewenangan yang disetujui.",
-    bullets: [
-      "Nego di dalam batas izin dijawab otomatis sesuai kebijakan pelelang",
-      "Nego di luar batas atau klaim sepihak dieskalasikan ke pelelang",
-      "Pengingat otomatis sebelum batas waktu respons habis",
+    accentHex: "#FBBF24",
+    badgeClass: "bg-amber-400/15 text-amber-200 border-amber-300/40",
+    summary:
+      "Setelah Approval Gate dibuka, penawaran meluncur otomatis dan nego di luar batas langsung naik ke pelelang.",
+    chips: [
+      "Nego dalam batas izin dijawab otomatis",
+      "Klaim sepihak & batas luar dieskalasikan",
+      "Pengingat otomatis sebelum tenggat habis",
     ],
-    highlight: "Pelelang hanya diberi tahu hal yang butuh keputusan",
+    telemetryTitle: "Approval Gate Pelelang",
+    telemetryDetail: "Kendali penuh · 0 penawaran tanpa izin",
   },
   {
     num: "03",
     code: "LOCK DEAL",
     title: "Kunci Deal Transaksional Bebas Bentrok",
-    image: "/assets/images/spot-approval-gate.jpg",
-    imageAlt: "Perisai persetujuan dan pengatur waktu kesegaran ikan",
+    depthLabel: "-70m",
+    zoneLabel: "Zona Pelagis",
     accentClass: "text-emerald-300",
-    description:
-      "Reservasi stok berbatas waktu berjalan lewat transaksi database agar dua mitra yang menyetujui bersamaan tidak pernah menerima jatah batch yang sama.",
-    bullets: [
-      "Stok batch terkunci atomik saat kesepakatan tercapai",
-      "Catat harga, timbang aktual, piutang, dan status pelunasan",
-      "Dukung koreksi selisih timbang dan pembatalan transaksi",
+    accentHex: "#57B956",
+    badgeClass: "bg-emerald-400/15 text-emerald-200 border-emerald-300/40",
+    summary:
+      "Reservasi stok berjalan lewat transaksi database atomik agar dua mitra tidak pernah menerima jatah yang sama.",
+    chips: [
+      "Kunci stok atomik bebas bentrok",
+      "Catat timbang aktual & status piutang",
+      "Koreksi selisih & jejak keputusan rapi",
     ],
-    highlight: "Setiap keputusan tercatat rapi dan bisa diperiksa kembali",
+    telemetryTitle: "Transaksi Atomik Terkunci",
+    telemetryDetail: "Stok terikat · 0 bentrok jatah",
   },
   {
     num: "04",
     code: "ADAPT",
-    title: "Alihkan Jatah Sebelum Ikan Turun Mutu",
-    image: "/assets/images/spot-empty-state-pier.jpg",
-    imageAlt: "Boks pendingin di dermaga pagi menghadap laut tenang",
+    title: "Alihkan Jatah Sebelum Mutu Jatuh",
+    depthLabel: "-100m",
+    zoneLabel: "Zona Palung",
     accentClass: "text-rose-300",
-    description:
-      "Saat mitra diam melewati tenggat atau menolak penawaran, Avisa mengalihkan kuota ke mitra cadangan atau pengolah sebelum mutu tangkapan jatuh.",
-    bullets: [
-      "Redistribusi otomatis ke kapasitas mitra berikutnya yang tersedia",
-      "Penurunan grade ke Pengolah Pindang, Abon, atau UMKM Sambal",
-      "Tutup hari dengan laporan kg terselamatkan, nilai, dan piutang",
+    accentHex: "#FB7185",
+    badgeClass: "bg-rose-400/15 text-rose-200 border-rose-300/40",
+    summary:
+      "Saat mitra diam atau membatalkan, kuota langsung dialihkan ke cadangan atau diturunkan grade ke pengolah.",
+    chips: [
+      "Redistribusi cepat ke mitra berikutnya",
+      "Turun grade ke Pindang, Abon & UMKM",
+      "Laporan tutup hari kg terselamatkan",
     ],
-    highlight: "Susun ulang alokasi saat batch baru masuk di tengah proses",
+    telemetryTitle: "Redistribusi Mutu Aktif",
+    telemetryDetail: "Kuota dialihkan · Susut ditekan",
   },
 ];
 
