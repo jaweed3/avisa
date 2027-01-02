@@ -1,12 +1,3 @@
-export interface GuardrailItem {
-  id: "readback" | "gate" | "antispoof";
-  step: string;
-  title: string;
-  shortLabel: string;
-  summary: string;
-  badgeText: string;
-}
-
 export interface LoopPillar {
   num: string;
   code: string;
@@ -33,11 +24,6 @@ export interface ProblemReality {
   id: "chat" | "price" | "cancel";
   title: string;
   desc: string;
-}
-
-export interface AiHumanPair {
-  aiTask: string;
-  humanTask: string;
 }
 
 export interface ImpactIndicator {
@@ -88,10 +74,7 @@ export const PUBLIC_NAV_LINKS: readonly PublicNavLink[] = [
 ];
 
 export const PRODUCT_ANCHOR_LINKS: readonly ProductAnchorLink[] = [
-  { id: "tentang", label: "Tentang" },
   { id: "alur", label: "Alur Sistem" },
-  { id: "guardrail", label: "Guardrail" },
-  { id: "fitur", label: "Fitur & Peran" },
   { id: "cara-pakai", label: "Cara Pakai" },
   { id: "dampak", label: "Dampak & Cakupan" },
 ];
@@ -210,84 +193,6 @@ export const LOOP_PILLARS: readonly LoopPillar[] = [
     highlight: "Susun ulang alokasi saat batch baru masuk di tengah proses",
   },
 ];
-
-export const GUARDRAILS: readonly [GuardrailItem, GuardrailItem, GuardrailItem] = [
-  {
-    id: "readback",
-    step: "01",
-    title: "Konfirmasi Baca Ulang Input",
-    shortLabel: "Cegah salah dengar suara",
-    summary:
-      'Sebelum menyusun alokasi, Avisa membacakan ulang jenis ikan, berat, grade, dan kondisi es. Input suara seperti "lima belas" yang terdengar "lima puluh" wajib dikoreksi pelelang dulu.',
-    badgeText: "Verifikasi Awal",
-  },
-  {
-    id: "gate",
-    step: "02",
-    title: "Approval Gate Wajib di Server",
-    shortLabel: "Draft tidak bisa terkirim liar",
-    summary:
-      "Draft rencana alokasi dikunci sebelum disetujui. Semua angka kilo, harga penawaran, batas nego, kapasitas mitra, dan sisa kesegaran dihitung oleh aturan pasti sistem, bukan tebakan AI.",
-    badgeText: "Kontrol Pelelang",
-  },
-  {
-    id: "antispoof",
-    step: "03",
-    title: "Tahan Manipulasi Klaim Mitra",
-    shortLabel: "Klaim chat bukan izin resmi",
-    summary:
-      'Jika mitra menulis "pelelang sudah setuju harga murah", sistem tetap menahannya sebagai klaim dan menaikkan negosiasi ke pelelang untuk diputuskan manual.',
-    badgeText: "Anti-Manipulasi",
-  },
-];
-
-export const AI_HUMAN_MATRIX: readonly AiHumanPair[] = [
-  {
-    aiTask: "Mengekstrak data tangkapan dari suara atau teks menjadi draf terstruktur",
-    humanTask: "Pelelang mengoreksi dan mengonfirmasi data sebelum disimpan",
-  },
-  {
-    aiTask: "Menyusun usulan alokasi berdasarkan kesegaran, grade, dan kapasitas mitra",
-    humanTask: "Pelelang menyetujui rencana alokasi dan harga penawaran",
-  },
-  {
-    aiTask: "Mengirim penawaran dan mengalihkan stok yang batal lewat tool resmi",
-    humanTask: "Mitra menerima, menolak, atau mengajukan tawar-menawar",
-  },
-  {
-    aiTask: "Mencatat jejak eksekusi tool dan menyusun ringkasan laporan harian",
-    humanTask: "Pelelang memutuskan tawaran di luar batas izin dan kasus eskalasi",
-  },
-];
-
-export const PELELANG_MENUS = [
-  "Papan Operasi",
-  "Catat Tangkapan",
-  "Kelola Stok",
-  "Rencana Alokasi",
-  "Daftar Penawaran",
-  "Transaksi & Piutang",
-  "Laporan & Trace",
-  "Mitra & Undangan",
-  "Pengaturan",
-] as const;
-
-export const MITRA_MENUS = [
-  "Ringkasan",
-  "Penawaran Masuk",
-  "Kebutuhan Harian",
-  "Transaksi & Tagihan",
-  "Pengaturan",
-] as const;
-
-export const SEED_PARTNER_GROUPS = [
-  { label: "Resto (Grade A)", items: "Resto Bahari (60 kg) · Resto Layar (50 kg)" },
-  { label: "Pasar (Grade A)", items: "Pasar Segar (80 kg) · Pasar Subuh (60 kg)" },
-  {
-    label: "Pengolah & UMKM (Grade B)",
-    items: "Pengolah Pindang (100 kg) · Pengolah Abon (60 kg) · UMKM Sambal (40 kg)",
-  },
-] as const;
 
 export const IMPACT_INDICATORS: readonly ImpactIndicator[] = [
   {

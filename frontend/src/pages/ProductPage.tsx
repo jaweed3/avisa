@@ -1,12 +1,9 @@
 import { useRef } from "react";
-import { GuardrailsSection } from "../components/landing/GuardrailsSection";
 import { HowToUseSection } from "../components/landing/HowToUseSection";
 import { OceanBubbles } from "../components/landing/OceanDecor";
 import { PillarsSection } from "../components/landing/PillarsSection";
-import { ProductAboutSection } from "../components/landing/ProductAboutSection";
 import { PublicPageHero } from "../components/landing/PublicPageHero";
 import { PublicPageShell } from "../components/landing/PublicPageShell";
-import { RolesSection } from "../components/landing/RolesSection";
 import { ScopeFooterSection } from "../components/landing/ScopeFooterSection";
 import { PRODUCT_ANCHOR_LINKS } from "../components/landing/landingData";
 import { gsap, useGSAP } from "../lib/gsap";
@@ -20,18 +17,6 @@ export function ProductPage() {
 
       mm.add("(prefers-reduced-motion: no-preference)", () => {
         gsap.fromTo(
-          '[data-anim="about-card"]',
-          { y: 20, opacity: 0 },
-          {
-            y: 0,
-            opacity: 1,
-            duration: 0.6,
-            ease: "power2.out",
-            clearProps: "transform,opacity",
-            scrollTrigger: { trigger: "#tentang", start: "top 88%", once: true },
-          },
-        );
-        gsap.fromTo(
           '[data-anim="pillar-card"]',
           { y: 28, opacity: 0 },
           {
@@ -42,80 +27,6 @@ export function ProductPage() {
             ease: "power3.out",
             clearProps: "transform,opacity",
             scrollTrigger: { trigger: "#alur", start: "top 82%", once: true },
-          },
-        );
-        gsap.fromTo(
-          '[data-anim="guardrail-item"]',
-          { x: -24, opacity: 0 },
-          {
-            x: 0,
-            opacity: 1,
-            duration: 0.55,
-            stagger: 0.1,
-            ease: "power2.out",
-            clearProps: "transform,opacity",
-            scrollTrigger: { trigger: "#guardrail", start: "top 84%", once: true },
-          },
-        );
-        gsap.fromTo(
-          '[data-anim="guardrail-media"]',
-          { scale: 0.94, opacity: 0 },
-          {
-            scale: 1,
-            opacity: 1,
-            duration: 0.6,
-            ease: "power2.out",
-            clearProps: "transform,opacity",
-            scrollTrigger: { trigger: "#guardrail", start: "top 84%", once: true },
-          },
-        );
-        gsap.fromTo(
-          '[data-anim="guardrail-card"]',
-          { x: 24, opacity: 0 },
-          {
-            x: 0,
-            opacity: 1,
-            duration: 0.6,
-            ease: "power2.out",
-            clearProps: "transform,opacity",
-            scrollTrigger: { trigger: "#guardrail", start: "top 84%", once: true },
-          },
-        );
-        gsap.fromTo(
-          '[data-anim="ai-human-row"]',
-          { y: 16, opacity: 0 },
-          {
-            y: 0,
-            opacity: 1,
-            duration: 0.5,
-            stagger: 0.08,
-            ease: "power2.out",
-            clearProps: "transform,opacity",
-            scrollTrigger: { trigger: '[data-anim="ai-human-row"]', start: "top 88%", once: true },
-          },
-        );
-        gsap.fromTo(
-          '[data-anim="role-left"]',
-          { x: -22, opacity: 0 },
-          {
-            x: 0,
-            opacity: 1,
-            duration: 0.65,
-            ease: "power2.out",
-            clearProps: "transform,opacity",
-            scrollTrigger: { trigger: "#fitur", start: "top 84%", once: true },
-          },
-        );
-        gsap.fromTo(
-          '[data-anim="role-right"]',
-          { x: 22, opacity: 0 },
-          {
-            x: 0,
-            opacity: 1,
-            duration: 0.65,
-            ease: "power2.out",
-            clearProps: "transform,opacity",
-            scrollTrigger: { trigger: "#fitur", start: "top 84%", once: true },
           },
         );
         gsap.fromTo(
@@ -167,7 +78,7 @@ export function ProductPage() {
         <>
           <PublicPageHero
             title="Satu Alur Terkendali dari Dermaga hingga Deal Terkunci"
-            subtitle="Pelajari gambaran aplikasi Avisa, empat pilar alur sistem, fitur pelelang dan mitra, pengaman server, serta cara memakai aplikasi langkah demi langkah."
+            subtitle="Pelajari empat pilar alur sistem Avisa, panduan cara pakai aplikasi langkah demi langkah, indikator dampak, serta cakupan yang didukung."
             anchors={PRODUCT_ANCHOR_LINKS}
           />
           <main
@@ -176,10 +87,7 @@ export function ProductPage() {
             className="avisa-ocean-main relative flex-1 overflow-hidden"
           >
             <OceanBubbles />
-            <ProductAboutSection />
             <PillarsSection />
-            <GuardrailsSection />
-            <RolesSection />
             <HowToUseSection
               isAuthenticated={isAuthenticated}
               primaryCtaTo={primaryCtaTo}

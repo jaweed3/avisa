@@ -51,8 +51,8 @@ export function HomeExploreSection({
                     Produk
                   </h3>
                   <p className="mt-1 text-xs leading-relaxed text-ocean-100/90">
-                    Tentang Avisa, 4 pilar alur sistem, guardrail server, fitur pelelang &amp;
-                    mitra, serta panduan cara pakai langkah demi langkah.
+                    Empat pilar alur sistem, panduan cara pakai langkah demi langkah, indikator
+                    dampak, dan cakupan aplikasi.
                   </p>
                 </div>
                 <span className="mt-4 inline-flex items-center gap-1.5 text-xs font-extrabold text-teal-bright transition-colors group-hover:text-white">

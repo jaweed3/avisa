@@ -10,7 +10,7 @@ const HIGHLIGHT_ICONS: Record<ProductHighlight["id"], typeof Clock> = {
 
 export function ProductAboutSection() {
   return (
-    <section id="tentang" className="relative z-10 pb-10 pt-14 sm:pt-16">
+    <section id="tentang" className="relative z-10 pb-4 pt-14 sm:pt-16">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div
           data-anim="about-card"
