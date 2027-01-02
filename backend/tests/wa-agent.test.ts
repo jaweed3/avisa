@@ -5,6 +5,7 @@ import { inboundMessages, outbox, waAccounts } from "../src/db/schema";
 import { ACTOR_TOKEN_HEADER, signActorToken, verifyActorToken } from "../src/lib/actor-token";
 import { requireRole, requireSession, type AuthActor } from "../src/lib/auth-guard";
 import { runAgentForActor } from "../src/modules/agent/run";
+import { replyForAgentError } from "../src/modules/wa/agent-channel";
 import { setPartnerPhone } from "../src/db/repo/partners";
 import { PELELANG_ID } from "../src/infra/whatsapp/mode";
 import { handleWhatsAppMessage, type WaAgentRunner } from "../src/modules/wa/inbound";
@@ -529,5 +530,18 @@ describe.skipIf(!dbUp)("riwayat percakapan", () => {
     expect(turns.some((t) => t.direction === "in" && t.text === "halo")).toBe(true);
     void eq;
     void waAccounts;
+  });
+});
+
+describe("balasan gagal agent", () => {
+  test("batas token (pesan tidak dipahami) minta ketik ulang, bukan mengaku gangguan", () => {
+    const reply = replyForAgentError(new Error("Batas token per run (50000) terlampaui."));
+    expect(reply).toContain("belum bisa saya proses");
+    expect(reply).toContain("ketik ulang");
+    expect(reply).not.toContain("gangguan");
+  });
+
+  test("kegagalan infrastruktur tetap disebut gangguan", () => {
+    expect(replyForAgentError(new Error("fetch failed ECONNREFUSED"))).toContain("gangguan");
   });
 });
