@@ -17,9 +17,9 @@ variables:
     enabled: true
     description: Referensi email demo mitra
   - name: demoPassword
-    value: demo1234
+    value: ""
     enabled: true
-    description: Referensi kata sandi demo sintetis
+    description: Isi kata sandi lokal sesuai backend/.env
   - name: partnerId
     value: partner-resto-bahari
     enabled: true

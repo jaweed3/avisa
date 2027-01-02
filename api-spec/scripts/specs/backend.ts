@@ -65,7 +65,7 @@ export const backendSpec: ServiceSpec = {
     },
     { name: "demoEmail", value: "pelelang@avisa.demo", description: "Referensi email demo pelelang" },
     { name: "demoMitraEmail", value: "bahari@avisa.demo", description: "Referensi email demo mitra" },
-    { name: "demoPassword", value: "demo1234", description: "Referensi kata sandi demo sintetis" },
+    { name: "demoPassword", value: "", description: "Isi kata sandi lokal sesuai backend/.env" },
     { name: "partnerId", value: "partner-resto-bahari" },
     { name: "batchId", value: "2bd136e4-a772-43d2-9fb0-16c30717bb8f" },
     { name: "allocationId", value: "687f9fb6-7442-4401-9d30-14cd4def3768" },
@@ -149,10 +149,10 @@ export const backendSpec: ServiceSpec = {
       proposalRef: "§D.1 Autentikasi Better Auth",
       summary: "Login pelelang atau akun lain dan terima session cookie HttpOnly",
       description:
-        "Mengikuti kontrak native **Better Auth** (bukan envelope `{ success, data }`).\n\nBody diisi default akun demo pelelang (`pelelang@avisa.demo` / `demo1234`) agar **bebas langsung diedit** untuk mencoba akun lain (`bahari@avisa.demo`, `layar@avisa.demo`, `segar@avisa.demo`, `subuh@avisa.demo`, `pindang@avisa.demo`, `abon@avisa.demo`, `sambal@avisa.demo`).\n\n**Penting:** Header `Origin: {{origin}}` wajib dikirim agar lolos proteksi CSRF Better Auth (`403 MISSING_OR_NULL_ORIGIN`).",
+        "Mengikuti kontrak native **Better Auth** (bukan envelope `{ success, data }`).\n\nBody memakai variabel Bruno `{{demoEmail}}` / `{{demoPassword}}` (isi sesuai `SEED_TPI_*` atau `DEMO_MITRA_PASSWORD` di `backend/.env`). Akun mitra demo yang tersedia bila `db:seed:demo` dijalankan: `bahari@avisa.demo`, `layar@avisa.demo`, `segar@avisa.demo`, `subuh@avisa.demo`, `pindang@avisa.demo`, `abon@avisa.demo`, `sambal@avisa.demo`.\n\n**Penting:** Header `Origin: {{origin}}` wajib dikirim agar lolos proteksi CSRF Better Auth (`403 MISSING_OR_NULL_ORIGIN`).",
       tags: ["02-auth"],
       headers: [{ name: "Origin", value: "{{origin}}" }],
-      requestBody: { email: "pelelang@avisa.demo", password: "demo1234" },
+      requestBody: { email: "{{demoEmail}}", password: "{{demoPassword}}" },
       assertions: [
         { expression: "res.status", operator: "eq", value: 200 },
         { expression: "res.body.user.email", operator: "isDefined", value: true },
@@ -162,7 +162,7 @@ export const backendSpec: ServiceSpec = {
           name: "200 OK (Pelelang)",
           status: 200,
           statusText: "OK",
-          requestBody: { email: "pelelang@avisa.demo", password: "demo1234" },
+          requestBody: { email: "pelelang@avisa.demo", password: "<SEED_TPI_PASSWORD>" },
           description: "Login berhasil sebagai pelelang.",
           body: {
             redirect: false,
@@ -184,7 +184,7 @@ export const backendSpec: ServiceSpec = {
           name: "200 OK (Mitra)",
           status: 200,
           statusText: "OK",
-          requestBody: { email: "bahari@avisa.demo", password: "demo1234" },
+          requestBody: { email: "bahari@avisa.demo", password: "<DEMO_MITRA_PASSWORD>" },
           description: "Login berhasil sebagai mitra Resto Bahari.",
           body: {
             redirect: false,
@@ -237,10 +237,10 @@ export const backendSpec: ServiceSpec = {
       proposalRef: "§D.1 Autentikasi Better Auth",
       summary: "Preset cepat login mitra (bebas ganti ke email mitra lain)",
       description:
-        "Preset terpisah untuk mencoba sisi **mitra**. Ganti `email` di tab Body ke mitra lain bila perlu: `bahari@avisa.demo`, `layar@avisa.demo`, `segar@avisa.demo`, `subuh@avisa.demo`, `pindang@avisa.demo`, `abon@avisa.demo`, atau `sambal@avisa.demo` (password demo: `demo1234`).",
+        "Preset terpisah untuk mencoba sisi **mitra**. Ganti `email` di tab Body ke mitra lain bila perlu: `bahari@avisa.demo`, `layar@avisa.demo`, `segar@avisa.demo`, `subuh@avisa.demo`, `pindang@avisa.demo`, `abon@avisa.demo`, atau `sambal@avisa.demo` (sandi diatur lewat `DEMO_MITRA_PASSWORD` di `backend/.env`).",
       tags: ["02-auth"],
       headers: [{ name: "Origin", value: "{{origin}}" }],
-      requestBody: { email: "bahari@avisa.demo", password: "demo1234" },
+      requestBody: { email: "{{demoMitraEmail}}", password: "{{demoPassword}}" },
       assertions: [
         { expression: "res.status", operator: "eq", value: 200 },
         { expression: "res.body.user.role", operator: "eq", value: "mitra" },
@@ -427,7 +427,7 @@ export const backendSpec: ServiceSpec = {
       proposalRef: "§D.1 Autentikasi Better Auth",
       summary: "Mulai login Google dan terima URL pengalihan OAuth",
       description:
-        "Format native Better Auth. Mengembalikan `url` authorize Google plus `redirect: true`, lalu FE mengalihkan browser ke URL itu. Hanya aktif bila `GOOGLE_CLIENT_ID` & `GOOGLE_CLIENT_SECRET` terisi (`GET /api/health` melaporkan `google_oauth: true`); kalau belum, Better Auth membalas `404` `PROVIDER_NOT_FOUND`. Email di `LPI_GOOGLE_EMAILS` otomatis ber-role `pelelang`; email Google lain default `mitra` tanpa `partner_id` sampai menerima undangan.",
+        "Format native Better Auth. Mengembalikan `url` authorize Google plus `redirect: true`, lalu FE mengalihkan browser ke URL itu. Hanya aktif bila `GOOGLE_CLIENT_ID` & `GOOGLE_CLIENT_SECRET` terisi (`GET /api/health` melaporkan `google_oauth: true`); kalau belum, Better Auth membalas `404` `PROVIDER_NOT_FOUND`. Email Google yang cocok `SEED_TPI_EMAIL` otomatis ber-role `pelelang`; email Google lain default `mitra` tanpa `partner_id` sampai menerima undangan.",
       tags: ["02-auth"],
       headers: [{ name: "Origin", value: "{{origin}}" }],
       requestBody: { provider: "google", callbackURL: "/" },

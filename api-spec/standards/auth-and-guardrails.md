@@ -6,14 +6,17 @@
 - Metode: Email + password, session cookie `HttpOnly` (`withCredentials: true` pada Axios).
 - `role` (`"pelelang" | "mitra"`) dan `partner_id` adalah `additionalFields` dengan `input: false` — user tidak dapat memodifikasi role sendiri lewat request HTTP.
 - `POST /api/auth/sign-up/email` sengaja **dimatikan (`404`)** agar akun operasional hanya berasal dari seed/admin.
-- Login Google (`POST /api/auth/sign-in/social` provider `google`) aktif bila `GOOGLE_CLIENT_ID` & `GOOGLE_CLIENT_SECRET` diisi; `GET /api/health` melaporkan `google_oauth: boolean`. Email di `LPI_GOOGLE_EMAILS` (daftar dipisah koma) otomatis ber-role `pelelang` saat akun dibuat; akun Google lain default `mitra` tanpa `partner_id` sampai menerima undangan (`POST /api/invites/{token}/accept`).
+- Login Google (`POST /api/auth/sign-in/social` provider `google`) aktif bila `GOOGLE_CLIENT_ID` & `GOOGLE_CLIENT_SECRET` diisi; `GET /api/health` melaporkan `google_oauth: boolean`. Email Google yang cocok `SEED_TPI_EMAIL` otomatis ber-role `pelelang` saat akun dibuat; akun Google lain default `mitra` tanpa `partner_id` sampai menerima undangan (`POST /api/invites/{token}/accept`).
 - Header demo lama (`x-role`, `x-actor-id`) **sudah dihapus sepenuhnya**.
 
-### Akun Demo Sintetis (kata sandi: `demo1234`)
+### Akun Seed (Konfigurasi Lewat `backend/.env`)
+
+- **Seed kosongan (`bun run db:seed`)**: hanya membuat/menimpa akun TPI pertama (`role: "pelelang"`) memakai `SEED_TPI_NAME`, `SEED_TPI_EMAIL`, dan `SEED_TPI_PASSWORD` dari `backend/.env`.
+- **Seed demo (`bun run db:seed:demo`)**: menambahkan 7 mitra demo, 8 demand demo, dan 7 akun mitra demo memakai `DEMO_MITRA_PASSWORD` dari `backend/.env` (selain akun TPI dari `SEED_TPI_*`).
 
 | Role | Email | `partner_id` |
 |---|---|---|
-| `pelelang` | `pelelang@avisa.demo` | `null` |
+| `pelelang` | *(sesuai `SEED_TPI_EMAIL`)* | `null` |
 | `mitra` | `bahari@avisa.demo` | `partner-resto-bahari` |
 | `mitra` | `layar@avisa.demo` | `partner-resto-layar` |
 | `mitra` | `segar@avisa.demo` | `partner-pasar-segar` |
