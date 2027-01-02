@@ -4232,3 +4232,48 @@ paths:
             example:
               question: Apa saja yang di luar scope Avisa?
               current_path: /
+  /api/wa/webhook:
+    post:
+      operationId: post_api_wa_webhook
+      summary: "Webhook Pesan Masuk WAHA (GOWS) [SYNC_REQUIRED]"
+      description: "Endpoint internal untuk menerima webhook WAHA (`WHATSAPP_HOOK_URL`). Diverifikasi dengan HMAC-SHA512 (`X-Webhook-Hmac`) memakai `WAHA_WEBHOOK_SECRET` terhadap raw body; tidak memakai cookie session Better Auth. Event non-`message`, `fromMe: true`, grup `@g.us`, dan `status@broadcast` diabaikan cleanly.\n\n- **Status Kontrak:** `SYNC_REQUIRED`\n- **Autentikasi / Akses:** HMAC-SHA512 (`X-Webhook-Hmac`)\n- **Referensi Proposal:** Integrasi WhatsApp via WAHA GOWS"
+      tags:
+        - 08-reports-agent
+      responses:
+        "200":
+          description: Pesan WAHA masuk berhasil diteruskan ke pipeline domain.
+          content:
+            application/json:
+              examples:
+                200_ok_webhook_diproses:
+                  summary: 200 OK (Webhook Diproses)
+                  description: Pesan WAHA masuk berhasil diteruskan ke pipeline domain.
+                  value:
+                    success: true
+                    message: Webhook WAHA diproses.
+                    data:
+                      status: handled
+        "401":
+          description: Header X-Webhook-Hmac kosong atau tidak cocok dengan WAHA_WEBHOOK_SECRET.
+          content:
+            application/json:
+              examples:
+                401_signature_tidak_valid:
+                  summary: 401 Signature Tidak Valid
+                  description: Header X-Webhook-Hmac kosong atau tidak cocok dengan WAHA_WEBHOOK_SECRET.
+                  value:
+                    success: false
+                    message: Signature webhook WAHA tidak valid.
+                    code: INVALID_WEBHOOK_SIGNATURE
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example:
+              event: message
+              session: default
+              payload:
+                id: waha-msg-001
+                from: 6281234567890@c.us
+                fromMe: false
+                body: ya saya ambil
