@@ -72,8 +72,8 @@ export function HomeExploreSection({
                     FAQ
                   </h3>
                   <p className="mt-1 text-xs leading-relaxed text-ocean-100/90">
-                    Jawaban cepat seputar keamanan Approval Gate, batasan cakupan, mode demo, info
-                    kontak sistem, dan ajakan mulai mencoba aplikasi.
+                    Jawaban cepat seputar keamanan Approval Gate, batasan cakupan, info kontak
+                    sistem, dan ajakan mulai mencoba aplikasi.
                   </p>
                 </div>
                 <span className="mt-4 inline-flex items-center gap-1.5 text-xs font-extrabold text-sky-300 transition-colors group-hover:text-white">

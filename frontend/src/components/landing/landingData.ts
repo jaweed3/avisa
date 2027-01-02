@@ -51,11 +51,11 @@ export interface HowToUseStep {
 
 export type HowToUseRole = "pelelang" | "mitra";
 
-export type FaqCategory = "semua" | "umum" | "keamanan" | "demo";
+export type FaqCategory = "umum" | "keamanan";
 
 export interface FaqItem {
   id: string;
-  category: Exclude<FaqCategory, "semua">;
+  category: FaqCategory;
   categoryLabel: string;
   question: string;
   answer: string;
@@ -305,13 +305,6 @@ export const HOW_TO_USE_STEPS: Record<HowToUseRole, readonly HowToUseStep[]> = {
   ],
 };
 
-export const FAQ_CATEGORIES: readonly { id: FaqCategory; label: string }[] = [
-  { id: "semua", label: "Semua" },
-  { id: "umum", label: "Umum" },
-  { id: "keamanan", label: "Alur & Keamanan" },
-  { id: "demo", label: "Demo & Kanal" },
-];
-
 export const FAQ_ITEMS: readonly FaqItem[] = [
   {
     id: "what-is-avisa",
@@ -376,29 +369,5 @@ export const FAQ_ITEMS: readonly FaqItem[] = [
     question: "Bagaimana jika mitra diam melewati batas waktu atau membatalkan?",
     answer:
       "Kuota otomatis dialihkan ke mitra cadangan yang kapasitasnya tersedia, atau diturunkan grade-nya ke pengolah sebelum mutu ikan turun. Semua perubahan dan alasan tercatat di laporan tutup hari.",
-  },
-  {
-    id: "demo-data",
-    category: "demo",
-    categoryLabel: "Demo & Kanal",
-    question: "Apakah data mitra dan harga di aplikasi sekarang adalah data asli TPI?",
-    answer:
-      "Belum. Seluruh data mitra, tangkapan, harga pembanding, dan transaksi yang tersedia pada mode demo bersifat sintetis untuk keperluan pengujian alur lengkap.",
-  },
-  {
-    id: "wa-channel",
-    category: "demo",
-    categoryLabel: "Demo & Kanal",
-    question: "Kanal pesan apa saja yang didukung untuk demo dan uji coba?",
-    answer:
-      "Secara default kanal WhatsApp berjalan pada mode simulasi agar aman diuji tanpa mengirim pesan keluar. Opsi integrasi WhatsApp Baileys dan Telegram juga tersedia sesuai konfigurasi server.",
-  },
-  {
-    id: "llm-down",
-    category: "demo",
-    categoryLabel: "Demo & Kanal",
-    question: "Apa yang terjadi bila layanan AI sedang tidak tersedia?",
-    answer:
-      "Jika kunci LLM kosong atau layanan terganggu, sistem tetap dapat berjalan memakai mode cadangan deterministik sehingga pencatatan dasar dan alur demo tidak terhenti.",
   },
 ];

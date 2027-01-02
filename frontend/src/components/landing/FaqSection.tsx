@@ -2,7 +2,7 @@ import { ArrowRight, ChevronDown, MessageSquareText, Rocket } from "lucide-react
 import { useState } from "react";
 import { WaterTransitionLink } from "../ui/WaterTransitionLink";
 import { SeabedHorizonEdge } from "./OceanDecor";
-import { FAQ_CATEGORIES, FAQ_ITEMS, type FaqCategory } from "./landingData";
+import { FAQ_ITEMS } from "./landingData";
 
 interface FaqSectionProps {
   isAuthenticated: boolean;
@@ -11,13 +11,7 @@ interface FaqSectionProps {
 }
 
 export function FaqSection({ isAuthenticated, primaryCtaTo, primaryCtaLabel }: FaqSectionProps) {
-  const [activeCategory, setActiveCategory] = useState<FaqCategory>("semua");
   const [openId, setOpenId] = useState<string>(FAQ_ITEMS[0]?.id ?? "");
-
-  const filteredItems =
-    activeCategory === "semua"
-      ? FAQ_ITEMS
-      : FAQ_ITEMS.filter((item) => item.category === activeCategory);
 
   const toggleItem = (id: string) => {
     setOpenId((prev) => (prev === id ? "" : id));
@@ -32,39 +26,17 @@ export function FaqSection({ isAuthenticated, primaryCtaTo, primaryCtaLabel }: F
             data-anim="faq-card"
             className="avisa-glass-card rounded-3xl p-5 sm:p-7 lg:col-span-8"
           >
-            <div className="space-y-4 border-b border-ocean-200/20 pb-5">
-              <div>
-                <h2 className="text-xl font-extrabold tracking-[-0.02em] text-white sm:text-2xl">
-                  Pertanyaan yang Sering Diajukan
-                </h2>
-                <p className="mt-1 text-xs text-ocean-100/85">
-                  Klik pertanyaan untuk membuka penjelasan lengkapnya.
-                </p>
-              </div>
-
-              <div className="flex flex-wrap gap-2" role="group" aria-label="Filter kategori FAQ">
-                {FAQ_CATEGORIES.map((cat) => {
-                  const active = cat.id === activeCategory;
-                  return (
-                    <button
-                      key={cat.id}
-                      type="button"
-                      onClick={() => setActiveCategory(cat.id)}
-                      className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors ${
-                        active
-                          ? "bg-lagoon-teal text-white"
-                          : "border border-ocean-200/25 bg-ocean-900/55 text-ocean-100 hover:bg-white/10 hover:text-white"
-                      }`}
-                    >
-                      {cat.label}
-                    </button>
-                  );
-                })}
-              </div>
+            <div className="border-b border-ocean-200/20 pb-4">
+              <h2 className="text-xl font-extrabold tracking-[-0.02em] text-white sm:text-2xl">
+                Pertanyaan yang Sering Diajukan
+              </h2>
+              <p className="mt-1 text-xs text-ocean-100/85">
+                Klik pertanyaan untuk membuka penjelasan lengkapnya.
+              </p>
             </div>
 
             <div className="mt-4 divide-y divide-ocean-200/15">
-              {filteredItems.map((item) => {
+              {FAQ_ITEMS.map((item) => {
                 const isOpen = openId === item.id;
                 const panelId = `faq-panel-${item.id}`;
                 const triggerId = `faq-trigger-${item.id}`;
