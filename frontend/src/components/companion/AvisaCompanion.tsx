@@ -246,10 +246,17 @@ export function AvisaCompanion() {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") handleClose();
     };
+    const onPointerDown = (e: PointerEvent) => {
+      if (e.target instanceof Node && !containerRef.current?.contains(e.target)) {
+        handleClose();
+      }
+    };
     window.addEventListener("keydown", onKey);
+    document.addEventListener("pointerdown", onPointerDown, true);
     return () => {
       window.clearTimeout(timer);
       window.removeEventListener("keydown", onKey);
+      document.removeEventListener("pointerdown", onPointerDown, true);
     };
   }, [open, closing, handleClose]);
 
