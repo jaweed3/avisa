@@ -12,8 +12,24 @@ import { AppError, RateLimitError } from "./shared/errors";
 const MAX_BODY_BYTES = 10 * 1024 * 1024;
 
 function clientIp(request: Request): string {
-  return request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "local";
+  // Di belakang Cloudflare Tunnel, cf-connecting-ip diisi Cloudflare sendiri;
+  // x-forwarded-for bisa dipalsukan klien bila backend terjangkau langsung.
+  return (
+    request.headers.get("cf-connecting-ip")?.trim() ||
+    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+    "local"
+  );
 }
+
+/** Header keamanan untuk semua respons API (anti sniffing, framing, bocor referrer). */
+const SECURITY_HEADERS: Record<string, string> = {
+  "x-content-type-options": "nosniff",
+  "x-frame-options": "DENY",
+  "referrer-policy": "no-referrer",
+  "permissions-policy": "camera=(), microphone=(), geolocation=()",
+  "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
+  "strict-transport-security": "max-age=31536000; includeSubDomains",
+};
 
 /** Kunci rate limit login: IP + email (dinormalisasi) supaya brute force satu akun tertahan. */
 function signInKey(request: Request, email: string): string {
@@ -22,6 +38,9 @@ function signInKey(request: Request, email: string): string {
 
 export function createApp() {
   return new Elysia({ serve: { maxRequestBodySize: MAX_BODY_BYTES } })
+    .onRequest(({ set }) => {
+      Object.assign(set.headers, SECURITY_HEADERS);
+    })
     .use(
       cors({
         origin: env.CORS_ORIGINS,

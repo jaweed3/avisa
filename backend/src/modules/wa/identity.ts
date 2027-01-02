@@ -7,7 +7,8 @@ import {
   upsertWaAccount,
 } from "../../db/repo/wa";
 import type { AuthActor, UserRole } from "../../lib/auth-guard";
-import { PELELANG_ID, isPelelangPhone } from "../../infra/whatsapp/mode";
+import { PELELANG_ID } from "../../infra/whatsapp/mode";
+import { isPelelangPhoneDb } from "./pelelang-phones";
 import { normalizePhone } from "../../infra/whatsapp/phone";
 import {
   directoryPhoneVerifier,
@@ -43,7 +44,7 @@ function actorOf(
 /**
  * Petakan nomor WhatsApp ke aktor Avisa. Urutan:
  * 1) wa_accounts yang sudah terverifikasi (cepat, sumber kebenaran setelah OTP),
- * 2) direktori resmi: partners.phone (mitra) atau WA_PELELANG_PHONE (pelelang),
+ * 2) direktori resmi: partners.phone (mitra) atau nomor LPI di wa_accounts,
  *    lalu verifikasi lewat port (default: otomatis "directory"; OTP nanti).
  * Nomor tak dikenal / belum terverifikasi -> null (tidak menyentuh domain).
  */
@@ -85,7 +86,7 @@ export async function resolveWaActor(
       partnerId,
       displayName: partner?.name ?? partnerId,
     };
-  } else if (isPelelangPhone(phone)) {
+  } else if (await isPelelangPhoneDb(db, phone)) {
     const userId = (await findPelelangUserId(db)) ?? "wa-pelelang";
     candidate = {
       phone,
@@ -139,5 +140,5 @@ export async function isKnownWaNumber(phoneRaw: string): Promise<boolean> {
   const account = await findWaAccount(db, phone);
   if (account?.status === "verified") return true;
   if (await findPartnerIdByPhone(db, phone)) return true;
-  return isPelelangPhone(phone);
+  return isPelelangPhoneDb(db, phone);
 }

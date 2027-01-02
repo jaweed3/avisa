@@ -12,7 +12,8 @@ const agentRunBodySchema = z
   .object({
     goal: z
       .string()
-      .min(3, "Field goal minimal 3 karakter.")
+      .trim()
+      .min(1, "Field goal wajib diisi.")
       .max(2000, "Field goal maksimal 2000 karakter."),
     tasks: z
       .array(

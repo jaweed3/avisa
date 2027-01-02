@@ -2,9 +2,11 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createApp } from "../src/app";
+import { pingDb } from "../src/db/client";
 import { resetRateLimits } from "../src/lib/rate-limit";
 import { loginCookie } from "./helpers/auth";
 
+const dbUp = await pingDb();
 const SPEC_PATH = join(import.meta.dir, "..", "..", "api-spec", "backend", "openapi.yaml");
 
 interface OpenApiDoc {
@@ -75,25 +77,56 @@ describe("matriks RBAC dari api-spec (semua operasi non-publik)", () => {
     }
   });
 
-  test("session mitra: hanya endpoint mitra yang lolos, sisanya 403 FORBIDDEN_ROLE", async () => {
-    resetRateLimits();
-    const mitraCookie = await loginCookie(app, "bahari@avisa.demo");
-    for (const op of operations) {
-      if (isPublic(op.path)) continue;
-      const key = `${op.method} ${op.path}`;
-      const res = await app.handle(
-        new Request(`http://localhost${op.url}`, {
-          method: op.method,
-          headers: {
-            cookie: mitraCookie,
-            ...(op.method === "GET" ? {} : { "content-type": "application/json" }),
-          },
-          ...(op.method === "GET" ? {} : { body: JSON.stringify({ action: "reject" }) }),
-        }),
-      );
-      if (MITRA_ALLOWED.has(key)) {
-        expect({ op: key, forbidden: res.status === 403 }).toEqual({ op: key, forbidden: false });
-      } else {
+  // Session login butuh DB; tanpa DB (CI tanpa MariaDB) test ini skip.
+  test.skipIf(!dbUp)(
+    "session mitra: hanya endpoint mitra yang lolos, sisanya 403 FORBIDDEN_ROLE",
+    async () => {
+      resetRateLimits();
+      const mitraCookie = await loginCookie(app, "bahari@avisa.demo");
+      for (const op of operations) {
+        if (isPublic(op.path)) continue;
+        const key = `${op.method} ${op.path}`;
+        const res = await app.handle(
+          new Request(`http://localhost${op.url}`, {
+            method: op.method,
+            headers: {
+              cookie: mitraCookie,
+              ...(op.method === "GET" ? {} : { "content-type": "application/json" }),
+            },
+            ...(op.method === "GET" ? {} : { body: JSON.stringify({ action: "reject" }) }),
+          }),
+        );
+        if (MITRA_ALLOWED.has(key)) {
+          expect({ op: key, forbidden: res.status === 403 }).toEqual({ op: key, forbidden: false });
+        } else {
+          const body = (await res.json()) as { code?: string };
+          expect({ op: key, status: res.status, code: body.code }).toEqual({
+            op: key,
+            status: 403,
+            code: "FORBIDDEN_ROLE",
+          });
+        }
+      }
+    },
+  );
+
+  test.skipIf(!dbUp)(
+    "session pelelang: endpoint khusus mitra (/api/partners/me) ditolak 403 FORBIDDEN_ROLE",
+    async () => {
+      resetRateLimits();
+      const pelelangCookie = await loginCookie(app, "pelelang@avisa.demo");
+      for (const key of MITRA_ONLY) {
+        const [method, path] = key.split(" ") as [string, string];
+        const res = await app.handle(
+          new Request(`http://localhost${path}`, {
+            method,
+            headers: {
+              cookie: pelelangCookie,
+              ...(method === "GET" ? {} : { "content-type": "application/json" }),
+            },
+            ...(method === "GET" ? {} : { body: JSON.stringify({ phone: null }) }),
+          }),
+        );
         const body = (await res.json()) as { code?: string };
         expect({ op: key, status: res.status, code: body.code }).toEqual({
           op: key,
@@ -101,30 +134,6 @@ describe("matriks RBAC dari api-spec (semua operasi non-publik)", () => {
           code: "FORBIDDEN_ROLE",
         });
       }
-    }
-  });
-
-  test("session pelelang: endpoint khusus mitra (/api/partners/me) ditolak 403 FORBIDDEN_ROLE", async () => {
-    resetRateLimits();
-    const pelelangCookie = await loginCookie(app, "pelelang@avisa.demo");
-    for (const key of MITRA_ONLY) {
-      const [method, path] = key.split(" ") as [string, string];
-      const res = await app.handle(
-        new Request(`http://localhost${path}`, {
-          method,
-          headers: {
-            cookie: pelelangCookie,
-            ...(method === "GET" ? {} : { "content-type": "application/json" }),
-          },
-          ...(method === "GET" ? {} : { body: JSON.stringify({ phone: null }) }),
-        }),
-      );
-      const body = (await res.json()) as { code?: string };
-      expect({ op: key, status: res.status, code: body.code }).toEqual({
-        op: key,
-        status: 403,
-        code: "FORBIDDEN_ROLE",
-      });
-    }
-  });
+    },
+  );
 });

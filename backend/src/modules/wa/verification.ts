@@ -1,7 +1,7 @@
 /**
  * Port verifikasi nomor WhatsApp. Implementasi default "directory": nomor yang
- * sudah tercatat di direktori Avisa (partners.phone untuk mitra, WA_PELELANG_PHONE
- * untuk pelelang) langsung dianggap terverifikasi.
+ * sudah tercatat di direktori Avisa (partners.phone untuk mitra, wa_accounts
+ * role pelelang untuk LPI) langsung dianggap terverifikasi.
  *
  * OTP menyusul: cukup tambah implementasi lain dari PhoneVerificationPort
  * (mis. kirim kode lewat WhatsApp lalu cocokkan) dan suntikkan lewat parameter

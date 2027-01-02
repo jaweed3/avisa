@@ -15,7 +15,7 @@ const createdAt = () =>
 
 /**
  * Direktori nomor WhatsApp -> akun Avisa. Satu nomor satu aktor.
- * `verification_method`: "directory" (nomor sudah ada di partners.phone / WA_PELELANG_PHONE)
+ * `verification_method`: "directory" (nomor sudah ada di partners.phone / wa_accounts pelelang)
  * atau "otp" (terverifikasi lewat OTP, adapter verifikasi menyusul).
  */
 export const waAccounts = mysqlTable(

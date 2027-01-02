@@ -5,7 +5,7 @@ import { getDb, pingDb } from "../src/db/client";
 import { findOutboxByDedupeKey } from "../src/db/repo/outbox";
 import { account, partnerInvites, partners, user } from "../src/db/schema";
 import { getAuth } from "../src/lib/auth";
-import { PELELANG_ID, pelelangPhones } from "../src/infra/whatsapp/mode";
+import { PELELANG_ID, envPelelangPhones } from "../src/infra/whatsapp/mode";
 import { resolveWaActor } from "../src/modules/wa/identity";
 import { enqueueNotification, flushOutbox } from "../src/modules/notifications/service";
 import type { TextSender } from "../src/infra/whatsapp/transport";
@@ -288,9 +288,9 @@ describe.skipIf(!dbUp)("undangan mitra sekali pakai", () => {
 describe("nomor WhatsApp pelelang ganda (WA_PELELANG_PHONE daftar dipisah koma)", () => {
   const originalPhone = process.env.WA_PELELANG_PHONE;
 
-  test("pelelangPhones memecah daftar koma, menormalisasi, dan membuang duplikat", () => {
+  test("envPelelangPhones memecah daftar koma, menormalisasi, dan membuang duplikat", () => {
     process.env.WA_PELELANG_PHONE = "081299998888, 628111112222, 6281299998888";
-    expect(pelelangPhones()).toEqual(["6281299998888", "628111112222"]);
+    expect(envPelelangPhones()).toEqual(["6281299998888", "628111112222"]);
     process.env.WA_PELELANG_PHONE = originalPhone ?? "";
     if (originalPhone === undefined) delete process.env.WA_PELELANG_PHONE;
   });

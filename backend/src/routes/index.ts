@@ -14,6 +14,7 @@ import { offersRoutes } from "./offers.routes";
 import { partnersRoutes } from "./partners.routes";
 import { reportsRoutes } from "./reports.routes";
 import { requestsRoutes } from "./requests.routes";
+import { waRoutes } from "./wa.routes";
 
 const MUTATING = new Set(["POST", "PATCH", "PUT", "DELETE"]);
 
@@ -69,4 +70,5 @@ export const apiRoutes = new Elysia({ prefix: "/api" })
   .use(decisionsRoutes)
   .use(initiativeRoutes)
   .use(agentRoutes)
-  .use(guideRoutes);
+  .use(guideRoutes)
+  .use(waRoutes);

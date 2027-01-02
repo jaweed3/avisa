@@ -69,7 +69,7 @@ WhatsApp dan Telegram sekaligus. Urutan keputusannya di
 3. Notifikasi proaktif (penawaran, pengingat, alert keputusan): aktor
    terdaftar Telegram dan tidak punya alamat WhatsApp aktif diarahkan ke
    Telegram. Alamat WhatsApp aktif artinya `partners.phone` terisi untuk
-   mitra, atau `WA_PELELANG_PHONE` terisi untuk pelelang.
+   mitra, atau ada nomor WhatsApp LPI aktif di database untuk pelelang.
 4. Selain itu WhatsApp seperti sebelumnya.
 
 Baris outbox kanal `telegram` memakai `target_chat_id` untuk balasan ke

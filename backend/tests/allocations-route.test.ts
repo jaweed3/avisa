@@ -20,7 +20,8 @@ async function resetDomain() {
 describe("proteksi autentikasi route (envelope v1)", () => {
   const app = createApp();
 
-  test("GET /api/health tetap publik dengan envelope snake_case", async () => {
+  // Health 503 saat DB mati adalah perilaku benar; test ini butuh DB hidup.
+  test.skipIf(!dbUp)("GET /api/health tetap publik dengan envelope snake_case", async () => {
     const res = await app.handle(new Request("http://localhost/api/health"));
     expect(res.status).toBe(200);
     const body = (await res.json()) as {
@@ -31,6 +32,13 @@ describe("proteksi autentikasi route (envelope v1)", () => {
     expect(typeof body.data.db).toBe("boolean");
     expect(typeof body.data.ai_service).toBe("boolean");
     expect(typeof body.data.llm).toBe("boolean");
+  });
+
+  test("respons API membawa header keamanan", async () => {
+    const res = await app.handle(new Request("http://localhost/api/partners"));
+    expect(res.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(res.headers.get("x-frame-options")).toBe("DENY");
+    expect(res.headers.get("content-security-policy")).toContain("frame-ancestors 'none'");
   });
 
   test("endpoint operasional menolak akses tanpa session cookie (401 UNAUTHENTICATED)", async () => {

@@ -44,6 +44,8 @@ const envSchema = z.object({
   /** Basis URL publik frontend untuk link undangan mitra. */
   PUBLIC_APP_URL: z.string().url().default("http://localhost:5173"),
   PORT: z.coerce.number().int().positive().default(3000),
+  /** Bind address. Default loopback: publik hanya lewat tunnel/reverse proxy. */
+  HOST: z.string().min(1).default("127.0.0.1"),
   /** Endpoint service AI terpisah (ai-service/). */
   AI_SERVICE_URL: z.string().url().default("http://localhost:3001"),
   AI_SERVICE_KEY: z.string().default(""),

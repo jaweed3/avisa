@@ -112,7 +112,7 @@ export async function replyWithAgent(input: AgentChannelInput): Promise<InboundM
       // Detail teknis (nama model, ECONNREFUSED, dsb) tidak untuk dibaca manusia;
       // alasannya tetap tercatat di inbound_messages untuk audit.
       error instanceof AppError &&
-        !/LLM|ECONN|fetch|timeout|socket|internal|token per run/i.test(reason)
+        !/LLM|ECONN|fetch|timeout|socket|internal|token per run|validasi|validation/i.test(reason)
         ? `Maaf, pesan ini belum bisa saya proses: ${reason}`
         : "Maaf, saya sedang gangguan sehingga pesan ini belum bisa diproses. Coba lagi sebentar ya.",
       phone,
