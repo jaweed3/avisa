@@ -261,6 +261,18 @@ export function AvisaCompanion() {
   }, [open, closing, handleClose]);
 
   useEffect(() => {
+    const onExternalOpen = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ question?: string }>).detail;
+      if (detail?.question) {
+        setInput(detail.question);
+      }
+      handleOpen();
+    };
+    window.addEventListener("avisa:open-companion", onExternalOpen);
+    return () => window.removeEventListener("avisa:open-companion", onExternalOpen);
+  }, [handleOpen]);
+
+  useEffect(() => {
     if (open) {
       threadEndRef.current?.scrollIntoView({ behavior: "smooth" });
     }

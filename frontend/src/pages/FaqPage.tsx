@@ -32,7 +32,6 @@ export function FaqPage() {
             y: 0,
             opacity: 1,
             duration: 0.6,
-            stagger: 0.1,
             ease: "power2.out",
             clearProps: "transform,opacity",
             scrollTrigger: {
@@ -52,13 +51,13 @@ export function FaqPage() {
       {({ isAuthenticated, primaryCtaTo, primaryCtaLabel }) => (
         <>
           <PublicPageHero
-            title="Pertanyaan Umum & Mulai Memakai Avisa"
-            subtitle="Jawaban cepat tentang alur kerja, keamanan Approval Gate, dan informasi penggunaan Avisa."
+            title="Pertanyaan Umum Seputar Avisa"
+            subtitle="Jawaban cepat tentang alur kerja, keamanan Approval Gate, dan penggunaan Avisa di dermaga."
           />
           <main
             ref={mainRef}
             id="hero-ocean-edge"
-            className="avisa-ocean-main relative flex-1 overflow-hidden"
+            className="avisa-ocean-main relative flex-1 overflow-x-clip"
           >
             <OceanBubbles compact />
             <FaqSection

@@ -71,19 +71,19 @@ docker compose up -d
 docker compose ps             # pastikan semua layanan berstatus healthy
 ```
 
-Port loopback yang terbuka (tanpa nginx internal):
+Port yang terbuka (tanpa nginx internal):
 
 - Frontend: `127.0.0.1:4000`
 - Backend: `127.0.0.1:4001`
-- WAHA (`GOWS`): `127.0.0.1:4002`
-- RustFS Console (dashboard S3): `127.0.0.1:4003` (login memakai `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY`)
+- WAHA (`GOWS`): `${WAHA_HOST:-127.0.0.1}:4002` (kosong = `127.0.0.1` / localhost; isi IP Tailscale, IP lokal LAN, atau `0.0.0.0` di `.env` agar bisa dibuka langsung dari jaringan)
+- RustFS Console (dashboard S3): `${RUSTFS_CONSOLE_HOST:-127.0.0.1}:4003` (kosong = `127.0.0.1`; login memakai `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY`)
 - `ai-service`, `mysql`, dan API S3 `rustfs` (`:9000`): hanya di jaringan internal Docker.
 
 Pairing awal WAHA di produksi:
 
 1. Ubah sementara `WAHA_DASHBOARD_ENABLED=true` di `.env` dan isi `WAHA_DASHBOARD_PASSWORD`.
 2. Terapkan perubahan: `docker compose up -d waha`.
-3. Buka `http://127.0.0.1:4002/dashboard` lewat SSH port-forward (`ssh -L 4002:127.0.0.1:4002 user@server`), lalu scan QR untuk sesi `default`.
+3. Buka `http://<IP-Tailscale-atau-lokal>:4002/dashboard` (atau lewat SSH port-forward bila `WAHA_HOST=127.0.0.1`), lalu scan QR untuk sesi `default`.
 4. Setelah status `WORKING`, kunci lagi dengan mengubah `WAHA_DASHBOARD_ENABLED=false` di `.env` lalu jalankan `docker compose up -d waha`.
 
 Demo dan skenario agent (butuh backend + ai-service hidup):
