@@ -46,13 +46,55 @@ export interface ImpactIndicator {
   note: string;
 }
 
-export const SECTION_LINKS = [
-  { id: "masalah", label: "Masalah" },
-  { id: "alur", label: "4 Pilar" },
+export interface PublicNavLink {
+  to: "/" | "/produk" | "/faq";
+  label: string;
+}
+
+export interface ProductAnchorLink {
+  id: string;
+  label: string;
+}
+
+export interface ProductHighlight {
+  id: "freshness" | "transparent" | "server" | "fallback";
+  title: string;
+  desc: string;
+}
+
+export interface HowToUseStep {
+  step: string;
+  title: string;
+  desc: string;
+  note: string;
+}
+
+export type HowToUseRole = "pelelang" | "mitra";
+
+export type FaqCategory = "semua" | "umum" | "keamanan" | "demo";
+
+export interface FaqItem {
+  id: string;
+  category: Exclude<FaqCategory, "semua">;
+  categoryLabel: string;
+  question: string;
+  answer: string;
+}
+
+export const PUBLIC_NAV_LINKS: readonly PublicNavLink[] = [
+  { to: "/", label: "Beranda" },
+  { to: "/produk", label: "Produk" },
+  { to: "/faq", label: "FAQ" },
+];
+
+export const PRODUCT_ANCHOR_LINKS: readonly ProductAnchorLink[] = [
+  { id: "tentang", label: "Tentang" },
+  { id: "alur", label: "Alur Sistem" },
   { id: "guardrail", label: "Guardrail" },
-  { id: "peran", label: "Peran" },
-  { id: "dampak", label: "Dampak" },
-] as const;
+  { id: "fitur", label: "Fitur & Peran" },
+  { id: "cara-pakai", label: "Cara Pakai" },
+  { id: "dampak", label: "Dampak & Cakupan" },
+];
 
 export const PROBLEM_STATS: readonly ProblemStat[] = [
   {
@@ -297,3 +339,191 @@ export const DEMO_TRANSPARENCY = [
   "Kanal WhatsApp berjalan pada mode simulasi secara default; opsi Baileys dan Telegram tersedia.",
   "Jika kunci LLM tidak tersedia atau layanan terganggu, parser & demo tetap jalan lewat mode cadangan deterministik.",
 ] as const;
+
+export const PRODUCT_HIGHLIGHTS: readonly ProductHighlight[] = [
+  {
+    id: "freshness",
+    title: "Berbasis Kesegaran",
+    desc: "Prioritas pembagian dihitung dari umur simpan dan kondisi es tiap batch agar tangkapan cepat terserap.",
+  },
+  {
+    id: "transparent",
+    title: "Harga Transparan",
+    desc: "Usulan penawaran menyertakan pembanding harga kemarin dan tengkulak lokal sebagai pegangan pelelang.",
+  },
+  {
+    id: "server",
+    title: "Aturan di Server",
+    desc: "Kilo, kapasitas mitra, batas nego, dan kunci stok dikunci transaksi database dan Approval Gate server.",
+  },
+  {
+    id: "fallback",
+    title: "Tetap Siap Jalan",
+    desc: "Bila layanan AI tidak aktif atau kunci LLM kosong, mode cadangan deterministik tetap melayani alur dasar.",
+  },
+];
+
+export const HOW_TO_USE_STEPS: Record<HowToUseRole, readonly HowToUseStep[]> = {
+  pelelang: [
+    {
+      step: "01",
+      title: "Masuk ke Papan Operasi",
+      desc: "Buka halaman masuk lewat peramban desktop atau ponsel, lalu pantau ringkasan kesegaran batch, kapasitas mitra, dan penawaran aktif hari ini.",
+      note: "Halaman: Papan Operasi",
+    },
+    {
+      step: "02",
+      title: "Catat Tangkapan & Baca Ulang",
+      desc: "Ketik atau rekam suara hasil bongkar pagi. Periksa hasil baca ulang jenis ikan, kilo, grade, dan kondisi es sebelum disimpan sebagai stok.",
+      note: "Halaman: Catat Tangkapan",
+    },
+    {
+      step: "03",
+      title: "Tinjau & Buka Approval Gate",
+      desc: "Periksa usulan alokasi per mitra beserta pembanding harga kemarin dan tengkulak. Sesuaikan bila perlu, lalu setujui rencana agar penawaran terkirim.",
+      note: "Halaman: Rencana Alokasi",
+    },
+    {
+      step: "04",
+      title: "Awasi Penawaran & Eskalasi",
+      desc: "Terima, tolak, dan nego dalam batas izin diproses otomatis. Tawaran di luar batas atau klaim sepihak masuk ke pelelang untuk diputuskan manual.",
+      note: "Halaman: Daftar Penawaran",
+    },
+    {
+      step: "05",
+      title: "Kunci Deal & Tutup Hari",
+      desc: "Catat timbang aktual, piutang, dan status pelunasan. Di akhir hari, periksa laporan kg terselamatkan, nilai total, dan jejak keputusan agent.",
+      note: "Halaman: Transaksi & Laporan",
+    },
+  ],
+  mitra: [
+    {
+      step: "01",
+      title: "Aktifkan Akun & Tautan Kanal",
+      desc: "Buka tautan undangan dari pelelang untuk masuk ke Portal Mitra. Atur tautan kanal WhatsApp atau Telegram di pengaturan bila ingin menerima notifikasi pesan.",
+      note: "Halaman: Undangan & Pengaturan",
+    },
+    {
+      step: "02",
+      title: "Isi Kebutuhan Harian",
+      desc: "Tetapkan jenis ikan, grade, kapasitas harian, dan plafon harga maksimum supaya alokasi yang masuk sesuai kebutuhan operasional Anda.",
+      note: "Halaman: Kebutuhan Harian",
+    },
+    {
+      step: "03",
+      title: "Cek Penawaran Masuk",
+      desc: "Setiap penawaran menampilkan berat, harga, grade, serta sisa batas waktu respons agar Anda bisa memutuskan sebelum mutu tangkapan turun.",
+      note: "Halaman: Penawaran Masuk",
+    },
+    {
+      step: "04",
+      title: "Terima, Tolak, atau Nego",
+      desc: "Pilih langsung lewat Portal Mitra atau balas pesan sesuai format. Bila stok kosong, permintaan Anda masuk antrean hari yang sama secara berurutan.",
+      note: "Respons dalam batas waktu",
+    },
+    {
+      step: "05",
+      title: "Ambil Ikan & Pantau Tagihan",
+      desc: "Setelah kesepakatan terkunci, lihat tiket pengambilan, realisasi timbang aktual, dan status pelunasan di satu tempat.",
+      note: "Halaman: Transaksi & Tagihan",
+    },
+  ],
+};
+
+export const FAQ_CATEGORIES: readonly { id: FaqCategory; label: string }[] = [
+  { id: "semua", label: "Semua" },
+  { id: "umum", label: "Umum" },
+  { id: "keamanan", label: "Alur & Keamanan" },
+  { id: "demo", label: "Demo & Kanal" },
+];
+
+export const FAQ_ITEMS: readonly FaqItem[] = [
+  {
+    id: "what-is-avisa",
+    category: "umum",
+    categoryLabel: "Umum",
+    question: "Apa itu Avisa dan siapa yang memakainya?",
+    answer:
+      "Avisa adalah AI agent berbasis web untuk membantu pelelang atau koperasi TPI mengalokasikan tangkapan pagi ke mitra pembeli (resto, pasar, pengolah, dan UMKM). Avisa menghubungkan pencatatan batch, penawaran, negosiasi, penguncian deal, hingga adaptasi stok saat terjadi penolakan atau keterlambatan.",
+  },
+  {
+    id: "not-marketplace",
+    category: "umum",
+    categoryLabel: "Umum",
+    question: "Apakah Avisa merupakan marketplace atau memproses pembayaran?",
+    answer:
+      "Bukan. Cakupan Avisa dikunci pada alokasi, komunikasi penawaran, penguncian stok transaksional, catatan piutang, dan adaptasi stok. Marketplace terbuka, payment gateway, armada logistik, sensor cold-chain IoT, aplikasi nelayan melaut, prediksi lokasi GPS, dan layanan kredit tidak termasuk.",
+  },
+  {
+    id: "install-app",
+    category: "umum",
+    categoryLabel: "Umum",
+    question: "Apakah pelelang atau mitra wajib memasang aplikasi tambahan?",
+    answer:
+      "Tidak. Pelelang cukup membuka papan operasi lewat peramban di komputer, tablet, atau ponsel. Mitra juga bisa merespons penawaran dari Portal Mitra berbasis web atau lewat kanal pesan yang ditautkan.",
+  },
+  {
+    id: "voice-readback",
+    category: "keamanan",
+    categoryLabel: "Alur & Keamanan",
+    question: "Bagaimana Avisa mencegah salah dengar dari input suara?",
+    answer:
+      "Setiap input suara atau teks selalu dibacakan ulang terlebih dahulu (jenis ikan, berat, grade, dan kondisi es). Pelelang wajib memeriksa dan mengoreksi jika ada kekeliruan sebelum batch disimpan dan dipakai untuk menyusun rencana alokasi.",
+  },
+  {
+    id: "approval-gate",
+    category: "keamanan",
+    categoryLabel: "Alur & Keamanan",
+    question: "Apakah AI bisa mengirim penawaran atau mengubah harga tanpa izin?",
+    answer:
+      "Tidak. Draft rencana alokasi dikunci oleh Approval Gate di server sampai disetujui pelelang. Semua perhitungan kilo, harga penawaran, batas nego, kapasitas mitra, dan sisa kesegaran dijalankan oleh aturan pasti di server, bukan tebakan AI.",
+  },
+  {
+    id: "anti-spoof",
+    category: "keamanan",
+    categoryLabel: "Alur & Keamanan",
+    question: "Bagaimana bila mitra mengklaim pelelang sudah setuju harga murah di chat?",
+    answer:
+      "Sistem menahan klaim sepihak tersebut dan tidak menganggapnya izin resmi. Negosiasi di luar batas kewenangan otomatis dinaikkan ke pelelang untuk diputuskan secara manual.",
+  },
+  {
+    id: "race-condition",
+    category: "keamanan",
+    categoryLabel: "Alur & Keamanan",
+    question: "Apa yang terjadi jika dua mitra menerima jatah batch yang sama bersamaan?",
+    answer:
+      "Reservasi dan penguncian stok dijalankan lewat transaksi database berbatas waktu. Dengan cara ini, satu jatah batch tidak pernah diberikan kepada dua mitra sekaligus.",
+  },
+  {
+    id: "partner-timeout",
+    category: "keamanan",
+    categoryLabel: "Alur & Keamanan",
+    question: "Bagaimana jika mitra diam melewati batas waktu atau membatalkan?",
+    answer:
+      "Kuota otomatis dialihkan ke mitra cadangan yang kapasitasnya tersedia, atau diturunkan grade-nya ke pengolah sebelum mutu ikan turun. Semua perubahan dan alasan tercatat di laporan tutup hari.",
+  },
+  {
+    id: "demo-data",
+    category: "demo",
+    categoryLabel: "Demo & Kanal",
+    question: "Apakah data mitra dan harga di aplikasi sekarang adalah data asli TPI?",
+    answer:
+      "Belum. Seluruh data mitra, tangkapan, harga pembanding, dan transaksi yang tersedia pada mode demo bersifat sintetis untuk keperluan pengujian alur lengkap.",
+  },
+  {
+    id: "wa-channel",
+    category: "demo",
+    categoryLabel: "Demo & Kanal",
+    question: "Kanal pesan apa saja yang didukung untuk demo dan uji coba?",
+    answer:
+      "Secara default kanal WhatsApp berjalan pada mode simulasi agar aman diuji tanpa mengirim pesan keluar. Opsi integrasi WhatsApp Baileys dan Telegram juga tersedia sesuai konfigurasi server.",
+  },
+  {
+    id: "llm-down",
+    category: "demo",
+    categoryLabel: "Demo & Kanal",
+    question: "Apa yang terjadi bila layanan AI sedang tidak tersedia?",
+    answer:
+      "Jika kunci LLM kosong atau layanan terganggu, sistem tetap dapat berjalan memakai mode cadangan deterministik sehingga pencatatan dasar dan alur demo tidak terhenti.",
+  },
+];

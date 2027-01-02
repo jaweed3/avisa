@@ -3,7 +3,7 @@ import { MITRA_MENUS, PELELANG_MENUS, SEED_PARTNER_GROUPS } from "./landingData"
 
 export function RolesSection() {
   return (
-    <section id="peran" className="relative z-10 py-16 sm:py-20">
+    <section id="fitur" className="relative z-10 py-16 sm:py-20">
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         <div data-anim="section-heading" className="mb-10 text-center">
           <h2 className="text-2xl font-extrabold tracking-[-0.02em] text-white sm:text-4xl">

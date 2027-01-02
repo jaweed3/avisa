@@ -51,6 +51,8 @@ export const IDLE_ROTATION: readonly MascotPose[] = [
 
 export function getContextTeaser(pathname: string, role: GuideUserRole): string {
   if (pathname === "/") return "Kenalan sama Avisa?";
+  if (pathname === "/produk") return "Mau bedah 4 pilar?";
+  if (pathname === "/faq") return "Ada yang belum terjawab?";
   if (pathname === "/login") return "Butuh panduan masuk?";
   if (pathname.startsWith("/tpi/intake")) return "Tips rekam suara?";
   if (pathname.startsWith("/tpi/stock")) return "Bingung kelola stok?";
@@ -66,7 +68,7 @@ export function getContextTeaser(pathname: string, role: GuideUserRole): string 
 }
 
 export function getQuickChips(pathname: string, role: GuideUserRole): string[] {
-  if (pathname === "/" || role === "public") {
+  if (pathname === "/" || pathname === "/produk" || pathname === "/faq" || role === "public") {
     return [
       "Apa itu Avisa & 4 pilarnya?",
       "Apa saja yang di luar scope?",

@@ -6,6 +6,7 @@ import { AllocationsPage } from "./pages/AllocationsPage";
 import { AuthContinuePage } from "./pages/AuthContinuePage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { DealsPage } from "./pages/DealsPage";
+import { FaqPage } from "./pages/FaqPage";
 import { IntakePage } from "./pages/IntakePage";
 import { InvitePage } from "./pages/InvitePage";
 import { LandingPage } from "./pages/LandingPage";
@@ -17,6 +18,7 @@ import { PartnerDealsPage } from "./pages/PartnerDealsPage";
 import { PartnerDemandsPage } from "./pages/PartnerDemandsPage";
 import { PartnerOffersPage } from "./pages/PartnerOffersPage";
 import { PartnerSettingsPage } from "./pages/PartnerSettingsPage";
+import { ProductPage } from "./pages/ProductPage";
 import { ReportsTracePage } from "./pages/ReportsTracePage";
 import { StockPage } from "./pages/StockPage";
 import { TpiPartnersPage } from "./pages/TpiPartnersPage";
@@ -27,6 +29,8 @@ export const router = createBrowserRouter([
     element: <RootLayout />,
     children: [
       { path: "/", element: <LandingPage /> },
+      { path: "/produk", element: <ProductPage /> },
+      { path: "/faq", element: <FaqPage /> },
       { path: "/login", element: <LoginPage /> },
       { path: "/continue", element: <AuthContinuePage /> },
       { path: "/onboarding", element: <OnboardingPage /> },
