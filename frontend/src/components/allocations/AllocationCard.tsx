@@ -1,4 +1,4 @@
-import { AlertTriangle, CheckCircle2, Pencil, ShieldCheck, Trash2, X } from "lucide-react";
+import { AlertTriangle, Check, Pencil, ShieldCheck, Trash2, X } from "lucide-react";
 import { formatDateTimeWib, formatKg, formatRupiah, shortCode } from "../../lib/format";
 import { ALLOCATION_STATUS_LABELS } from "../../lib/status-labels";
 import type { AllocationDetail } from "../../types/api";
@@ -149,7 +149,7 @@ export function AllocationCard({
               onClick={() => onRequestComplete(allocation)}
               className="inline-flex items-center gap-1 whitespace-nowrap rounded-xl border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-100 disabled:opacity-50"
             >
-              <CheckCircle2 className="h-3.5 w-3.5" />
+              <Check className="h-3.5 w-3.5" strokeWidth={2.4} />
               {busyId === `complete:${allocation.id}` ? "Menyimpan..." : "Tandai Selesai"}
             </button>
           </div>

@@ -71,7 +71,69 @@ docker compose up -d
 docker compose ps             # pastikan semua layanan berstatus healthy
 ```
 
-Port yang terbuka (tanpa nginx internal):
+### Pengaturan `.env` produksi yang wajib diperhatikan
+
+- **MySQL 8.4 internal Docker**: set `DB_ALLOW_PUBLIC_KEY_RETRIEVAL=1` di `.env` agar tidak gagal
+  dengan error `PUBLIC_KEY_RETRIEVAL_NOT_ALLOWED` (aman di jaringan internal Docker karena
+  `mysql:3306` tidak dibuka ke publik; untuk DB eksternal lewat internet tetap gunakan TLS/SSL).
+- **Domain FE & BE terpisah** (contoh `avisa.utc.web.id` & `api-avisa.utc.web.id`):
+  ```env
+  PUBLIC_APP_URL=https://avisa.utc.web.id       # URL FE (untuk link undangan mitra)
+  BETTER_AUTH_URL=https://api-avisa.utc.web.id  # URL BE (tempat /api/auth/* & callback Google OAuth)
+  CORS_ORIGINS=https://avisa.utc.web.id         # origin FE saja, lengkap dengan https://
+  ```
+  *(Jika FE dan BE satu domain lewat proxy `/api/*`, arahkan ketiga nilai ke domain yang sama.)*
+  Catatan: `VITE_API_BASE_URL` di-bake saat build image frontend di CI (`.github/workflows/ci.yml`),
+  bukan dibaca dari `.env` runtime Docker.
+- **Object Storage S3 (`RustFS`)**: biarkan `S3_PUBLIC_URL=` **kosong**. Upload & baca foto batch
+  100% di-proxy privat lewat backend (`/api/batches/photos/YYYY-MM-DD/nama-file`).
+- **Akun TPI pertama & guardrail demo**:
+  - `SEED_TPI_NAME`, `SEED_TPI_EMAIL`, `SEED_TPI_PASSWORD` (min. **12 karakter** & bukan pola umum).
+  - `DEMO_SEED_AUTH=0` dan `DEMO_MITRA_PASSWORD=` wajib kosong di `.env` prod (sudah dikunci di
+    `docker-compose.yml`).
+- **WAHA (`GOWS`)**: `WAHA_API_KEY` dan `WAHA_WEBHOOK_SECRET` masing-masing wajib min. **32 karakter**
+  acak saat `WA_MODE=waha` (mis. `openssl rand -hex 32`).
+
+### Perintah operasional Docker Compose
+
+```bash
+docker compose ps                     # cek status & healthcheck semua service
+docker compose logs -f backend        # pantau log backend (ganti: waha, ai-service, frontend, mysql, rustfs)
+docker compose pull && docker compose up -d   # update ke image GHCR terbaru
+docker compose up -d waha             # terapkan perubahan .env untuk satu service saja
+docker compose down                   # hentikan container (volume DB, S3, dan sesi WAHA tetap aman)
+```
+
+> Jangan tambahkan flag `-v` pada `docker compose down` kecuali memang ingin menghapus seluruh data
+> MySQL, bucket RustFS, dan sesi pairing WAHA.
+
+### Migrate & seed di container produksi
+
+Saat container `backend` start dengan `AUTO_MIGRATE=1`, migrasi database dan pembuatan/overwrite
+akun TPI (`SEED_TPI_*`) otomatis berjalan. Untuk menjalankan manual:
+
+```bash
+# 1. Migrasi saja
+docker compose exec backend bun scripts/migrate.ts
+
+# 2. Seed kosongan (akun TPI dari .env saja)
+docker compose exec backend bun scripts/seed.ts
+
+# 3. Seed demo lengkap sekali jalan (akun TPI + 7 mitra + 8 demand + 7 akun mitra demo)
+docker compose exec -e DEMO_MITRA_PASSWORD='GantiSandiKuatDemo123!' backend bun scripts/seed-demo.ts
+```
+
+- **Penting**: mengirim `-e DEMO_MITRA_PASSWORD=...` hanya berlaku untuk perintah sekali jalan itu
+  (tidak mengubah `.env` dan tidak melanggar guardrail startup backend).
+- **Sandi TPI tidak ikut berubah**: `seed-demo.ts` tetap membuat/menimpa akun TPI memakai
+  `SEED_TPI_NAME`, `SEED_TPI_EMAIL`, dan `SEED_TPI_PASSWORD` dari `.env` (bukan
+  `DEMO_MITRA_PASSWORD`). Sesi login TPI yang sedang aktif akan ke-logout dan cukup login ulang
+  dengan kredensial `SEED_TPI_*` yang sama.
+- Akun mitra demo yang dibuat `seed-demo.ts` (semuanya memakai sandi `-e DEMO_MITRA_PASSWORD`):
+  `bahari@avisa.demo`, `layar@avisa.demo`, `segar@avisa.demo`, `subuh@avisa.demo`,
+  `pindang@avisa.demo`, `abon@avisa.demo`, `sambal@avisa.demo`.
+
+### Port yang terbuka (tanpa nginx internal)
 
 - Frontend: `127.0.0.1:4000`
 - Backend: `127.0.0.1:4001`
@@ -79,12 +141,23 @@ Port yang terbuka (tanpa nginx internal):
 - RustFS Console (dashboard S3): `${RUSTFS_CONSOLE_HOST:-127.0.0.1}:4003` (kosong = `127.0.0.1`; login memakai `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY`)
 - `ai-service`, `mysql`, dan API S3 `rustfs` (`:9000`): hanya di jaringan internal Docker.
 
-Pairing awal WAHA di produksi:
+### Pairing awal WAHA di produksi
 
 1. Ubah sementara `WAHA_DASHBOARD_ENABLED=true` di `.env` dan isi `WAHA_DASHBOARD_PASSWORD`.
 2. Terapkan perubahan: `docker compose up -d waha`.
 3. Buka `http://<IP-Tailscale-atau-lokal>:4002/dashboard` (atau lewat SSH port-forward bila `WAHA_HOST=127.0.0.1`), lalu scan QR untuk sesi `default`.
 4. Setelah status `WORKING`, kunci lagi dengan mengubah `WAHA_DASHBOARD_ENABLED=false` di `.env` lalu jalankan `docker compose up -d waha`.
+
+### Troubleshooting singkat
+
+- **`PUBLIC_KEY_RETRIEVAL_NOT_ALLOWED` di log `backend`**: set `DB_ALLOW_PUBLIC_KEY_RETRIEVAL=1` di
+  `.env` lalu jalankan `docker compose up -d backend`.
+- **Healthcheck WAHA**: image `devlikeapro/waha:gows` memakai endpoint `/ping` (bukan `/health` yang
+  membalas `401`).
+- **`backend` menolak start (`Konfigurasi produksi tidak aman`)**: cek `BETTER_AUTH_SECRET` ≥ 32,
+  `AI_SERVICE_KEY` ≥ 32, `DB_PASSWORD` bukan nilai dev, `CORS_ORIGINS` tanpa localhost,
+  `SEED_TPI_PASSWORD` ≥ 12 & bukan pola umum, `DEMO_SEED_AUTH=0`, `DEMO_MITRA_PASSWORD` kosong,
+  serta `WAHA_API_KEY` & `WAHA_WEBHOOK_SECRET` ≥ 32 saat `WA_MODE=waha`.
 
 Demo dan skenario agent (butuh backend + ai-service hidup):
 
@@ -151,44 +224,46 @@ Registrasi publik dimatikan.
   intake/expire 30/menit; `Idempotency-Key` opsional untuk request mutasi.
 - Semua detail + cara verifikasi ada di [GUARDRAILS.md](GUARDRAILS.md).
 
-## WhatsApp asli (Baileys)
+## WhatsApp asli (WAHA engine `GOWS`)
 
-Default `WA_MODE=simulated` (pesan cuma dicatat di tabel `outbox`). Untuk pengiriman nyata:
+Default dev `WA_MODE=simulated` (pesan cuma dicatat di tabel `outbox`). Untuk pengiriman nyata via
+container WAHA (`devlikeapro/waha:gows`):
 
 ```bash
+docker compose -f docker-compose.dev.yml --env-file backend/.env up -d waha
 cd backend
-bun scripts/wa-pair.ts 62812xxxxxxx        # pairing sekali, kode 8 karakter (atau QR tanpa argumen)
 bun scripts/wa-set-phone.ts partner-pasar-segar 6285143396221   # bind nomor mitra
-WA_MODE=baileys bun run dev                # server + worker WhatsApp + scheduler
+# Pastikan sesi `default` sudah WORKING di http://127.0.0.1:3008/dashboard, lalu:
+WA_MODE=waha bun run dev
 ```
 
-- Sesi disimpan di `.wa-auth/session.db` (SQLite, gitignored); perlakukan seperti kunci pribadi.
-- Test dua nomor: pairing nomor mitra ke folder terpisah dengan `WA_AUTH_DIR=.wa-auth-partner`,
-  lalu balas penawaran dari sesi itu memakai `scripts/wa-send-as.ts`.
-- Kalau egress wajib lewat proxy HTTP CONNECT, set `WA_PROXY_URL` atau `HTTPS_PROXY`;
-  Baileys memakainya untuk WebSocket dan fetch.
-- `WA_PELELANG_PHONE` menerima notifikasi "butuh keputusan" saat mitra nego di luar batas izin.
+- Sesi disimpan di volume Docker `avisa-waha-sessions:/app/.sessions` (persisten lintas restart).
+- Pesan masuk tiba lewat webhook `POST /api/wa/webhook` (diverifikasi HMAC-SHA512 `X-Webhook-Hmac`
+  memakai `WAHA_WEBHOOK_SECRET`), sedangkan pesan keluar dikirim via `POST /api/sendText` dengan
+  header `X-Api-Key`.
+- `WA_PELELANG_PHONE` hanya benih awal nomor LPI ke database `wa_accounts`; kelola daftar nomor
+  selanjutnya lewat API `/api/wa/pelelang-phones` atau `scripts/pelelang-phones.ts`.
 - `SCHEDULER_INTERVAL_MS` (default 15000) mengatur irama kedaluwarsa, pengingat, dan kirim outbox;
   `WA_REMINDER_MINUTES` (default 15) jarak pengingat sebelum deadline; `WA_SEND_INTERVAL_MS`
   (default 1500) jeda antar pesan.
 - Pesan mitra masuk diproses lewat `handleInboundMessage`: balasan bebas bahasanya dipahami
   ai-service (`POST /reply/parse`, fallback deterministik kalau LLM mati). Format yang disarankan:
   `YA / TOLAK / NEGO <harga>`, tambahkan `#kode` kalau ada lebih dari satu penawaran aktif.
-- Script bantu: `bun scripts/wa-send-test.ts partner-pasar-segar "teks"`,
-  `bun scripts/wa-listen.ts 120 --no-llm`,
+- Simulasi lokal tanpa WAHA:
   `bun run wa:sim --from 6285143396221 --text "ya saya ambil #a3f9c1"`.
 - Pesan masuk diproses `handleWhatsAppMessage` (`src/modules/wa/inbound.ts`): nomor mitra
-  (`partners.phone`) atau pelelang (`WA_PELELANG_PHONE`) dikenali lewat `wa_accounts`/direktori;
+  (`partners.phone`) atau pelelang (`wa_accounts`) dikenali lewat direktori;
   balasan penawaran (`YA/TOLAK/NEGO/#kode`) tetap deterministik tanpa LLM; pesan bebas lainnya
   diteruskan ke agent atas nama aktor nomor itu (token aktor `x-actor-token`, TTL 5 menit,
   scoping mitra tetap di backend) dengan riwayat 8 giliran terakhir sebagai konteks.
   Contoh: `laporan hari ini` (pelelang), `cek piutang saya` (mitra), `bantuan` (tanpa LLM).
   Nomor belum terverifikasi → `wa_accounts.status='pending'` (OTP menyusul lewat adapter).
-- Voice note WhatsApp: diunduh worker Baileys lalu ditranskripsi ai-service (`POST /intake/audio`,
-  STT lokal TinyASR in-process WASM — audio tidak keluar server; fallback Groq Whisper opsional via
-  `STT_PROVIDER=groq`) dan diteruskan ke alur yang sama seperti pesan ketik (mitra: bisa berisi balasan
-  penawaran; pelelang: intake/agent). Uji tanpa nomor asli:
-  `bun run wa:sim --from 6281299998888 --audio /path/pesan.m4a`. Foto/gambar belum didukung.
+- Voice note WhatsApp: diunduh dari `/api/files/` milik `WAHA_BASE_URL` (khusus nomor terdaftar)
+  lalu ditranskripsi ai-service (`POST /intake/audio`, STT lokal TinyASR in-process WASM — audio
+  tidak keluar server; fallback Groq Whisper opsional via `STT_PROVIDER=groq`) dan diteruskan ke
+  alur yang sama seperti pesan ketik (mitra: bisa berisi balasan penawaran; pelelang: intake/agent).
+  Uji tanpa nomor asli: `bun run wa:sim --from 6281299998888 --audio /path/pesan.m4a`. Foto/gambar
+  belum didukung.
 - Aksi yang hanya boleh diputuskan manusia (approve alokasi, settle, catat pelunasan, batal deal,
   turun grade, tutup hari): agent memanggil `action.request` untuk menyiapkan konfirmasi
   (`wa_pending_actions`, berlaku 10 menit), lalu Bapak/Ibu cukup membalas **YA** atau **BATAL**

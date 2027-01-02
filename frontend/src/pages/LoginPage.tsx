@@ -1,5 +1,5 @@
 import { ArrowLeft } from "lucide-react";
-import { Suspense, lazy, useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { LoginBackdrop } from "../components/auth/LoginBackdrop";
 import { LoginBrandPanel } from "../components/auth/LoginBrandPanel";
@@ -11,17 +11,8 @@ import { landingPathFor, safeRedirect } from "../lib/navigation";
 import { useAuthStore } from "../stores/auth.store";
 import { useBoardStore } from "../stores/board.store";
 
-const DEV_DEMO_PICKER_ENABLED = import.meta.env.VITE_APP_ENV === "dev" || import.meta.env.DEV;
-const DemoAccountPicker = DEV_DEMO_PICKER_ENABLED
-  ? lazy(() =>
-      import("../components/auth/DemoAccountPicker").then((mod) => ({
-        default: mod.DemoAccountPicker,
-      })),
-    )
-  : null;
-
 export function LoginPage() {
-  const [email, setEmail] = useState(IS_DEV ? "pelelang@avisa.demo" : "");
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const { signIn, signInWithGoogle, error, clearError } = useAuthStore();
@@ -31,7 +22,6 @@ export function LoginPage() {
   const redirectTo = safeRedirect(searchParams.get("redirect"));
   const googleEnabled = health?.google_oauth === true;
   const pageRef = useRef<HTMLDivElement>(null);
-  const passwordInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (health === null) void loadHealth();
@@ -94,12 +84,6 @@ export function LoginPage() {
     await performSignIn(email, password);
   };
 
-  const handleSelectEmail = (pickedEmail: string) => {
-    setEmail(pickedEmail);
-    clearError();
-    passwordInputRef.current?.focus();
-  };
-
   return (
     <div
       ref={pageRef}
@@ -151,12 +135,6 @@ export function LoginPage() {
             </div>
           )}
 
-          {DemoAccountPicker && (
-            <Suspense fallback={null}>
-              <DemoAccountPicker disabled={submitting} onSelectEmail={handleSelectEmail} />
-            </Suspense>
-          )}
-
           {googleEnabled && (
             <div className="mt-6">
               <button
@@ -177,14 +155,6 @@ export function LoginPage() {
           )}
 
           <form onSubmit={(e) => void submit(e)} className="mt-6 space-y-4">
-            {IS_DEV && (
-              <div className="flex items-center gap-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                <span className="h-px flex-1 bg-slate-200" />
-                atau masuk manual
-                <span className="h-px flex-1 bg-slate-200" />
-              </div>
-            )}
-
             <div>
               <label htmlFor="email" className="block text-sm font-semibold text-slate-700">
                 Email
@@ -197,7 +167,7 @@ export function LoginPage() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm transition focus:border-ocean-600 focus:outline-none focus:ring-2 focus:ring-ocean-100"
-                placeholder={IS_DEV ? "pelelang@avisa.demo" : "nama@perusahaan.com"}
+                placeholder="nama@perusahaan.com"
               />
             </div>
 
@@ -206,7 +176,6 @@ export function LoginPage() {
                 Kata Sandi
               </label>
               <input
-                ref={passwordInputRef}
                 id="password"
                 type="password"
                 required

@@ -1,5 +1,5 @@
 import {
-  CheckCircle2,
+  Check,
   Lock,
   Mic,
   Pause,
@@ -340,8 +340,9 @@ export function ProductFeatureShowcase() {
                       key={hl}
                       className="inline-flex items-center gap-1.5 rounded-xl border border-ocean-200/18 bg-ocean-800/65 px-3 py-1.5 text-[11px] font-semibold text-ocean-50/95"
                     >
-                      <CheckCircle2
+                      <Check
                         className={`h-3.5 w-3.5 shrink-0 ${activeFeature.accentClass}`}
+                        strokeWidth={2.5}
                       />
                       <span>{hl}</span>
                     </li>

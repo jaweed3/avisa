@@ -1,4 +1,4 @@
-import { AlertTriangle, CheckCircle2, ShieldCheck, Trash2 } from "lucide-react";
+import { AlertTriangle, Check, ShieldCheck, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { formatKg, formatRupiah, shortCode } from "../../lib/format";
 import type { AllocationDetail } from "../../types/api";
@@ -153,7 +153,7 @@ export function CompleteAllocationDialog({
     <ConfirmDialog
       ariaLabel="Konfirmasi Tandai Alokasi Selesai"
       tone="emerald"
-      icon={<CheckCircle2 className="h-5 w-5" />}
+      icon={<Check className="h-5 w-5" strokeWidth={2.4} />}
       title={<>Tandai Alokasi Selesai ({shortCode(allocation.id)})?</>}
       busy={busy}
       busyLabel="Menyimpan..."

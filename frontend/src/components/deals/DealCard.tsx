@@ -1,4 +1,4 @@
-import { Ticket, Wallet, XCircle } from "lucide-react";
+import { Ticket, Wallet, X } from "lucide-react";
 import { useState } from "react";
 import { dealOutstanding, dealOverdueDays, dealPaymentStatus } from "../../lib/deals";
 import { dealTicketCode, formatKg, formatRupiah, shortCode } from "../../lib/format";
@@ -161,7 +161,7 @@ export function DealCard({
                 onClick={() => onRequestCancel(deal)}
                 className="inline-flex items-center gap-1 whitespace-nowrap rounded-xl border border-rose-200 bg-white px-3 py-2 text-xs font-semibold text-rose-600 transition hover:bg-rose-50 disabled:opacity-60"
               >
-                <XCircle className="h-3.5 w-3.5" />
+                <X className="h-3.5 w-3.5" strokeWidth={2.4} />
                 Batalkan
               </button>
               <button

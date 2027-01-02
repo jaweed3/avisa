@@ -1,6 +1,6 @@
 import {
   Bot,
-  CheckCircle2,
+  Check,
   Fish,
   Gauge,
   Lock,
@@ -160,7 +160,7 @@ function PillarStationCard({
               key={chip}
               className="inline-flex items-center gap-1.5 rounded-xl border border-ocean-200/18 bg-ocean-900/55 px-2.5 py-1.5 text-[11px] font-semibold text-ocean-50/95"
             >
-              <CheckCircle2 className={`h-3.5 w-3.5 shrink-0 ${pillar.accentClass}`} />
+              <Check className={`h-3.5 w-3.5 shrink-0 ${pillar.accentClass}`} strokeWidth={2.5} />
               <span>{chip}</span>
             </li>
           ))}
