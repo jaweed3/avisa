@@ -4,7 +4,6 @@ import { HomeExploreSection } from "../components/landing/HomeExploreSection";
 import { OceanBubbles } from "../components/landing/OceanDecor";
 import { PillarsSection } from "../components/landing/PillarsSection";
 import { ProblemComparisonSection } from "../components/landing/ProblemComparisonSection";
-import { ProductAboutSection } from "../components/landing/ProductAboutSection";
 import { PublicPageShell } from "../components/landing/PublicPageShell";
 import { gsap, useGSAP } from "../lib/gsap";
 
@@ -16,18 +15,6 @@ export function LandingPage() {
       const mm = gsap.matchMedia();
 
       mm.add("(prefers-reduced-motion: no-preference)", () => {
-        gsap.fromTo(
-          '[data-anim="about-card"]',
-          { y: 20, opacity: 0 },
-          {
-            y: 0,
-            opacity: 1,
-            duration: 0.6,
-            ease: "power2.out",
-            clearProps: "transform,opacity",
-            scrollTrigger: { trigger: "#tentang", start: "top 88%", once: true },
-          },
-        );
         gsap.fromTo(
           '[data-anim="problem-stat"]',
           { y: 22, opacity: 0 },
@@ -100,7 +87,6 @@ export function LandingPage() {
             className="avisa-ocean-main relative overflow-hidden"
           >
             <OceanBubbles />
-            <ProductAboutSection />
             <ProblemComparisonSection />
             <PillarsSection />
             <HomeExploreSection

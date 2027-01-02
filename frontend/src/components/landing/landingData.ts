@@ -42,12 +42,6 @@ export interface ProductAnchorLink {
   label: string;
 }
 
-export interface ProductHighlight {
-  id: "freshness" | "transparent" | "server" | "fallback";
-  title: string;
-  desc: string;
-}
-
 export interface HowToUseStep {
   step: string;
   title: string;
@@ -243,29 +237,6 @@ export const DEMO_TRANSPARENCY = [
   "Kanal WhatsApp berjalan pada mode simulasi secara default; opsi Baileys dan Telegram tersedia.",
   "Jika kunci LLM tidak tersedia atau layanan terganggu, parser & demo tetap jalan lewat mode cadangan deterministik.",
 ] as const;
-
-export const PRODUCT_HIGHLIGHTS: readonly ProductHighlight[] = [
-  {
-    id: "freshness",
-    title: "Berbasis Kesegaran",
-    desc: "Prioritas pembagian dihitung dari umur simpan dan kondisi es tiap batch agar tangkapan cepat terserap.",
-  },
-  {
-    id: "transparent",
-    title: "Harga Transparan",
-    desc: "Usulan penawaran menyertakan pembanding harga kemarin dan tengkulak lokal sebagai pegangan pelelang.",
-  },
-  {
-    id: "server",
-    title: "Aturan di Server",
-    desc: "Kilo, kapasitas mitra, batas nego, dan kunci stok dikunci transaksi database dan Approval Gate server.",
-  },
-  {
-    id: "fallback",
-    title: "Tetap Siap Jalan",
-    desc: "Bila layanan AI tidak aktif atau kunci LLM kosong, mode cadangan deterministik tetap melayani alur dasar.",
-  },
-];
 
 export const HOW_TO_USE_STEPS: Record<HowToUseRole, readonly HowToUseStep[]> = {
   pelelang: [
