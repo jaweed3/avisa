@@ -316,7 +316,7 @@ describe.skipIf(!dbUp)("multi-nomor pelelang end-to-end", () => {
   });
 
   test("notifikasi pelelang broadcast ke semua nomor; balasan ber-targetPhone ke satu nomor saja", async () => {
-    process.env.WA_MODE = "baileys";
+    process.env.WA_MODE = "waha";
     const db = getDb();
     await enqueueNotification(db, {
       partnerId: PELELANG_ID,

@@ -133,7 +133,7 @@ describe("konfigurasi S3 / RustFS", () => {
       expect(calls).toEqual(["HEAD /avisa-test"]);
 
       expect(describeS3Error(new Error("ECONNREFUSED"), cfg)).toContain(
-        "docker compose up -d rustfs",
+        "docker compose -f docker-compose.dev.yml --env-file backend/.env up -d rustfs",
       );
       expect(describeS3Error(new Error("S3_AUTH_FAILED"), cfg)).toContain("ditolak");
     } finally {

@@ -131,7 +131,7 @@ export async function resolveWaActor(
 
 /**
  * Cek baca-saja apakah nomor dikenal Avisa (tanpa menulis wa_accounts).
- * Dipakai socket Baileys untuk memutuskan apakah voice note boleh diunduh.
+ * Dipakai webhook WAHA untuk memutuskan apakah voice note boleh diunduh.
  */
 export async function isKnownWaNumber(phoneRaw: string): Promise<boolean> {
   const phone = normalizePhone(phoneRaw);

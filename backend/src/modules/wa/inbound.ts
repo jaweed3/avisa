@@ -31,7 +31,7 @@ export interface WaInboundDeps {
 }
 
 /**
- * Satu pintu pesan WhatsApp masuk (dipanggil worker Baileys / simulator):
+ * Satu pintu pesan WhatsApp masuk (dipanggil webhook WAHA / simulator):
  * gerbang dedupe & rate limit -> kenali aktor -> voice note -> command cepat ->
  * balasan konfirmasi -> jalur penawaran deterministik (mitra) -> agent.
  * Tahap berat ada di modul masing-masing: `voice.ts`, `pending-*.ts`, `agent-channel.ts`.

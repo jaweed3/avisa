@@ -100,7 +100,7 @@ async function routeNotification(
 
 /**
  * Satu pintu notifikasi keluar. WhatsApp di mode simulated hanya dicatat
- * berstatus simulated; mode baileys masuk antrean pending. Baris Telegram
+ * berstatus simulated; mode waha masuk antrean pending. Baris Telegram
  * selalu pending karena hanya dibuat saat kanal Telegram hidup, dan
  * dikirim worker Telegram (flushTelegramOutbox).
  */
@@ -120,7 +120,7 @@ export async function enqueueNotification(
         ? formatTelegramText(notification.text)
         : formatWhatsAppText(notification.text),
     dedupeKey: notification.dedupeKey,
-    status: routed.channel === "telegram" || waMode() === "baileys" ? "pending" : "simulated",
+    status: routed.channel === "telegram" || waMode() === "waha" ? "pending" : "simulated",
   });
 }
 

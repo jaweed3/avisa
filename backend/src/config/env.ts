@@ -80,7 +80,7 @@ const envSchema = z
     /** Endpoint service AI terpisah (ai-service/). */
     AI_SERVICE_URL: z.string().url().default("http://localhost:3001"),
     AI_SERVICE_KEY: z.string().default(""),
-    /** Object storage S3-compatible (RustFS lokal via docker-compose). */
+    /** Object storage S3-compatible (RustFS lokal via docker-compose.dev.yml). */
     S3_ENDPOINT: z.string().url().default("http://127.0.0.1:9000"),
     S3_REGION: z.string().min(1).default("us-east-1"),
     S3_BUCKET: z.string().min(1).default("avisa"),
@@ -88,8 +88,15 @@ const envSchema = z
     S3_SECRET_ACCESS_KEY: z.string().default(""),
     S3_VIRTUAL_HOSTED_STYLE: booleanFlag(false),
     S3_PUBLIC_URL: z.string().default(""),
-    WA_MODE: z.enum(["simulated", "baileys"]).default("simulated"),
-    WA_AUTH_DIR: z.string().min(1).default(".wa-auth"),
+    WA_MODE: z.enum(["simulated", "waha"]).default("simulated"),
+    /** Alamat HTTP server WAHA (engine GOWS). Dev host :3008, prod internal http://waha:3000. */
+    WAHA_BASE_URL: z.string().url().default("http://127.0.0.1:3008"),
+    /** Nama sesi WAHA (WAHA Core gratis mendukung sesi default). */
+    WAHA_SESSION: z.string().min(1).default("default"),
+    /** API key WAHA (header X-Api-Key). Wajib >= 32 karakter di produksi saat WA_MODE=waha. */
+    WAHA_API_KEY: z.string().default(""),
+    /** Secret HMAC-SHA512 webhook WAHA (header X-Webhook-Hmac). Wajib >= 32 karakter di prod saat WA_MODE=waha. */
+    WAHA_WEBHOOK_SECRET: z.string().default(""),
     /** Nomor WhatsApp pelelang; boleh beberapa nomor dipisah koma. */
     WA_PELELANG_PHONE: z.string().default(""),
     WA_SEND_INTERVAL_MS: z.coerce.number().int().positive().default(1500),
@@ -203,6 +210,16 @@ export function assertSafeRuntimeConfig(loaded: AppEnv = env): string[] {
   }
   if (loaded.S3_ACCESS_KEY_ID && loaded.S3_SECRET_ACCESS_KEY.length < 8) {
     problems.push("S3_SECRET_ACCESS_KEY minimal 8 karakter bila S3_ACCESS_KEY_ID diisi.");
+  }
+  if (loaded.WA_MODE === "waha") {
+    if (loaded.WAHA_API_KEY.length < 32) {
+      problems.push("WAHA_API_KEY wajib diisi minimal 32 karakter di produksi saat WA_MODE=waha.");
+    }
+    if (loaded.WAHA_WEBHOOK_SECRET.length < 32) {
+      problems.push(
+        "WAHA_WEBHOOK_SECRET wajib diisi minimal 32 karakter di produksi saat WA_MODE=waha.",
+      );
+    }
   }
   if (problems.length > 0) {
     throw new Error(`Konfigurasi produksi tidak aman:\n- ${problems.join("\n- ")}`);

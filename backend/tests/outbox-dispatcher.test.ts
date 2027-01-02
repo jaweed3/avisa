@@ -68,8 +68,8 @@ describe.skipIf(!dbUp)("outbox dan dispatcher WhatsApp", () => {
     expect(sent).toHaveLength(0);
   });
 
-  test("mode baileys: pesan masuk antrean pending dan dedupe_key tidak dobel", async () => {
-    process.env.WA_MODE = "baileys";
+  test("mode waha: pesan masuk antrean pending dan dedupe_key tidak dobel", async () => {
+    process.env.WA_MODE = "waha";
     const db = getDb();
     await enqueueNotification(db, {
       partnerId: "partner-pasar-segar",
@@ -87,7 +87,7 @@ describe.skipIf(!dbUp)("outbox dan dispatcher WhatsApp", () => {
   });
 
   test("flush mengirim ke nomor ternormalisasi lalu menandai sent, dan dedupe tidak mereset", async () => {
-    process.env.WA_MODE = "baileys";
+    process.env.WA_MODE = "waha";
     const db = getDb();
     await setPartnerPhone(db, "partner-pasar-segar", "081234567890");
     await enqueueNotification(db, {
@@ -128,7 +128,7 @@ describe.skipIf(!dbUp)("outbox dan dispatcher WhatsApp", () => {
   });
 
   test("kirim gagal: attempts naik, kembali pending, lalu failed setelah 3 kali", async () => {
-    process.env.WA_MODE = "baileys";
+    process.env.WA_MODE = "waha";
     const db = getDb();
     await setPartnerPhone(db, "partner-pasar-segar", "081234567890");
     await enqueueNotification(db, {
@@ -165,7 +165,7 @@ describe.skipIf(!dbUp)("outbox dan dispatcher WhatsApp", () => {
   });
 
   test("mitra tanpa nomor langsung failed dengan pesan jelas", async () => {
-    process.env.WA_MODE = "baileys";
+    process.env.WA_MODE = "waha";
     await setPartnerPhone(getDb(), "partner-pasar-segar", null);
     await enqueueNotification(getDb(), {
       partnerId: "partner-pasar-segar",
@@ -183,7 +183,7 @@ describe.skipIf(!dbUp)("outbox dan dispatcher WhatsApp", () => {
   });
 
   test("notifikasi ke pelelang dikirim ke WA_PELELANG_PHONE", async () => {
-    process.env.WA_MODE = "baileys";
+    process.env.WA_MODE = "waha";
     process.env.WA_PELELANG_PHONE = "081299998888";
     await enqueueNotification(getDb(), {
       partnerId: PELELANG_ID,

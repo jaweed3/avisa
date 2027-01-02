@@ -63,7 +63,7 @@ export async function planAllocation(
     // Batch yang paling cepat turun mutu dikerjakan lebih dulu supaya mitra
     // terbatas jatuh ke batch paling mendesak, bukan urutan input. Batch
     // expired tidak ikut dialokasikan.
-    // Mode baileys: mitra yang nomor WhatsApp-nya belum siap tidak ikut direncanakan,
+    // Mode waha: mitra yang nomor WhatsApp-nya belum siap tidak ikut direncanakan,
     // supaya rencana yang keluar dari sini memang bisa di-approve.
     const unready = await unreadyPartnerIds(tx);
     const eligible = batchRows.filter((batch) => batch.status !== "expired");

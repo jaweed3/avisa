@@ -128,7 +128,7 @@ export async function redistributeInTx(
   // penuh dari batch lain (atau kebutuhannya habis) tidak boleh menerima alihan.
   const used = await usedPartnerCapacity(exec);
   const supply = supplyBatchOf(batch);
-  // Mode baileys: mitra tanpa nomor WhatsApp siap dilewati supaya jatah tidak berhenti
+  // Mode waha: mitra tanpa nomor WhatsApp siap dilewati supaya jatah tidak berhenti
   // di offer yang pesannya gagal permanen.
   const unready = await unreadyPartnerIds(exec);
   const reachable = await buildCandidates(

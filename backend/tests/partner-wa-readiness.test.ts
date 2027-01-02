@@ -88,8 +88,8 @@ describe.skipIf(!dbUp)("kesiapan nomor WhatsApp mitra sebelum penawaran terbit",
     expect(approval.offers).toHaveLength(plan.items.length);
   });
 
-  test("mode baileys: rencana alokasi otomatis melewati mitra yang nomornya belum siap", async () => {
-    process.env.WA_MODE = "baileys";
+  test("mode waha: rencana alokasi otomatis melewati mitra yang nomornya belum siap", async () => {
+    process.env.WA_MODE = "waha";
     await bindPhones(["partner-resto-bahari"]);
     const batch = await confirmBatch(100);
 
@@ -99,8 +99,8 @@ describe.skipIf(!dbUp)("kesiapan nomor WhatsApp mitra sebelum penawaran terbit",
     expect(approval.offers).toHaveLength(1);
   });
 
-  test("mode baileys: semua mitra punya nomor WhatsApp -> rencana & penawaran terbit normal", async () => {
-    process.env.WA_MODE = "baileys";
+  test("mode waha: semua mitra punya nomor WhatsApp -> rencana & penawaran terbit normal", async () => {
+    process.env.WA_MODE = "waha";
     await bindPhones(SEED_PARTNERS.map((partner) => partner.id));
     const batch = await confirmBatch(100);
 
@@ -110,13 +110,13 @@ describe.skipIf(!dbUp)("kesiapan nomor WhatsApp mitra sebelum penawaran terbit",
     expect(approval.offers).toHaveLength(plan.items.length);
   });
 
-  test("mode baileys: approve ditolak eksplisit PARTNER_WA_MISSING bila nomor mitra hilang setelah draft", async () => {
+  test("mode waha: approve ditolak eksplisit PARTNER_WA_MISSING bila nomor mitra hilang setelah draft", async () => {
     const batch = await confirmBatch(100);
     const plan = await planAllocation([batch.id]); // draft disusun saat mode simulated
     const firstPartnerName = plan.items[0]?.partnerName ?? "";
     expect(firstPartnerName.length).toBeGreaterThan(0);
 
-    process.env.WA_MODE = "baileys";
+    process.env.WA_MODE = "waha";
     const approve = await errorOf(approveAllocation(plan.id));
     expect(approve.code).toBe("PARTNER_WA_MISSING");
     expect(approve.message).toContain(firstPartnerName);
@@ -127,7 +127,7 @@ describe.skipIf(!dbUp)("kesiapan nomor WhatsApp mitra sebelum penawaran terbit",
     expect((await getAllocation(plan.id))?.status).toBe("draft");
   });
 
-  test("mode baileys: nomor terdaftar tapi akun WA belum terverifikasi -> PARTNER_WA_UNVERIFIED", async () => {
+  test("mode waha: nomor terdaftar tapi akun WA belum terverifikasi -> PARTNER_WA_UNVERIFIED", async () => {
     const db = getDb();
     const batch = await confirmBatch(100);
     const plan = await planAllocation([batch.id]); // draft disusun saat mode simulated
@@ -148,13 +148,13 @@ describe.skipIf(!dbUp)("kesiapan nomor WhatsApp mitra sebelum penawaran terbit",
       status: "pending",
     });
 
-    process.env.WA_MODE = "baileys";
+    process.env.WA_MODE = "waha";
     expect((await errorOf(approveAllocation(plan.id))).code).toBe("PARTNER_WA_UNVERIFIED");
     expect(await listOffers()).toHaveLength(0);
   });
 
-  test("mode baileys: alokasi manual ke mitra tanpa nomor ditolak sejak awal", async () => {
-    process.env.WA_MODE = "baileys";
+  test("mode waha: alokasi manual ke mitra tanpa nomor ditolak sejak awal", async () => {
+    process.env.WA_MODE = "waha";
     const batch = await confirmBatch(40);
 
     const manual = await errorOf(
@@ -166,8 +166,8 @@ describe.skipIf(!dbUp)("kesiapan nomor WhatsApp mitra sebelum penawaran terbit",
     expect(await listAllocations()).toHaveLength(0);
   });
 
-  test("mode baileys: penolakan offer tanpa kandidat bernomor tetap sukses dan memberi tahu pelelang", async () => {
-    process.env.WA_MODE = "baileys";
+  test("mode waha: penolakan offer tanpa kandidat bernomor tetap sukses dan memberi tahu pelelang", async () => {
+    process.env.WA_MODE = "waha";
     const batch = await confirmBatch(40);
     await bindPhones(["partner-resto-bahari"]);
     const allocation = await createManualAllocation([
@@ -190,11 +190,11 @@ describe.skipIf(!dbUp)("kesiapan nomor WhatsApp mitra sebelum penawaran terbit",
     expect(await listOffers()).toHaveLength(1);
   });
 
-  test("mode baileys: aturan cadangan yang terblokir nomor WA memberi tahu pelelang", async () => {
+  test("mode waha: aturan cadangan yang terblokir nomor WA memberi tahu pelelang", async () => {
     const batch = await confirmBatch(60);
     const plan = await planAllocation([batch.id]); // draft disusun saat mode simulated
     expect(plan.items.length).toBeGreaterThan(0);
-    process.env.WA_MODE = "baileys";
+    process.env.WA_MODE = "waha";
 
     const later = new Date(Date.now() + 60 * 60_000);
     const result = await approveStaleAllocations({ now: later, minutes: 1 });
@@ -208,8 +208,8 @@ describe.skipIf(!dbUp)("kesiapan nomor WhatsApp mitra sebelum penawaran terbit",
     expect(await listOffers()).toHaveLength(0);
   });
 
-  test("mode baileys: redistribusi manual ke mitra tanpa nomor ditolak eksplisit", async () => {
-    process.env.WA_MODE = "baileys";
+  test("mode waha: redistribusi manual ke mitra tanpa nomor ditolak eksplisit", async () => {
+    process.env.WA_MODE = "waha";
     const batch = await confirmBatch(40);
     await bindPhones(["partner-resto-bahari", "partner-pasar-segar"]);
     // Dua baris supaya alokasi tetap approved setelah satu offer ditolak (belum selesai).
@@ -237,7 +237,7 @@ describe.skipIf(!dbUp)("kesiapan nomor WhatsApp mitra sebelum penawaran terbit",
     const partnerIds = [...new Set(plan.items.map((item) => item.partnerId))];
     expect(partnerIds.length).toBeGreaterThan(0);
 
-    process.env.WA_MODE = "baileys";
+    process.env.WA_MODE = "waha";
     expect((await errorOf(approveAllocation(plan.id))).code).toBe("PARTNER_WA_MISSING");
 
     const mitraCookie = await loginCookie(app, "bahari@avisa.demo");

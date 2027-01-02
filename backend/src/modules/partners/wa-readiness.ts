@@ -92,20 +92,20 @@ async function loadWaReadiness(
 
 /** Semua mitra yang nomornya belum siap dikirimi penawaran (kosong di mode simulated). */
 export async function unreadyPartnerIds(exec: Executor): Promise<Set<string>> {
-  if (waMode() !== "baileys") return new Set();
+  if (waMode() !== "waha") return new Set();
   const rows = await loadWaReadiness(exec);
   return new Set(rows.filter((row) => !row.ready).map((row) => row.partnerId));
 }
 
 /**
- * Guardrail pengiriman penawaran: di mode `baileys` penawaran hanya boleh terbit untuk
+ * Guardrail pengiriman penawaran: di mode `waha` penawaran hanya boleh terbit untuk
  * mitra yang nomor WhatsApp-nya ada dan terverifikasi. Gagal = ConflictError eksplisit
  * (`409 PARTNER_WA_MISSING` / `PARTNER_WA_UNVERIFIED`) dengan daftar nama mitra, bukan
  * offer berstatus `sent` yang pesannya gagal permanen tanpa ada yang tahu.
  * Di mode `simulated` (dev/demo/test) nomor tidak diperlukan sehingga pengecekan dilewati.
  */
 export async function assertPartnersWaReady(exec: Executor, partnerIds: string[]): Promise<void> {
-  if (waMode() !== "baileys") return;
+  if (waMode() !== "waha") return;
   const uniqueIds = [...new Set(partnerIds)];
   if (uniqueIds.length === 0) return;
   const rows = await loadWaReadiness(exec, uniqueIds);

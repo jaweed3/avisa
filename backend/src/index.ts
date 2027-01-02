@@ -30,9 +30,9 @@ const app = createApp().listen({ hostname: env.HOST, port: env.PORT });
 console.log(`Avisa API jalan di http://${env.HOST}:${app.server?.port}`);
 
 if (env.SCHEDULER) {
-  if (waMode() === "baileys") {
+  if (waMode() === "waha") {
     await startWhatsAppWorker();
-    console.log("Worker WhatsApp (Baileys) + scheduler jalan: outbox, pengingat, kedaluwarsa.");
+    console.log("Worker WhatsApp (WAHA GOWS) + scheduler jalan: outbox, pengingat, kedaluwarsa.");
   } else {
     startScheduler();
     console.log("Scheduler jalan tanpa WhatsApp (WA_MODE=simulated): kedaluwarsa dan pengingat.");

@@ -127,7 +127,7 @@ export function describeS3Error(err: unknown, loaded: AppEnv = env): string {
     msg.includes("Timeout") ||
     msg.includes("AbortError")
   ) {
-    return `RustFS S3 tidak terjangkau di ${cfg.endpoint}. Jalankan "docker compose up -d rustfs" lalu coba lagi.`;
+    return `RustFS S3 tidak terjangkau di ${cfg.endpoint}. Jalankan "docker compose -f docker-compose.dev.yml --env-file backend/.env up -d rustfs" lalu coba lagi.`;
   }
   if (msg.includes("NoSuchBucket") || msg.includes("CREATE_BUCKET")) {
     return `Bucket "${cfg.bucket}" belum bisa dibuat di RustFS (${cfg.endpoint}). Cek izin akun S3.`;
