@@ -9,7 +9,7 @@ import {
   ShieldCheck,
   SlidersHorizontal,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { gsap, useGSAP } from "../../lib/gsap";
 import { FeatureVideoFallback } from "./FeatureVideoFallback";
 import { PRODUCT_FEATURES, type ProductFeatureId, type ProductFeatureItem } from "./landingData";
@@ -35,6 +35,14 @@ export function ProductFeatureShowcase() {
   const activeFeature: ProductFeatureItem =
     PRODUCT_FEATURES.find((item) => item.id === activeId) ?? PRODUCT_FEATURES[0]!;
   const videoUnavailable = Boolean(failedVideos[activeFeature.id]);
+
+  const advanceToNextFeature = useCallback(() => {
+    setActiveId((current) => {
+      const idx = PRODUCT_FEATURES.findIndex((item) => item.id === current);
+      const next = PRODUCT_FEATURES[(idx + 1) % PRODUCT_FEATURES.length];
+      return next ? next.id : PRODUCT_FEATURES[0]!.id;
+    });
+  }, []);
 
   // Smooth GSAP transition when switching feature items
   useGSAP(
@@ -75,6 +83,25 @@ export function ProductFeatureShowcase() {
       setIsPaused(true);
     });
   }, [activeId, videoUnavailable]);
+
+  // Auto-advance fallback timer if video fails to load (respects reduced motion & pause)
+  useEffect(() => {
+    if (!videoUnavailable || isPaused) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+    const durationMs = 6000;
+    const startedAt = performance.now();
+    const timer = window.setInterval(() => {
+      const pct = Math.min(100, ((performance.now() - startedAt) / durationMs) * 100);
+      setProgress(pct);
+      if (pct >= 100) {
+        window.clearInterval(timer);
+        advanceToNextFeature();
+      }
+    }, 60);
+
+    return () => window.clearInterval(timer);
+  }, [activeId, videoUnavailable, isPaused, advanceToNextFeature]);
 
   const togglePlay = () => {
     const el = videoRef.current;
@@ -209,7 +236,7 @@ export function ProductFeatureShowcase() {
                     >
                       <span
                         className="block h-full bg-gradient-to-r from-lagoon-teal to-teal-bright transition-[width] duration-150 ease-linear"
-                        style={{ width: videoUnavailable ? "100%" : `${Math.max(8, progress)}%` }}
+                        style={{ width: `${progress}%` }}
                       />
                     </span>
                   )}
@@ -274,10 +301,10 @@ export function ProductFeatureShowcase() {
                       ref={videoRef}
                       poster={activeFeature.posterSrc}
                       muted
-                      loop
                       playsInline
                       preload="metadata"
                       onTimeUpdate={handleTimeUpdate}
+                      onEnded={advanceToNextFeature}
                       onError={() =>
                         setFailedVideos((prev) => ({ ...prev, [activeFeature.id]: true }))
                       }
