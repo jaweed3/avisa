@@ -26,6 +26,29 @@ const defaultAgentRunner: WaAgentRunner = async (actor, input) => {
   return { text: outcome.text, source: outcome.source, run_id: outcome.run_id };
 };
 
+/**
+ * Pesan balasan saat run agent gagal. Batas token hampir selalu berarti
+ * pesan pengguna tidak bisa dipahami model (ketikan acak) sehingga loop
+ * berputar tanpa hasil: itu bukan "gangguan", jadi minta ketik ulang
+ * dengan jelas, sesuai masukan pengguna uji. Kegagalan infrastruktur
+ * tetap disebut gangguan.
+ */
+export function replyForAgentError(error: unknown): string {
+  const reason = error instanceof Error ? error.message : String(error);
+  if (/token per run|AGENT_BUDGET_EXCEEDED/i.test(reason)) {
+    return "Maaf, pesanmu belum bisa saya proses. Boleh ketik ulang dengan kata yang lebih jelas ya? Misalnya sebutkan jenis ikan dan kilonya, atau ketik BANTUAN untuk contoh perintah.";
+  }
+  // Detail teknis (nama model, ECONNREFUSED, dsb) tidak untuk dibaca manusia;
+  // alasannya tetap tercatat di inbound_messages untuk audit.
+  if (
+    error instanceof AppError &&
+    !/LLM|ECONN|fetch|timeout|socket|internal|validasi|validation/i.test(reason)
+  ) {
+    return `Maaf, pesan ini belum bisa saya proses: ${reason}`;
+  }
+  return "Maaf, saya sedang gangguan sehingga pesan ini belum bisa diproses. Coba lagi sebentar ya.";
+}
+
 export interface AgentChannelInput {
   actor: AuthActor;
   partnerScopeId: string;
@@ -105,18 +128,7 @@ export async function replyWithAgent(input: AgentChannelInput): Promise<InboundM
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
     await markInboundFailed(db, inboundId, reason, "agent");
-    await replyToPartner(
-      db,
-      partnerScopeId,
-      inboundId,
-      // Detail teknis (nama model, ECONNREFUSED, dsb) tidak untuk dibaca manusia;
-      // alasannya tetap tercatat di inbound_messages untuk audit.
-      error instanceof AppError &&
-        !/LLM|ECONN|fetch|timeout|socket|internal|token per run|validasi|validation/i.test(reason)
-        ? `Maaf, pesan ini belum bisa saya proses: ${reason}`
-        : "Maaf, saya sedang gangguan sehingga pesan ini belum bisa diproses. Coba lagi sebentar ya.",
-      phone,
-    );
+    await replyToPartner(db, partnerScopeId, inboundId, replyForAgentError(error), phone);
     return { status: "failed", ...base, reason };
   }
 }
