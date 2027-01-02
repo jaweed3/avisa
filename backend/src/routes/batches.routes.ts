@@ -1,5 +1,5 @@
 import { Elysia } from "elysia";
-import { parseIntakeAudio, parseIntakeText } from "../infra/ai-client";
+import { parseIntakeAudio, parseIntakeImage, parseIntakeText } from "../infra/ai-client";
 import { loadBatchPhoto, storeBatchPhoto } from "../modules/batches/photos";
 import { auditContext } from "../lib/audit";
 import { requireRole } from "../lib/auth-guard";
@@ -26,6 +26,8 @@ import {
 import { ValidationError } from "../shared/errors";
 
 const MAX_AUDIO_BYTES = 10 * 1024 * 1024;
+const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+const IMAGE_TYPES = new Set(["image/jpeg", "image/jpg", "image/png", "image/webp"]);
 const AUDIO_TYPES = new Set([
   "audio/webm",
   "video/webm",
@@ -73,6 +75,32 @@ export const batchesRoutes = new Elysia()
     }
     const result = await parseIntakeAudio(file);
     return ok("Audio berhasil ditranskripsi dan diekstrak.", {
+      text: result.text,
+      batches: result.batches,
+      warnings: result.warnings,
+      source: result.source,
+    });
+  })
+  .post("/batches/intake-image", async ({ request, body }) => {
+    const actor = await requireRole(request.headers, ["pelelang"]);
+    enforceActorRate(actor, "intake");
+    const file = (body as { file?: File } | null)?.file;
+    if (!file) throw new ValidationError("Field file gambar wajib ada.", "IMAGE_FILE_REQUIRED");
+    if (file.size > MAX_IMAGE_BYTES) {
+      throw new ValidationError("Ukuran gambar melebihi batas 10 MB.", "IMAGE_INVALID", [
+        { field: "file", message: "Ukuran gambar maksimal 10 MB." },
+      ]);
+    }
+    const baseMime = file.type.split(";")[0]?.trim().toLowerCase() ?? "";
+    if (baseMime && !IMAGE_TYPES.has(baseMime)) {
+      throw new ValidationError(
+        `Tipe gambar ${file.type} tidak didukung (gunakan jpeg/png/webp).`,
+        "IMAGE_INVALID",
+        [{ field: "file", message: "Format gambar tidak didukung." }],
+      );
+    }
+    const result = await parseIntakeImage(file);
+    return ok("Gambar berhasil diekstrak.", {
       text: result.text,
       batches: result.batches,
       warnings: result.warnings,

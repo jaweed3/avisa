@@ -52,7 +52,7 @@ export class RateLimitError extends AppError {
 export class UpstreamError extends AppError {
   constructor(
     message: string,
-    code: "LLM_UPSTREAM_ERROR" | "STT_UPSTREAM_ERROR" = "LLM_UPSTREAM_ERROR",
+    code: "LLM_UPSTREAM_ERROR" | "STT_UPSTREAM_ERROR" | "OCR_UPSTREAM_ERROR" = "LLM_UPSTREAM_ERROR",
   ) {
     super(message, 502, code);
   }

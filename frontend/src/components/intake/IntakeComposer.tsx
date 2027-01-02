@@ -1,4 +1,4 @@
-import { ArrowUp, Loader2, Mic, Square, X } from "lucide-react";
+import { ArrowUp, ImagePlus, Loader2, Mic, Square, X } from "lucide-react";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { AudioWaveformBar } from "./AudioWaveformBar";
 
@@ -6,9 +6,11 @@ interface IntakeComposerProps {
   value: string;
   busy: boolean;
   uploadingAudio: boolean;
+  uploadingImage: boolean;
   onChange: (value: string) => void;
   onSend: () => void;
   onRecordedAudio: (file: File) => void;
+  onPickedImage: (file: File) => void;
   onRecordingChange?: (recording: boolean) => void;
 }
 
@@ -44,12 +46,15 @@ export function IntakeComposer({
   value,
   busy,
   uploadingAudio,
+  uploadingImage,
   onChange,
   onSend,
   onRecordedAudio,
+  onPickedImage,
   onRecordingChange,
 }: IntakeComposerProps) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const imageInputRef = useRef<HTMLInputElement>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const chunksRef = useRef<Blob[]>([]);
@@ -233,6 +238,32 @@ export function IntakeComposer({
           </div>
         ) : (
           <div className="flex items-end gap-2 rounded-2xl border border-ocean-200/80 bg-slate-50/70 p-2 shadow-xs transition focus-within:border-ocean-600 focus-within:bg-white focus-within:ring-4 focus-within:ring-ocean-100/70">
+            <input
+              ref={imageInputRef}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              className="hidden"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                e.target.value = "";
+                if (file) onPickedImage(file);
+              }}
+            />
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => imageInputRef.current?.click()}
+              title="Unggah foto nota timbangan (OCR)"
+              aria-label="Unggah foto nota timbangan"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-ocean-700 transition hover:border-ocean-300 hover:bg-ocean-50 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {uploadingImage ? (
+                <Loader2 className="h-4.5 w-4.5 animate-spin text-lagoon-teal" />
+              ) : (
+                <ImagePlus className="h-4.5 w-4.5" />
+              )}
+            </button>
+
             <button
               type="button"
               disabled={busy}
@@ -280,7 +311,7 @@ export function IntakeComposer({
         )}
 
         <p className="mt-2 text-center text-[11px] text-slate-400">
-          Ikon mikrofon untuk rekam suara langsung · Enter kirim
+          Ikon gambar untuk foto nota (OCR) · ikon mikrofon rekam suara · Enter kirim
         </p>
       </div>
     </div>

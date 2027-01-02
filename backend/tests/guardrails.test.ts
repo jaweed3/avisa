@@ -306,6 +306,38 @@ describe.skipIf(!dbUp)("guardrail runtime backend", () => {
     expect(((await res.json()) as { code: string }).code).toBe("AUDIO_INVALID");
   });
 
+  test("gambar nota tipe tidak didukung ditolak IMAGE_INVALID di backend", async () => {
+    const pelelangCookie = await loginCookie(app, "pelelang@avisa.demo");
+    const form = new FormData();
+    form.append(
+      "file",
+      new File([new Uint8Array([1, 2, 3])], "catatan.txt", { type: "text/plain" }),
+    );
+    const res = await app.handle(
+      new Request("http://localhost/api/batches/intake-image", {
+        method: "POST",
+        headers: { cookie: pelelangCookie },
+        body: form,
+      }),
+    );
+    expect(res.status).toBe(400);
+    expect(((await res.json()) as { code: string }).code).toBe("IMAGE_INVALID");
+  });
+
+  test("intake gambar tanpa field file ditolak IMAGE_FILE_REQUIRED di backend", async () => {
+    const pelelangCookie = await loginCookie(app, "pelelang@avisa.demo");
+    const form = new FormData();
+    const res = await app.handle(
+      new Request("http://localhost/api/batches/intake-image", {
+        method: "POST",
+        headers: { cookie: pelelangCookie },
+        body: form,
+      }),
+    );
+    expect(res.status).toBe(400);
+    expect(((await res.json()) as { code: string }).code).toBe("IMAGE_FILE_REQUIRED");
+  });
+
   test("retensi jejak agent dibersihkan scheduler, usage & aktor tersimpan di agent_runs", async () => {
     const pelelangCookie = await loginCookie(app, "pelelang@avisa.demo");
     const runId = crypto.randomUUID();

@@ -1,4 +1,4 @@
-import { AlertCircle, ArrowRight, CheckCircle2, Mic, RotateCcw } from "lucide-react";
+import { AlertCircle, ArrowRight, CheckCircle2, ImageIcon, Mic, RotateCcw } from "lucide-react";
 import { Link } from "react-router";
 import { formatKg } from "../../lib/format";
 import type { BatchInput } from "../../types/api";
@@ -58,6 +58,12 @@ export function IntakeMessageBubble({
               <div className="mb-1.5 inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-medium text-ocean-50">
                 <Mic className="h-3 w-3" />
                 {message.audioFileName}
+              </div>
+            )}
+            {message.imageFileName && (
+              <div className="mb-1.5 inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-medium text-ocean-50">
+                <ImageIcon className="h-3 w-3" />
+                {message.imageFileName}
               </div>
             )}
             <p className="whitespace-pre-wrap leading-relaxed">{message.text}</p>

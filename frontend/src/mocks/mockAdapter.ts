@@ -618,7 +618,9 @@ export const mockAdapter: AxiosAdapter = async (config) => {
 
   if (
     method === "POST" &&
-    (path === "/api/batches/intake" || path === "/api/batches/intake-audio")
+    (path === "/api/batches/intake" ||
+      path === "/api/batches/intake-audio" ||
+      path === "/api/batches/intake-image")
   ) {
     const rawText = typeof body.text === "string" ? body.text.trim() : "";
     if (path === "/api/batches/intake" && rawText) {

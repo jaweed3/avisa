@@ -273,6 +273,92 @@ paths:
                   type: string
                   format: binary
                   description: Berkas audio rekaman suara pelelang.
+  /intake/image:
+    post:
+      operationId: post_intake_image
+      summary: "OCR Nota & Parse Gambar [SYNC_REQUIRED]"
+      description: "Menerima upload `multipart/form-data` field `file` (`image/jpeg`, `image/png`, `image/webp`), mengekstrak teks nota dengan OCR GLM-OCR lewat `llama-server` lokal (`OCR_BASE_URL`), lalu menjalankan ekstraksi batch yang sama dengan intake teks.\n\n- **Status Kontrak:** `SYNC_REQUIRED`\n- **Autentikasi / Akses:** Internal (`x-internal-key`)\n- **Referensi Proposal:** Fitur #1, Gambar I.2 (nota timbangan TPI)"
+      tags:
+        - 02-intake
+      responses:
+        "200":
+          description: Gambar berhasil dibaca dan diekstrak menjadi batch terstruktur.
+          content:
+            application/json:
+              examples:
+                200_ok_ocr_parse:
+                  summary: 200 OK (OCR + Parse)
+                  description: Gambar berhasil dibaca dan diekstrak menjadi batch terstruktur.
+                  value:
+                    success: true
+                    message: Gambar berhasil diekstrak.
+                    data:
+                      text: "NOTA TIMBANGAN - TPI\nTongkol grade A 120 kg x Rp 35.000/kg\nCakalang grade B 45 kg x Rp 22.000/kg"
+                      batches:
+                        - species: tongkol
+                          kg: 120
+                          grade: A
+                          ice: aman
+                        - species: cakalang
+                          kg: 45
+                          grade: B
+                          ice: aman
+                      warnings: []
+                      source: llm
+        "400":
+          description: Request multipart tidak menyertakan field file.
+          content:
+            application/json:
+              examples:
+                400_image_file_required:
+                  summary: 400 Image File Required
+                  description: Request multipart tidak menyertakan field file.
+                  value:
+                    success: false
+                    message: Field file gambar wajib ada.
+                    code: IMAGE_FILE_REQUIRED
+                400_image_invalid:
+                  summary: 400 Image Invalid
+                  description: "Tipe atau ukuran gambar di luar batas (jpeg/png/webp, maks 10 MB)."
+                  value:
+                    success: false
+                    message: Tipe gambar text/plain tidak didukung (gunakan jpeg/png/webp).
+                    code: IMAGE_INVALID
+        "403":
+          description: Header x-internal-key tidak sesuai dengan AI_SERVICE_KEY.
+          content:
+            application/json:
+              examples:
+                403_forbidden_invalid_internal_key:
+                  summary: 403 Forbidden (Invalid Internal Key)
+                  description: Header x-internal-key tidak sesuai dengan AI_SERVICE_KEY.
+                  value:
+                    *value
+        "502":
+          description: Server OCR lokal (llama.cpp GLM-OCR) mati atau gagal merespons.
+          content:
+            application/json:
+              examples:
+                502_ocr_upstream_error:
+                  summary: 502 OCR Upstream Error
+                  description: Server OCR lokal (llama.cpp GLM-OCR) mati atau gagal merespons.
+                  value:
+                    success: false
+                    message: Ekstraksi teks gambar gagal diproses oleh provider OCR.
+                    code: OCR_UPSTREAM_ERROR
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - file
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: Foto nota timbangan atau dokumen mitra (jpeg/png/webp).
   /reply/parse:
     post:
       operationId: post_reply_parse

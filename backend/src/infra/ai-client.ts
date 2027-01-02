@@ -19,6 +19,10 @@ export interface IntakeAudioResponse extends IntakeParseResponse {
   text: string;
 }
 
+export interface IntakeImageResponse extends IntakeParseResponse {
+  text: string;
+}
+
 export interface ParsedPartnerReply {
   action: "accept" | "reject" | "negotiate";
   pricePerKg?: number;
@@ -132,6 +136,16 @@ export async function parseIntakeAudio(file: File): Promise<IntakeAudioResponse>
   const form = new FormData();
   form.append("file", file, file.name || "audio.webm");
   return requestAi<IntakeAudioResponse>("/intake/audio", {
+    method: "POST",
+    headers: internalHeaders(),
+    body: form,
+  });
+}
+
+export async function parseIntakeImage(file: File): Promise<IntakeImageResponse> {
+  const form = new FormData();
+  form.append("file", file, file.name || "nota.jpg");
+  return requestAi<IntakeImageResponse>("/intake/image", {
     method: "POST",
     headers: internalHeaders(),
     body: form,

@@ -1,0 +1,181 @@
+info:
+  name: Intake Batch dari Foto Nota (OCR)
+  type: http
+  seq: 3
+  tags:
+    - 04-intake-supply
+http:
+  method: POST
+  url: "{{baseUrl}}/api/batches/intake-image"
+  body:
+    type: multipart-form
+    data:
+      - name: file
+        type: file
+        value: []
+        description: Foto nota timbangan atau dokumen mitra.
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+examples:
+  - name: 200 OK
+    description: Nota terbaca dan diekstrak menjadi batch.
+    request:
+      url: "{{baseUrl}}/api/batches/intake-image"
+      method: POST
+    response:
+      status: 200
+      statusText: OK
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": true,
+            "message": "Gambar berhasil diekstrak.",
+            "data": {
+              "text": "NOTA TIMBANGAN - TPI\nTongkol grade A 120 kg x Rp 35.000/kg\nCakalang grade B 45 kg x Rp 22.000/kg",
+              "batches": [
+                {
+                  "species": "tongkol",
+                  "kg": 120,
+                  "grade": "A",
+                  "ice": "aman"
+                },
+                {
+                  "species": "cakalang",
+                  "kg": 45,
+                  "grade": "B",
+                  "ice": "aman"
+                }
+              ],
+              "warnings": [],
+              "source": "llm"
+            }
+          }
+  - name: 400 Image File Required
+    description: Field multipart file tidak ada.
+    request:
+      url: "{{baseUrl}}/api/batches/intake-image"
+      method: POST
+    response:
+      status: 400
+      statusText: Bad Request
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Field file gambar wajib ada.",
+            "code": "IMAGE_FILE_REQUIRED"
+          }
+  - name: 400 Image Invalid
+    description: "Tipe atau ukuran gambar di luar batas (jpeg/png/webp, maks 10 MB)."
+    request:
+      url: "{{baseUrl}}/api/batches/intake-image"
+      method: POST
+    response:
+      status: 400
+      statusText: Bad Request
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Tipe gambar text/plain tidak didukung (gunakan jpeg/png/webp).",
+            "code": "IMAGE_INVALID"
+          }
+  - name: 401 Unauthorized
+    description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+    request:
+      url: "{{baseUrl}}/api/batches/intake-image"
+      method: POST
+    response:
+      status: 401
+      statusText: Unauthorized
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Silakan login terlebih dahulu.",
+            "code": "UNAUTHENTICATED"
+          }
+  - name: 403 Forbidden (Role)
+    description: "Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1)."
+    request:
+      url: "{{baseUrl}}/api/batches/intake-image"
+      method: POST
+    response:
+      status: 403
+      statusText: Forbidden
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Akses ditolak: endpoint ini khusus pelelang.",
+            "code": "FORBIDDEN_ROLE"
+          }
+  - name: 503 AI Service Unavailable
+    description: "Layanan ai-service (:3001) sedang mati, timeout, atau tidak terjangkau."
+    request:
+      url: "{{baseUrl}}/api/batches/intake-image"
+      method: POST
+    response:
+      status: 503
+      statusText: Service Unavailable
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "AI service tidak dapat dihubungi di http://localhost:3001. Pastikan ai-service sudah berjalan.",
+            "code": "AI_SERVICE_UNAVAILABLE"
+          }
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: 200
+    - expression: res.body.success
+      operator: eq
+      value: true
+docs: |-
+  ## Intake Batch dari Foto Nota (OCR)
+  
+  - **Endpoint:** `POST /api/batches/intake-image`
+  - **Status Kontrak:** `SYNC_REQUIRED`
+  - **Autentikasi / Akses:** Cookie Session (`pelelang`)
+  - **Referensi Proposal:** Fitur #1, Gambar I.2 (nota timbangan TPI)
+  
+  Menerima `multipart/form-data` field `file` (`image/jpeg`, `image/png`, `image/webp`, maks 10 MB), meneruskan ke `ai-service` untuk OCR GLM-OCR lewat `llama-server` lokal lalu ekstraksi batch.
+  
+  ### Daftar Kode Response
+  | HTTP | Kode (`code`) | Keterangan |
+  |---|---|---|
+  | `200` | — | Nota terbaca dan diekstrak menjadi batch. |
+  | `400` | `IMAGE_FILE_REQUIRED` | Field multipart file tidak ada. |
+  | `400` | `IMAGE_INVALID` | Tipe atau ukuran gambar di luar batas (jpeg/png/webp, maks 10 MB). |
+  | `401` | `UNAUTHENTICATED` | Cookie session Better Auth tidak ada atau sudah kedaluwarsa. |
+  | `403` | `FORBIDDEN_ROLE` | Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1). |
+  | `503` | `AI_SERVICE_UNAVAILABLE` | Layanan ai-service (:3001) sedang mati, timeout, atau tidak terjangkau. |

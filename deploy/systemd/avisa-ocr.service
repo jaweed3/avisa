@@ -1,0 +1,13 @@
+[Unit]
+Description=Avisa OCR (llama.cpp llama-server + GLM-OCR di GPU)
+After=network-online.target
+
+[Service]
+Type=simple
+Environment=LD_LIBRARY_PATH=/home/wedjaw/llama/cudart-llama-b13895-bin-ubuntu-cuda-12.8-x64:/home/wedjaw/llama/llama-b13895
+ExecStart=/home/wedjaw/llama/llama-b13895/llama-server -m /home/wedjaw/models/glm-ocr/GLM-OCR-Q8_0.gguf --mmproj /home/wedjaw/models/glm-ocr/mmproj-GLM-OCR-Q8_0.gguf --host 127.0.0.1 --port 8090 -c 8192 -ngl 99
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

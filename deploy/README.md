@@ -9,7 +9,8 @@ Server: WSL2 di PC `pc-putih` (`ssh weddd` → user `wedjaw`; `ssh pc-putih-linu
 | Unit systemd (user `wedjaw`) | Port | Isi |
 |---|---|---|
 | `avisa-backend.service` | 3100 | Elysia + Better Auth + worker WhatsApp Baileys + scheduler |
-| `avisa-ai.service` | 3101 | ai-service (agent, LLM, STT) |
+| `avisa-ai.service` | 3101 | ai-service (agent, LLM, STT, OCR) |
+| `avisa-ocr.service` | 8090 (loopback) | llama.cpp `llama-server` + GLM-OCR Q8 (OCR nota timbangan, GPU RTX 4060) |
 | `avisa-web.service` | 3102 | Frontend statis `frontend/dist` (`deploy/serve-frontend.ts`) |
 | `avisa-rustfs.service` | 9000 (console 9001) | Object storage S3 (foto batch) |
 | `mariadb.service` (system) | 3306 | MariaDB 11.8, database `avisa` utf8mb4 |
@@ -49,6 +50,38 @@ server: `bun install`, `vite build` produksi, migrasi DB, restart
 
 Frontend dibangun dengan `VITE_APP_ENV=prod VITE_USE_MOCK=false VITE_API_BASE_URL=`
 (same-origin, `/api` diproxy Cloudflare Tunnel ke backend).
+
+## OCR nota timbangan (GLM-OCR via llama.cpp)
+
+Foto nota (dari app TPI) dibaca `avisa-ocr.service`: `llama-server` CUDA menjalankan
+`GLM-OCR-Q8_0.gguf` + `mmproj-GLM-OCR-Q8_0.gguf` di RTX 4060, listen `127.0.0.1:8090`.
+`avisa-ai` memanggilnya lewat `OCR_BASE_URL=http://127.0.0.1:8090` (endpoint OpenAI-compatible
+`/v1/chat/completions`, prompt `Text Recognition:`), lalu teksnya di-parse seperti intake teks.
+
+Pemasangan aset di `pc-putih` (sekali, di luar repo):
+
+```bash
+# biner llama.cpp CUDA 12.8 prebuilt + runtime CUDA
+mkdir -p ~/llama ~/models/glm-ocr
+cd ~/llama
+curl -fLO https://github.com/ggml-org/llama.cpp/releases/download/b13895/llama-b13895-bin-ubuntu-cuda-12.8-x64.tar.gz
+curl -fLO https://github.com/ggml-org/llama.cpp/releases/download/b13895/cudart-llama-b13895-bin-ubuntu-cuda-12.8-x64.tar.gz
+tar -xzf llama-b13895-bin-ubuntu-cuda-12.8-x64.tar.gz
+tar -xzf cudart-llama-b13895-bin-ubuntu-cuda-12.8-x64.tar.gz
+# model GGUF
+cd ~/models/glm-ocr
+curl -fLO https://huggingface.co/ggml-org/GLM-OCR-GGUF/resolve/main/GLM-OCR-Q8_0.gguf
+curl -fLO https://huggingface.co/ggml-org/GLM-OCR-GGUF/resolve/main/mmproj-GLM-OCR-Q8_0.gguf
+# unit systemd user
+cp ~/avisa/app/deploy/systemd/avisa-ocr.service ~/.config/systemd/user/
+systemctl --user daemon-reload
+systemctl --user enable --now avisa-ocr
+curl -fsS http://127.0.0.1:8090/health
+```
+
+`~/avisa/env/ai-service.env` perlu: `OCR_BASE_URL=http://127.0.0.1:8090`, `OCR_MODEL=GLM-OCR`,
+`OCR_TIMEOUT_MS=60000`. Kalau VRAM sempit (GPU dipakai aplikasi lain), turunkan `-ngl 99` di unit
+atau pakai model kuantisasi lebih kecil; tanpa GPU tetap jalan di CPU tetapi ~10× lebih lambat.
 
 ## Env yang perlu diisi manual
 

@@ -51,6 +51,12 @@ const envSchema = z.object({
   STT_BASE_URL: z.string().url().default("https://api.groq.com/openai/v1"),
   STT_API_KEY: z.string().default(""),
   STT_MODEL: z.string().min(1).default("whisper-large-v3-turbo"),
+  /** Base URL llama.cpp lokal yang melayani OCR GLM-OCR (endpoint OpenAI-compatible). */
+  OCR_BASE_URL: z.string().url().default("http://127.0.0.1:8090"),
+  /** Nama model yang dikirim ke llama-server; server mengabaikannya, dipakai untuk log. */
+  OCR_MODEL: z.string().min(1).default("GLM-OCR"),
+  /** Batas waktu satu panggilan OCR (ms). */
+  OCR_TIMEOUT_MS: z.coerce.number().int().positive().default(60_000),
 });
 export const env = envSchema.parse(process.env);
 

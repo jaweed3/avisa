@@ -1,7 +1,7 @@
 info:
   name: Upload Foto Batch (Private S3 Proxy)
   type: http
-  seq: 6
+  seq: 7
   tags:
     - 04-intake-supply
 http:

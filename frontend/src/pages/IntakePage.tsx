@@ -20,6 +20,7 @@ export function IntakePage() {
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [uploadingAudio, setUploadingAudio] = useState(false);
+  const [uploadingImage, setUploadingImage] = useState(false);
   const [recordingAudio, setRecordingAudio] = useState(false);
   const [thinkingLabel, setThinkingLabel] = useState("Mengekstrak data tangkapan...");
   const endRef = useRef<HTMLDivElement>(null);
@@ -130,6 +131,55 @@ export function IntakePage() {
       ]);
     } finally {
       setUploadingAudio(false);
+      setBusy(false);
+    }
+  };
+
+  const submitImageFile = async (file: File) => {
+    if (busy) return;
+    setUploadingImage(true);
+    setBusy(true);
+    setThinkingLabel(`Membaca nota dari ${file.name} dengan OCR...`);
+    setMessages((prev) => [
+      ...prev,
+      {
+        id: createMessageId("user"),
+        role: "user",
+        text: "Foto nota dikirim untuk dibaca menjadi batch tangkapan.",
+        imageFileName: file.name,
+        timestamp: new Date().toISOString(),
+      },
+    ]);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      const res = await api.post<ApiEnvelope<IntakeData>>("/api/batches/intake-image", formData, {
+        headers: { "Content-Type": "multipart/form-data" },
+      });
+      const data = unwrap(res);
+      if (data.text) {
+        setMessages((prev) =>
+          prev.map((m, i) =>
+            i === prev.length - 1 && m.role === "user" ? { ...m, text: `“${data.text}”` } : m,
+          ),
+        );
+      }
+      appendExtractionReply(data);
+    } catch (err) {
+      const msg = extractApiError(err);
+      toast.error(msg);
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: createMessageId("err"),
+          role: "assistant",
+          kind: "error",
+          text: msg,
+          timestamp: new Date().toISOString(),
+        },
+      ]);
+    } finally {
+      setUploadingImage(false);
       setBusy(false);
     }
   };
@@ -257,7 +307,7 @@ export function IntakePage() {
               <StatusBadge value={statusBadgeValue} label={statusBadgeLabel} />
             </div>
             <p className="truncate text-xs text-slate-500">
-              Ekstraksi batch tangkapan suara atau teks dengan konfirmasi ulang
+              Ekstraksi batch tangkapan dari suara, teks, atau foto nota dengan konfirmasi ulang
             </p>
           </div>
         </div>
@@ -313,9 +363,11 @@ export function IntakePage() {
         value={input}
         busy={busy}
         uploadingAudio={uploadingAudio}
+        uploadingImage={uploadingImage}
         onChange={setInput}
         onSend={() => void sendText(input)}
         onRecordedAudio={(file) => void submitAudioFile(file)}
+        onPickedImage={(file) => void submitImageFile(file)}
         onRecordingChange={setRecordingAudio}
       />
     </div>

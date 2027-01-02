@@ -12,6 +12,8 @@ Semua error pada endpoint bisnis (kecuali `/api/auth/*` native Better Auth) waji
 | `400` | `EXCEEDED_OFFER_KG` | BE | `kg` pada `accept`/`negotiate` melebihi `offer.kg`. |
 | `400` | `AUDIO_FILE_REQUIRED` | BE, AI | Multipart upload pada `/intake-audio` atau `/intake/audio` tidak menyertakan field `file`. |
 | `400` | `AUDIO_INVALID` | BE, AI | File audio melebihi 10 MB atau tipe MIME tidak didukung (webm/ogg/mpeg/wav/mp4). |
+| `400` | `IMAGE_FILE_REQUIRED` | BE, AI | Multipart upload pada `/intake-image` atau `/intake/image` tidak menyertakan field `file`. |
+| `400` | `IMAGE_INVALID` | BE, AI | File gambar melebihi 10 MB atau tipe MIME tidak didukung (jpeg/png/webp). |
 | `400` | `VALIDATION_ERROR` (tugas agent) | BE | `tasks[].tool` bukan tool agent (mis. tool keputusan manusia seperti `allocation.approve`), goal > 2000 karakter, atau tasks > 10. |
 | `401` | `UNAUTHENTICATED` | BE | Tidak ada cookie session Better Auth yang valid / sudah kedaluwarsa. |
 | `403` | `FORBIDDEN_ROLE` | BE | Role session tidak berwenang (mis. `mitra` mengakses endpoint khusus `pelelang`). |
@@ -49,6 +51,7 @@ Semua error pada endpoint bisnis (kecuali `/api/auth/*` native Better Auth) waji
 | `500` | `INTERNAL_ERROR` | BE, AI | Kesalahan tak terduga di server (detail stack trace hanya di log server). |
 | `502` | `LLM_UPSTREAM_ERROR` | AI | Respons provider OpenAI-compatible/Groq gagal atau di luar skema JSON. |
 | `502` | `STT_UPSTREAM_ERROR` | AI, BE | Transkripsi audio gagal di provider STT: TinyASR lokal (model belum diunduh / ffmpeg gagal / WASM error) atau Groq Whisper cloud. |
+| `502` | `OCR_UPSTREAM_ERROR` | AI, BE | OCR nota gagal di server OCR lokal (`llama-server` GLM-OCR mati, timeout, atau jawaban tanpa teks). |
 | `503` | `AI_SERVICE_UNAVAILABLE` | BE | `ai-service` (`AI_SERVICE_URL`) mati, timeout, atau tidak terjangkau. |
 | `503` | `DATABASE_UNAVAILABLE` | BE | MySQL tidak dapat dihubungi saat health check atau transaksi. |
 | `503` | `STORAGE_UNAVAILABLE` | BE | Object storage RustFS S3 belum dikonfigurasi, mati, atau bucket tidak tersedia. |

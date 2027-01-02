@@ -44,6 +44,7 @@ export interface UserChatMessage {
   role: "user";
   text: string;
   audioFileName?: string;
+  imageFileName?: string;
   timestamp: string;
 }
 

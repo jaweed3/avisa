@@ -798,6 +798,102 @@ paths:
                   type: string
                   format: binary
                   description: Berkas audio suara pelelang.
+  /api/batches/intake-image:
+    post:
+      operationId: post_api_batches_intake_image
+      summary: "Intake Batch dari Foto Nota (OCR) [SYNC_REQUIRED]"
+      description: "Menerima `multipart/form-data` field `file` (`image/jpeg`, `image/png`, `image/webp`, maks 10 MB), meneruskan ke `ai-service` untuk OCR GLM-OCR lewat `llama-server` lokal lalu ekstraksi batch.\n\n- **Status Kontrak:** `SYNC_REQUIRED`\n- **Autentikasi / Akses:** Cookie Session (`pelelang`)\n- **Referensi Proposal:** Fitur #1, Gambar I.2 (nota timbangan TPI)"
+      tags:
+        - 04-intake-supply
+      responses:
+        "200":
+          description: Nota terbaca dan diekstrak menjadi batch.
+          content:
+            application/json:
+              examples:
+                200_ok:
+                  summary: 200 OK
+                  description: Nota terbaca dan diekstrak menjadi batch.
+                  value:
+                    success: true
+                    message: Gambar berhasil diekstrak.
+                    data:
+                      text: "NOTA TIMBANGAN - TPI\nTongkol grade A 120 kg x Rp 35.000/kg\nCakalang grade B 45 kg x Rp 22.000/kg"
+                      batches:
+                        - species: tongkol
+                          kg: 120
+                          grade: A
+                          ice: aman
+                        - species: cakalang
+                          kg: 45
+                          grade: B
+                          ice: aman
+                      warnings: []
+                      source: llm
+        "400":
+          description: Field multipart file tidak ada.
+          content:
+            application/json:
+              examples:
+                400_image_file_required:
+                  summary: 400 Image File Required
+                  description: Field multipart file tidak ada.
+                  value:
+                    success: false
+                    message: Field file gambar wajib ada.
+                    code: IMAGE_FILE_REQUIRED
+                400_image_invalid:
+                  summary: 400 Image Invalid
+                  description: "Tipe atau ukuran gambar di luar batas (jpeg/png/webp, maks 10 MB)."
+                  value:
+                    success: false
+                    message: Tipe gambar text/plain tidak didukung (gunakan jpeg/png/webp).
+                    code: IMAGE_INVALID
+        "401":
+          description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+          content:
+            application/json:
+              examples:
+                401_unauthorized:
+                  summary: 401 Unauthorized
+                  description: Cookie session Better Auth tidak ada atau sudah kedaluwarsa.
+                  value:
+                    *value
+        "403":
+          description: "Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1)."
+          content:
+            application/json:
+              examples:
+                403_forbidden_role:
+                  summary: 403 Forbidden (Role)
+                  description: "Endpoint ini khusus role pelelang. Mitra tidak berhak mengakses (Guardrail #1)."
+                  value:
+                    success: false
+                    message: "Akses ditolak: endpoint ini khusus pelelang."
+                    code: FORBIDDEN_ROLE
+        "503":
+          description: "Layanan ai-service (:3001) sedang mati, timeout, atau tidak terjangkau."
+          content:
+            application/json:
+              examples:
+                503_ai_service_unavailable:
+                  summary: 503 AI Service Unavailable
+                  description: "Layanan ai-service (:3001) sedang mati, timeout, atau tidak terjangkau."
+                  value:
+                    *value1
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - file
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: Foto nota timbangan atau dokumen mitra.
   /api/batches:
     post:
       operationId: post_api_batches

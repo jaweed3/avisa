@@ -1,7 +1,7 @@
 info:
   name: "Konfirmasi & Simpan Batch"
   type: http
-  seq: 3
+  seq: 4
   tags:
     - 04-intake-supply
 http:

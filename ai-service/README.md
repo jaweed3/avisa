@@ -50,13 +50,31 @@ lewat `STT_PROVIDER`: `tinyasr` (default) atau `groq` (cloud Whisper; butuh `STT
   diserialkan karena satu instance WASM (allocator + model global).
 - File: `src/llm/stt/{ports,index,tinyasr,groq,glossary,normalize}.ts`.
 
+## OCR nota timbangan (GLM-OCR via llama.cpp)
+
+Foto nota timbangan (`/intake/image`) dibaca dengan GLM-OCR 0,9B yang dijalankan `llama-server`
+(llama.cpp) di GPU `pc-putih` (RTX 4060). ai-service tidak memuat model apa pun; ia hanya memanggil
+endpoint OpenAI-compatible lokal `OCR_BASE_URL` (default `http://127.0.0.1:8090`) dengan prompt
+`Text Recognition:`, lalu teks hasilnya masuk `parseIntake` yang sama dengan intake teks/audio.
+
+- Env: `OCR_BASE_URL` (default `http://127.0.0.1:8090`), `OCR_MODEL` (default `GLM-OCR`),
+  `OCR_TIMEOUT_MS` (default 60000).
+- Model: `GLM-OCR-Q8_0.gguf` (950 MB) + `mmproj-GLM-OCR-Q8_0.gguf` (484 MB) dari
+  `huggingface.co/ggml-org/GLM-OCR-GGUF`; biner `llama-b13895-bin-ubuntu-cuda-12.8-x64` + cudart.
+- Service: unit systemd user `avisa-ocr.service` (`deploy/systemd/avisa-ocr.service`) di pc-putih,
+  listen `127.0.0.1:8090` (loopback, tidak diekspos ke internet).
+- Performa ukur di nota sintetis: ~2–3 detik/gambar (Q8, `-ngl 99`).
+- File: `src/llm/ocr/{ports,index,glm-ocr}.ts`, validasi mime di `src/http/image.ts`.
+- Jika `llama-server` mati, route membalas `502 OCR_UPSTREAM_ERROR`; intake teks dan audio tetap jalan.
+
 ## Endpoint Utama
 
 | Method & Path | Fungsi |
 |---|---|
-| `GET /health` | Status service, `llm_available`, `provider`, `model`, `fallback_models`, `stt_provider`, `stt_model` |
+| `GET /health` | Status service, `llm_available`, `provider`, `model`, `fallback_models`, `stt_provider`, `stt_model`, `ocr_provider`, `ocr_model` |
 | `POST /intake/parse` | Ekstraksi teks tangkapan pelelang → batch terstruktur (LLM / fallback deterministik) |
 | `POST /intake/audio` | Transkripsi audio STT lokal TinyASR (fallback Groq Whisper) + ekstraksi batch |
+| `POST /intake/image` | OCR nota timbangan GLM-OCR (llama.cpp lokal) + ekstraksi batch |
 | `POST /reply/parse` | Ekstraksi balasan mitra WhatsApp → `{ reply, source }` |
 | `GET /agent/tools` | Katalog 28 spesifikasi tool (22 `authority: agent` + 6 `authority: human`), diturunkan dari definisi tool di `src/agent/tools/` |
 | `POST /agent/run` | Entrypoint orkestrasi agen AI (terhubung ke backend lewat HTTP adapter) |
