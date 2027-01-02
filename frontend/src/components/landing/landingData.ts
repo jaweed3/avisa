@@ -553,6 +553,14 @@ export const FAQ_ITEMS: readonly FaqItem[] = [
       "Tidak. Pelelang cukup membuka papan operasi lewat peramban di komputer, tablet, atau ponsel. Mitra juga bisa merespons penawaran dari Portal Mitra berbasis web atau lewat kanal pesan yang ditautkan.",
   },
   {
+    id: "channel-wa-telegram",
+    category: "umum",
+    categoryLabel: "Umum",
+    question: "Bagaimana mitra menerima penawaran lewat WhatsApp atau Telegram?",
+    answer:
+      "Mitra cukup menautkan nomor WhatsApp atau akun Telegram melalui halaman Pengaturan di Portal Mitra. Setelah aktif, penawaran masuk langsung dikirim ke chat dan mitra dapat membalas terima, tolak, atau nego dengan bahasa sehari-hari sambil tetap tersinkron ke papan pelelang.",
+  },
+  {
     id: "voice-readback",
     category: "keamanan",
     categoryLabel: "Alur & Keamanan",
@@ -583,6 +591,14 @@ export const FAQ_ITEMS: readonly FaqItem[] = [
     question: "Apa yang terjadi jika dua mitra menerima jatah batch yang sama bersamaan?",
     answer:
       "Reservasi dan penguncian stok dijalankan lewat transaksi database berbatas waktu. Dengan cara ini, satu jatah batch tidak pernah diberikan kepada dua mitra sekaligus.",
+  },
+  {
+    id: "weight-diff",
+    category: "keamanan",
+    categoryLabel: "Alur & Keamanan",
+    question: "Bagaimana bila berat ikan saat ditimbang di dermaga berbeda dari kesepakatan?",
+    answer:
+      "Selisih timbang aktual dapat langsung dicatat saat serah terima di dermaga. Setelah dikonfirmasi pelelang, subtotal transaksi, sisa stok, dan catatan piutang mitra otomatis terkoreksi tanpa perlu hitung ulang manual.",
   },
   {
     id: "partner-timeout",
