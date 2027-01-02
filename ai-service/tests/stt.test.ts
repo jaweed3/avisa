@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { env } from "../src/config/env";
 import {
   createStt,
+  FallbackStt,
   GroqStt,
   normalizeTranscript,
   sttProvider,
@@ -57,11 +58,11 @@ describe("pemilihan provider STT", () => {
     expect(sttStatus()).toEqual({ provider: "groq", model: "whisper-large-v3-turbo" });
   });
 
-  test("STT_PROVIDER=tinyasr memilih TinyAsrStt (singleton) dan melaporkan bahasa", () => {
+  test("STT_PROVIDER=tinyasr memilih TinyASR berbalut fallback (singleton) dan melaporkan bahasa", () => {
     setEnv({ STT_PROVIDER: "tinyasr", TINYASR_LANG: "id" });
     expect(sttProvider()).toBe("tinyasr");
     const first = createStt();
-    expect(first).toBeInstanceOf(TinyAsrStt);
+    expect(first).toBeInstanceOf(FallbackStt);
     expect(createStt()).toBe(first);
     expect(sttStatus()).toEqual({ provider: "tinyasr", model: "tinyasr-id" });
   });
@@ -107,5 +108,35 @@ describe.skipIf(!hasModel || !hasFfmpeg)("TinyASR lokal (butuh model + ffmpeg)",
     const text = await new TinyAsrStt().transcribe(audio, "silence.wav");
     expect(typeof text).toBe("string");
     void env;
+  });
+});
+
+describe("FallbackStt", () => {
+  const audio = new Blob(["x"]);
+  const ok = (text: string) => ({ transcribe: async () => text });
+  const boom = {
+    transcribe: async () => {
+      throw new Error("model hilang");
+    },
+  };
+
+  test("utama sukses, fallback tidak dipakai", async () => {
+    expect(await new FallbackStt(ok("halo"), boom).transcribe(audio, "a.ogg")).toBe("halo");
+  });
+
+  test("utama gagal, fallback mengambil alih", async () => {
+    expect(await new FallbackStt(boom, ok("dari groq")).transcribe(audio, "a.ogg")).toBe(
+      "dari groq",
+    );
+  });
+
+  test("utama kosong, fallback mengambil alih", async () => {
+    expect(await new FallbackStt(ok("  "), ok("isi")).transcribe(audio, "a.ogg")).toBe("isi");
+  });
+
+  test("tanpa fallback, kegagalan utama diteruskan", async () => {
+    await expect(new FallbackStt(boom, null).transcribe(audio, "a.ogg")).rejects.toThrow(
+      "model hilang",
+    );
   });
 });
