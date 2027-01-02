@@ -194,9 +194,9 @@ export function ProductFeatureShowcase() {
                       : "border-ocean-200/18 bg-ocean-900/50 hover:border-ocean-200/40 hover:bg-ocean-900/75"
                   }`}
                 >
-                  <div className="flex items-start gap-3.5">
+                  <div className="flex items-center gap-4">
                     <Icon
-                      className={`mt-0.5 h-6 w-6 shrink-0 transition-colors ${
+                      className={`h-7 w-7 shrink-0 transition-colors ${
                         isActive ? item.accentClass : "text-ocean-200/80 group-hover:text-white"
                       }`}
                       strokeWidth={1.75}
