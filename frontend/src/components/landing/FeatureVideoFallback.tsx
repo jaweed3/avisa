@@ -1,6 +1,6 @@
 import {
   Bot,
-  CheckCircle2,
+  Check,
   Clock,
   Lock,
   Mic,
@@ -177,7 +177,7 @@ export function FeatureVideoFallback({ feature }: FeatureVideoFallbackProps) {
           <span>Redistribusi Otomatis &amp; Laporan Tutup Hari</span>
         </span>
         <span className="inline-flex items-center gap-1 text-emerald-300">
-          <CheckCircle2 className="h-3.5 w-3.5" />
+          <Check className="h-3.5 w-3.5" strokeWidth={2.5} />
           <span>96% Terserap</span>
         </span>
       </div>
