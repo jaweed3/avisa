@@ -48,14 +48,18 @@ export async function uploadBatchPhoto(file: File): Promise<string> {
   return unwrap(res).url;
 }
 
-let mockAdapterPromise: Promise<AxiosAdapter> | null = null;
-const lazyMockAdapter: AxiosAdapter = async (config) => {
-  if (!mockAdapterPromise) {
-    mockAdapterPromise = import("../mocks/mockAdapter").then((mod) => mod.mockAdapter);
-  }
-  const adapter = await mockAdapterPromise;
-  return adapter(config);
-};
+const mockAdapter: AxiosAdapter | undefined =
+  import.meta.env.VITE_USE_MOCK === "true"
+    ? (() => {
+        let promise: Promise<AxiosAdapter> | null = null;
+        return async (config) => {
+          if (!promise) {
+            promise = import("../mocks/mockAdapter").then((mod) => mod.mockAdapter);
+          }
+          return (await promise)(config);
+        };
+      })()
+    : undefined;
 
 /** Satu instance Axios: otomatis memakai mock JSON bila VITE_USE_MOCK=true. */
 export const api = axios.create({
@@ -64,7 +68,7 @@ export const api = axios.create({
   headers: {
     "Content-Type": "application/json",
   },
-  ...(USE_MOCK ? { adapter: lazyMockAdapter } : {}),
+  ...(mockAdapter ? { adapter: mockAdapter } : {}),
 });
 
 export function unwrap<T>(response: AxiosResponse<ApiEnvelope<T>>): T {
