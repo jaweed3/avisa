@@ -6,7 +6,8 @@ Loop agent: distribute, communicate, lock deal, adapt. Di dalam batas izin pelel
 
 ## Distribute
 
-- Memecah input suara/ketik pelelang jadi batch terstruktur: jenis, kilo, grade, kondisi es
+- Memecah input suara/ketik/foto nota pelelang jadi batch terstruktur: jenis, kilo, grade, kondisi es
+  (foto nota lewat WhatsApp di-OCR GLM-OCR, dibatasi rate limit + kuota harian per nomor)
 - Membaca ulang input sebelum jalan: "lima belas" yang terdengar "lima puluh" merusak seluruh alokasi, jadi angka dan jenis ikan dikonfirmasi sebelum rencana dibuat
 - Menghitung jam kesegaran tiap batch dan mengurutkan prioritas dari yang paling cepat turun mutu
 - Membaca kapasitas dan preferensi tiap mitra, membagi grade A ke resto/pasar dan grade B ke pengolah

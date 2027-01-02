@@ -262,8 +262,13 @@ WA_MODE=waha bun run dev
   lalu ditranskripsi ai-service (`POST /intake/audio`, STT lokal TinyASR in-process WASM — audio
   tidak keluar server; fallback Groq Whisper opsional via `STT_PROVIDER=groq`) dan diteruskan ke
   alur yang sama seperti pesan ketik (mitra: bisa berisi balasan penawaran; pelelang: intake/agent).
-  Uji tanpa nomor asli: `bun run wa:sim --from 6281299998888 --audio /path/pesan.m4a`. Foto/gambar
-  belum didukung.
+  Uji tanpa nomor asli: `bun run wa:sim --from 6281299998888 --audio /path/pesan.m4a`.
+- Foto nota timbangan via WhatsApp: foto (`image/jpeg|png|webp`, maks 5 MB) dari nomor pelelang
+  diunduh dari `/api/files/` lalu di-OCR ai-service (`POST /intake/image`, GLM-OCR di llama.cpp)
+  dan teksnya masuk alur pesan ketik/agent seperti voice note. Dibatasi: `WA_IMAGE_ENABLED=0`
+  mematikannya, rate limit 5 foto/menit per nomor (`RATE_LIMITS.waImage`), kuota harian
+  `WA_IMAGE_DAILY_MAX` (default 30), dan nomor mitra ditolak (`PHOTO_ROLE_REPLY`). Gambar lain
+  (sticker, gif, video) dilewati.
 - Aksi yang hanya boleh diputuskan manusia (approve alokasi, settle, catat pelunasan, batal deal,
   turun grade, tutup hari): agent memanggil `action.request` untuk menyiapkan konfirmasi
   (`wa_pending_actions`, berlaku 10 menit), lalu Bapak/Ibu cukup membalas **YA** atau **BATAL**

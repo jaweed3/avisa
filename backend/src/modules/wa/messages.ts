@@ -28,6 +28,30 @@ export const VOICE_FAILED_SUFFIX = " Silakan ketik pesannya atau kirim ulang.";
 export const VOICE_TOO_LONG_REPLY =
   "Maaf, pesan suara Bapak/Ibu terlalu panjang untuk diproses. Mohon kirim lebih singkat atau ketik pesannya.";
 
+export const PHOTO_DISABLED_REPLY =
+  "Maaf, fitur foto nota sedang dimatikan sementara. Silakan ketik atau kirim suara ya.";
+
+export const PHOTO_ROLE_REPLY =
+  "Maaf, foto nota hanya diproses untuk nomor pelelang. Untuk penawaran, balas teks seperti YA, TOLAK, atau NEGO ya.";
+
+export const PHOTO_UNSUPPORTED_REPLY =
+  "Maaf, format gambar itu belum didukung. Kirim JPG, PNG, atau WebP ya.";
+
+export const PHOTO_RATE_LIMITED_REPLY =
+  "Maaf, foto nota yang dikirim terlalu cepat. Tunggu sebentar lalu kirim ulang ya.";
+
+export const PHOTO_DAILY_LIMIT_REPLY =
+  "Maaf, batas foto nota hari ini sudah tercapai. Silakan ketik atau kirim suara ya.";
+
+export const PHOTO_EMPTY_REPLY =
+  "Maaf, foto nota Bapak/Ibu belum terbaca jelas. Coba foto ulang dengan pencahayaan cukup, atau ketik saja ya.";
+
+export const PHOTO_TOO_LONG_REPLY =
+  "Maaf, teks nota yang terbaca terlalu panjang untuk diproses. Mohon foto lebih fokus ke tabel timbangan atau ketik ringkasannya.";
+
+export const PHOTO_FAILED_REPLY =
+  "Maaf, foto nota belum bisa diproses karena layanan OCR sedang gangguan. Silakan ketik atau kirim suara ya.";
+
 /** Batas aman satu balasan WhatsApp keluar. */
 export function truncateReply(text: string): string {
   if (text.length <= WA_REPLY_MAX_CHARS) return text;

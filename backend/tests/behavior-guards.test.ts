@@ -126,7 +126,9 @@ describe.skipIf(!dbUp)("error domain punya makna HTTP", () => {
   test("settle hanya untuk deal locked, selisih timbang mengoreksi piutang", async () => {
     const plan = await plannedBatch();
     await approveAllocation(plan.id);
-    const offer = (await listOffers())[0];
+    // 120 kg dipecah ke beberapa mitra (60/50/10); urutan listOffers tidak stabil.
+    // Ambil jatah terbesar supaya kilo timbang 27 kg tidak melebihi stok deal.
+    const offer = [...(await listOffers())].sort((a, b) => b.kg - a.kg)[0];
     if (!offer) throw new Error("offer kosong");
     const accepted = await respondOffer(offer.id, { action: "accept" });
     if (accepted.status !== "accepted") throw new Error("deal tidak terbentuk");

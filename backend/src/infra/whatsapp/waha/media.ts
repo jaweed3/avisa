@@ -17,11 +17,21 @@ export function resolveSafeWahaMediaUrl(rawUrl: string): string {
   return `${base.origin}${parsed.pathname}${parsed.search}`;
 }
 
+export interface WahaMediaOptions {
+  /** Batas ukuran unduhan (byte); default MAX_AUDIO_BYTES. */
+  maxBytes?: number;
+  /** Label untuk pesan galat: "audio" (default) atau "gambar". */
+  label?: string;
+}
+
 export async function downloadWahaMedia(
   rawUrl: string,
   fallbackMime: string,
   fetchImpl: typeof fetch = fetch,
+  opts: WahaMediaOptions = {},
 ): Promise<{ base64: string; mimeType: string }> {
+  const maxBytes = opts.maxBytes ?? MAX_AUDIO_BYTES;
+  const label = opts.label ?? "audio";
   const safeUrl = resolveSafeWahaMediaUrl(rawUrl);
   const res = await fetchImpl(safeUrl, {
     headers: wahaHeaders(),
@@ -31,15 +41,15 @@ export async function downloadWahaMedia(
     throw new Error(`Gagal mengunduh media WAHA (HTTP ${res.status}).`);
   }
   const contentLength = Number(res.headers.get("content-length") ?? 0);
-  if (Number.isFinite(contentLength) && contentLength > MAX_AUDIO_BYTES) {
-    throw new Error("Ukuran audio WAHA melebihi batas maksimum.");
+  if (Number.isFinite(contentLength) && contentLength > maxBytes) {
+    throw new Error(`Ukuran ${label} WAHA melebihi batas maksimum.`);
   }
   const bytes = new Uint8Array(await res.arrayBuffer());
   if (bytes.byteLength === 0) {
-    throw new Error("File audio WAHA kosong.");
+    throw new Error(`File ${label} WAHA kosong.`);
   }
-  if (bytes.byteLength > MAX_AUDIO_BYTES) {
-    throw new Error("Ukuran audio WAHA melebihi batas maksimum.");
+  if (bytes.byteLength > maxBytes) {
+    throw new Error(`Ukuran ${label} WAHA melebihi batas maksimum.`);
   }
   const mimeType = res.headers.get("content-type")?.split(";")[0]?.trim() || fallbackMime;
   return {

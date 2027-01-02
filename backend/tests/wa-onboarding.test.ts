@@ -10,6 +10,9 @@ import {
 import { listDeals } from "../src/modules/deals/service";
 import { listOffers } from "../src/modules/offers/service";
 import { handleWhatsAppMessage } from "../src/modules/wa/inbound";
+import { addPelelangPhone } from "../src/modules/wa/pelelang-phones";
+import { insertInboundMessage } from "../src/db/repo/inbound";
+import { tryOfferReply } from "../src/modules/offers/inbound";
 import { resetTestDb } from "./helpers/db";
 
 const dbUp = await pingDb();
@@ -155,13 +158,21 @@ describe.skipIf(!dbUp)("klarifikasi harga dan dedupe keputusan", () => {
   });
 
   test("nomor mitra sama dengan pelelang: tidak ada pesan keputusan dobel", async () => {
-    process.env.WA_PELELANG_PHONE = PHONE;
+    // Nomor pelelang hidup di DB (wa_accounts), bukan env. Data overlap (nomor
+    // mitra yang sama dengan nomor pelelang) masih mungkin lewat data lama atau
+    // update manual, jadi guard sameAsPelelang diuji langsung pada tryOfferReply:
+    // ack mitra tidak dikirim saat keputusan pelelang ke nomor yang sama tetap
+    // satu-satunya pesan.
+    await addPelelangPhone(PHONE);
     await approvedOffer();
-    await handleWhatsAppMessage(
-      { waMessageId: "nego-sama-1", fromPhone: PHONE, text: "nego 20.00" },
-      {
-        replyParser: async () => ({ action: "negotiate" as const, pricePerKg: 20000 }),
-      },
+    const inbound = await insertInboundMessage(getDb(), {
+      waMessageId: "nego-sama-1",
+      fromPhone: PHONE,
+      text: "nego 20.00",
+    });
+    await tryOfferReply(
+      { inboundId: inbound.id, partnerId: PARTNER, text: "nego 20.00" },
+      { replyParser: async () => ({ action: "negotiate" as const, pricePerKg: 20000 }) },
     );
     const rows = await getDb().select().from(outbox);
     const ack = rows.filter((r) => r.text.includes("belum bisa saya setujui sendiri"));

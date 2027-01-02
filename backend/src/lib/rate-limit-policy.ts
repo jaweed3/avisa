@@ -8,6 +8,8 @@ export const RATE_LIMITS = {
   expire: { limit: 30, windowMs: 60_000 },
   agentRun: { limit: 10, windowMs: 5 * 60_000 },
   inboundMessage: { limit: 20, windowMs: 60_000 },
+  /** Foto nota via WhatsApp: OCR + LLM dibatasi per nomor, di luar batas pesan biasa. */
+  waImage: { limit: 5, windowMs: 60_000 },
   guide: { limit: 20, windowMs: 60_000 },
 } as const;
 

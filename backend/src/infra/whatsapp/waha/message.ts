@@ -49,6 +49,14 @@ export interface WahaWebhookEnvelope {
 
 const lidCache = new Map<string, string>();
 
+/** Mime gambar yang boleh ikut diproses jadi media (foto nota timbangan). */
+const IMAGE_MIME_ALLOW = /^image\/(jpeg|jpg|png|webp)$/i;
+
+/** Audio atau gambar yang didukung untuk diproses (bukan sticker/video/dokumen). */
+function isSupportedMediaMime(mimeType: string): boolean {
+  return mimeType.startsWith("audio/") || IMAGE_MIME_ALLOW.test(mimeType);
+}
+
 /**
  * Nomor telepon dari JID WhatsApp: `6281234567890:12@s.whatsapp.net` atau `6281234567890@c.us`
  * -> `6281234567890`. JID non-nomor (`@g.us`, `@lid`, broadcast, newsletter) ditolak.
@@ -150,13 +158,13 @@ export async function parseWahaWebhookPayload(
       typeof payload.media.mimetype === "string" && payload.media.mimetype.trim()
         ? payload.media.mimetype.trim()
         : "";
-    if (mediaUrl && mimeType.startsWith("audio/")) {
+    if (mediaUrl && isSupportedMediaMime(mimeType)) {
       media = { url: mediaUrl, mimeType };
     }
   }
 
   if (!text.trim() && !media) {
-    return { kind: "ignored", reason: "Pesan tanpa teks maupun audio." };
+    return { kind: "ignored", reason: "Pesan tanpa teks maupun media yang didukung." };
   }
 
   return {

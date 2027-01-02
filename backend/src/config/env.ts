@@ -105,6 +105,10 @@ const envSchema = z
     /** Kill switch Telegram; kanal hanya hidup bila token terisi dan ini tidak 0. */
     TELEGRAM_ENABLED: booleanFlag(true),
     WA_REMINDER_MINUTES: z.coerce.number().int().positive().default(15),
+    /** Kill switch foto nota via WhatsApp (OCR GLM-OCR). 0 = foto dibalas tidak dilayani. */
+    WA_IMAGE_ENABLED: booleanFlag(true),
+    /** Batas harian (Asia/Jakarta) foto nota yang di-OCR per nomor WhatsApp. */
+    WA_IMAGE_DAILY_MAX: z.coerce.number().int().positive().default(30),
     SCHEDULER: booleanFlag(true),
     SCHEDULER_INTERVAL_MS: z.coerce.number().int().positive().default(15000),
     /** Kill switch agent: 0 = /api/agent/run mati (503). */
@@ -237,6 +241,18 @@ export function liveEnv(name: string): string | undefined {
 export function liveEnvNumber(name: string, fallback: number): number {
   const value = Number(liveEnv(name) ?? fallback);
   return Number.isFinite(value) ? value : fallback;
+}
+
+/** Kill switch foto nota via WhatsApp (dibaca saat panggilan; test boleh mengubah env). */
+export function waImageEnabled(): boolean {
+  const raw = liveEnv("WA_IMAGE_ENABLED");
+  if (raw === undefined) return env.WA_IMAGE_ENABLED;
+  return raw !== "0" && raw.toLowerCase() !== "false";
+}
+
+/** Batas harian foto nota per nomor WhatsApp (Asia/Jakarta). */
+export function waImageDailyMax(): number {
+  return Math.max(1, Math.floor(liveEnvNumber("WA_IMAGE_DAILY_MAX", env.WA_IMAGE_DAILY_MAX)));
 }
 
 /** Kill switch inisiatif agent; override test menang atas env. */

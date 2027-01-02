@@ -42,7 +42,7 @@ backend/
       agent-log/            service.ts (baca/simpan run dan trace agent)
     db/                     client, migrate, seed, schema (core, auth, agent, messaging),
                             repo/ satu file per agregat (wa-accounts/pendings/history), mappers
-    infra/                  ai-client.ts (HTTP ke ai-service), whatsapp/ (mode, phone, transport, baileys/)
+    infra/                  ai-client.ts (HTTP ke ai-service), whatsapp/ (mode, phone, transport, waha/)
     workers/                scheduler.ts (kedaluwarsa, pengingat, flush outbox), whatsapp.ts
     shared/                 schemas (Zod), status, errors (AppError + kode), agent, id,
                             money.ts (satu aturan subtotal per line deal)
@@ -144,8 +144,8 @@ Larangan: `offers → allocation/service` (siklus), `infra → modules` (balik a
   jumlah subtotal tiap line (`shared/money.ts`), sama dengan total piutang deal-nya.
 - Baris outbox ditulis di transaksi yang sama dengan perubahan state. `dedupe_key` unik bikin
   pengiriman ulang idempoten. `WA_MODE=simulated` berhenti di tabel berstatus `simulated`;
-  `WA_MODE=baileys` membuat baris `pending` yang diklaim dispatcher (`FOR UPDATE SKIP LOCKED`),
-  dikirim, lalu jadi `sent`/`failed` (maks 3 percobaan).
+  `WA_MODE=waha` (WAHA engine GOWS, `POST /api/sendText`) membuat baris `pending` yang diklaim
+  dispatcher (`FOR UPDATE SKIP LOCKED`), dikirim, lalu jadi `sent`/`failed` (maks 3 percobaan).
 - Pesan masuk WhatsApp lewat `modules/wa/inbound.ts` (`handleWhatsAppMessage`): gerbang
   `wa_message_id` unik + rate limit per nomor -> aktor dikenali lewat `wa_accounts` atau direktori
   resmi (`partners.phone` untuk mitra, `WA_PELELANG_PHONE` untuk pelelang) -> command cepat
@@ -161,11 +161,18 @@ Larangan: `offers → allocation/service` (siklus), `infra → modules` (balik a
 - Riwayat percakapan (`findWaHistory`: pesan masuk nomor + outbox aktor, 8 giliran, 24 jam)
   dikirim ke ai-service sebagai `history` (DATA, bukan instruksi) supaya balasan pendek seperti
   "ya lanjut" nyambung. Balasan agent masuk outbox dengan `dedupe_key = wa-agent:<inboundId>`.
-- Voice note (`audioMessage`) diunduh socket Baileys hanya untuk nomor terdaftar (maks 10 MB) -> `modules/wa/inbound.ts`
-  mentranskripsi lewat ai-service (`POST /intake/audio`, STT lokal TinyASR in-process WASM; fallback Groq Whisper opsional) -> transkrip disimpan di
-  `inbound_messages.text` dan diproses seperti pesan ketik (mitra: balasan penawaran/agent,
-  pelelang: agent). Transkripsi gagal/kosong dibalas jujur. Foto/gambar belum ditangani
-  (non-teks lain dilewati socket Baileys).
+- Media masuk WhatsApp (webhook WAHA) diunduh dari `/api/files/` milik `WAHA_BASE_URL` hanya
+  untuk nomor terdaftar, lalu diproses per jenis:
+  - **Voice note** (`audio/*`, maks 10 MB) ditranskripsi lewat ai-service `POST /intake/audio`
+    (TinyASR lokal, fallback Groq Whisper) -> `inbound_messages.text` -> alur pesan ketik.
+  - **Foto nota timbangan** (`image/jpeg|png|webp`, maks 5 MB, hanya peran `pelelang`) di-OCR
+    lewat ai-service `POST /intake/image` (GLM-OCR di llama.cpp lokal) -> teks nota jadi
+    `inbound_messages.text` -> alur pesan ketik/agent. Guardrail: kill switch
+    `WA_IMAGE_ENABLED=0`, mime allowlist, batas unduh `MAX_WA_IMAGE_BYTES`, rate limit per nomor
+    `RATE_LIMITS.waImage` (5/menit) + kuota harian `WA_IMAGE_DAILY_MAX` (default 30), panjang teks
+    `MAX_INBOUND_TEXT_CHARS`, dan kegagalan/kosong dibalas jujur tanpa detail internal.
+  Transkripsi/OCR gagal atau kosong dibalas jujur dan pesan ditandai `failed`/`ignored`.
+  Non-teks lain (sticker, video, dokumen, gif) dilewati.
 - Aksi manusia (approve alokasi, settle, catat pelunasan, batal deal, turun grade, tutup hari)
   tidak pernah dijalankan agent. Agent memanggil tool `action.request` -> `POST /api/agent/confirmations`
   -> baris `wa_pending_actions` (TTL 10 menit). Router WA memeriksa balasan konfirmasi lebih dulu:

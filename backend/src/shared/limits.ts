@@ -15,6 +15,9 @@ export const MAX_INBOUND_TEXT_CHARS = 2000;
 /** Ukuran maksimal voice note WhatsApp yang diunduh & ditranskripsi (10 MB). */
 export const MAX_AUDIO_BYTES = 10 * 1024 * 1024;
 
+/** Ukuran maksimal foto nota WhatsApp yang diunduh untuk OCR (5 MB). */
+export const MAX_WA_IMAGE_BYTES = 5 * 1024 * 1024;
+
 /** Jumlah giliran percakapan terakhir yang dikirim sebagai riwayat ke agent. */
 export const WA_HISTORY_LIMIT = 8;
 

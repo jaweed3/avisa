@@ -14,6 +14,7 @@ import {
   removePelelangPhone,
 } from "../modules/wa/pelelang-phones";
 import { UnauthorizedError, ValidationError } from "../shared/errors";
+import { MAX_WA_IMAGE_BYTES } from "../shared/limits";
 
 const phoneBodySchema = z.object({ phone: z.string().min(8).max(20) }).strict();
 
@@ -62,9 +63,20 @@ export const waRoutes = new Elysia()
       }
 
       let audio: { base64: string; mimeType: string } | undefined;
+      let image: { base64: string; mimeType: string } | undefined;
       if (parsed.media && (await isKnownWaNumber(parsed.fromPhone))) {
+        const isImage = parsed.media.mimeType.toLowerCase().startsWith("image/");
         try {
-          audio = await downloadWahaMedia(parsed.media.url, parsed.media.mimeType);
+          if (isImage) {
+            // Batas gambar lebih kecil dari audio; mime non jpeg/png/webp sudah
+            // disaring parser sehingga tidak pernah sampai ke sini.
+            image = await downloadWahaMedia(parsed.media.url, parsed.media.mimeType, fetch, {
+              maxBytes: MAX_WA_IMAGE_BYTES,
+              label: "gambar",
+            });
+          } else {
+            audio = await downloadWahaMedia(parsed.media.url, parsed.media.mimeType);
+          }
         } catch (err) {
           console.error(
             `WAHA media gagal diunduh untuk ${parsed.waMessageId}:`,
@@ -78,6 +90,7 @@ export const waRoutes = new Elysia()
         fromPhone: parsed.fromPhone,
         text: parsed.text,
         ...(audio ? { audio } : {}),
+        ...(image ? { image } : {}),
       });
       console.log(
         `WAHA masuk dari ${parsed.fromPhone} (${parsed.waMessageId}): ${result.status}` +

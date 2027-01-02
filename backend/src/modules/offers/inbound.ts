@@ -30,6 +30,8 @@ export interface InboundMessageInput {
   text: string;
   /** Pesan suara WhatsApp (base64 + mime); ditranskripsi jadi teks sebelum diproses. */
   audio?: { base64: string; mimeType: string };
+  /** Foto nota WhatsApp (base64 + mime); di-OCR jadi teks sebelum diproses. */
+  image?: { base64: string; mimeType: string };
 }
 
 export interface InboundMessageResult {

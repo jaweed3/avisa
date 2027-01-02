@@ -14,10 +14,12 @@ import { resolveWaActor } from "./identity";
 import { HELP_COMMANDS, HELP_REPLY } from "./messages";
 import { ensureWaOnboarding } from "./onboarding";
 import { handlePendingReply } from "./pending";
+import { handlePhotoNote, type WaImageReader } from "./photo";
 import type { PhoneVerificationPort } from "./verification";
 import { handleVoiceNote, type WaTranscriber } from "./voice";
 
 export type { WaAgentRunner } from "./agent-channel";
+export type { WaImageReader } from "./photo";
 export type { WaTranscriber } from "./voice";
 
 export interface WaInboundDeps {
@@ -28,6 +30,8 @@ export interface WaInboundDeps {
   agentRunner?: WaAgentRunner;
   /** Untuk test: ganti transkripsi voice note (default: ai-service /intake/audio). */
   transcribe?: WaTranscriber;
+  /** Untuk test: ganti OCR foto nota (default: ai-service /intake/image). */
+  readImage?: WaImageReader;
 }
 
 /**
@@ -78,6 +82,21 @@ export async function handleWhatsAppMessage(
     });
     if (voice.kind === "handled") return voice.result;
     text = voice.text;
+  }
+
+  // 0b) Foto nota: OCR dulu jadi teks, lalu ikut alur pesan ketik (khusus pelelang).
+  if (input.image) {
+    const photo = await handlePhotoNote({
+      role: actor.role,
+      image: input.image,
+      inboundId,
+      partnerScopeId,
+      partnerId,
+      phone,
+      ...(deps.readImage ? { readOcr: deps.readImage } : {}),
+    });
+    if (photo.kind === "handled") return photo.result;
+    text = photo.text;
   }
 
   // 1) Command cepat tanpa LLM.
