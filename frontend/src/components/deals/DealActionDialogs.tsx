@@ -1,4 +1,4 @@
-import { AlertTriangle, CheckCircle2, Wallet, XCircle } from "lucide-react";
+import { AlertTriangle, Check, Wallet, X } from "lucide-react";
 import { useState } from "react";
 import { dealOutstanding } from "../../lib/deals";
 import { dealTicketCode, formatKg, formatRupiah, shortCode } from "../../lib/format";
@@ -34,7 +34,11 @@ export function SettleDealDialog({
       ariaLabel="Konfirmasi Settlement Transaksi"
       tone={isZeroPickup ? "amber" : "emerald"}
       icon={
-        isZeroPickup ? <AlertTriangle className="h-5 w-5" /> : <CheckCircle2 className="h-5 w-5" />
+        isZeroPickup ? (
+          <AlertTriangle className="h-5 w-5" />
+        ) : (
+          <Check className="h-5 w-5" strokeWidth={2.4} />
+        )
       }
       title={
         isZeroPickup ? "Tutup Sebagai Batal Ambil (0 kg)?" : "Selesaikan Serah Terima & Bayar?"
@@ -110,7 +114,7 @@ export function CancelDealDialog({
     <ConfirmDialog
       ariaLabel="Konfirmasi Batalkan Transaksi"
       tone="rose"
-      icon={<XCircle className="h-5 w-5" />}
+      icon={<X className="h-5 w-5" strokeWidth={2.4} />}
       title={<>Batalkan Transaksi ({dealTicketCode(deal)})?</>}
       busy={busy}
       busyLabel="Membatalkan..."

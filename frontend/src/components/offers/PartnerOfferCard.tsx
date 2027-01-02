@@ -1,4 +1,4 @@
-import { Anchor, ArrowRight, Camera, CheckCircle2, X, XCircle } from "lucide-react";
+import { Anchor, ArrowRight, Camera, Check, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { resolveMediaUrl } from "../../lib/api";
@@ -275,9 +275,9 @@ export function PartnerOfferCard({ offer, nowMs, busy, onRespond }: PartnerOffer
                 }`}
               >
                 {confirmAction === "accept" ? (
-                  <CheckCircle2 className="h-5 w-5" />
+                  <Check className="h-5 w-5" strokeWidth={2.4} />
                 ) : (
-                  <XCircle className="h-5 w-5" />
+                  <X className="h-5 w-5" strokeWidth={2.4} />
                 )}
               </span>
               <button
