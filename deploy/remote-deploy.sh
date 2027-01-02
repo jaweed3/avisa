@@ -14,6 +14,11 @@ echo "== install dependensi"
 (cd "$APP/ai-service" && bun install --frozen-lockfile)
 (cd "$APP/frontend" && bun install --frozen-lockfile)
 
+echo "== model STT TinyASR (unduh bila belum ada; VN gagal total tanpanya)"
+if [ ! -f "$APP/ai-service/models/tinyasr/tinyasr.wasm" ]; then
+  (cd "$APP/ai-service" && bun run fetch:tinyasr)
+fi
+
 echo "== build frontend (produksi, same-origin /api)"
 (cd "$APP/frontend" && VITE_USE_MOCK=false VITE_APP_ENV=prod VITE_API_BASE_URL= bun run build)
 
