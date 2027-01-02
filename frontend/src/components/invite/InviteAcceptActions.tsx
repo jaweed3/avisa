@@ -1,6 +1,5 @@
 import { LogOut } from "lucide-react";
 import { Link } from "react-router";
-import { IS_DEV } from "../../lib/env";
 import type { PartnerInviteSummary } from "../../types/api";
 import { AlertBanner } from "../ui/AlertBanner";
 import { GoogleMark } from "../ui/GoogleMark";
@@ -80,7 +79,6 @@ export function InviteAcceptActions({
             >
               Masuk dengan email
             </Link>
-            {IS_DEV && " · mode dev: akun demo tersedia di halaman login"}
           </p>
         </div>
       )}
