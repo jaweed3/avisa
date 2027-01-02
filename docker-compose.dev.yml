@@ -54,7 +54,7 @@ services:
       WHATSAPP_DEFAULT_ENGINE: GOWS
       WHATSAPP_START_SESSION: ${WAHA_SESSION:-default}
       WHATSAPP_RESTART_ALL_SESSIONS: "true"
-      WAHA_API_KEY_EXCLUDE_PATH: health
+      WAHA_API_KEY_EXCLUDE_PATH: ping
       WAHA_API_KEY: ${WAHA_API_KEY:-}
       WAHA_DASHBOARD_ENABLED: ${WAHA_DASHBOARD_ENABLED:-true}
       WAHA_DASHBOARD_USERNAME: ${WAHA_DASHBOARD_USERNAME:-admin}
@@ -73,13 +73,7 @@ services:
     volumes:
       - avisa-waha-sessions:/app/.sessions
     healthcheck:
-      test:
-        [
-          "CMD",
-          "sh",
-          "-c",
-          "curl -fsS http://127.0.0.1:3000/health || wget -qO- http://127.0.0.1:3000/health || exit 1",
-        ]
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:3000/ping"]
       interval: 15s
       timeout: 5s
       retries: 10

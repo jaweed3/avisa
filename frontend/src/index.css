@@ -502,6 +502,103 @@ html {
   animation: avisaCompanionOpen 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+@keyframes avisaRadarPing {
+  0% {
+    transform: scale(0.72);
+    opacity: 0.85;
+  }
+  75% {
+    transform: scale(2.45);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(2.45);
+    opacity: 0;
+  }
+}
+
+@keyframes avisaSubFloat {
+  0%,
+  100% {
+    transform: translateY(0px) rotate(-0.8deg);
+  }
+  50% {
+    transform: translateY(-5px) rotate(1.1deg);
+  }
+}
+
+@keyframes avisaPropellerSpin {
+  0%,
+  100% {
+    transform: scaleY(1);
+  }
+  50% {
+    transform: scaleY(0.18);
+  }
+}
+
+@keyframes avisaBeamBreathe {
+  0%,
+  100% {
+    opacity: 0.44;
+  }
+  50% {
+    opacity: 0.72;
+  }
+}
+
+@keyframes avisaSonarWave {
+  0% {
+    transform: scale(0.45);
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(2.8);
+    opacity: 0;
+  }
+}
+
+@keyframes avisaMapArcDash {
+  0% {
+    stroke-dashoffset: 0;
+  }
+  100% {
+    stroke-dashoffset: -48;
+  }
+}
+
+.avisa-radar-ping {
+  animation: avisaRadarPing 2.4s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.avisa-sub-float {
+  animation: avisaSubFloat 3.6s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.avisa-propeller-spin {
+  animation: avisaPropellerSpin 0.24s linear infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.avisa-beam-breathe {
+  animation: avisaBeamBreathe 3.2s ease-in-out infinite;
+}
+
+.avisa-sonar-wave {
+  animation: avisaSonarWave 0.95s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.avisa-map-arc-flow {
+  animation: avisaMapArcDash 3.6s linear infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .avisa-float-slow,
   .avisa-wave-drift,
@@ -527,7 +624,13 @@ html {
   .avisa-mascot-hop,
   .avisa-mascot-shadow,
   .avisa-pose-swap,
-  .avisa-companion-open {
+  .avisa-companion-open,
+  .avisa-radar-ping,
+  .avisa-sub-float,
+  .avisa-propeller-spin,
+  .avisa-beam-breathe,
+  .avisa-sonar-wave,
+  .avisa-map-arc-flow {
     animation: none !important;
   }
 }

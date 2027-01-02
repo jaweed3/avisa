@@ -75,13 +75,14 @@ dengan volume persisten `avisa-waha-sessions:/app/.sessions`, webhook masuk ke
    - Pastikan `WAHA_API_KEY` dan `WAHA_WEBHOOK_SECRET` (minimal 32 karakter acak) sudah terisi di `.env`.
    - Set sementara `WAHA_DASHBOARD_ENABLED=true` dan isi `WAHA_DASHBOARD_PASSWORD`, lalu jalankan:
      `docker compose up -d waha`.
-   - Buka `http://127.0.0.1:3008/dashboard` lewat SSH port-forward (`ssh -L 3008:127.0.0.1:3008 user@server`),
+   - Buka `http://127.0.0.1:4002/dashboard` lewat SSH port-forward (`ssh -L 4002:127.0.0.1:4002 user@server`),
      start sesi `default`, lalu scan QR dari WhatsApp nomor agent (Perangkat tertaut).
    - Setelah status sesi `WORKING`, **kunci lagi**: ubah `WAHA_DASHBOARD_ENABLED=false` di `.env`,
      lalu jalankan `docker compose up -d waha`.
 2. **Sesi persisten:** tersimpan di volume Docker `avisa-waha-sessions`; upgrade/recreate container
    tidak perlu scan QR ulang.
-3. **Cek status:** `docker compose ps` dan `curl -fsS http://127.0.0.1:3008/health`.
+3. **Cek status:** `docker compose ps` dan `curl -fsS http://127.0.0.1:4002/ping`.
+   Dashboard RustFS (S3) tersedia di `http://127.0.0.1:4003` (SSH forward `-L 4003:127.0.0.1:4003`).
 4. **Nomor pelelang hidup di database (`wa_accounts`, role pelelang), bukan env.**
    `WA_PELELANG_PHONE` hanya benih bootstrap awal. Tambah/hapus nomor LPI tanpa edit env dan tanpa
    restart: API `GET/POST/DELETE /api/wa/pelelang-phones` (role pelelang) atau

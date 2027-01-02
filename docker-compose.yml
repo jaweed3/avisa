@@ -25,11 +25,13 @@ services:
     environment:
       RUSTFS_ADDRESS: ":9000"
       RUSTFS_CONSOLE_ADDRESS: ":9001"
-      RUSTFS_CONSOLE_ENABLE: ${RUSTFS_CONSOLE_ENABLE:-false}
+      RUSTFS_CONSOLE_ENABLE: ${RUSTFS_CONSOLE_ENABLE:-true}
       RUSTFS_VOLUMES: /data
       RUSTFS_ACCESS_KEY: ${S3_ACCESS_KEY_ID:?isi S3_ACCESS_KEY_ID di .env}
       RUSTFS_SECRET_KEY: ${S3_SECRET_ACCESS_KEY:?isi S3_SECRET_ACCESS_KEY di .env}
       RUSTFS_OBS_LOGGER_LEVEL: info
+    ports:
+      - "127.0.0.1:${RUSTFS_CONSOLE_PORT:-4003}:9001"
     volumes:
       - avisa-rustfs:/data
     healthcheck:
@@ -52,7 +54,7 @@ services:
       WHATSAPP_DEFAULT_ENGINE: GOWS
       WHATSAPP_START_SESSION: ${WAHA_SESSION:-default}
       WHATSAPP_RESTART_ALL_SESSIONS: "true"
-      WAHA_API_KEY_EXCLUDE_PATH: health
+      WAHA_API_KEY_EXCLUDE_PATH: ping
       WAHA_API_KEY: ${WAHA_API_KEY:?isi WAHA_API_KEY di .env}
       # Set true sementara saat pairing QR awal, lalu ubah kembali ke false.
       WAHA_DASHBOARD_ENABLED: ${WAHA_DASHBOARD_ENABLED:-false}
@@ -66,17 +68,11 @@ services:
       WHATSAPP_HOOK_RETRIES_DELAY_SECONDS: "2"
       WHATSAPP_HOOK_RETRIES_ATTEMPTS: "3"
     ports:
-      - "127.0.0.1:${WAHA_PORT:-3008}:3000"
+      - "127.0.0.1:${WAHA_PORT:-4002}:3000"
     volumes:
       - avisa-waha-sessions:/app/.sessions
     healthcheck:
-      test:
-        [
-          "CMD",
-          "sh",
-          "-c",
-          "curl -fsS http://127.0.0.1:3000/health || wget -qO- http://127.0.0.1:3000/health || exit 1",
-        ]
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:3000/ping"]
       interval: 15s
       timeout: 5s
       retries: 10
@@ -192,7 +188,7 @@ services:
       DEAL_OVERDUE_DAYS: ${DEAL_OVERDUE_DAYS:-1}
       PAYMENT_REMINDER_COOLDOWN_DAYS: ${PAYMENT_REMINDER_COOLDOWN_DAYS:-3}
     ports:
-      - "127.0.0.1:${BACKEND_PORT:-3000}:3000"
+      - "127.0.0.1:${BACKEND_PORT:-4001}:3000"
     healthcheck:
       test:
         [
@@ -210,7 +206,7 @@ services:
     image: ${IMAGE_REGISTRY:-ghcr.io/jaweed3}/avisa-frontend:${IMAGE_TAG:-latest}
     restart: unless-stopped
     ports:
-      - "127.0.0.1:${FRONTEND_PORT:-3102}:3102"
+      - "127.0.0.1:${FRONTEND_PORT:-4000}:3102"
     healthcheck:
       test:
         [

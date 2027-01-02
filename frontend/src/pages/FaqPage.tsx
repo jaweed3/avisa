@@ -53,7 +53,7 @@ export function FaqPage() {
         <>
           <PublicPageHero
             title="Pertanyaan Umum & Mulai Memakai Avisa"
-            subtitle="Jawaban cepat tentang alur kerja, keamanan Approval Gate, batasan cakupan, dan status kontak sistem."
+            subtitle="Jawaban cepat tentang alur kerja, keamanan Approval Gate, dan informasi penggunaan Avisa."
           />
           <main
             ref={mainRef}

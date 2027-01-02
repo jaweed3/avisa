@@ -1,20 +1,9 @@
-import { ArrowRight, LayoutDashboard, Smartphone } from "lucide-react";
+import { LayoutDashboard, Smartphone } from "lucide-react";
 import { useRef, useState } from "react";
 import { gsap, useGSAP } from "../../lib/gsap";
-import { WaterTransitionLink } from "../ui/WaterTransitionLink";
 import { HOW_TO_USE_STEPS, type HowToUseRole } from "./landingData";
 
-interface HowToUseSectionProps {
-  isAuthenticated: boolean;
-  primaryCtaTo: string;
-  primaryCtaLabel: string;
-}
-
-export function HowToUseSection({
-  isAuthenticated,
-  primaryCtaTo,
-  primaryCtaLabel,
-}: HowToUseSectionProps) {
+export function HowToUseSection() {
   const [activeRole, setActiveRole] = useState<HowToUseRole>("pelelang");
   const listRef = useRef<HTMLDivElement>(null);
   const steps = HOW_TO_USE_STEPS[activeRole];
@@ -89,40 +78,21 @@ export function HowToUseSection({
 
         <div ref={listRef} className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-5">
           {steps.map((item) => (
-            <article
-              key={`${activeRole}-${item.step}`}
-              data-step-item
-              className="avisa-glass-card flex flex-col justify-between rounded-2xl p-5"
-            >
-              <div>
-                <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-ocean-bright/85 font-display text-sm font-extrabold text-white tabular-nums">
-                  {item.step}
-                </span>
-                <h3 className="mt-3.5 text-base font-extrabold leading-snug tracking-[-0.015em] text-white">
-                  {item.title}
-                </h3>
-                <p className="mt-2 text-xs leading-relaxed text-ocean-100/90">{item.desc}</p>
-              </div>
-              <p className="mt-4 text-[11px] font-bold text-teal-bright">{item.note}</p>
-            </article>
+            <div key={`${activeRole}-${item.step}`} data-step-item>
+              <article className="avisa-glass-card flex h-full flex-col justify-between rounded-2xl p-5">
+                <div>
+                  <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-ocean-bright/85 font-display text-sm font-extrabold text-white tabular-nums">
+                    {item.step}
+                  </span>
+                  <h3 className="mt-3.5 text-base font-extrabold leading-snug tracking-[-0.015em] text-white">
+                    {item.title}
+                  </h3>
+                  <p className="mt-2 text-xs leading-relaxed text-ocean-100/90">{item.desc}</p>
+                </div>
+                <p className="mt-4 text-[11px] font-bold text-teal-bright">{item.note}</p>
+              </article>
+            </div>
           ))}
-        </div>
-
-        <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-          <WaterTransitionLink
-            to={primaryCtaTo}
-            className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-teal-bright to-lagoon-teal px-6 py-2.5 text-xs font-extrabold text-ocean-900 shadow-lg transition hover:brightness-110 sm:text-sm"
-          >
-            <span>{isAuthenticated ? `Buka ${primaryCtaLabel}` : "Coba Aplikasi Sekarang"}</span>
-            <ArrowRight className="h-4 w-4" />
-          </WaterTransitionLink>
-          <WaterTransitionLink
-            to="/faq"
-            enableFlood
-            className="rounded-full border border-ocean-200/30 bg-ocean-900/55 px-5 py-2.5 text-xs font-bold text-ocean-50 transition-colors hover:border-teal-bright/60 hover:text-white sm:text-sm"
-          >
-            Masih Ada Pertanyaan? Buka FAQ
-          </WaterTransitionLink>
         </div>
       </div>
     </section>
