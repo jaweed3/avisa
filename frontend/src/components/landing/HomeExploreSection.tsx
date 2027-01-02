@@ -31,9 +31,7 @@ export function HomeExploreSection({
                   to={primaryCtaTo}
                   className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-teal-bright to-lagoon-teal px-5 py-2.5 text-xs font-extrabold text-ocean-900 shadow-lg transition hover:brightness-110 sm:text-sm"
                 >
-                  <span>
-                    {isAuthenticated ? `Buka ${primaryCtaLabel}` : "Mulai dengan Akun Demo"}
-                  </span>
+                  <span>{isAuthenticated ? `Buka ${primaryCtaLabel}` : "Mulai"}</span>
                   <ArrowRight className="h-4 w-4" />
                 </WaterTransitionLink>
               </div>
