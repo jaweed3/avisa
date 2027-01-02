@@ -30,7 +30,10 @@ export async function signOutSession(): Promise<void> {
 export async function startGoogleSignIn(callbackPath: string): Promise<void> {
   const res = await api.post<{ url?: string; redirect?: boolean }>("/api/auth/sign-in/social", {
     provider: "google",
-    callbackURL: callbackPath,
+    // Absolut dari origin frontend: pada deployment split-domain (frontend dan
+    // API beda host) path relatif diselesaikan Better Auth terhadap baseURL API,
+    // sehingga pengguna mendarat di /continue milik API yang tidak ada rutenya.
+    callbackURL: new URL(callbackPath, window.location.origin).toString(),
   });
   const url = res.data?.url;
   if (!url) {
