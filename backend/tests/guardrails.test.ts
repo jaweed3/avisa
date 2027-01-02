@@ -13,7 +13,7 @@ import {
 import { listOffers, respondOffer } from "../src/modules/offers/service";
 import { dailyReport } from "../src/modules/reporting/service";
 import { runSchedulerTick } from "../src/workers/scheduler";
-import { loginCookie } from "./helpers/auth";
+import { TEST_AUTH_PASSWORD, loginCookie } from "./helpers/auth";
 import { resetTestDb } from "./helpers/db";
 
 const dbUp = await pingDb();
@@ -72,7 +72,7 @@ describe.skipIf(!dbUp)("guardrail runtime backend", () => {
       new Request("http://localhost/api/auth/sign-in/email", {
         method: "POST",
         headers: { "content-type": "application/json", origin: "http://localhost:5173" },
-        body: JSON.stringify({ email: "pelelang@avisa.demo", password: "demo1234" }),
+        body: JSON.stringify({ email: "pelelang@avisa.demo", password: TEST_AUTH_PASSWORD }),
       }),
     );
     expect(blocked.status).toBe(429);

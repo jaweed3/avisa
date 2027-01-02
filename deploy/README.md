@@ -56,7 +56,9 @@ Frontend dibangun dengan `VITE_APP_ENV=prod VITE_USE_MOCK=false VITE_API_BASE_UR
 
 - `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` — OAuth client Google Cloud (tipe Web).
   Redirect URI yang didaftarkan: `https://avisa.wedjaw.my.id/api/auth/callback/google`.
-- `LPI_GOOGLE_EMAILS` — email Google yang otomatis jadi role `pelelang` (LPI), pisah koma.
+- `SEED_TPI_NAME`, `SEED_TPI_EMAIL`, `SEED_TPI_PASSWORD` — akun TPI/pelelang pertama (admin sistem,
+  sekaligus email Google OAuth yang otomatis ber-role `pelelang`). Sandi produksi minimal 12 karakter.
+- `DEMO_SEED_AUTH=0`, `DEMO_MITRA_PASSWORD=` — wajib mati dan kosong di produksi.
 - `WA_PELELANG_PHONE` — benih bootstrap nomor WhatsApp LPI/pelelang (format `628xxx`,
   boleh beberapa dipisah koma). Saat backend start nomor ini disalin ke database
   (`wa_accounts`); sesudah itu database sumber kebenarannya.
@@ -79,8 +81,8 @@ Setelah mengubah env: `~/avisa/bin/avisa.sh restart`.
    (role pelelang) atau `bun scripts/pelelang-phones.ts --list|--add 628xxx|--remove 628xxx`
    di server. Semua nomor aktif dikenali sebagai pelelang, notifikasi pelelang dikirim
    ke semuanya, dan balasan chat hanya dikirim ke nomor yang sedang menulis.
-   Nomor terakhir tidak bisa dihapus sebelum ada pengganti. `LPI_GOOGLE_EMAILS` juga daftar dipisah koma;
-   email di dalamnya otomatis dapat role `pelelang` saat pertama login Google.
+   Nomor terakhir tidak bisa dihapus sebelum ada pengganti. Untuk login web/Google, email yang cocok
+   `SEED_TPI_EMAIL` otomatis mendapat role `pelelang`.
 
 ## Telegram (opsional, untuk yang tidak punya WhatsApp)
 

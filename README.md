@@ -74,11 +74,19 @@ API spec lengkap di [api-spec/](api-spec/): `bun run api-spec/scripts/generate.t
 `bun run api-spec/scripts/validate.ts`. Collection Bruno ada di `api-spec/backend/bruno/` dan
 `api-spec/ai-service/bruno/`, urut mengikuti skenario demo.
 
-## Akun demo
+## Seeding akun
 
-`bun run db:seed` di backend membuat akun Better Auth sintetis (password `demo1234`):
-`pelelang@avisa.demo` untuk role pelelang, dan akun mitra seperti `bahari@avisa.demo`
-(`partner-resto-bahari`). Registrasi publik dimatikan.
+Konfigurasikan akun TPI pertama lewat `backend/.env` (`SEED_TPI_NAME`, `SEED_TPI_EMAIL`,
+`SEED_TPI_PASSWORD`):
+
+- `bun run db:seed` — **seed kosongan**, hanya membuat/menimpa akun TPI (`role: "pelelang"`) tanpa
+  data atau akun mitra demo.
+- `bun run db:seed:demo` — **seed demo lengkap**, membuat akun TPI dari env sekaligus 7 mitra demo,
+  8 demand demo, dan 7 akun mitra demo (`bahari@avisa.demo`, dst.) memakai `DEMO_MITRA_PASSWORD`
+  dari `backend/.env`.
+
+Email Google yang cocok `SEED_TPI_EMAIL` otomatis ber-role `pelelang` saat Google OAuth aktif.
+Registrasi publik dimatikan.
 
 ## Agent dan approval gate
 

@@ -1,7 +1,7 @@
 import { createApp } from "./app";
 import { assertSafeRuntimeConfig, env } from "./config/env";
 import { migrate } from "./db/migrate";
-import { seedAuthUsers, seedPartners } from "./db/seed";
+import { seedDemoMitraUsers, seedPartners, seedTpiAccount } from "./db/seed";
 import { waMode } from "./infra/whatsapp/mode";
 import { ensurePelelangPhonesSeeded } from "./modules/wa/pelelang-phones";
 import { getDb } from "./db/client";
@@ -13,8 +13,14 @@ assertSafeRuntimeConfig();
 
 if (env.AUTO_MIGRATE) {
   await migrate();
-  await seedPartners();
-  await seedAuthUsers();
+  const tpiSeed = await seedTpiAccount();
+  if (tpiSeed.status !== "skipped") {
+    console.log(`Akun TPI (${tpiSeed.status}): ${tpiSeed.email}`);
+  }
+  if (env.DEMO_SEED_AUTH) {
+    await seedPartners();
+    await seedDemoMitraUsers();
+  }
   // Benih bootstrap nomor LPI dari env ke database; sesudah ini database
   // yang jadi sumber kebenaran (tambah/hapus tanpa edit env/restart).
   await ensurePelelangPhonesSeeded(getDb());
