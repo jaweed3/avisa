@@ -16,33 +16,74 @@ api-spec/             SSOT kontrak API v1 (envelope + snake_case), generator & v
 Batas penting: `ai-service` hanya memanggil `backend` lewat HTTP (`BACKEND_URL`), dan `frontend`
 hanya memanggil `backend`. Tidak ada komponen yang memanggil `ai-service` langsung kecuali backend.
 
-## Jalanin lokal
+## Jalanin lokal (Dev)
 
-Butuh Bun dan MySQL/MariaDB.
+Butuh Bun dan Docker. Infrastruktur dev (`mysql:8.4`, `rustfs`, dan `waha` engine `GOWS`)
+dijalankan lewat `docker-compose.dev.yml` dan membaca kredensial langsung dari `backend/.env`:
 
 ```bash
-docker compose up -d mysql
-
-# 1. backend
+# 1. siapkan env backend (sekali) & nyalakan infra dev (MySQL :3306, RustFS :9000/:9001, WAHA :3008)
 cd backend
-cp .env.example .env          # isi BETTER_AUTH_SECRET, DB_PASSWORD, AI_SERVICE_URL
-bun install
-bun run db:migrate && bun run db:seed
-bun run dev                   # http://localhost:3000
+cp .env.example .env          # isi BETTER_AUTH_SECRET, DB_PASSWORD, SEED_TPI_*, dan WAHA_* bila WA_MODE=waha
+cd ..
+docker compose -f docker-compose.dev.yml --env-file backend/.env up -d
 
-# 2. ai-service (terminal lain)
+# 2. backend (terminal 1)
+cd backend
+bun install
+bun run db:migrate && bun run db:seed   # seed kosongan; pakai db:seed:demo untuk data demo lengkap
+bun run dev                             # http://localhost:3000
+
+# 3. ai-service (terminal 2)
 cd ai-service
-cp .env.example .env          # isi OPENCODE_GO_API_KEY (default) atau provider lain; lihat tabel di ai-service/README.md
+cp .env.example .env          # isi OPENCODE_GO_API_KEY (default) atau provider lain; lihat ai-service/README.md
 bun install
 bun run fetch:tinyasr         # unduh model STT lokal TinyASR sekali (butuh ffmpeg di PATH)
 bun run dev                   # http://localhost:3001
 
-# 3. frontend (terminal lain)
+# 4. frontend (terminal 3)
 cd frontend
 cp .env.example .env
 bun install
 bun run dev                   # http://localhost:5173
 ```
+
+Pairing WAHA (`GOWS`) di mode dev: buka `http://127.0.0.1:3008/dashboard`, login memakai
+`WAHA_DASHBOARD_USERNAME`/`WAHA_DASHBOARD_PASSWORD` dari `backend/.env`, mulai sesi `default`,
+lalu scan QR. Setelah terhubung, set `WA_MODE=waha` di `backend/.env` dan restart `backend`.
+Sesi tersimpan di volume `avisa-waha-sessions`.
+
+## Deploy produksi (Docker + GHCR)
+
+GitHub Actions (`.github/workflows/ci.yml`) otomatis menjalankan pengecekan pada PR/push/tag, lalu
+mem-build & mem-push 3 image `linux/amd64` ke GHCR saat push/merge ke `main` atau membuat tag `v*`:
+
+- `ghcr.io/<owner>/<repo>-backend`
+- `ghcr.io/<owner>/<repo>-ai-service` (termasuk `ffmpeg` & model TinyASR)
+- `ghcr.io/<owner>/<repo>-frontend` (build produksi tanpa kode mock/dev)
+
+Di server produksi cukup sediakan `docker-compose.yml` dan satu file `.env`:
+
+```bash
+cp .env.prod.example .env     # isi semua nilai WAJIB (DB, S3, Auth, SEED_TPI_*, AI_SERVICE_KEY, WAHA_*)
+docker compose pull
+docker compose up -d
+docker compose ps             # pastikan semua layanan berstatus healthy
+```
+
+Port loopback yang terbuka (tanpa nginx internal):
+
+- Frontend: `127.0.0.1:3102`
+- Backend: `127.0.0.1:3000`
+- WAHA (`GOWS`): `127.0.0.1:3008`
+- `ai-service`, `mysql`, dan `rustfs`: hanya di jaringan internal Docker.
+
+Pairing awal WAHA di produksi:
+
+1. Ubah sementara `WAHA_DASHBOARD_ENABLED=true` di `.env` dan isi `WAHA_DASHBOARD_PASSWORD`.
+2. Terapkan perubahan: `docker compose up -d waha`.
+3. Buka `http://127.0.0.1:3008/dashboard` lewat SSH port-forward (`ssh -L 3008:127.0.0.1:3008 user@server`), lalu scan QR untuk sesi `default`.
+4. Setelah status `WORKING`, kunci lagi dengan mengubah `WAHA_DASHBOARD_ENABLED=false` di `.env` lalu jalankan `docker compose up -d waha`.
 
 Demo dan skenario agent (butuh backend + ai-service hidup):
 

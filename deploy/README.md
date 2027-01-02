@@ -65,22 +65,27 @@ Frontend dibangun dengan `VITE_APP_ENV=prod VITE_USE_MOCK=false VITE_API_BASE_UR
 
 Setelah mengubah env: `~/avisa/bin/avisa.sh restart`.
 
-## WhatsApp agent (Baileys)
+## WhatsApp agent (WAHA engine `GOWS`)
 
-1. Pairing sekali (nomor khusus agent) — jalankan sebagai user `wedjaw` (`ssh weddd`):
-   - `~/avisa/bin/wa-pair-safe.sh 628xxxxxxxxxx` → hentikan backend sebentar, minta kode 8
-     karakter; masukkan di WhatsApp nomor agent: Perangkat tertaut → Tautkan dengan nomor
-     telepon → kode itu. Backend dinyalakan lagi otomatis.
-   - atau `~/avisa/bin/wa-pair-safe.sh` → scan QR di terminal.
-   - `wa-pair-safe.sh` dipakai supaya sesi Baileys tidak dibuka dua proses sekaligus.
-2. Sesi tersimpan di `/home/wedjaw/avisa/data/wa-auth` (SQLite). Restart tidak perlu QR lagi.
-3. Cek status: `~/avisa/bin/avisa.sh status`, log: `~/avisa/bin/avisa.sh logs backend`.
-4. Nomor pelelang hidup di database (`wa_accounts`, role pelelang), bukan env.
-   `WA_PELELANG_PHONE` hanya benih bootstrap instalasi lama. Tambah/hapus nomor LPI
-   tanpa edit env dan tanpa restart: API `GET/POST/DELETE /api/wa/pelelang-phones`
-   (role pelelang) atau `bun scripts/pelelang-phones.ts --list|--add 628xxx|--remove 628xxx`
-   di server. Semua nomor aktif dikenali sebagai pelelang, notifikasi pelelang dikirim
-   ke semuanya, dan balasan chat hanya dikirim ke nomor yang sedang menulis.
+Avisa tidak lagi memakai Baileys. Sesi WhatsApp dikelola container `waha` (`devlikeapro/waha:gows`)
+dengan volume persisten `avisa-waha-sessions:/app/.sessions`, webhook masuk ke
+`POST /api/wa/webhook` (HMAC-SHA512 `X-Webhook-Hmac`), dan keluar lewat `POST /api/sendText`.
+
+1. **Pairing awal di server (via Docker Compose + `.env`):**
+   - Pastikan `WAHA_API_KEY` dan `WAHA_WEBHOOK_SECRET` (minimal 32 karakter acak) sudah terisi di `.env`.
+   - Set sementara `WAHA_DASHBOARD_ENABLED=true` dan isi `WAHA_DASHBOARD_PASSWORD`, lalu jalankan:
+     `docker compose up -d waha`.
+   - Buka `http://127.0.0.1:3008/dashboard` lewat SSH port-forward (`ssh -L 3008:127.0.0.1:3008 user@server`),
+     start sesi `default`, lalu scan QR dari WhatsApp nomor agent (Perangkat tertaut).
+   - Setelah status sesi `WORKING`, **kunci lagi**: ubah `WAHA_DASHBOARD_ENABLED=false` di `.env`,
+     lalu jalankan `docker compose up -d waha`.
+2. **Sesi persisten:** tersimpan di volume Docker `avisa-waha-sessions`; upgrade/recreate container
+   tidak perlu scan QR ulang.
+3. **Cek status:** `docker compose ps` dan `curl -fsS http://127.0.0.1:3008/health`.
+4. **Nomor pelelang hidup di database (`wa_accounts`, role pelelang), bukan env.**
+   `WA_PELELANG_PHONE` hanya benih bootstrap awal. Tambah/hapus nomor LPI tanpa edit env dan tanpa
+   restart: API `GET/POST/DELETE /api/wa/pelelang-phones` (role pelelang) atau
+   `bun scripts/pelelang-phones.ts --list|--add 628xxx|--remove 628xxx`.
    Nomor terakhir tidak bisa dihapus sebelum ada pengganti. Untuk login web/Google, email yang cocok
    `SEED_TPI_EMAIL` otomatis mendapat role `pelelang`.
 

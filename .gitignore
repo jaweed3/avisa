@@ -4,6 +4,7 @@ dist/
 *.db
 .env.*
 !.env.example
+!.env.prod.example
 .wa-auth/
 .wa-auth-*/
 AGENTS.md

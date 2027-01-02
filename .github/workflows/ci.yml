@@ -3,7 +3,9 @@ name: ci
 on:
   push:
     branches: [main]
+    tags: ["v*"]
   pull_request:
+    branches: [main]
   workflow_dispatch:
 
 concurrency:
@@ -25,29 +27,103 @@ jobs:
           (cd backend && bun install --frozen-lockfile)
           (cd frontend && bun install --frozen-lockfile)
 
-      - name: Backend lint, typecheck, test
+      - name: Backend lint, format, typecheck, test
         working-directory: backend
         run: |
           cp .env.example .env
           bun run lint
+          bun run format:check
           bun run typecheck
           bun test
 
-      - name: Ai-service lint, typecheck, test
+      - name: Ai-service lint, format, typecheck, test
         working-directory: ai-service
         run: |
           bun run lint
+          bun run format:check
           bun run typecheck
           bun test
 
-      - name: Frontend lint, typecheck, build
+      - name: Frontend lint, format, typecheck, prod build & bundle audit
         working-directory: frontend
         run: |
           bun run lint
+          bun run format:check
           bun run typecheck
-          bun run build
+          VITE_APP_ENV=prod VITE_USE_MOCK=false VITE_API_BASE_URL= bun run build
+          if grep -rnE "mockAdapter|DemoAccountPicker|avisa\.demo|sandi:" dist/; then
+            echo "Build produksi mengandung jejak dev/mock."
+            exit 1
+          fi
 
       - name: Api-spec generate + validate
         run: |
           bun run api-spec/scripts/generate.ts
           bun run api-spec/scripts/validate.ts
+
+  build-and-push:
+    name: Build & Push GHCR (${{ matrix.service }})
+    needs: check
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - service: backend
+            dockerfile: backend/Dockerfile
+            build_args: ""
+          - service: ai-service
+            dockerfile: ai-service/Dockerfile
+            build_args: |
+              INCLUDE_TINYASR=1
+          - service: frontend
+            dockerfile: frontend/Dockerfile
+            build_args: |
+              VITE_APP_ENV=prod
+              VITE_USE_MOCK=false
+              VITE_API_BASE_URL=
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set image name lowercase
+        id: image
+        run: |
+          REPO_LOWER="$(echo "${{ github.repository }}" | tr '[:upper:]' '[:lower:]')"
+          echo "name=ghcr.io/${REPO_LOWER}-${{ matrix.service }}" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Metadata tags & labels
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ steps.image.outputs.name }}
+          tags: |
+            type=ref,event=branch
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=sha,prefix=sha-
+            type=raw,value=latest,enable={{is_default_branch}}
+
+      - name: Build and push
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ${{ matrix.dockerfile }}
+          platforms: linux/amd64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: ${{ matrix.build_args }}
+          cache-from: type=gha,scope=${{ matrix.service }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.service }}
