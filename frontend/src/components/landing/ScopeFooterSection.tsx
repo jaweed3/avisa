@@ -9,7 +9,6 @@ import {
   ShieldCheck,
   XCircle,
 } from "lucide-react";
-import { Link } from "react-router";
 import { WaterTransitionLink } from "../ui/WaterTransitionLink";
 import { SeabedHorizonEdge } from "./OceanDecor";
 import {
@@ -166,12 +165,13 @@ export function ScopeFooterSection({
             </p>
           </div>
           <div className="flex shrink-0 flex-wrap gap-3">
-            <Link
+            <WaterTransitionLink
               to="/faq"
+              enableFlood
               className="rounded-full border border-white/25 bg-white/10 px-5 py-2.5 text-xs font-bold text-white transition hover:bg-white/20 sm:text-sm"
             >
               Baca FAQ
-            </Link>
+            </WaterTransitionLink>
             <WaterTransitionLink
               to={primaryCtaTo}
               className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-teal-bright to-lagoon-teal px-6 py-2.5 text-xs font-extrabold text-ocean-900 shadow-lg transition hover:brightness-110 sm:text-sm"

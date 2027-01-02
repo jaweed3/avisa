@@ -1,8 +1,8 @@
 import { ArrowRight, Menu, X } from "lucide-react";
 import { useState } from "react";
-import { Link, NavLink } from "react-router";
+import { useLocation } from "react-router";
 import { BrandLogo } from "../ui/BrandLogo";
-import { WaterTransitionLink } from "../ui/WaterTransitionLink";
+import { WaterTransitionLink, WaterTransitionNavLink } from "../ui/WaterTransitionLink";
 import { PUBLIC_NAV_LINKS } from "./landingData";
 
 interface LandingHeaderProps {
@@ -12,7 +12,15 @@ interface LandingHeaderProps {
 }
 
 export function LandingHeader({ isOverOcean, primaryCtaTo, primaryCtaLabel }: LandingHeaderProps) {
+  const { pathname } = useLocation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const handleLogoClick = () => {
+    setMobileMenuOpen(false);
+    if (pathname === "/") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  };
 
   return (
     <header
@@ -23,9 +31,10 @@ export function LandingHeader({ isOverOcean, primaryCtaTo, primaryCtaLabel }: La
       }`}
     >
       <div className="mx-auto flex h-full max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-        <Link
+        <WaterTransitionLink
           to="/"
-          onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+          enableFlood
+          onClick={handleLogoClick}
           className="group shrink-0"
         >
           <BrandLogo
@@ -33,7 +42,7 @@ export function LandingHeader({ isOverOcean, primaryCtaTo, primaryCtaLabel }: La
             size="md"
             subtitle="TPI Allocation Agent"
           />
-        </Link>
+        </WaterTransitionLink>
 
         <nav
           className={`hidden items-center gap-1 rounded-full border p-1 shadow-sm backdrop-blur-sm transition-colors md:flex ${
@@ -42,10 +51,16 @@ export function LandingHeader({ isOverOcean, primaryCtaTo, primaryCtaLabel }: La
           aria-label="Navigasi utama"
         >
           {PUBLIC_NAV_LINKS.map((item) => (
-            <NavLink
+            <WaterTransitionNavLink
               key={item.to}
               to={item.to}
               end={item.to === "/"}
+              enableFlood
+              onClick={() => {
+                if (pathname === item.to) {
+                  window.scrollTo({ top: 0, behavior: "smooth" });
+                }
+              }}
               className={({ isActive }) =>
                 `rounded-full px-4 py-1.5 text-xs font-bold transition ${
                   isActive
@@ -59,7 +74,7 @@ export function LandingHeader({ isOverOcean, primaryCtaTo, primaryCtaLabel }: La
               }
             >
               {item.label}
-            </NavLink>
+            </WaterTransitionNavLink>
           ))}
         </nav>
 
@@ -95,11 +110,17 @@ export function LandingHeader({ isOverOcean, primaryCtaTo, primaryCtaLabel }: La
         >
           <nav className="grid grid-cols-3 gap-2" aria-label="Navigasi seluler">
             {PUBLIC_NAV_LINKS.map((item) => (
-              <NavLink
+              <WaterTransitionNavLink
                 key={item.to}
                 to={item.to}
                 end={item.to === "/"}
-                onClick={() => setMobileMenuOpen(false)}
+                enableFlood
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  if (pathname === item.to) {
+                    window.scrollTo({ top: 0, behavior: "smooth" });
+                  }
+                }}
                 className={({ isActive }) =>
                   `rounded-xl border px-3 py-2 text-center text-xs font-bold transition ${
                     isActive
@@ -113,7 +134,7 @@ export function LandingHeader({ isOverOcean, primaryCtaTo, primaryCtaLabel }: La
                 }
               >
                 {item.label}
-              </NavLink>
+              </WaterTransitionNavLink>
             ))}
           </nav>
         </div>

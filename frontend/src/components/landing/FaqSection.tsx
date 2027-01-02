@@ -1,6 +1,5 @@
 import { ArrowRight, ChevronDown, MessageSquareText, Rocket } from "lucide-react";
 import { useState } from "react";
-import { Link } from "react-router";
 import { WaterTransitionLink } from "../ui/WaterTransitionLink";
 import { SeabedHorizonEdge } from "./OceanDecor";
 import { FAQ_CATEGORIES, FAQ_ITEMS, type FaqCategory } from "./landingData";
@@ -135,13 +134,14 @@ export function FaqSection({ isAuthenticated, primaryCtaTo, primaryCtaLabel }: F
                 Sambil menunggu, Anda dapat menelusuri penjelasan fitur di halaman Produk atau
                 bertanya cepat melalui pemandu interaktif Avisa di pojok kanan bawah layar.
               </p>
-              <Link
+              <WaterTransitionLink
                 to="/produk"
+                enableFlood
                 className="mt-4 inline-flex items-center gap-1.5 text-xs font-extrabold text-teal-bright transition-colors hover:text-white"
               >
                 <span>Buka panduan lengkap di Produk</span>
                 <ArrowRight className="h-3.5 w-3.5" />
-              </Link>
+              </WaterTransitionLink>
             </aside>
 
             <aside

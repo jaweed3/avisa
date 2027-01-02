@@ -1,6 +1,5 @@
 import { ArrowRight, LayoutDashboard, Smartphone } from "lucide-react";
 import { useRef, useState } from "react";
-import { Link } from "react-router";
 import { gsap, useGSAP } from "../../lib/gsap";
 import { WaterTransitionLink } from "../ui/WaterTransitionLink";
 import { HOW_TO_USE_STEPS, type HowToUseRole } from "./landingData";
@@ -117,12 +116,13 @@ export function HowToUseSection({
             <span>{isAuthenticated ? `Buka ${primaryCtaLabel}` : "Coba Aplikasi Sekarang"}</span>
             <ArrowRight className="h-4 w-4" />
           </WaterTransitionLink>
-          <Link
+          <WaterTransitionLink
             to="/faq"
+            enableFlood
             className="rounded-full border border-ocean-200/30 bg-ocean-900/55 px-5 py-2.5 text-xs font-bold text-ocean-50 transition-colors hover:border-teal-bright/60 hover:text-white sm:text-sm"
           >
             Masih Ada Pertanyaan? Buka FAQ
-          </Link>
+          </WaterTransitionLink>
         </div>
       </div>
     </section>

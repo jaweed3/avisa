@@ -1,5 +1,4 @@
 import { ArrowRight, CircleHelp, Layers } from "lucide-react";
-import { Link } from "react-router";
 import { WaterTransitionLink } from "../ui/WaterTransitionLink";
 import { SeabedHorizonEdge } from "./OceanDecor";
 
@@ -41,8 +40,9 @@ export function HomeExploreSection({
             </div>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:col-span-7">
-              <Link
+              <WaterTransitionLink
                 to="/produk"
+                enableFlood
                 className="group flex flex-col justify-between rounded-2xl border border-ocean-200/25 bg-ocean-900/65 p-5 transition-colors hover:border-teal-bright/60 hover:bg-ocean-800/80"
               >
                 <div>
@@ -59,10 +59,11 @@ export function HomeExploreSection({
                   <span>Buka halaman Produk</span>
                   <ArrowRight className="h-3.5 w-3.5" />
                 </span>
-              </Link>
+              </WaterTransitionLink>
 
-              <Link
+              <WaterTransitionLink
                 to="/faq"
+                enableFlood
                 className="group flex flex-col justify-between rounded-2xl border border-ocean-200/25 bg-ocean-900/65 p-5 transition-colors hover:border-teal-bright/60 hover:bg-ocean-800/80"
               >
                 <div>
@@ -79,7 +80,7 @@ export function HomeExploreSection({
                   <span>Baca FAQ lengkap</span>
                   <ArrowRight className="h-3.5 w-3.5" />
                 </span>
-              </Link>
+              </WaterTransitionLink>
             </div>
           </div>
         </div>
