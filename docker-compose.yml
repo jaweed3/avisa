@@ -31,7 +31,7 @@ services:
       RUSTFS_SECRET_KEY: ${S3_SECRET_ACCESS_KEY:?isi S3_SECRET_ACCESS_KEY di .env}
       RUSTFS_OBS_LOGGER_LEVEL: info
     ports:
-      - "127.0.0.1:${RUSTFS_CONSOLE_PORT:-4003}:9001"
+      - "${RUSTFS_CONSOLE_HOST:-0.0.0.0}:${RUSTFS_CONSOLE_PORT:-4003}:9001"
     volumes:
       - avisa-rustfs:/data
     healthcheck:
@@ -68,7 +68,7 @@ services:
       WHATSAPP_HOOK_RETRIES_DELAY_SECONDS: "2"
       WHATSAPP_HOOK_RETRIES_ATTEMPTS: "3"
     ports:
-      - "127.0.0.1:${WAHA_PORT:-4002}:3000"
+      - "${WAHA_HOST:-0.0.0.0}:${WAHA_PORT:-4002}:3000"
     volumes:
       - avisa-waha-sessions:/app/.sessions
     healthcheck:
