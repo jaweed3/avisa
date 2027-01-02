@@ -135,11 +135,11 @@ export function FaqSection({ isAuthenticated, primaryCtaTo, primaryCtaLabel }: F
                 to={primaryCtaTo}
                 className="relative mt-5 inline-flex w-full items-center justify-center gap-2 rounded-full bg-white px-5 py-3 text-xs font-extrabold text-ocean-800 shadow-md transition-colors hover:bg-ocean-50 sm:text-sm"
               >
-                <span>{isAuthenticated ? `Buka ${primaryCtaLabel}` : "Mulai Gunakan Avisa"}</span>
+                <span>{isAuthenticated ? `Buka ${primaryCtaLabel}` : "Mulai"}</span>
                 <ArrowRight className="h-4 w-4" />
               </WaterTransitionLink>
               <p className="relative mt-3 text-center text-[11px] font-medium text-teal-50/90">
-                Langsung lewat browser · Tanpa instalasi · Mode demo sintetis
+                Langsung lewat browser · Tanpa instalasi · Kendali penuh pelelang
               </p>
             </aside>
           </div>

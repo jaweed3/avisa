@@ -1,9 +1,10 @@
 import { useRef } from "react";
 import { HowToUseSection } from "../components/landing/HowToUseSection";
 import { OceanBubbles } from "../components/landing/OceanDecor";
+import { ProductClosingSection } from "../components/landing/ProductClosingSection";
+import { ProductFeatureShowcase } from "../components/landing/ProductFeatureShowcase";
 import { PublicPageHero } from "../components/landing/PublicPageHero";
 import { PublicPageShell } from "../components/landing/PublicPageShell";
-import { ScopeFooterSection } from "../components/landing/ScopeFooterSection";
 import { PRODUCT_ANCHOR_LINKS } from "../components/landing/landingData";
 import { gsap, useGSAP } from "../lib/gsap";
 
@@ -16,29 +17,16 @@ export function ProductPage() {
 
       mm.add("(prefers-reduced-motion: no-preference)", () => {
         gsap.fromTo(
-          '[data-anim="impact-card"]',
-          { y: 22, opacity: 0 },
+          '[data-anim="readiness-card"]',
+          { y: 20, opacity: 0 },
           {
             y: 0,
             opacity: 1,
-            duration: 0.58,
+            duration: 0.56,
             stagger: 0.09,
             ease: "power2.out",
             clearProps: "transform,opacity",
-            scrollTrigger: { trigger: "#dampak", start: "top 85%", once: true },
-          },
-        );
-        gsap.fromTo(
-          '[data-anim="scope-card"]',
-          { y: 24, opacity: 0 },
-          {
-            y: 0,
-            opacity: 1,
-            duration: 0.6,
-            stagger: 0.1,
-            ease: "power2.out",
-            clearProps: "transform,opacity",
-            scrollTrigger: { trigger: "#cakupan", start: "top 88%", once: true },
+            scrollTrigger: { trigger: "#mulai", start: "top 86%", once: true },
           },
         );
         gsap.fromTo(
@@ -47,7 +35,7 @@ export function ProductPage() {
           {
             y: 0,
             opacity: 1,
-            duration: 0.68,
+            duration: 0.65,
             ease: "power3.out",
             clearProps: "transform,opacity",
             scrollTrigger: { trigger: '[data-anim="closing-cta"]', start: "top 90%", once: true },
@@ -63,22 +51,19 @@ export function ProductPage() {
       {({ isAuthenticated, primaryCtaTo, primaryCtaLabel }) => (
         <>
           <PublicPageHero
-            title="Cara Pakai, Dampak & Cakupan Aplikasi Avisa"
-            subtitle="Ikuti panduan cara memakai aplikasi Avisa langkah demi langkah, lalu tinjau indikator dampak, cakupan fitur, dan transparansi mode demo."
+            title="Fitur Utama & Cara Pakai Avisa"
+            subtitle="Kenali cara kerja fitur inti Avisa lewat pratinjau singkat, lalu ikuti langkah pemakaian untuk Pelelang TPI maupun Mitra Pembeli."
             anchors={PRODUCT_ANCHOR_LINKS}
           />
           <main
             ref={mainRef}
             id="hero-ocean-edge"
-            className="avisa-ocean-main relative flex-1 overflow-hidden"
+            className="avisa-ocean-main relative flex-1 overflow-x-clip"
           >
             <OceanBubbles />
-            <HowToUseSection
-              isAuthenticated={isAuthenticated}
-              primaryCtaTo={primaryCtaTo}
-              primaryCtaLabel={primaryCtaLabel}
-            />
-            <ScopeFooterSection
+            <ProductFeatureShowcase />
+            <HowToUseSection />
+            <ProductClosingSection
               isAuthenticated={isAuthenticated}
               primaryCtaTo={primaryCtaTo}
               primaryCtaLabel={primaryCtaLabel}

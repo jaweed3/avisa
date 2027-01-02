@@ -57,10 +57,27 @@ export interface ProblemReality {
   citationId: CitationId;
 }
 
-export interface ImpactIndicator {
+export type ProductFeatureId = "intake" | "alokasi" | "nego" | "deal" | "adapt";
+
+export interface ProductFeatureItem {
+  id: ProductFeatureId;
+  num: string;
   title: string;
-  measure: string;
-  note: string;
+  shortLabel: string;
+  moduleLabel: string;
+  summary: string;
+  highlights: readonly string[];
+  videoWebmSrc: string;
+  videoMp4Src: string;
+  posterSrc: string;
+  accentClass: string;
+  badgeClass: string;
+}
+
+export interface ReadinessHighlight {
+  id: "browser" | "control" | "channel";
+  title: string;
+  desc: string;
 }
 
 export interface PublicNavLink {
@@ -99,8 +116,8 @@ export const PUBLIC_NAV_LINKS: readonly PublicNavLink[] = [
 ];
 
 export const PRODUCT_ANCHOR_LINKS: readonly ProductAnchorLink[] = [
+  { id: "fitur", label: "Fitur Utama" },
   { id: "cara-pakai", label: "Cara Pakai" },
-  { id: "dampak", label: "Dampak & Cakupan" },
 ];
 
 export const CITATIONS: Record<CitationId, CitationRef> = {
@@ -327,56 +344,121 @@ export const LOOP_PILLARS: readonly LoopPillar[] = [
   },
 ];
 
-export const IMPACT_INDICATORS: readonly ImpactIndicator[] = [
+export const PRODUCT_FEATURES: readonly ProductFeatureItem[] = [
   {
-    title: "Kecepatan Alokasi",
-    measure: "Selisih waktu dari konfirmasi tangkapan sampai transaksi terkunci.",
-    note: "Mengukur efisiensi koordinasi",
+    id: "intake",
+    num: "01",
+    title: "Catat Tangkapan Suara & Teks",
+    shortLabel: "Catat Tangkapan",
+    moduleLabel: "Catat Tangkapan · Konfirmasi Baca Ulang",
+    summary:
+      "Rekam suara atau ketik hasil bongkar pagi, Avisa pecah jadi batch terstruktur lalu membacakan ulang sebelum disimpan.",
+    highlights: [
+      "Baca ulang angka, jenis ikan, dan grade",
+      "Pisah batch Grade A, Grade B, dan kondisi es",
+      "Koreksi cepat langsung sebelum masuk stok",
+    ],
+    videoWebmSrc: "/assets/videos/fitur-intake.webm",
+    videoMp4Src: "/assets/videos/fitur-intake.mp4",
+    posterSrc: "/assets/videos/fitur-intake-poster.webp",
+    accentClass: "text-teal-300",
+    badgeClass: "border-teal-bright/45 bg-teal-bright/15 text-teal-200",
   },
   {
-    title: "Stok Terserap",
-    measure: "Persentase kilogram terkunci sebelum batas kesegaran batch habis.",
-    note: "Menekan risiko susut mutu",
+    id: "alokasi",
+    num: "02",
+    title: "Alokasi Berbasis Kesegaran & Harga",
+    shortLabel: "Rencana Alokasi",
+    moduleLabel: "Rencana Alokasi · Prioritas Kesegaran",
+    summary:
+      "Prioritaskan batch paling cepat turun mutu ke kapasitas harian mitra lengkap dengan pembanding harga.",
+    highlights: [
+      "Urutkan dari sisa jam kesegaran terpendek",
+      "Sertakan acuan harga kemarin & tengkulak",
+      "Hitungan kilo dan kapasitas dijalankan server",
+    ],
+    videoWebmSrc: "/assets/videos/fitur-alokasi.webm",
+    videoMp4Src: "/assets/videos/fitur-alokasi.mp4",
+    posterSrc: "/assets/videos/fitur-alokasi-poster.webp",
+    accentClass: "text-sky-300",
+    badgeClass: "border-sky-300/45 bg-sky-400/15 text-sky-200",
   },
   {
-    title: "Transparansi Harga",
-    measure: "Selisih harga penawaran terhadap harga kemarin dan harga tengkulak.",
-    note: "Mendukung posisi tawar adil",
+    id: "nego",
+    num: "03",
+    title: "Approval Gate & Nego Terkendali",
+    shortLabel: "Approval & Nego",
+    moduleLabel: "Daftar Penawaran · Approval Gate",
+    summary:
+      "Penawaran baru terkirim setelah pelelang menyetujui. Nego dalam batas izin dijawab otomatis, sisanya naik ke pelelang.",
+    highlights: [
+      "Tidak ada penawaran keluar tanpa izin pelelang",
+      "Eskalasi otomatis untuk nego di luar batas",
+      "Pengingat sebelum tenggat respons habis",
+    ],
+    videoWebmSrc: "/assets/videos/fitur-nego.webm",
+    videoMp4Src: "/assets/videos/fitur-nego.mp4",
+    posterSrc: "/assets/videos/fitur-nego-poster.webp",
+    accentClass: "text-amber-300",
+    badgeClass: "border-amber-300/45 bg-amber-400/15 text-amber-200",
   },
   {
-    title: "Kepatuhan Persetujuan",
-    measure: "Jumlah penawaran yang terkirim tanpa izin resmi pelelang.",
-    note: "Target: 0 pelanggaran gate",
+    id: "deal",
+    num: "04",
+    title: "Kunci Deal Atomik & Catatan Piutang",
+    shortLabel: "Deal & Piutang",
+    moduleLabel: "Transaksi · Kunci Stok Atomik",
+    summary:
+      "Transaksi database mengunci stok bebas bentrok sekaligus mencatat tiket ambil, timbang aktual, dan status piutang.",
+    highlights: [
+      "Satu jatah batch tidak pernah ganda ke dua mitra",
+      "Tiket pengambilan dan catat timbang aktual",
+      "Koreksi selisih timbang dan pelunasan rapi",
+    ],
+    videoWebmSrc: "/assets/videos/fitur-deal.webm",
+    videoMp4Src: "/assets/videos/fitur-deal.mp4",
+    posterSrc: "/assets/videos/fitur-deal-poster.webp",
+    accentClass: "text-emerald-300",
+    badgeClass: "border-emerald-300/45 bg-emerald-400/15 text-emerald-200",
+  },
+  {
+    id: "adapt",
+    num: "05",
+    title: "Redistribusi Cepat & Laporan Harian",
+    shortLabel: "Adaptasi & Laporan",
+    moduleLabel: "Laporan Tutup Hari · Jejak Agent",
+    summary:
+      "Kuota mitra yang diam atau batal segera dialihkan ke cadangan atau pengolah UMKM, lalu dirangkum saat tutup hari.",
+    highlights: [
+      "Redistribusi cepat ke mitra cadangan berikutnya",
+      "Penurunan grade ke pengolah pindang & UMKM",
+      "Ringkasan kg terselamatkan, nilai, dan piutang",
+    ],
+    videoWebmSrc: "/assets/videos/fitur-adapt.webm",
+    videoMp4Src: "/assets/videos/fitur-adapt.mp4",
+    posterSrc: "/assets/videos/fitur-adapt-poster.webp",
+    accentClass: "text-rose-300",
+    badgeClass: "border-rose-300/45 bg-rose-400/15 text-rose-200",
   },
 ];
 
-export const SUSTAINABILITY_POINTS = [
-  "Pelelang cukup membuka peramban di komputer, tablet, atau ponsel.",
-  "Mitra tidak perlu memasang aplikasi tambahan untuk merespons penawaran.",
-  "Biaya operasional ditekan dengan model ringan dan mode cadangan deterministik.",
-] as const;
-
-export const SCOPE_IN = [
-  "Input ketik/suara dengan konfirmasi baca ulang",
-  "Alokasi berbasis kesegaran, grade, kapasitas & pembanding tengkulak",
-  "Approval gate server & anti-manipulasi klaim mitra",
-  "Reservasi & kunci stok transaksional + catatan piutang",
-  "Redistribusi kedaluwarsa, trace 28 tool agent & laporan harian",
-] as const;
-
-export const SCOPE_OUT = [
-  "Marketplace jual-beli ikan terbuka",
-  "Payment gateway atau pemrosesan pembayaran",
-  "Logistik & armada pengiriman",
-  "Sensor cold-chain IoT & aplikasi nelayan melaut",
-  "Prediksi lokasi ikan berbasis GPS & layanan kredit",
-] as const;
-
-export const DEMO_TRANSPARENCY = [
-  "Seluruh data mitra, tangkapan, harga, dan transaksi pada demo bersifat sintetis.",
-  "Kanal WhatsApp berjalan pada mode simulasi secara default; opsi Baileys dan Telegram tersedia.",
-  "Jika kunci LLM tidak tersedia atau layanan terganggu, parser & demo tetap jalan lewat mode cadangan deterministik.",
-] as const;
+export const PRODUCT_READINESS_HIGHLIGHTS: readonly ReadinessHighlight[] = [
+  {
+    id: "browser",
+    title: "Langsung dari Peramban",
+    desc: "Pelelang dan mitra cukup membuka web di ponsel, tablet, atau komputer tanpa perlu memasang aplikasi tambahan.",
+  },
+  {
+    id: "control",
+    title: "Kendali Penuh Pelelang",
+    desc: "Approval Gate menahan penawaran sebelum disetujui, dan perhitungan stok maupun harga dijalankan aturan server.",
+  },
+  {
+    id: "channel",
+    title: "Portal Mitra & Kanal Pesan",
+    desc: "Mitra dapat menerima, menolak, atau menawar langsung dari Portal Mitra maupun kanal pesan yang ditautkan.",
+  },
+];
 
 export const HOW_TO_USE_STEPS: Record<HowToUseRole, readonly HowToUseStep[]> = {
   pelelang: [
@@ -460,7 +542,7 @@ export const FAQ_ITEMS: readonly FaqItem[] = [
     categoryLabel: "Umum",
     question: "Apakah Avisa merupakan marketplace atau memproses pembayaran?",
     answer:
-      "Bukan. Cakupan Avisa dikunci pada alokasi, komunikasi penawaran, penguncian stok transaksional, catatan piutang, dan adaptasi stok. Marketplace terbuka, payment gateway, armada logistik, sensor cold-chain IoT, aplikasi nelayan melaut, prediksi lokasi GPS, dan layanan kredit tidak termasuk.",
+      "Bukan. Avisa berfokus pada operasional alokasi tangkapan TPI: pencatatan batch, penawaran ke mitra, negosiasi terkendali, penguncian stok transaksional, pencatatan piutang, hingga redistribusi saat ada pembatalan. Pemrosesan pembayaran, armada logistik, maupun jual-beli marketplace terbuka tidak dijalankan di dalam Avisa.",
   },
   {
     id: "install-app",

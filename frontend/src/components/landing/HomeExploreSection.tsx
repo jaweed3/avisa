@@ -49,8 +49,8 @@ export function HomeExploreSection({
                     Produk
                   </h3>
                   <p className="mt-1 text-xs leading-relaxed text-ocean-100/90">
-                    Panduan cara pakai langkah demi langkah, indikator dampak, serta cakupan dan
-                    transparansi mode demo aplikasi.
+                    Pratinjau singkat fitur utama Avisa beserta panduan cara pakai langkah demi
+                    langkah untuk pelelang maupun mitra.
                   </p>
                 </div>
                 <span className="mt-4 inline-flex items-center gap-1.5 text-xs font-extrabold text-teal-bright transition-colors group-hover:text-white">
@@ -70,8 +70,8 @@ export function HomeExploreSection({
                     FAQ
                   </h3>
                   <p className="mt-1 text-xs leading-relaxed text-ocean-100/90">
-                    Jawaban cepat seputar keamanan Approval Gate, batasan cakupan, info kontak
-                    sistem, dan ajakan mulai mencoba aplikasi.
+                    Jawaban cepat seputar alur kerja Avisa, keamanan Approval Gate, penanganan
+                    selisih timbang, dan kendali pelelang.
                   </p>
                 </div>
                 <span className="mt-4 inline-flex items-center gap-1.5 text-xs font-extrabold text-sky-300 transition-colors group-hover:text-white">
