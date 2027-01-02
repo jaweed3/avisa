@@ -1,7 +1,7 @@
 /**
  * Mode aplikasi frontend dari env build, jujur apa adanya:
  * - VITE_APP_ENV=prod: build produksi deploy (form login normal).
- * - VITE_APP_ENV=dev atau server dev Vite: mode dev (login cepat demo).
+ * - VITE_APP_ENV=dev atau server dev Vite: mode pengembangan lokal.
  * - Selain itu: build lokal, bukan produksi.
  */
 const APP_ENV = import.meta.env.VITE_APP_ENV as string | undefined;

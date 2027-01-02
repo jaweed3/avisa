@@ -1,4 +1,4 @@
-import { AlertCircle, AlertTriangle, CheckCircle2, Info, X } from "lucide-react";
+import { AlertCircle, AlertTriangle, Check, Info, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useToastStore, type ToastItem, type ToastTone } from "../../stores/toast.store";
 
@@ -48,7 +48,7 @@ const TONE_STYLES: Record<
 };
 
 function ToastIcon({ tone, className }: { tone: ToastTone; className?: string }) {
-  if (tone === "success") return <CheckCircle2 className={className} />;
+  if (tone === "success") return <Check className={className} strokeWidth={2.4} />;
   if (tone === "error") return <AlertCircle className={className} />;
   if (tone === "warning") return <AlertTriangle className={className} />;
   return <Info className={className} />;

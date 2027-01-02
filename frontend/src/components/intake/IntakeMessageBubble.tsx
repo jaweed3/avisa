@@ -1,4 +1,4 @@
-import { AlertCircle, ArrowRight, CheckCircle2, ImageIcon, Mic, RotateCcw } from "lucide-react";
+import { AlertCircle, ArrowRight, Check, ImageIcon, Mic, RotateCcw } from "lucide-react";
 import { Link } from "react-router";
 import { formatKg } from "../../lib/format";
 import type { BatchInput } from "../../types/api";
@@ -113,7 +113,7 @@ export function IntakeMessageBubble({
         <div className="max-w-[92%] sm:max-w-[82%]">
           <div className="rounded-2xl rounded-bl-md border border-emerald-200 bg-gradient-to-br from-emerald-50 to-white px-4 py-3.5 text-sm text-slate-800 shadow-[0_1px_2px_rgba(4,26,54,0.04)]">
             <div className="flex items-start gap-2">
-              <CheckCircle2 className="mt-0.5 h-4.5 w-4.5 shrink-0 text-emerald-600" />
+              <Check className="mt-0.5 h-4.5 w-4.5 shrink-0 text-emerald-600" strokeWidth={2.4} />
               <div className="min-w-0 flex-1">
                 <p className="font-semibold text-emerald-900">{message.text}</p>
                 <div className="mt-3 flex flex-wrap gap-2">
@@ -184,7 +184,7 @@ export function IntakeMessageBubble({
             />
           ) : (
             <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-emerald-200/80 bg-emerald-50/70 px-3 py-2 text-xs text-emerald-900">
-              <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+              <Check className="h-4 w-4 shrink-0 text-emerald-600" strokeWidth={2.4} />
               <span>
                 <strong>
                   {draft.savedCount ?? draft.batches.length} batch ·{" "}

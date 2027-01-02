@@ -1,4 +1,4 @@
-import { AlertTriangle, Bot, CheckCircle2, RotateCcw, Wrench, X, XCircle } from "lucide-react";
+import { AlertTriangle, Bot, Check, RotateCcw, Wrench, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { formatKg, formatRupiah, shortCode } from "../../lib/format";
 import type { DemandBoardRow, OfferRecord, Partner } from "../../types/api";
@@ -43,9 +43,9 @@ export function NegotiationDecisionDialog({
       size="lg"
       icon={
         decision === "accept" ? (
-          <CheckCircle2 className="h-5 w-5" />
+          <Check className="h-5 w-5" strokeWidth={2.4} />
         ) : (
-          <XCircle className="h-5 w-5" />
+          <X className="h-5 w-5" strokeWidth={2.4} />
         )
       }
       title={decision === "accept" ? "Setujui Usulan Negosiasi?" : "Tolak Usulan Negosiasi?"}

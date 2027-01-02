@@ -1,4 +1,4 @@
-import { AlertCircle, CheckCircle2, Info } from "lucide-react";
+import { AlertCircle, Check, Info } from "lucide-react";
 
 interface AlertBannerProps {
   tone?: "info" | "success" | "warning" | "error";
@@ -14,7 +14,7 @@ const STYLES = {
 };
 
 export function AlertBanner({ tone = "info", message, onClose }: AlertBannerProps) {
-  const Icon = tone === "success" ? CheckCircle2 : tone === "error" ? AlertCircle : Info;
+  const Icon = tone === "success" ? Check : tone === "error" ? AlertCircle : Info;
   return (
     <div
       className={`mb-4 flex items-start justify-between gap-3 rounded-xl border px-4 py-3 text-sm ${STYLES[tone]}`}
