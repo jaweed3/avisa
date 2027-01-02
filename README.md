@@ -75,8 +75,8 @@ Port yang terbuka (tanpa nginx internal):
 
 - Frontend: `127.0.0.1:4000`
 - Backend: `127.0.0.1:4001`
-- WAHA (`GOWS`): `${WAHA_HOST}:4002` (default `0.0.0.0` agar bisa dibuka langsung lewat IP Tailscale / IP lokal LAN, atau kunci ke IP Tailscale / `127.0.0.1` di `.env`)
-- RustFS Console (dashboard S3): `${RUSTFS_CONSOLE_HOST}:4003` (default `0.0.0.0`; login memakai `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY`)
+- WAHA (`GOWS`): `${WAHA_HOST:-127.0.0.1}:4002` (kosong = `127.0.0.1` / localhost; isi IP Tailscale, IP lokal LAN, atau `0.0.0.0` di `.env` agar bisa dibuka langsung dari jaringan)
+- RustFS Console (dashboard S3): `${RUSTFS_CONSOLE_HOST:-127.0.0.1}:4003` (kosong = `127.0.0.1`; login memakai `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY`)
 - `ai-service`, `mysql`, dan API S3 `rustfs` (`:9000`): hanya di jaringan internal Docker.
 
 Pairing awal WAHA di produksi:
