@@ -3,7 +3,7 @@ import { LOOP_PILLARS } from "./landingData";
 
 export function PillarsSection() {
   return (
-    <section id="alur" className="relative z-10 py-16 sm:py-20">
+    <section id="alur" className="relative z-10 pb-14 pt-10 sm:pb-16 sm:pt-12">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div data-anim="section-heading" className="mb-10 text-center">
           <h2 className="text-2xl font-extrabold tracking-[-0.02em] text-white sm:text-4xl">

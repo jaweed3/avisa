@@ -51,8 +51,8 @@ export function HomeExploreSection({
                     Produk
                   </h3>
                   <p className="mt-1 text-xs leading-relaxed text-ocean-100/90">
-                    Empat pilar alur sistem, panduan cara pakai langkah demi langkah, indikator
-                    dampak, dan cakupan aplikasi.
+                    Panduan cara pakai langkah demi langkah, indikator dampak, serta cakupan dan
+                    transparansi mode demo aplikasi.
                   </p>
                 </div>
                 <span className="mt-4 inline-flex items-center gap-1.5 text-xs font-extrabold text-teal-bright transition-colors group-hover:text-white">

@@ -2,6 +2,7 @@ import { useRef } from "react";
 import { HeroSection } from "../components/landing/HeroSection";
 import { HomeExploreSection } from "../components/landing/HomeExploreSection";
 import { OceanBubbles } from "../components/landing/OceanDecor";
+import { PillarsSection } from "../components/landing/PillarsSection";
 import { ProblemComparisonSection } from "../components/landing/ProblemComparisonSection";
 import { ProductAboutSection } from "../components/landing/ProductAboutSection";
 import { PublicPageShell } from "../components/landing/PublicPageShell";
@@ -55,6 +56,19 @@ export function LandingPage() {
           );
         });
         gsap.fromTo(
+          '[data-anim="pillar-card"]',
+          { y: 28, opacity: 0 },
+          {
+            y: 0,
+            opacity: 1,
+            duration: 0.65,
+            stagger: 0.12,
+            ease: "power3.out",
+            clearProps: "transform,opacity",
+            scrollTrigger: { trigger: "#alur", start: "top 82%", once: true },
+          },
+        );
+        gsap.fromTo(
           '[data-anim="home-explore"]',
           { y: 24, opacity: 0 },
           {
@@ -85,9 +99,10 @@ export function LandingPage() {
             id="hero-ocean-edge"
             className="avisa-ocean-main relative overflow-hidden"
           >
-            <OceanBubbles compact />
+            <OceanBubbles />
             <ProductAboutSection />
             <ProblemComparisonSection />
+            <PillarsSection />
             <HomeExploreSection
               isAuthenticated={isAuthenticated}
               primaryCtaTo={primaryCtaTo}

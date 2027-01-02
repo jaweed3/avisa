@@ -74,7 +74,6 @@ export const PUBLIC_NAV_LINKS: readonly PublicNavLink[] = [
 ];
 
 export const PRODUCT_ANCHOR_LINKS: readonly ProductAnchorLink[] = [
-  { id: "alur", label: "Alur Sistem" },
   { id: "cara-pakai", label: "Cara Pakai" },
   { id: "dampak", label: "Dampak & Cakupan" },
 ];

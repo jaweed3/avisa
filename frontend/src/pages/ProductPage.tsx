@@ -1,7 +1,6 @@
 import { useRef } from "react";
 import { HowToUseSection } from "../components/landing/HowToUseSection";
 import { OceanBubbles } from "../components/landing/OceanDecor";
-import { PillarsSection } from "../components/landing/PillarsSection";
 import { PublicPageHero } from "../components/landing/PublicPageHero";
 import { PublicPageShell } from "../components/landing/PublicPageShell";
 import { ScopeFooterSection } from "../components/landing/ScopeFooterSection";
@@ -16,19 +15,6 @@ export function ProductPage() {
       const mm = gsap.matchMedia();
 
       mm.add("(prefers-reduced-motion: no-preference)", () => {
-        gsap.fromTo(
-          '[data-anim="pillar-card"]',
-          { y: 28, opacity: 0 },
-          {
-            y: 0,
-            opacity: 1,
-            duration: 0.65,
-            stagger: 0.12,
-            ease: "power3.out",
-            clearProps: "transform,opacity",
-            scrollTrigger: { trigger: "#alur", start: "top 82%", once: true },
-          },
-        );
         gsap.fromTo(
           '[data-anim="impact-card"]',
           { y: 22, opacity: 0 },
@@ -77,8 +63,8 @@ export function ProductPage() {
       {({ isAuthenticated, primaryCtaTo, primaryCtaLabel }) => (
         <>
           <PublicPageHero
-            title="Satu Alur Terkendali dari Dermaga hingga Deal Terkunci"
-            subtitle="Pelajari empat pilar alur sistem Avisa, panduan cara pakai aplikasi langkah demi langkah, indikator dampak, serta cakupan yang didukung."
+            title="Cara Pakai, Dampak & Cakupan Aplikasi Avisa"
+            subtitle="Ikuti panduan cara memakai aplikasi Avisa langkah demi langkah, lalu tinjau indikator dampak, cakupan fitur, dan transparansi mode demo."
             anchors={PRODUCT_ANCHOR_LINKS}
           />
           <main
@@ -87,7 +73,6 @@ export function ProductPage() {
             className="avisa-ocean-main relative flex-1 overflow-hidden"
           >
             <OceanBubbles />
-            <PillarsSection />
             <HowToUseSection
               isAuthenticated={isAuthenticated}
               primaryCtaTo={primaryCtaTo}
